@@ -274,6 +274,7 @@ CI) va en la fase 0.
 - `mails-auditoria` · fase 0 · espera gorrite · mails · Arreglos de código de la auditoría de mails: los rebotes y quejas vuelven al sitio (webhook firmado de Resend, apagado hasta tener el secreto), los 429/5xx de Resend no gastan intentos, el remitente solo de @kinkyvibe.ar, corregir el mail de una orden desde el panel y reenviar, avisos de mails mal escritos, número de compra corto y botón a la entrada, hora de Argentina y cómo llegar en los mails, baja con un clic, colores que se ven en todos los clientes, la guía «no le llegó la entrada», el tipo de cada mail como tag de Resend y el mail de las entradas que no sale a un dominio que no recibe correo (la orden queda como rebotada). Falta que gorrite cargue el secreto del webhook de Resend (`RESEND_WEBHOOK_SECRET`) · #489, #491, #493, #495, #497, #499, #500, #501, #502, #503, #505, #537, [mails.md](mails.md)
 - `gmail-tarjeta-evento` · fase 0 · algún día · mails · Tarjeta de evento en Gmail: registrarse con Google y revisar el volumen de envío; gorrite manda el formulario (gorrite: después, 12/10)
 - `bimi` · fase 0 · algún día · mails · BIMI para los mails (gorrite: más adelante)
+- `mails-manuales-ya` · fase 0 · en curso · mails · Lo que sale por un botón sale ya y la espera del cron queda para los automáticos: «Mandar el link a quienes tienen entrada» manda la primera tanda en el mismo pedido (como «Enviar el link a todes») y «Links por entrada» suma «Mandar ahora» y «Copiar link» antes del mail para cada compra sin mandar (gorrite, 28/11)
 
 ### Pruebas y CI
 

@@ -70,12 +70,25 @@ sus plantillas propias) está en la ficha del evento.
 **Encuesta y formularios** ([formularios.md](formularios.md), interruptor `formularios`): el link
 personal de un formulario para quienes tenían entrada. La encuesta sale sola un día después del
 fin del evento (los días se cambian en Comunidad › Formularios › Cómo salen por defecto), siempre,
-aunque sea tarde; un formulario «quienes tenían entrada», cuando une admin toca «Mandar el link».
+aunque sea tarde; un formulario «quienes tenían entrada», cuando une admin toca «Mandar el link»
+(la primera tanda sale en el mismo pedido y el cron sigue con el resto; «Mandar ahora» en «Links por
+entrada» manda el de una compra).
 Una vez por compra (`form_sends`, con reintentos; los que fallaron todos sus intentos van a «Para
 revisar», con «Reintentar»), con lo que sobra de la tanda, nunca con `MAILS_PAUSED`, con `optOut`
 («No fui yo») y `Auto-Submitted`. El asunto y el texto se cambian, con vista previa, en cada
 encuesta (ficha › Mails › Encuesta) o formulario, y para todos en «Cómo salen por defecto»; el
 asunto de siempre de la encuesta no lleva el título del evento.
+
+**Lo que sale por un botón sale ya** (gorrite, 28/11): la espera del cron de cada 15 minutos es
+para los mails automáticos (recordatorios, encuestas, lista de espera, series, «Lo que sigo»). Un
+botón del panel que manda mails a mucha gente manda la primera tanda («de a cuántos») en el mismo
+pedido, con la misma función, las mismas reservas y el mismo «No fui yo» que el cron, y deja el
+resto pedido para el cron: «Enviar el link a todes», «Avisar a les compradores», «Mandar el link a
+quienes tienen entrada» (formularios). «Mail a compradores» manda una tanda por toque. Los de una
+persona («Reenviar mail», cargar una orden, la puerta, la prueba de una plantilla, «Mandar ahora»
+de un formulario) salen en el momento. Un botón nunca corre recordatorios, la conciliación con
+Mercado Pago ni el resto del cron (la lista de espera solo manda los mails de su evento cuando
+une admin la toca, como siempre).
 
 **Reembolso: la línea de cómo se devuelve** (fija, no está en la plantilla) sale del total y el
 medio de la compra: total 0 → «Era una compra sin cargo: no hay dinero para devolver.»; si no,
@@ -320,7 +333,9 @@ cuando está caído. Ninguno de esos dice nada del mail en sí, así que no gast
 
 `MAILS_PAUSED` (variable del Worker, en el panel de Cloudflare; vacía = apagada) frena de golpe los
 mails **en tanda**: la tanda del cron (recordatorios, «Enviar el link a todes», «Avisar a les
-compradores» y la lista de espera; `runMailQueue` devuelve `{ paused: true }`), los avisos de series
+compradores» y la lista de espera; `runMailQueue` devuelve `{ paused: true }`; sus botones dejan el
+envío pedido), los links de los formularios (el botón «Mandar el link» queda pedido; «Mandar ahora»
+contesta 503), los avisos de series
 y de «Lo que sigo» (el cron no los corre), «Mail a compradores» (el botón contesta 503 y no empieza
 ni sigue el envío) y los mails de la lista de espera (`sendWaitlistMails` no manda nada). Nada gasta
 intentos ni se marca como fallido: queda pendiente y sale cuando se saca la variable (salvo lo que

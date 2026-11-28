@@ -543,25 +543,30 @@ export async function inviteUsed(db, formId, orderId, ticket = 1) {
 
 /**
  * Los links por entrada de un formulario, para el panel: cada entrada (por `rowid` dentro de su
- * orden) de cada orden aprobada que ya tiene su link mandado (`form_sends`), con su titular y si
- * ya se respondió. En el orden en que salieron.
+ * orden) de cada orden aprobada que ya tiene su link mandado o anotado (`form_sends`), con su
+ * titular, si ya se respondió y cómo va el mail (`state`: `sent`, `failed` o `pending`). Con
+ * `eventSlug`, también las compras confirmadas del evento (con mail) que todavía no lo tienen
+ * (`pending`, para «Mandar ahora» o «Copiar link»). Primero las que salieron, en ese orden.
  *
  * @param {D1Database} db
  * @param {number} formId
- * @returns {Promise<{ orderId: string, ticket: number, holderName: string, used: boolean }[]>}
+ * @param {{ eventSlug?: string | null }} [opts]
+ * @returns {Promise<{ orderId: string, ticket: number, holderName: string, used: boolean,
+ *   state: 'sent' | 'failed' | 'pending' }[]>}
  */
-export async function ticketLinkRows(db, formId) {
+export async function ticketLinkRows(db, formId, { eventSlug = null } = {}) {
 	const { results } = await db
 		.prepare(
-			`SELECT s.order_id, s.used, t.holder_name,
+			`SELECT o.id AS order_id, s.status, COALESCE(s.used, 0) AS used, t.holder_name,
 				ROW_NUMBER() OVER (PARTITION BY t.order_id ORDER BY t.rowid) AS n
-			FROM form_sends s
-			JOIN orders o ON o.id = s.order_id AND o.status = 'approved'
-			JOIN tickets t ON t.order_id = s.order_id
-			WHERE s.form_id = ?1
-			ORDER BY s.sent_at, s.order_id, t.rowid`
+			FROM orders o
+			JOIN tickets t ON t.order_id = o.id
+			LEFT JOIN form_sends s ON s.order_id = o.id AND s.form_id = ?1
+			WHERE o.status = 'approved' AND (s.order_id IS NOT NULL
+				OR (?2 IS NOT NULL AND o.event_slug = ?2 AND o.buyer_email != ''))
+			ORDER BY s.status IS NOT 'sent', s.sent_at, o.created_at, o.id, t.rowid`
 		)
-		.bind(formId)
+		.bind(formId, eventSlug)
 		.all();
 	const { results: uses } = await db
 		.prepare('SELECT order_id, ticket FROM form_ticket_uses WHERE form_id = ?1')
@@ -575,7 +580,8 @@ export async function ticketLinkRows(db, formId) {
 			orderId,
 			ticket,
 			holderName: String(r.holder_name ?? ''),
-			used: ticket === 1 ? Number(r.used) === 1 : used.has(`${orderId}:${ticket}`)
+			used: ticket === 1 ? Number(r.used) === 1 : used.has(`${orderId}:${ticket}`),
+			state: r.status === 'sent' ? 'sent' : r.status === 'failed' ? 'failed' : 'pending'
 		};
 	});
 }

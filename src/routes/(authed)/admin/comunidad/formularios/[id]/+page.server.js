@@ -1,8 +1,9 @@
 /**
  * Comunidad › Formularios › un formulario (docs/formularios.md): el editor (nombre, dirección,
  * quién responde, privacidad, quién ve las respuestas y las preguntas con el editor compartido),
- * abrirlo o cerrarlo y, en uno «quienes tenían entrada», mandar el link, su mail y los links por
- * entrada (para copiar y pasar a mano). Lo mismo para la
+ * abrirlo o cerrarlo y, en uno «quienes tenían entrada», mandar el link (la primera tanda sale en el
+ * mismo pedido: gorrite, 28/11), su mail y los links por entrada (para copiar y pasar a mano, o
+ * «Mandar ahora» el de una compra que todavía no lo tiene). Lo mismo para la
  * encuesta de un evento y para las plantillas. Borrar (suave): vuelve desde Actividad. Solo admins
  * y con el interruptor `formularios`.
  */
@@ -20,8 +21,22 @@ import { mailTexts } from '$lib/server/formularios/email.js';
 import { mailAction, mailPreview } from '$lib/server/formularios/mailAdmin.js';
 import { inviteSigner, inviteUrl } from '$lib/server/formularios/invite.js';
 import { siteOrigin } from '$lib/server/tickets/index.js';
+import { isValidOrderId } from '$lib/server/tickets/orders.js';
+import {
+	MAILS_PAUSED_ADMIN_MESSAGE,
+	PAUSED_REQUESTED_MESSAGE,
+	logMailsPaused,
+	mailsPaused
+} from '$lib/server/emergencia.js';
+import {
+	formSendMessage,
+	registerCopiedLink,
+	sendFormNow,
+	sendFormToOrder
+} from '$lib/server/formularios/send.js';
 import {
 	deleteForm,
+	getForm,
 	requestFormSend,
 	responseCount,
 	saveForm,
@@ -33,20 +48,23 @@ import { PRIVACY_LABELS, formPath } from '$lib/utils/formularios.js';
 import { orderReference } from '$lib/utils/tickets.js';
 
 /**
- * Los links por entrada de las órdenes que ya recibieron el mail, armados con el origen de la página.
+ * Los links por entrada (los que ya salieron y los de las compras que todavía no tienen el mail),
+ * armados con el origen de la página.
  *
  * @param {import('@cloudflare/workers-types').D1Database} db
  * @param {import('$lib/server/formularios/store.js').Form} form
  * @param {string} origin
  */
 async function ticketLinks(db, form, origin) {
-	const rows = await ticketLinkRows(db, form.id);
+	const rows = await ticketLinkRows(db, form.id, { eventSlug: form.eventSlug });
 	if (!rows.length) return [];
 	const sign = await inviteSigner(db);
 	return Promise.all(
 		rows.map(async (r) => ({
 			key: `${r.orderId}.${r.ticket}`,
+			orderId: r.orderId,
 			order: orderReference(r.orderId),
+			state: r.state,
 			ticket: r.ticket,
 			holderName: r.holderName,
 			used: r.used,
@@ -229,17 +247,150 @@ export const actions = {
 			return fail(400, { send: { ok: false, message: 'Agregá al menos una pregunta y guardá.' } });
 		}
 		await requestFormSend(db, form.id, { by: admin.login });
+		const what = `«${form.title}» a quienes tienen entrada para ${form.eventSlug}`;
+		// Pausa de emergencia (MAILS_PAUSED): queda pedido y lo manda el cron cuando se saque.
+		if (mailsPaused()) {
+			logMailsPaused('«Mandar el link a quienes tienen entrada»');
+			await logAdminAction(db, event.locals, {
+				action: 'form.send',
+				targetType: 'form',
+				targetId: String(form.id),
+				summary: `Pidió mandar ${what} (mails en pausa)`
+			});
+			return fail(503, { send: { ok: false, message: PAUSED_REQUESTED_MESSAGE } });
+		}
+		// Lo que sale por un botón sale ya (gorrite, 28/11): la primera tanda, acá; el resto, el cron.
+		const requested = (await getForm(db, form.id)) ?? form;
+		const r = await sendFormNow({
+			db,
+			platform: event.platform,
+			origin: siteOrigin(event.url),
+			fetch: event.fetch,
+			form: requested,
+			eventTitle: await eventTitleOf(form)
+		});
 		await logAdminAction(db, event.locals, {
 			action: 'form.send',
 			targetType: 'form',
 			targetId: String(form.id),
-			summary: `Pidió mandar «${form.title}» a quienes tienen entrada para ${form.eventSlug}`
+			summary: r
+				? `Mandó ${what} a ${who(r.sent)}${r.remaining ? ` (faltan ${r.remaining}: siguen con el cron)` : ''}`
+				: `Pidió mandar ${what}`,
+			...(r ? { detail: { sent: r.sent, failed: r.failed, remaining: r.remaining } } : {})
 		});
-		return {
-			send: {
-				ok: true,
-				message: 'Listo: sale en tandas en los próximos minutos (cada persona lo recibe una vez).'
-			}
-		};
+		if (!r) {
+			return {
+				send: {
+					ok: true,
+					message: 'Listo: sale en tandas en los próximos minutos (cada persona lo recibe una vez).'
+				}
+			};
+		}
+		const message = formSendMessage(r);
+		return r.failed || r.stopped
+			? fail(502, { send: { ok: false, message } })
+			: { send: { ok: true, message } };
+	},
+	// «Mandar ahora» de una compra en «Links por entrada»: su mail, ya, con la misma reserva que el
+	// cron (no sale dos veces).
+	sendOrder: async (event) => {
+		const { admin, db } = await requireFormsAdmin(event);
+		const form = await formOr404(db, event.params.id);
+		const orderId = String((await event.request.formData()).get('order') ?? '').slice(0, 100);
+		const bad = linkActionError(form, orderId);
+		if (bad) return fail(400, { sendOrder: { ok: false, order: orderId, message: bad } });
+		if (!form.open) {
+			return fail(400, {
+				sendOrder: {
+					ok: false,
+					order: orderId,
+					message: 'Abrí el formulario primero: cerrado, el link no sirve.'
+				}
+			});
+		}
+		if (mailsPaused()) {
+			logMailsPaused('«Mandar ahora» de un formulario');
+			return fail(503, {
+				sendOrder: { ok: false, order: orderId, message: MAILS_PAUSED_ADMIN_MESSAGE }
+			});
+		}
+		const r = await sendFormToOrder({
+			db,
+			platform: event.platform,
+			origin: siteOrigin(event.url),
+			fetch: event.fetch,
+			form,
+			eventTitle: await eventTitleOf(form),
+			orderId
+		});
+		if (r === 'sent' || r === 'failed') {
+			await logAdminAction(db, event.locals, {
+				action: 'form.send_order',
+				targetType: 'form',
+				targetId: String(form.id),
+				summary: `${r === 'sent' ? 'Mandó' : 'Intentó mandar'} el link de «${form.title}» a la compra ${orderReference(orderId)}`,
+				detail: { order: orderId, result: r, by: admin.login }
+			});
+		}
+		const message = SEND_ORDER_TEXT[r ?? 'invalid'];
+		return r === 'sent'
+			? { sendOrder: { ok: true, order: orderId, message } }
+			: fail(r === 'invalid' ? 400 : r === 'already' ? 409 : 502, {
+					sendOrder: { ok: false, order: orderId, message }
+				});
+	},
+	// «Copiar link» de una compra que todavía no tiene el mail: el link sirve desde ya (el mail
+	// sigue pendiente). Lo copia el navegador; acá solo se anota.
+	copyLink: async (event) => {
+		const { db } = await requireFormsAdmin(event);
+		const form = await formOr404(db, event.params.id);
+		const orderId = String((await event.request.formData()).get('order') ?? '').slice(0, 100);
+		const bad = linkActionError(form, orderId);
+		if (bad) return fail(400, { copyLink: { ok: false, order: orderId, message: bad } });
+		if (!(await registerCopiedLink(db, form, orderId))) {
+			return fail(400, {
+				copyLink: { ok: false, order: orderId, message: SEND_ORDER_TEXT.invalid }
+			});
+		}
+		await logAdminAction(db, event.locals, {
+			action: 'form.link_copy',
+			targetType: 'form',
+			targetId: String(form.id),
+			summary: `Copió el link de «${form.title}» de la compra ${orderReference(orderId)} (antes del mail)`,
+			detail: { order: orderId }
+		});
+		return { copyLink: { ok: true, order: orderId } };
 	}
+};
+
+/** @param {number} n */
+const who = (n) => (n === 1 ? '1 persona' : `${n} personas`);
+
+/** @param {import('$lib/server/formularios/store.js').Form} form */
+async function eventTitleOf(form) {
+	const events = await ticketedEventChoices();
+	return events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
+}
+
+/**
+ * Por qué no se puede «Mandar ahora» ni «Copiar link» de esta compra (o `null`).
+ *
+ * @param {import('$lib/server/formularios/store.js').Form} form
+ * @param {string} orderId
+ */
+function linkActionError(form, orderId) {
+	if (form.kind === 'template' || form.access !== 'ticket' || !form.eventSlug)
+		return 'Este formulario no se manda por mail.';
+	if (!form.questions.length) return 'Agregá al menos una pregunta y guardá.';
+	if (!isValidOrderId(orderId)) return 'Recargá la página y probá de nuevo.';
+	return null;
+}
+
+/** Lo que ve le admin después de «Mandar ahora». */
+const SEND_ORDER_TEXT = {
+	sent: 'Listo: le mandamos el mail.',
+	already: 'Esa compra ya tenía su mail: no se mandó de nuevo.',
+	invalid: 'Esa compra no es una confirmada de este evento.',
+	failed: 'No se pudo mandar. Probá de nuevo en un rato.',
+	stopped: 'Resend pidió esperar: probá de nuevo en unos minutos.'
 };
