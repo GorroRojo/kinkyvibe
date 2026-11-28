@@ -115,7 +115,9 @@ const TOOL_TEXT = /** @type {Record<string, string>} */ ({
 	leer: ' Un formulario (`tipo: formulario`): su configuración y sus preguntas, la dirección pública, si recibe respuestas y cuántas tiene (nunca las respuestas ni quién respondió).',
 	vista_previa:
 		' Formularios: `crear_borrador` y `editar_objeto` con `tipo: formulario`. Uno nuevo nace cerrado: abrirlo es otra edición (`abierto: true`). Los formularios no tienen historial: no se deshacen.',
-	aplicar: ''
+	aplicar: '',
+	mails:
+		' Con los formularios prendidos, `automaticos.formularios` trae también los links de los formularios del evento, por formulario.'
 });
 
 /** Los campos de un formulario en `cambios` (la descripción de `vista_previa` y `aplicar`). */
