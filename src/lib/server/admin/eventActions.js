@@ -52,7 +52,7 @@ import {
 	requestDateChangeSend
 } from '$lib/server/tickets/dateChange.js';
 import { orderReference } from '$lib/utils/tickets.js';
-import { MAILS_PAUSED_ADMIN_MESSAGE, logMailsPaused, mailsPaused } from '$lib/server/emergencia.js';
+import { PAUSED_REQUESTED_MESSAGE, logMailsPaused, mailsPaused } from '$lib/server/emergencia.js';
 
 /**
  * Lo que sigue a un reembolso hecho desde el panel (el de una orden y cada uno de «Reembolsar
@@ -887,11 +887,8 @@ export function streamSendMessage(r, who) {
 	return parts.join(' ');
 }
 
-/**
- * Lo que ve le admin si toca «Enviar el link a todes» o «Avisar a les compradores» con los mails
- * en tanda en pausa: el envío quedó pedido y sale solo después.
- */
-export const PAUSED_REQUESTED_MESSAGE = `${MAILS_PAUSED_ADMIN_MESSAGE} El envío quedó pedido: sale solo en las vueltas del cron cuando se saque la pausa.`;
+// Vive en emergencia.js (también lo usa el botón de los formularios); acá se re-exporta.
+export { PAUSED_REQUESTED_MESSAGE };
 
 /**
  * Qué pasó con una tanda de «Avisar a les compradores», para le admin.

@@ -12,7 +12,9 @@
  *   (abierta); si no sale sola, solo salen las que un evento prendió. Si el evento la apagó (o la
  *   borró), no sale.
  * - **Un formulario «quienes tenían entrada»** que une admin mandó («Mandar el link»): desde
- *   `send_at`.
+ *   `send_at`. El botón manda la primera tanda en el mismo pedido ({@link sendFormNow}) y el cron
+ *   sigue con lo que quede; «Mandar ahora» de «Links por entrada» manda el de una orden
+ *   ({@link sendFormToOrder}). Los tres comparten las órdenes, las reservas y el mail.
  * - A cada orden aprobada (las mismas que reciben recordatorios) creada antes de que tocara, una
  *   vez: la reserva es `form_sends` (sendState.js), con sus reintentos. Un solo mail por orden, a
  *   quien compró; con 2 o más entradas lleva un link por entrada (invite.js).
@@ -154,53 +156,53 @@ async function dueForms(db, now, defaults) {
 	return out;
 }
 
+/** @typedef {{ form: Form, due: number, eventTitle: string }} DueForm */
+/** @typedef {{ order: import('$lib/server/tickets/orders.js').Order, form: Form, eventTitle: string }} FormItem */
+
 /**
- * Una tanda de links personales. Devuelve `null` si los formularios están apagados.
+ * Las órdenes de un formulario a las que todavía les falta su link: aprobadas (las mismas que
+ * reciben recordatorios), con mail, creadas antes de `due` y sin envío hecho ni en curso
+ * (`form_sends`). Con `orderId`, solo esa orden.
  *
- * @param {{
- *   db: D1Database,
- *   platform: App.Platform | undefined,
- *   origin: string,
- *   fetch: typeof fetch,
- *   now?: number,
- *   limit?: number
- * }} input
+ * @param {D1Database} db
+ * @param {DueForm} d
+ * @param {number} now
+ * @param {string | null} [orderId]
+ * @returns {Promise<FormItem[]>}
  */
-export async function runFormsCron({
-	db,
-	platform,
-	origin,
-	fetch: fetchFn,
-	now = Date.now(),
-	limit
-}) {
-	if (!(await formulariosEnabled(platform))) return null;
-	const defaults = await getFormDefaults(db);
-	const due = await dueForms(db, now, defaults);
-	if (!due.length) return { sent: 0, failed: 0, remaining: 0 };
-	await expireStaleClaims(db, 'form_sends', now);
-	/** @type {{ order: import('$lib/server/tickets/orders.js').Order, form: Form, eventTitle: string }[]} */
-	const items = [];
-	for (const d of due) {
-		const { results } = await db
-			.prepare(
-				`SELECT o.* FROM orders o WHERE o.event_slug = ?1 AND ${REMINDER_ORDER_SQL}
-				AND o.created_at < ?2 AND o.buyer_email != ''
-				AND ${pendingSendSql('form_sends', { key: 3, stale: 4 })}
-				ORDER BY o.created_at`
-			)
-			.bind(d.form.eventSlug, d.due, d.form.id, now - STALE_CLAIM_MS)
-			.all();
-		for (const order of /** @type {import('$lib/server/tickets/orders.js').Order[]} */ (results))
-			items.push({ order, form: d.form, eventTitle: d.eventTitle });
-	}
-	const settings = await getSalesSettings(db);
+async function pendingFormItems(db, d, now, orderId = null) {
+	const { results } = await db
+		.prepare(
+			`SELECT o.* FROM orders o WHERE o.event_slug = ?1 AND ${REMINDER_ORDER_SQL}
+			AND o.created_at < ?2 AND o.buyer_email != ''
+			AND ${pendingSendSql('form_sends', { key: 3, stale: 4 })}
+			AND (?5 IS NULL OR o.id = ?5)
+			ORDER BY o.created_at`
+		)
+		.bind(d.form.eventSlug, d.due, d.form.id, now - STALE_CLAIM_MS, orderId)
+		.all();
+	return /** @type {import('$lib/server/tickets/orders.js').Order[]} */ (results).map((order) => ({
+		order,
+		form: d.form,
+		eventTitle: d.eventTitle
+	}));
+}
+
+/**
+ * Manda una tanda de links personales (`sendBatch`, con las reservas de `form_sends`: nada sale
+ * dos veces aunque el cron y el panel corran a la vez). Lo comparten el cron, el botón «Mandar el
+ * link a quienes tienen entrada» y «Mandar ahora» de una orden.
+ *
+ * @param {{ db: D1Database, origin: string, fetch: typeof fetch, now: number, limit: number,
+ *   items: FormItem[], defaults: import('./defaults.js').FormDefaults }} input
+ */
+async function sendFormItems({ db, origin, fetch: fetchFn, now, limit, items, defaults }) {
 	// La clave de los links se lee una vez por vuelta (no una por link).
 	/** @type {Promise<Awaited<ReturnType<typeof inviteSigner>>> | null} */
 	let signer = null;
 	return sendBatch(db, 'form_sends', {
 		items,
-		limit: limit ?? mailBatchSize(settings.mail_batch_size),
+		limit,
 		now,
 		label: 'el link del formulario',
 		claim: ({ order, form }) => ({ orderId: order.id, key: form.id }),
@@ -243,4 +245,181 @@ export async function runFormsCron({
 			return result !== 'failed';
 		}
 	});
+}
+
+/**
+ * Una tanda de links personales. Devuelve `null` si los formularios están apagados.
+ *
+ * @param {{
+ *   db: D1Database,
+ *   platform: App.Platform | undefined,
+ *   origin: string,
+ *   fetch: typeof fetch,
+ *   now?: number,
+ *   limit?: number
+ * }} input
+ */
+export async function runFormsCron({ db, platform, origin, fetch, now = Date.now(), limit }) {
+	if (!(await formulariosEnabled(platform))) return null;
+	const defaults = await getFormDefaults(db);
+	const due = await dueForms(db, now, defaults);
+	if (!due.length) return { sent: 0, failed: 0, remaining: 0 };
+	await expireStaleClaims(db, 'form_sends', now);
+	/** @type {FormItem[]} */
+	const items = [];
+	for (const d of due) items.push(...(await pendingFormItems(db, d, now)));
+	const settings = await getSalesSettings(db);
+	return sendFormItems({
+		db,
+		origin,
+		fetch,
+		now,
+		limit: limit ?? mailBatchSize(settings.mail_batch_size),
+		items,
+		defaults
+	});
+}
+
+/**
+ * «Mandar el link a quienes tienen entrada» (gorrite, 28/11: lo que sale por un botón sale ya):
+ * la primera tanda («de a cuántos») de UN formulario ya pedido (`send_at`), en el mismo pedido del
+ * botón; lo que quede lo sigue el cron. Las mismas órdenes, reservas y mail que el cron. Nada más
+ * (ni recordatorios ni lista de espera). `null` si los formularios están apagados o el formulario
+ * no está pedido; quien llama mira `MAILS_PAUSED` antes.
+ *
+ * @param {{ db: D1Database, platform: App.Platform | undefined, origin: string,
+ *   fetch: typeof fetch, form: Form, eventTitle: string, now?: number, limit?: number }} input
+ */
+export async function sendFormNow({
+	db,
+	platform,
+	origin,
+	fetch,
+	form,
+	eventTitle,
+	now = Date.now(),
+	limit
+}) {
+	if (!(await formulariosEnabled(platform))) return null;
+	if (form.kind !== 'form' || form.access !== 'ticket' || !form.open || !form.eventSlug)
+		return null;
+	if (form.sendAt == null || form.sendAt > now) return null;
+	const defaults = await getFormDefaults(db);
+	await expireStaleClaims(db, 'form_sends', now);
+	const items = await pendingFormItems(db, { form, due: form.sendAt, eventTitle }, now);
+	return sendFormItems({
+		db,
+		origin,
+		fetch,
+		now,
+		limit: limit ?? mailBatchSize((await getSalesSettings(db)).mail_batch_size),
+		items,
+		defaults
+	});
+}
+
+/**
+ * «Mandar ahora» en «Links por entrada»: el mail con el link de UNA orden, ya, con la misma
+ * reserva que el cron (si el cron ya lo mandó o lo está mandando, no sale de nuevo; si sale acá,
+ * el cron no lo vuelve a mandar). Sirve también para una compra posterior al pedido.
+ *
+ * - `sent`: salió (o no salió por «No fui yo», que cuenta como enviado, igual que en el cron);
+ * - `already`: ya lo tenía (o falló todos sus intentos: se reintenta desde «Para revisar»);
+ * - `invalid`: la orden no es una compra confirmada de este evento con mail;
+ * - `failed`: no salió (se reintenta solo en el cron, si el envío está pedido);
+ * - `stopped`: Resend dijo «ahora no»: vuelve a la cola sin gastar el intento.
+ * `null` si los formularios están apagados.
+ *
+ * @param {{ db: D1Database, platform: App.Platform | undefined, origin: string,
+ *   fetch: typeof fetch, form: Form, eventTitle: string, orderId: string, now?: number }} input
+ * @returns {Promise<'sent' | 'already' | 'invalid' | 'failed' | 'stopped' | null>}
+ */
+export async function sendFormToOrder({
+	db,
+	platform,
+	origin,
+	fetch,
+	form,
+	eventTitle,
+	orderId,
+	now = Date.now()
+}) {
+	if (!(await formulariosEnabled(platform))) return null;
+	if (!form.eventSlug || form.access !== 'ticket' || form.kind === 'template') return 'invalid';
+	await expireStaleClaims(db, 'form_sends', now);
+	// Sin el corte de `send_at`: le admin elige esta orden (también una que compró después).
+	const items = await pendingFormItems(db, { form, due: now + 1, eventTitle }, now, orderId);
+	if (!items.length) return (await linkOrder(db, form, orderId)) ? 'already' : 'invalid';
+	const defaults = await getFormDefaults(db);
+	const r = await sendFormItems({ db, origin, fetch, now, limit: 1, items, defaults });
+	if (r.stopped) return 'stopped';
+	return r.sent ? 'sent' : r.failed ? 'failed' : 'already';
+}
+
+/**
+ * ¿La orden es una de las que reciben el link de este formulario (compra confirmada del evento,
+ * con mail)? Las mismas condiciones que el cron, sin mirar si ya se mandó.
+ *
+ * @param {D1Database} db
+ * @param {Form} form
+ * @param {string} orderId
+ */
+export async function linkOrder(db, form, orderId) {
+	const r = await db
+		.prepare(
+			`SELECT 1 FROM orders o WHERE o.id = ?1 AND o.event_slug = ?2 AND ${REMINDER_ORDER_SQL}
+			AND o.buyer_email != ''`
+		)
+		.bind(orderId, form.eventSlug)
+		.first();
+	return r != null;
+}
+
+/**
+ * «Copiar link» de una orden que todavía no recibió el mail: anota su envío como pendiente
+ * (`retry`, sin intentos gastados) para que el link sirva ya (el link personal sirve si su orden
+ * tiene fila en `form_sends`, store.js). El mail sigue pendiente: lo manda el cron (si el
+ * formulario está pedido) o «Mandar ahora». `false` si la orden no es de las que lo reciben.
+ *
+ * @param {D1Database} db
+ * @param {Form} form
+ * @param {string} orderId
+ * @param {number} [now]
+ */
+export async function registerCopiedLink(db, form, orderId, now = Date.now()) {
+	if (!form.eventSlug || form.access !== 'ticket' || form.kind === 'template') return false;
+	if (!(await linkOrder(db, form, orderId))) return false;
+	await db
+		.prepare(
+			`INSERT INTO form_sends (order_id, form_id, sent_at, status, attempts)
+			VALUES (?1, ?2, ?3, 'retry', 0) ON CONFLICT (order_id, form_id) DO NOTHING`
+		)
+		.bind(orderId, form.id, now)
+		.run();
+	return true;
+}
+
+/** @param {number} n */
+const people = (n) => (n === 1 ? '1 persona' : `${n} personas`);
+
+/**
+ * Qué pasó con la primera tanda de «Mandar el link a quienes tienen entrada».
+ *
+ * @param {import('$lib/server/tickets/sendState.js').BatchResult} r
+ */
+export function formSendMessage(r) {
+	if (!r.sent && !r.failed && !r.remaining && !r.stopped) {
+		return 'No había a quién mandarle (todes ya lo tenían o todavía no hay compras).';
+	}
+	const parts = [];
+	if (r.sent || r.failed) parts.push(`Link enviado a ${people(r.sent)}.`);
+	if (r.failed) parts.push(`No se pudo mandar a ${people(r.failed)}: se reintenta solo.`);
+	if (r.stopped) {
+		parts.push('Resend pidió esperar: lo que falta sale solo en las próximas vueltas del cron.');
+	} else if (r.remaining) {
+		parts.push(
+			`Faltan ${people(r.remaining)}: siguen solas en las próximas vueltas del cron (cada 15 minutos).`
+		);
+	}
+	return parts.join(' ');
 }

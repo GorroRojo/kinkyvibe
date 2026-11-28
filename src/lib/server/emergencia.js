@@ -90,6 +90,13 @@ export const MAILS_PAUSED_ADMIN_MESSAGE =
 	'Los mails en tanda están en pausa (MAILS_PAUSED, en el panel de Cloudflare): no se mandó nada.';
 
 /**
+ * Lo que ve le admin si toca un botón que manda en tandas («Enviar el link a todes», «Avisar a les
+ * compradores», «Mandar el link a quienes tienen entrada») con los mails en tanda en pausa: el
+ * envío quedó pedido y sale solo después.
+ */
+export const PAUSED_REQUESTED_MESSAGE = `${MAILS_PAUSED_ADMIN_MESSAGE} El envío quedó pedido: sale solo en las vueltas del cron cuando se saque la pausa.`;
+
+/**
  * Una línea en el log cuando algo no sale por `MAILS_PAUSED` (nunca mails ni datos de nadie).
  *
  * @param {string} what qué no salió

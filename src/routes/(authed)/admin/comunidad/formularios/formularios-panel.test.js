@@ -285,7 +285,7 @@ describe('encuesta del evento (ficha › Mails › Encuesta)', () => {
 });
 
 describe('links por entrada', () => {
-	it('el load trae un link por entrada de cada orden que ya recibió el mail, con si respondió', async () => {
+	it('el load trae un link por entrada de cada compra, con si respondió y si ya recibió el mail', async () => {
 		const id = await create('Para quienes tienen entrada');
 		expect(await save(id, { access: 'ticket', eventSlug: SLUG, slug: 'con-entrada' })).toEqual({
 			save: { ok: true, message: 'Guardado.' }
@@ -311,8 +311,8 @@ describe('links por entrada', () => {
 			return /** @type {string} */ (r.order.id);
 		};
 		const two = await approved(['Titular Uno', 'Titular Dos'], 1);
-		// Una orden sin el mail todavía: no aparece.
-		await approved(['Sin Mail'], 2);
+		// Una orden sin el mail todavía: aparece después, «pending» (para «Mandar ahora» o copiar).
+		const unsent = await approved(['Sin Mail'], 2);
 		await t.db
 			.prepare(
 				"INSERT INTO form_sends (order_id, form_id, sent_at, status, attempts) VALUES (?1, ?2, 1, 'sent', 1)"
@@ -331,17 +331,18 @@ describe('links por entrada', () => {
 			)
 		);
 		expect(
-			data.ticketLinks.map((/** @type {any} */ l) => [l.holderName, l.ticket, l.used])
+			data.ticketLinks.map((/** @type {any} */ l) => [l.holderName, l.ticket, l.used, l.state])
 		).toEqual([
-			['Titular Uno', 1, false],
-			['Titular Dos', 2, true]
+			['Titular Uno', 1, false, 'sent'],
+			['Titular Dos', 2, true, 'sent'],
+			['Sin Mail', 1, false, 'pending']
 		]);
 		for (const l of data.ticketLinks) {
 			const url = new URL(l.url);
 			expect(url.origin).toBe('https://kinkyvibe.ar');
 			expect(url.pathname).toBe('/formularios/con-entrada');
 			expect(await checkInviteToken(t.db, id, url.hash.slice(1))).toEqual({
-				orderId: two,
+				orderId: l.state === 'sent' ? two : unsent,
 				ticket: l.ticket
 			});
 		}

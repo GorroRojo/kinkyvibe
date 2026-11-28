@@ -139,7 +139,7 @@
 				</p>
 			{/if}
 			{#if data.ticketLinks?.length}
-				<TicketLinks links={data.ticketLinks} />
+				<TicketLinks links={data.ticketLinks} canSend={f.open && f.questions.length > 0} />
 			{/if}
 			{#if !survey && f.access === 'ticket'}
 				<form
