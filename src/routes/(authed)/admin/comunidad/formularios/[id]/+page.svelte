@@ -149,6 +149,15 @@
 			{#if data.ticketLinks?.length}
 				<TicketLinks links={data.ticketLinks} canSend={f.open && f.questions.length > 0} />
 			{/if}
+			{#if data.surveyOverlap && !asSurvey?.current && !asSurvey?.other}
+				<!-- Con «Usar como la encuesta del evento» (#703) a mano: es la salida más simple. -->
+				<Notice tone="warn" compact>
+					Este evento también tiene la encuesta automática prendida: a quienes tienen entrada les
+					llegan los dos mails. Si este formulario es la devolución del evento,
+					{#if asSurvey && !asSurvey.surveySent}usalo como la encuesta (abajo) o{/if}
+					<a href={data.surveyOverlap}>apagá la encuesta</a>.
+				</Notice>
+			{/if}
 			{#if !survey && f.access === 'ticket'}
 				<form
 					class="kv-row"

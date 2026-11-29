@@ -19,7 +19,13 @@
 import { isFlagOn } from '$lib/server/flags.js';
 import { checkFormSave } from '$lib/server/formularios/admin.js';
 import { getFormDefaults } from '$lib/server/formularios/defaults.js';
-import { getForm, listForms, slugTaken } from '$lib/server/formularios/store.js';
+import {
+	SURVEY_OVERLAP_WARNING,
+	getForm,
+	listForms,
+	slugTaken,
+	surveyOverlap
+} from '$lib/server/formularios/store.js';
 import {
 	ACCESS_LABELS,
 	AUDIENCE_LABELS,
@@ -517,6 +523,21 @@ async function setPanelOpen(c, id, open) {
 }
 
 /**
+ * ¿Un formulario «quienes tenían entrada» de un evento que además tiene la encuesta prendida? (a
+ * quienes tienen entrada les llegarían los dos mails).
+ * @param {ToolContext} ctx
+ * @param {{ access: string, eventSlug?: string | null }} s
+ */
+async function overlapsSurvey(ctx, s) {
+	if (s.access !== 'ticket' || !s.eventSlug) return false;
+	try {
+		return (await surveyOverlap(ctx.db, s.eventSlug, await getFormDefaults(ctx.db))).surveyOn;
+	} catch {
+		return false;
+	}
+}
+
+/**
  * `editar_objeto` de un formulario: lo mismo que el «Guardar» del editor (y «Recibe respuestas»
  * si cambia `abierto`), con el aviso de la privacidad y el de las preguntas si ya hay respuestas.
  * La versión es la fecha del último guardado del formulario.
@@ -603,6 +624,7 @@ export async function planFormEdit(ctx, operation, query, cambios) {
 	const privacy = privacyChangeWarning(form.privacy, s.privacy, form.responses);
 	if (privacy) warnings.push(privacy);
 	if (qChanges.length && form.responses) warnings.push(questionsChangeWarning(form.responses));
+	if (form.kind === 'form' && (await overlapsSurvey(ctx, s))) warnings.push(SURVEY_OVERLAP_WARNING);
 
 	const after = { ...form, ...s, questions, open };
 	return {
@@ -711,7 +733,7 @@ export async function planFormCreate(ctx, cambios) {
 		inputs: { settings: s, questions, direccion: given },
 		base: 'nuevo',
 		changes,
-		warnings: [],
+		warnings: (await overlapsSurvey(ctx, s)) ? [SURVEY_OVERLAP_WARNING] : [],
 		links: { panel: '/admin/comunidad/formularios' },
 		apply: async (c) => {
 			const { actions } =

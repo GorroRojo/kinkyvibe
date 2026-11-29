@@ -33,7 +33,11 @@ gorrite: [0057](decisiones/0057-formularios.md).
   sea tarde (gorrite, 5/11). Es anónima por defecto, con las 5 preguntas del prototipo (#566).
   Cada evento la prende o la apaga, cambia su mail o la borra en su ficha › Mails › Encuesta. Al
   duplicar un evento, la copia lleva su encuesta como estaba. Un formulario propio del evento la
-  puede reemplazar ([ver abajo](#un-formulario-como-la-encuesta-del-evento)).
+  puede reemplazar ([ver abajo](#un-formulario-como-la-encuesta-del-evento)). Si el evento tiene
+  la encuesta y además un formulario «quienes tenían entrada» propio, la ficha › Mails › Encuesta,
+  la página del formulario y la vista previa del conector avisan que les van a llegar los dos
+  mails, y el panel ofrece usar ese formulario como la encuesta (`surveyOverlap`; Gancho Fácil,
+  29/11).
 - **Plantillas** para copiar y editar: «¿Cómo la pasaste?» (la que copia cada evento para su
   encuesta), «Proponé un taller o una colaboración», «Pedido de beca» y «Contanos qué te parece».
 - **Un solo editor de preguntas** para los formularios y las preguntas de inscripción

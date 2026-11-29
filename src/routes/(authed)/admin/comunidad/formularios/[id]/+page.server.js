@@ -52,6 +52,7 @@ import {
 	saveForm,
 	sendStats,
 	setFormOpen,
+	surveyOverlap,
 	ticketLinkRows
 } from '$lib/server/formularios/store.js';
 import { PRIVACY_LABELS, formPath } from '$lib/utils/formularios.js';
@@ -111,6 +112,11 @@ export async function load(event) {
 	]);
 	// El mail con el link personal: en la encuesta y en los «quienes tenían entrada».
 	const mails = form.kind === 'survey' || (form.kind === 'form' && form.access === 'ticket');
+	// A quienes tienen entrada les llegarían dos mails: este y la encuesta del evento.
+	const overlap =
+		form.kind === 'form' && form.access === 'ticket' && form.eventSlug
+			? await surveyOverlap(db, form.eventSlug, defaults).catch(() => null)
+			: null;
 	const eventTitle = events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
 	const asSurvey = canReplaceSurvey(form)
 		? await surveyReplacementState(db, form, { due: await surveyDue(form, defaults) })
@@ -123,6 +129,9 @@ export async function load(event) {
 		events,
 		stats,
 		ticketLinks: links,
+		surveyOverlap: overlap?.surveyOn
+			? `/admin/eventos/${encodeURIComponent(String(form.eventSlug))}/encuesta`
+			: null,
 		delayText: delayText(defaults.surveyDelayDays, defaults.surveyTime),
 		mail: mails
 			? {
