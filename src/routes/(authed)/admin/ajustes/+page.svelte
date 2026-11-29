@@ -18,10 +18,7 @@
 	$: groups = navAreaSections('ajustes', { flags });
 </script>
 
-<PageHeader
-	title="Ajustes"
-	subtitle="Lo que se configura una vez y cambia poco. Tocá una tarjeta para entrar."
-/>
+<PageHeader title="Ajustes" />
 
 <nav class="groups" aria-label="Secciones de Ajustes">
 	{#each groups as group (group.id)}

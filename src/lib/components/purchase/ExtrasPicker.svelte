@@ -23,9 +23,7 @@
 
 <fieldset class="extras">
 	<legend>Extras <small>(opcional)</small></legend>
-	<p class="hint">
-		Se pagan junto con las entradas. El Fondo y los códigos no aplican a los extras.
-	</p>
+	<p class="hint">El Fondo y los códigos no aplican a los extras.</p>
 	<ul>
 		{#each extras as e (e.id)}
 			{@const n = choice[e.id] ?? 0}

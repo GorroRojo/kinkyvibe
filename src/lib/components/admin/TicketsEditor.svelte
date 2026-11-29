@@ -618,8 +618,6 @@
 						<input type="datetime-local" id="{idPrefix}-open-at" bind:value={state.openAt} />
 						{#if validLocal(state.openAt)}<small>Abre el {describe(state.openAt)}.</small>{/if}
 					</label>
-				{:else}
-					<small>Se puede comprar desde que se publica (con el estado «Abierto»).</small>
 				{/if}
 				<label class="check">
 					<input type="checkbox" id="{idPrefix}-close-custom" bind:checked={state.customClose} />
@@ -633,8 +631,6 @@
 								>La venta cierra el {describe(state.closeAt)}.</small
 							>{/if}
 					</label>
-				{:else}
-					<small>La venta cierra cuando empieza el evento.</small>
 				{/if}
 				<small
 					>Las compras que ya estaban en curso al cerrar (pagos o transferencias pendientes) se
