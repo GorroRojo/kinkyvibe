@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	FORM_DEFAULTS,
 	delayText,
+	surveyDueAfter,
 	parseFormDefaults,
 	surveyDelayMs,
 	validateFormDefaults
@@ -108,8 +109,63 @@ describe('parseFormDefaults', () => {
 
 	it('delayText', () => {
 		expect(delayText(0)).toBe('apenas termina el evento');
-		expect(delayText(1)).toBe('un día después del evento');
+		expect(delayText(1)).toBe('al día siguiente del evento');
 		expect(delayText(4)).toBe('4 días después del evento');
+		expect(delayText(7)).toBe('una semana después del evento');
+		expect(delayText(1, '10:00')).toBe('al día siguiente del evento, a las 10:00');
+		expect(delayText(0, '10:00')).toBe('apenas termina el evento');
+	});
+
+	it('de madrugada cuenta como la noche anterior (gorrite, Mesa 29/11)', () => {
+		const t = { surveyDelayDays: 1, surveyTime: '10:00' };
+		const ar = (/** @type {string} */ iso) => Date.parse(`${iso}-03:00`);
+		// Termina el sábado a la 1:00: sale el sábado a las 10:00 (9 h después).
+		expect(surveyDueAfter(ar('2031-01-11T01:00'), t)).toBe(ar('2031-01-11T10:00'));
+		// Termina a las 00:00 (como Gancho): ese mismo día a las 10:00.
+		expect(surveyDueAfter(ar('2031-01-11T00:00'), t)).toBe(ar('2031-01-11T10:00'));
+		// Termina el viernes a las 23:00: el sábado a las 10:00.
+		expect(surveyDueAfter(ar('2031-01-10T23:00'), t)).toBe(ar('2031-01-11T10:00'));
+		// Termina a la tarde: al otro día.
+		expect(surveyDueAfter(ar('2031-01-10T18:00'), t)).toBe(ar('2031-01-11T10:00'));
+		// Nunca antes de que termine: a las 5:30 con la hora en 5:00, al otro día.
+		expect(
+			surveyDueAfter(ar('2031-01-11T05:30'), { surveyDelayDays: 1, surveyTime: '05:00' })
+		).toBe(ar('2031-01-12T05:00'));
+		// 2 días, de madrugada: dos días después de la noche.
+		expect(surveyDueAfter(ar('2031-01-11T02:00'), { ...t, surveyDelayDays: 2 })).toBe(
+			ar('2031-01-12T10:00')
+		);
+		// 0 días: apenas termina.
+		expect(surveyDueAfter(ar('2031-01-11T01:00'), { ...t, surveyDelayDays: 0 })).toBe(
+			ar('2031-01-11T01:00')
+		);
+	});
+
+	it('la hora de la encuesta: 10:00 de entrada, vacía (como antes) o una hora válida', () => {
+		expect(FORM_DEFAULTS.surveyTime).toBe('10:00');
+		expect(parseFormDefaults('{}').surveyTime).toBe('10:00');
+		expect(parseFormDefaults({ surveyTime: '' }).surveyTime).toBe('');
+		expect(parseFormDefaults({ surveyTime: '18:30' }).surveyTime).toBe('18:30');
+		expect(parseFormDefaults({ surveyTime: '25:00' }).surveyTime).toBe('10:00');
+		const fd = (/** @type {string} */ t) => {
+			const f = new FormData();
+			for (const [k, v] of Object.entries({
+				surveyDelayDays: '1',
+				surveyPrivacy: 'anonymous',
+				surveyAudience: 'organizers',
+				formAccess: 'link',
+				formPrivacy: 'named',
+				surveyTime: t
+			}))
+				f.set(k, v);
+			return validateFormDefaults(f);
+		};
+		expect(fd('09:15')).toMatchObject({ ok: true, value: { surveyTime: '09:15' } });
+		expect(fd('')).toMatchObject({ ok: true, value: { surveyTime: '' } });
+		expect(fd('9 de la mañana')).toMatchObject({
+			ok: false,
+			errors: { surveyTime: expect.any(String) }
+		});
 	});
 });
 

@@ -29,6 +29,19 @@
 	const d = data.defaults;
 	let surveyAuto = d.surveyAuto;
 	let surveyDelayDays = String(d.surveyDelayDays);
+	// «Cuándo sale» (gorrite, 29/11: «0 días» confundía). Un valor guardado que no está en la lista
+	// (de antes, con el número libre) se sigue viendo.
+	const DELAYS = [
+		{ value: '0', label: 'Apenas termina el evento' },
+		{ value: '1', label: 'Al día siguiente' },
+		{ value: '2', label: '2 días después' },
+		{ value: '3', label: '3 días después' },
+		{ value: '7', label: 'Una semana después' }
+	];
+	const delayOptions = DELAYS.some((o) => o.value === surveyDelayDays)
+		? DELAYS
+		: [...DELAYS, { value: surveyDelayDays, label: `${surveyDelayDays} días después` }];
+	let surveyTime = d.surveyTime;
 	let surveyPrivacy = d.surveyPrivacy;
 	let surveyAudience = d.surveyAudience;
 	let formAccess = d.formAccess;
@@ -93,13 +106,25 @@
 				Sale siempre, aunque sea tarde.
 			</p>
 			<Field
-				label="Cuántos días después de que termina el evento"
+				label="Cuándo sale"
 				name="surveyDelayDays"
-				inputmode="numeric"
+				type="select"
+				options={delayOptions}
 				bind:value={surveyDelayDays}
-				help="De 0 (apenas termina) a 14. Hoy: {data.builtIn.surveyDelayDays} si no lo cambiás."
 				error={errors.surveyDelayDays ?? ''}
 			/>
+			{#if surveyDelayDays !== '0'}
+				<Field
+					label="A qué hora"
+					name="surveyTime"
+					type="time"
+					bind:value={surveyTime}
+					help="En hora de Buenos Aires. Un evento que termina de madrugada cuenta como de la noche anterior. Vacía: a la misma hora en que terminó."
+					error={errors.surveyTime ?? ''}
+				/>
+			{:else}
+				<input type="hidden" name="surveyTime" value={surveyTime} />
+			{/if}
 			<span class="kv-label">Privacidad</span>
 			<div class="choices">
 				{#each PRIVACY as p (p)}

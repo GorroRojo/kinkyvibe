@@ -14,7 +14,7 @@ import { logAdminAction } from '$lib/server/admin/audit.js';
 import { requireFormsAdmin } from '$lib/server/formularios/admin.js';
 import { mailTexts } from '$lib/server/formularios/email.js';
 import { mailAction, mailPreview } from '$lib/server/formularios/mailAdmin.js';
-import { delayText, getFormDefaults, surveyDelayMs } from '$lib/server/formularios/defaults.js';
+import { delayText, getFormDefaults } from '$lib/server/formularios/defaults.js';
 import { surveyDueAt, surveysSinceValue } from '$lib/server/formularios/send.js';
 import {
 	deleteForm,
@@ -53,7 +53,7 @@ export async function load(event) {
 	const [responses, stats] = survey
 		? await Promise.all([responseCount(db, survey.id), sendStats(db, survey.id)])
 		: [0, { sent: 0, failed: 0, pending: 0, used: 0 }];
-	const due = surveyDueAt(config, surveyDelayMs(defaults));
+	const due = surveyDueAt(config, defaults);
 	const now = Date.now();
 	const template = FORM_TEMPLATES.find((t) => t.slug === SURVEY_TEMPLATE_SLUG);
 	const eventTitle = config.title || event.params.slug;
@@ -96,7 +96,7 @@ export async function load(event) {
 		started: due !== null && now >= due,
 		privacy,
 		audience: survey?.audience ?? defaults.surveyAudience,
-		delayText: delayText(defaults.surveyDelayDays),
+		delayText: delayText(defaults.surveyDelayDays, defaults.surveyTime),
 		responses,
 		stats,
 		mail: preview,
