@@ -27,7 +27,10 @@ gorrite: [0057](decisiones/0057-formularios.md).
   que termina un evento con entradas (se cambia en «Cómo salen por defecto»), a cada compra
   confirmada le llega un mail con un link personal que sirve una sola vez. Sale siempre, aunque
   sea tarde (gorrite, 5/11). Es anónima por defecto, con las 5 preguntas del prototipo (#566).
-  Cada evento la prende o la apaga, cambia su mail o la borra en su ficha › Mails › Encuesta. Al
+  Cada evento la prende o la apaga, cambia su mail o la borra en su ficha › Mails › Encuesta.
+  Si el evento además tiene un formulario «quienes tenían entrada» propio, la ficha › Mails ›
+  Encuesta, la página del formulario y la vista previa del conector avisan que les van a llegar los
+  dos mails (`surveyOverlap`; Gancho Fácil, 29/11). Al
   duplicar un evento, la copia lleva su encuesta como estaba.
 - **Plantillas** para copiar y editar: «¿Cómo la pasaste?» (la que copia cada evento para su
   encuesta), «Proponé un taller o una colaboración», «Pedido de beca» y «Contanos qué te parece».

@@ -141,6 +141,13 @@
 			{#if data.ticketLinks?.length}
 				<TicketLinks links={data.ticketLinks} canSend={f.open && f.questions.length > 0} />
 			{/if}
+			{#if data.surveyOverlap}
+				<Notice tone="warn" compact>
+					Este evento también tiene la encuesta automática prendida: a quienes tienen entrada les
+					llegan los dos mails. Si este formulario es la devolución del evento,
+					<a href={data.surveyOverlap}>apagá la encuesta</a>.
+				</Notice>
+			{/if}
 			{#if !survey && f.access === 'ticket'}
 				<form
 					class="kv-row"

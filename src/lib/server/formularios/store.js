@@ -200,6 +200,35 @@ export async function eventForms(db, eventSlug) {
 }
 
 /**
+ * ¿Les llegan dos mails a quienes tienen entrada? Un evento con la encuesta automática prendida y,
+ * además, un formulario «quienes tenían entrada» propio (Gancho Fácil, 29/11: se armó un
+ * formulario de devolución y hubo que apagar la encuesta a mano para que no llegaran los dos).
+ *
+ * @param {D1Database} db
+ * @param {string} eventSlug
+ * @param {{ surveyAuto: boolean }} defaults lo de «Cómo salen por defecto»
+ * @returns {Promise<{ surveyOn: boolean, ticketForms: { id: number, title: string, open: boolean }[] }>}
+ */
+export async function surveyOverlap(db, eventSlug, defaults) {
+	const [survey, deleted, forms] = await Promise.all([
+		getEventSurvey(db, eventSlug),
+		eventSurveyDeleted(db, eventSlug),
+		eventForms(db, eventSlug)
+	]);
+	return {
+		// Sin fila todavía: la crea el cron si la encuesta sale sola (y no la borraron).
+		surveyOn: survey ? survey.open : !deleted && defaults.surveyAuto,
+		ticketForms: forms
+			.filter((f) => f.kind === 'form' && f.access === 'ticket')
+			.map((f) => ({ id: f.id, title: f.title, open: f.open }))
+	};
+}
+
+/** El aviso de {@link surveyOverlap}, para el panel y el conector. */
+export const SURVEY_OVERLAP_WARNING =
+	'Este evento tiene la encuesta automática prendida y también un formulario para quienes tienen entrada: les van a llegar los dos mails. Si el formulario es la devolución del evento, apagá la encuesta (ficha del evento › Mails › Encuesta).';
+
+/**
  * ¿Está usada esta dirección (por otro formulario que `exceptId`)?
  *
  * @param {D1Database} db
