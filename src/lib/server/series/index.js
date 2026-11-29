@@ -13,6 +13,7 @@ import { sitePosts } from '$lib/server/contenido/posts.js';
 import { currentSiteTags } from '$lib/utils/siteTags.js';
 import { getDB } from '$lib/server/db';
 import { seriesImageKeys } from '$lib/server/media/library.js';
+import { featuredURL } from '$lib/server/eventos/index.js';
 import {
 	editionNav,
 	eventImageRef,
@@ -87,23 +88,41 @@ export async function seriesImageURL(file) {
 
 /**
  * Lo básico de una serie para mostrar. La imagen: la de la biblioteca si tiene (edge `imagen`);
- * si no, la del repo (campo `image`).
+ * si no, la del repo (campo `image`); si no, la portada de su edición más nueva que tenga
+ * (`imageFromEdition`: una serie nueva, como Gancho Fácil el 29/11, no queda sin imagen).
  *
  * @param {TagManager} tags
  * @param {string} id
  * @param {Map<string, string>} [images]
+ * @param {readonly import('$lib/utils/series.js').Edition[]} [editions] de seriesEditions
  */
-async function seriesHeader(tags, id, images) {
+async function seriesHeader(tags, id, images, editions = []) {
 	const tag = tags.get(id);
 	const key = images?.get(id);
+	const own = key ? `/media/${key}` : await seriesImageURL(seriesImage(tag));
+	const cover = own ? undefined : editionCover(editions);
 	return {
 		id,
 		name: tag?.visible_name ?? id,
 		icon: tag?.icon ?? '',
 		description: typeof tag?.description === 'string' ? tag.description : '',
 		href: tagPagePath(id),
-		image: key ? `/media/${key}` : await seriesImageURL(seriesImage(tag))
+		image: own ?? cover,
+		imageFromEdition: Boolean(cover)
 	};
+}
+
+/**
+ * La portada de la edición más nueva que tenga una (la última por fecha).
+ * @param {readonly import('$lib/utils/series.js').Edition[]} editions
+ */
+export function editionCover(editions) {
+	for (let i = editions.length - 1; i >= 0; i--) {
+		const e = editions[i];
+		const url = e.featured ? featuredURL(e.slug, e.featured) : undefined;
+		if (url) return url;
+	}
+	return undefined;
 }
 
 /**
@@ -124,7 +143,7 @@ export async function eventSeries(event, opts = {}) {
 		const { upcoming } = splitEditions(editions, now);
 		const started = parseSiteDate(event.start ?? editions[nav.index].start).getTime() <= now;
 		out.push({
-			...(await seriesHeader(tags, id, images)),
+			...(await seriesHeader(tags, id, images, editions)),
 			number: nav.number,
 			total: nav.total,
 			prev: nav.prev,
@@ -149,7 +168,12 @@ export async function seriesPage(tagId, opts = {}) {
 	if (!seriesTagIds(tags).includes(id)) return null;
 	const editions = seriesEditions(posts, id);
 	const { upcoming, past } = splitEditions(editions, now);
-	return { ...(await seriesHeader(tags, id, images)), total: editions.length, upcoming, past };
+	return {
+		...(await seriesHeader(tags, id, images, editions)),
+		total: editions.length,
+		upcoming,
+		past
+	};
 }
 
 /**
@@ -163,7 +187,7 @@ export async function allSeries(opts = {}) {
 	for (const id of seriesTagIds(tags)) {
 		const editions = seriesEditions(posts, id);
 		const { upcoming, past } = splitEditions(editions, now);
-		out.push({ ...(await seriesHeader(tags, id, images)), editions, upcoming, past });
+		out.push({ ...(await seriesHeader(tags, id, images, editions)), editions, upcoming, past });
 	}
 	return out;
 }
