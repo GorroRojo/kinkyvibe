@@ -283,7 +283,9 @@ recorrer toda la biblioteca está Contenido → Biblioteca (abajo). Pestañas:
 Lo elegido viaja en un campo oculto `imageId` (`''` = no se tocó, `none` = se sacó, o el id) y el
 servidor crea el edge **en el mismo guardado** del objeto (eventos y material: `commitFiles` con
 `edges`; perfiles: `updateProfile` con `avatar`; series: después de guardar la etiqueta, con
-`linkImage`). Al elegir o sacar una imagen se saca también el campo viejo (`featured` / `image`).
+`linkImage`; si solo cambió la imagen, no hay nada que guardar en la etiqueta y va solo el edge,
+y si eso falla la página da error en vez de «se guardó»). Al elegir o sacar una imagen se saca
+también el campo viejo (`featured` / `image`).
 La portada que el selector muestra de entrada en esos editores (y la del original en «Cargar
 evento» desde otro) sale de un solo helper, `libraryCoverOf` (`src/lib/server/contenido/posts.js`):
 la dirección, su edge `portada` como la ve el panel, o null si no hay o no se pudo leer.

@@ -23,12 +23,17 @@ gorrite: [0057](decisiones/0057-formularios.md).
   Con el interruptor apagado no aparece nada de esto (`paletteCommands({ flags })`).
 - **Formularios propios** en `kinkyvibe.ar/formularios/<dirección>` (la dirección sale del nombre
   y se puede cambiar).
-- **La encuesta después de cada evento** en `/calendario/<evento>/encuesta`: un día después de
-  que termina un evento con entradas (se cambia en «Cómo salen por defecto»), a cada compra
+- **La encuesta después de cada evento** en `/calendario/<evento>/encuesta`: el día siguiente al
+  fin de un evento con entradas, a las 10:00 de Buenos Aires (días y hora se cambian en «Cómo
+  salen por defecto»; gorrite, 29/11: un evento que terminaba a las 00:00 la mandaba a la
+  medianoche). Un evento que termina de madrugada (antes de las 6) cuenta como de la noche
+  anterior: una fiesta que termina el sábado a la 1:00 manda la encuesta el sábado a las 10:00
+  (gorrite, Mesa 29/11). Nunca sale antes de que termine. A cada compra
   confirmada le llega un mail con un link personal que sirve una sola vez. Sale siempre, aunque
   sea tarde (gorrite, 5/11). Es anónima por defecto, con las 5 preguntas del prototipo (#566).
   Cada evento la prende o la apaga, cambia su mail o la borra en su ficha › Mails › Encuesta. Al
-  duplicar un evento, la copia lleva su encuesta como estaba.
+  duplicar un evento, la copia lleva su encuesta como estaba. Un formulario propio del evento la
+  puede reemplazar ([ver abajo](#un-formulario-como-la-encuesta-del-evento)).
 - **Plantillas** para copiar y editar: «¿Cómo la pasaste?» (la que copia cada evento para su
   encuesta), «Proponé un taller o una colaboración», «Pedido de beca» y «Contanos qué te parece».
 - **Un solo editor de preguntas** para los formularios y las preguntas de inscripción
@@ -171,13 +176,16 @@ El cron de cada 15 minutos (`POST /api/cron/recordatorios`, con lo que sobra de 
 - la encuesta de cada evento con entradas, no cancelado, desde los días de «Cómo salen por defecto»
   después de su fin (`eventEnd`; uno si no se cambió). **Sale siempre, aunque sea tarde** (gorrite,
   5/11; antes había un corte de 3 días). Si la encuesta no sale sola, solo sale la de los eventos
-  que la prendieron;
+  que la prendieron. Si un formulario la reemplaza, sale él en su lugar (ver abajo);
 - los formularios `ticket` que une admin mandó, desde `send_at`. **Lo que sale por un botón sale
   ya** (gorrite, 28/11): «Mandar el link a quienes tienen entrada» anota `send_at` y manda la
   primera tanda («de a cuántos», Mensajes → Configuración) en el mismo pedido (`sendFormNow`: las
   mismas órdenes, reservas y mail que el cron, nada más del cron); lo que quede lo sigue el cron.
   Si Resend pide esperar, el botón lo dice y el cron termina. Con `MAILS_PAUSED` queda pedido y no
-  sale nada;
+  sale nada. **«Programar para más tarde»** (Gancho Fácil, 29/11) anota un `send_at` futuro (día y
+  hora de Buenos Aires, hasta 60 días) sin mandar nada: lo manda el cron en su vuelta de esa hora
+  (hasta 15 minutos después), a las compras hechas hasta ese momento. «Cancelar el envío
+  programado» lo saca mientras no llegó la hora; «Mandar el link» ahora lo reemplaza;
 - a cada compra aprobada creada antes de que tocara, una vez (`form_sends`, con reintentos), con
   `optOut` («No fui yo» y rebotes) y `Auto-Submitted`. Un solo mail por compra, a quien compró
   (la misma clave de idempotencia de siempre), con un link por entrada si tiene varias.
@@ -190,6 +198,36 @@ dice); una que toca después sale siempre, aunque sea tarde.
 Un link que falló todos sus intentos aparece en «Para revisar» (una fila por formulario, como los
 recordatorios que fallaron; decisión 0030: cada fila cuenta 1) con «Reintentar», que los vuelve a
 la cola para la próxima vuelta del cron (`retryFailedFormSends`).
+
+### Un formulario como la encuesta del evento
+
+Pedido de les organizadores de Gancho Fácil, aprobado por gorrite (Mesa, 29/11; plan
+`formulario-como-encuesta`): un formulario propio puede ser la encuesta de su evento, así no
+reciben dos mails.
+
+- **Dónde:** en el editor de un formulario común «quienes tenían entrada» atado a un evento,
+  «Usar como la encuesta del evento» (con confirmación). Lo deja abierto. «Dejar de usarlo como
+  encuesta» lo deshace y vuelve la encuesta de siempre.
+- **Qué pasa:** a la hora de la encuesta (`surveyDueAt` con los días de «Cómo salen por defecto»,
+  y desde `surveysSince`) el cron manda **ese formulario** en lugar de la encuesta, con lo mismo
+  de siempre: a cada compra confirmada, una vez, con un link por entrada, su propio mail (el del
+  formulario o el de «Tenés entrada para…»). La encuesta de siempre no sale (ni se crea), aunque
+  el evento la tuviera prendida. Cerrado, no sale nada.
+- **Uno por evento:** se guarda en `ticket_settings`, una fila por evento
+  (`forms_survey_form:<evento>` → el id del formulario; sin migración). Vale mientras el
+  formulario no está borrado, sigue siendo «quienes tenían entrada» y sigue atado a ese evento;
+  si no, vuelve la encuesta de siempre. Si otro formulario ya es la encuesta, el editor lo dice
+  con su link.
+- **Cuándo no:** si la encuesta de siempre de ese evento ya le salió a alguien, no se ofrece («La
+  encuesta de este evento ya salió: no se puede reemplazar.»). Una vez que el formulario salió
+  como la encuesta, no se deshace («Ya salió como la encuesta.»): si no, saldría también la de
+  siempre.
+- **En la ficha** › Mails › Encuesta: en lugar del interruptor, «En este evento la encuesta es el
+  formulario «…»: sale ese, …, y no esta.» con el link al formulario.
+- Si el formulario además se mandó con «Mandar el link», sale una sola vez (mismas reservas de
+  `form_sends`). Al duplicar el evento no se copia (como los otros formularios del evento).
+- Código: `surveyReplacement.js`; lo prueban `surveyReplacement.test.js` y
+  `formularios-panel.test.js`.
 
 ### El mail
 
@@ -215,7 +253,8 @@ de cada formulario «quienes tenían entrada» y en «Cómo salen por defecto» 
 | Qué                                               | Lo de siempre          |
 | ------------------------------------------------- | ---------------------- |
 | La encuesta sale sola en cada evento con entradas | sí                     |
-| Cuántos días después del evento (0 a 14)          | 1                      |
+| Cuándo sale (apenas termina, al día siguiente…)   | al día siguiente       |
+| A qué hora sale (vacío: a la hora en que terminó) | 10:00                  |
 | Privacidad de la encuesta                         | Anónimo                |
 | Quién ve las respuestas de la encuesta            | admins y organizadores |
 | Mail de la encuesta (asunto y texto)              | el del prototipo       |
@@ -346,6 +385,7 @@ Actividad) y el orden va a `position` (las que ya había quedan en el orden que 
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Reglas puras                      | `src/lib/utils/formularios.js`, `src/lib/utils/questions.js` (común), `src/lib/admin/questionEditor.js`     |
 | D1, plantillas, link, mail, envío | `src/lib/server/formularios/` (`store.js`, `templates.js`, `invite.js`, `email.js`, `send.js`)              |
+| Un formulario como la encuesta    | `src/lib/server/formularios/surveyReplacement.js`                                                           |
 | Por defecto y mail en el panel    | `defaults.js`, `mailAdmin.js`, `…/comunidad/formularios/por-defecto`, `FormMailEditor.svelte`               |
 | Páginas públicas                  | `public.js`, `src/routes/(content)/formularios/[slug]`, `…/calendario/[event]/encuesta`                     |
 | Panel                             | `admin.js`, `responses.js`, `src/routes/(authed)/admin/comunidad/formularios/`, `…/eventos/[slug]/encuesta` |
@@ -390,3 +430,6 @@ Lo eligió la sesión que lo armó, para avanzar (gorrite no lo decidió):
 - A CONFIRMAR: con cuenta, el nombre y los pronombres son opcionales (el mail es el de la cuenta);
   con entrada, van los de la compra.
 - A CONFIRMAR: al duplicar un evento no se copian los otros formularios atados a él.
+- A CONFIRMAR (`formulario-como-encuesta`): si el formulario que reemplaza la encuesta se borra,
+  se cambia de evento o deja de ser «quienes tenían entrada», vuelve la encuesta de siempre (y
+  sale, aunque sea tarde); una vez que salió como la encuesta, no se deshace.

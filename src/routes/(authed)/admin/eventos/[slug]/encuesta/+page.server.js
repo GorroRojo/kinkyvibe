@@ -2,8 +2,9 @@
  * Ficha del evento › Mails › Encuesta (docs/formularios.md; reusa el prototipo #566): cuándo sale
  * la encuesta de después del evento, a cuántas personas les llegó, cuántas respondieron, prenderla
  * o apagarla para este evento, su mail (asunto y texto, con vista previa) y borrarla. Las preguntas
- * y las respuestas se ven en Comunidad › Formularios (el mismo formulario). Solo admins y con el
- * interruptor `formularios`.
+ * y las respuestas se ven en Comunidad › Formularios (el mismo formulario). Si un formulario
+ * propio la reemplaza («Usar como la encuesta del evento», surveyReplacement.js), lo dice con un
+ * link a ese formulario. Solo admins y con el interruptor `formularios`.
  *
  * El `load` solo lee: la encuesta se crea (copiando la plantilla) recién al prenderla o apagarla,
  * al editarla, al guardar su mail o cuando el cron la manda.
@@ -13,7 +14,7 @@ import { logAdminAction } from '$lib/server/admin/audit.js';
 import { requireFormsAdmin } from '$lib/server/formularios/admin.js';
 import { mailTexts } from '$lib/server/formularios/email.js';
 import { mailAction, mailPreview } from '$lib/server/formularios/mailAdmin.js';
-import { delayText, getFormDefaults, surveyDelayMs } from '$lib/server/formularios/defaults.js';
+import { delayText, getFormDefaults } from '$lib/server/formularios/defaults.js';
 import { surveyDueAt, surveysSinceValue } from '$lib/server/formularios/send.js';
 import {
 	deleteForm,
@@ -24,6 +25,7 @@ import {
 	sendStats,
 	setFormOpen
 } from '$lib/server/formularios/store.js';
+import { getSurveyReplacement } from '$lib/server/formularios/surveyReplacement.js';
 import { FORM_TEMPLATES, SURVEY_TEMPLATE_SLUG } from '$lib/server/formularios/templates.js';
 import { getEventTickets } from '$lib/server/tickets/events.js';
 import { siteOrigin } from '$lib/server/tickets/index.js';
@@ -40,16 +42,17 @@ export async function load(event) {
 	const { db } = await requireFormsAdmin(event);
 	event.setHeaders({ 'cache-control': 'private, no-store' });
 	const config = await ticketedOr404(event.params.slug);
-	const [survey, defaults, deletedId, since] = await Promise.all([
+	const [survey, defaults, deletedId, since, replacement] = await Promise.all([
 		getEventSurvey(db, event.params.slug),
 		getFormDefaults(db),
 		eventSurveyDeleted(db, event.params.slug),
-		surveysSinceValue(db)
+		surveysSinceValue(db),
+		getSurveyReplacement(db, event.params.slug)
 	]);
 	const [responses, stats] = survey
 		? await Promise.all([responseCount(db, survey.id), sendStats(db, survey.id)])
 		: [0, { sent: 0, failed: 0, pending: 0, used: 0 }];
-	const due = surveyDueAt(config, surveyDelayMs(defaults));
+	const due = surveyDueAt(config, defaults);
 	const now = Date.now();
 	const template = FORM_TEMPLATES.find((t) => t.slug === SURVEY_TEMPLATE_SLUG);
 	const eventTitle = config.title || event.params.slug;
@@ -78,6 +81,9 @@ export async function load(event) {
 				}
 			: null,
 		deleted: !survey && deletedId !== null,
+		replacement: replacement
+			? { id: replacement.id, title: replacement.title, open: replacement.open }
+			: null,
 		on: survey ? survey.open : !deletedId && defaults.surveyAuto,
 		cancelled: config.status === 'cancelado',
 		due,
@@ -86,7 +92,7 @@ export async function load(event) {
 		started: due !== null && now >= due,
 		privacy,
 		audience: survey?.audience ?? defaults.surveyAudience,
-		delayText: delayText(defaults.surveyDelayDays),
+		delayText: delayText(defaults.surveyDelayDays, defaults.surveyTime),
 		responses,
 		stats,
 		mail: preview,

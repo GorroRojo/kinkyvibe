@@ -3,7 +3,8 @@
  * quién responde, privacidad, quién ve las respuestas y las preguntas con el editor compartido),
  * abrirlo o cerrarlo y, en uno «quienes tenían entrada», mandar el link (la primera tanda sale en el
  * mismo pedido: gorrite, 28/11), su mail y los links por entrada (para copiar y pasar a mano, o
- * «Mandar ahora» el de una compra que todavía no lo tiene). Lo mismo para la
+ * «Mandar ahora» el de una compra que todavía no lo tiene) y «Usar como la encuesta del evento»
+ * (surveyReplacement.js). Lo mismo para la
  * encuesta de un evento y para las plantillas. Borrar (suave): vuelve desde Actividad. Solo admins
  * y con el interruptor `formularios`.
  */
@@ -32,9 +33,18 @@ import {
 	formSendMessage,
 	registerCopiedLink,
 	sendFormNow,
-	sendFormToOrder
+	sendFormToOrder,
+	surveyDueAt
 } from '$lib/server/formularios/send.js';
 import {
+	canReplaceSurvey,
+	clearSurveyReplacement,
+	setSurveyReplacement,
+	surveyReplacementState
+} from '$lib/server/formularios/surveyReplacement.js';
+import { getEventTickets } from '$lib/server/tickets/events.js';
+import {
+	cancelScheduledSend,
 	deleteForm,
 	getForm,
 	requestFormSend,
@@ -46,6 +56,8 @@ import {
 } from '$lib/server/formularios/store.js';
 import { PRIVACY_LABELS, formPath } from '$lib/utils/formularios.js';
 import { orderReference } from '$lib/utils/tickets.js';
+import { argDateLog } from '$lib/utils/dates.js';
+import { parseLocalDate } from '$lib/server/tickets/discounts.js';
 
 /**
  * Los links por entrada (los que ya salieron y los de las compras que todavía no tienen el mail),
@@ -73,6 +85,17 @@ async function ticketLinks(db, form, origin) {
 	);
 }
 
+/**
+ * Cuándo toca la encuesta del evento de este formulario (ms), o `null`.
+ *
+ * @param {import('$lib/server/formularios/store.js').Form} form
+ * @param {import('$lib/server/formularios/defaults.js').FormDefaults} defaults
+ */
+async function surveyDue(form, defaults) {
+	const config = form.eventSlug ? await getEventTickets(form.eventSlug) : null;
+	return config ? surveyDueAt(config, defaults) : null;
+}
+
 /** @type {import('./$types').PageServerLoad} */
 export async function load(event) {
 	const { db } = await requireFormsAdmin(event);
@@ -89,14 +112,18 @@ export async function load(event) {
 	// El mail con el link personal: en la encuesta y en los «quienes tenían entrada».
 	const mails = form.kind === 'survey' || (form.kind === 'form' && form.access === 'ticket');
 	const eventTitle = events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
+	const asSurvey = canReplaceSurvey(form)
+		? await surveyReplacementState(db, form, { due: await surveyDue(form, defaults) })
+		: null;
 	return {
 		form,
+		asSurvey,
 		path: form.kind === 'template' ? null : formPath(form),
 		responses,
 		events,
 		stats,
 		ticketLinks: links,
-		delayText: delayText(defaults.surveyDelayDays),
+		delayText: delayText(defaults.surveyDelayDays, defaults.surveyTime),
 		mail: mails
 			? {
 					preview: mailPreview(
@@ -122,6 +149,9 @@ async function mailFor(event, save) {
 	const eventTitle = events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
 	return mailAction(form, event, { admin, db, eventTitle, defaults, save });
 }
+
+/** Hasta cuándo se puede programar un envío: 60 días. */
+const SCHEDULE_MAX_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** @type {import('./$types').Actions} */
 export const actions = {
@@ -291,6 +321,100 @@ export const actions = {
 			? fail(502, { send: { ok: false, message } })
 			: { send: { ok: true, message } };
 	},
+	// «Usar como la encuesta del evento»: la reemplaza y sale solo a la hora de la encuesta.
+	useAsSurvey: async (event) => {
+		const { admin, db } = await requireFormsAdmin(event);
+		const form = await formOr404(db, event.params.id);
+		const r = await setSurveyReplacement(db, form, { by: admin.login });
+		if (r !== 'ok')
+			return fail(r === 'taken' || r === 'sent' ? 409 : 400, {
+				asSurvey: { ok: false, message: AS_SURVEY_TEXT[r] }
+			});
+		await logAdminAction(db, event.locals, {
+			action: 'form.as_survey',
+			targetType: 'form',
+			targetId: String(form.id),
+			summary: `Usó «${form.title}» como la encuesta de ${form.eventSlug}`
+		});
+		return { asSurvey: { ok: true } };
+	},
+	stopAsSurvey: async (event) => {
+		const { admin, db } = await requireFormsAdmin(event);
+		const form = await formOr404(db, event.params.id);
+		const due = await surveyDue(form, await getFormDefaults(db));
+		const r = await clearSurveyReplacement(db, form, { due });
+		if (r !== 'ok') return fail(409, { asSurvey: { ok: false, message: AS_SURVEY_TEXT[r] } });
+		await logAdminAction(db, event.locals, {
+			action: 'form.as_survey_undo',
+			targetType: 'form',
+			targetId: String(form.id),
+			summary: `Dejó de usar «${form.title}» como la encuesta de ${form.eventSlug} (vuelve la de siempre)`,
+			detail: { by: admin.login }
+		});
+		return { asSurvey: { ok: true } };
+	},
+	// «Programar»: el mismo envío, para un día y una hora (Buenos Aires). Lo manda el cron en su
+	// vuelta de esa hora (cada 15 minutos). Gancho Fácil, 29/11: para no tener que estar despierte.
+	schedule: async (event) => {
+		const { admin, db } = await requireFormsAdmin(event);
+		const form = await formOr404(db, event.params.id);
+		if (form.kind !== 'form' || form.access !== 'ticket' || !form.eventSlug) {
+			return fail(400, {
+				schedule: { ok: false, message: 'Este formulario no se manda por mail.' }
+			});
+		}
+		if (!form.questions.length) {
+			return fail(400, {
+				schedule: { ok: false, message: 'Agregá al menos una pregunta y guardá.' }
+			});
+		}
+		const now = Date.now();
+		const at = parseLocalDate((await event.request.formData()).get('at'));
+		if (!at || !Number.isFinite(at)) {
+			return fail(400, { schedule: { ok: false, message: 'Elegí el día y la hora.' } });
+		}
+		if (at <= now + 60_000) {
+			return fail(400, {
+				schedule: { ok: false, message: 'Elegí un momento que todavía no pasó (o mandalo ya).' }
+			});
+		}
+		if (at > now + SCHEDULE_MAX_MS) {
+			return fail(400, {
+				schedule: { ok: false, message: 'Se puede programar hasta 60 días para adelante.' }
+			});
+		}
+		await requestFormSend(db, form.id, { by: admin.login, now, at });
+		const when = argDateLog(at);
+		await logAdminAction(db, event.locals, {
+			action: 'form.schedule',
+			targetType: 'form',
+			targetId: String(form.id),
+			summary: `Programó «${form.title}» para quienes tienen entrada para ${form.eventSlug}: ${when}`
+		});
+		return {
+			schedule: {
+				ok: true,
+				message: `Programado: sale el ${when} (hora de Buenos Aires), en los 15 minutos siguientes.`
+			}
+		};
+	},
+	unschedule: async (event) => {
+		const { admin, db } = await requireFormsAdmin(event);
+		const form = await formOr404(db, event.params.id);
+		const done = await cancelScheduledSend(db, form.id, { by: admin.login });
+		if (!done) {
+			return fail(409, {
+				schedule: { ok: false, message: 'No había un envío programado (o ya salió).' }
+			});
+		}
+		await logAdminAction(db, event.locals, {
+			action: 'form.unschedule',
+			targetType: 'form',
+			targetId: String(form.id),
+			summary: `Canceló el envío programado de «${form.title}»`
+		});
+		return { schedule: { ok: true, message: 'Cancelado: no sale nada hasta que lo mandes.' } };
+	},
 	// «Mandar ahora» de una compra en «Links por entrada»: su mail, ya, con la misma reserva que el
 	// cron (no sale dos veces).
 	sendOrder: async (event) => {
@@ -385,6 +509,16 @@ function linkActionError(form, orderId) {
 	if (!isValidOrderId(orderId)) return 'Recargá la página y probá de nuevo.';
 	return null;
 }
+
+/** Por qué no se pudo «Usar como la encuesta del evento» o deshacerlo. */
+const AS_SURVEY_TEXT = {
+	invalid: 'Solo un formulario «quienes tenían entrada» de un evento.',
+	empty: 'Agregá al menos una pregunta y guardá.',
+	taken: 'Otro formulario ya es la encuesta de este evento.',
+	sent: 'La encuesta de este evento ya salió.',
+	missing: 'Este formulario no es la encuesta del evento.',
+	locked: 'Ya salió como la encuesta: no se puede deshacer.'
+};
 
 /** Lo que ve le admin después de «Mandar ahora». */
 const SEND_ORDER_TEXT = {
