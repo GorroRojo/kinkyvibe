@@ -35,6 +35,7 @@ import {
 	sendFormToOrder
 } from '$lib/server/formularios/send.js';
 import {
+	cancelScheduledSend,
 	deleteForm,
 	getForm,
 	requestFormSend,
@@ -46,6 +47,8 @@ import {
 } from '$lib/server/formularios/store.js';
 import { PRIVACY_LABELS, formPath } from '$lib/utils/formularios.js';
 import { orderReference } from '$lib/utils/tickets.js';
+import { argDateLog } from '$lib/utils/dates.js';
+import { parseLocalDate } from '$lib/server/tickets/discounts.js';
 
 /**
  * Los links por entrada (los que ya salieron y los de las compras que todavía no tienen el mail),
@@ -122,6 +125,9 @@ async function mailFor(event, save) {
 	const eventTitle = events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
 	return mailAction(form, event, { admin, db, eventTitle, defaults, save });
 }
+
+/** Hasta cuándo se puede programar un envío: 60 días. */
+const SCHEDULE_MAX_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** @type {import('./$types').Actions} */
 export const actions = {
@@ -290,6 +296,68 @@ export const actions = {
 		return r.failed || r.stopped
 			? fail(502, { send: { ok: false, message } })
 			: { send: { ok: true, message } };
+	},
+	// «Programar»: el mismo envío, para un día y una hora (Buenos Aires). Lo manda el cron en su
+	// vuelta de esa hora (cada 15 minutos). Gancho Fácil, 29/11: para no tener que estar despierte.
+	schedule: async (event) => {
+		const { admin, db } = await requireFormsAdmin(event);
+		const form = await formOr404(db, event.params.id);
+		if (form.kind !== 'form' || form.access !== 'ticket' || !form.eventSlug) {
+			return fail(400, {
+				schedule: { ok: false, message: 'Este formulario no se manda por mail.' }
+			});
+		}
+		if (!form.questions.length) {
+			return fail(400, {
+				schedule: { ok: false, message: 'Agregá al menos una pregunta y guardá.' }
+			});
+		}
+		const now = Date.now();
+		const at = parseLocalDate((await event.request.formData()).get('at'));
+		if (!at || !Number.isFinite(at)) {
+			return fail(400, { schedule: { ok: false, message: 'Elegí el día y la hora.' } });
+		}
+		if (at <= now + 60_000) {
+			return fail(400, {
+				schedule: { ok: false, message: 'Elegí un momento que todavía no pasó (o mandalo ya).' }
+			});
+		}
+		if (at > now + SCHEDULE_MAX_MS) {
+			return fail(400, {
+				schedule: { ok: false, message: 'Se puede programar hasta 60 días para adelante.' }
+			});
+		}
+		await requestFormSend(db, form.id, { by: admin.login, now, at });
+		const when = argDateLog(at);
+		await logAdminAction(db, event.locals, {
+			action: 'form.schedule',
+			targetType: 'form',
+			targetId: String(form.id),
+			summary: `Programó «${form.title}» para quienes tienen entrada para ${form.eventSlug}: ${when}`
+		});
+		return {
+			schedule: {
+				ok: true,
+				message: `Programado: sale el ${when} (hora de Buenos Aires), en los 15 minutos siguientes.`
+			}
+		};
+	},
+	unschedule: async (event) => {
+		const { admin, db } = await requireFormsAdmin(event);
+		const form = await formOr404(db, event.params.id);
+		const done = await cancelScheduledSend(db, form.id, { by: admin.login });
+		if (!done) {
+			return fail(409, {
+				schedule: { ok: false, message: 'No había un envío programado (o ya salió).' }
+			});
+		}
+		await logAdminAction(db, event.locals, {
+			action: 'form.unschedule',
+			targetType: 'form',
+			targetId: String(form.id),
+			summary: `Canceló el envío programado de «${form.title}»`
+		});
+		return { schedule: { ok: true, message: 'Cancelado: no sale nada hasta que lo mandes.' } };
 	},
 	// «Mandar ahora» de una compra en «Links por entrada»: su mail, ya, con la misma reserva que el
 	// cron (no sale dos veces).
