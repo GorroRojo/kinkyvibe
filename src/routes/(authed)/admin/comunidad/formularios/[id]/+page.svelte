@@ -56,6 +56,11 @@
 	$: save = form?.save ?? null;
 	$: errors = save && !save.ok ? (save.errors ?? {}) : {};
 	$: mail = form?.mail ?? null;
+	// «Programar»: de entrada, mañana a las 10:00 (hora de Buenos Aires).
+	const scheduleDefault = (() => {
+		const d = new Date(Date.now() - 3 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000);
+		return `${d.toISOString().slice(0, 10)}T10:00`;
+	})();
 
 	/** @param {string} q */
 	const searchEvents = (q) => {
@@ -158,10 +163,34 @@
 					<Button type="submit" variant="secondary" icon={Send}>
 						Mandar el link a quienes tienen entrada
 					</Button>
-					{#if f.sendAt}<small class="kv-note">Pedido el {fmtDateTime(f.sendAt)}</small>{/if}
+					{#if f.sendAt && f.sendAt > Date.now()}<small class="kv-note"
+							>Programado para el {fmtDateTime(f.sendAt)}</small
+						>{:else if f.sendAt}<small class="kv-note">Pedido el {fmtDateTime(f.sendAt)}</small
+						>{/if}
 				</form>
 				{#if form?.send}<Notice tone={form.send.ok ? 'ok' : 'error'} compact
 						>{form.send.message}</Notice
+					>{/if}
+				{#if f.sendAt && f.sendAt > Date.now()}
+					<form method="POST" action="?/unschedule" use:enhance>
+						<Button type="submit" variant="link" size="small">Cancelar el envío programado</Button>
+					</form>
+				{:else}
+					<details class="schedule">
+						<summary>Programar para más tarde</summary>
+						<form class="kv-row" method="POST" action="?/schedule" use:enhance>
+							<Field
+								label="Día y hora (Buenos Aires)"
+								name="at"
+								type="datetime-local"
+								value={scheduleDefault}
+							/>
+							<Button type="submit" variant="secondary">Programar</Button>
+						</form>
+					</details>
+				{/if}
+				{#if form?.schedule}<Notice tone={form.schedule.ok ? 'ok' : 'error'} compact
+						>{form.schedule.message}</Notice
 					>{/if}
 			{/if}
 		</Card>
@@ -345,6 +374,10 @@
 </div>
 
 <style>
+	.schedule summary {
+		cursor: pointer;
+		font-size: var(--text-sm);
+	}
 	.editor {
 		max-width: 80rem;
 	}

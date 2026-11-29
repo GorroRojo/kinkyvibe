@@ -273,4 +273,85 @@ describe('Editar serie', () => {
 			});
 		});
 	});
+
+	describe('solo la imagen de la biblioteca (el selector)', () => {
+		/** Una imagen inventada de la biblioteca. */
+		async function seedImage() {
+			return saveObject(
+				t.db,
+				{
+					type: 'imagen',
+					slug: 'a'.repeat(64),
+					title: 'logo de prueba',
+					data: { key: `img/${'a'.repeat(64)}.webp`, mime: 'image/webp', size: 100 }
+				},
+				{ actor: 'admin-de-prueba' }
+			);
+		}
+
+		/** Los ids de las imágenes (edge `imagen`) de la etiqueta. @param {string} key */
+		async function tagImages(key) {
+			const { results } = await t.db
+				.prepare(
+					`SELECT e.to_id FROM edges e JOIN objects o ON o.id = e.from_id
+					WHERE e.kind = 'imagen' AND o.type = 'etiqueta' AND json_extract(o.data, '$.key') = ?1`
+				)
+				.bind(key)
+				.all();
+			return results.map((r) => Number(r.to_id));
+		}
+
+		it('elegir solo la imagen (sin tocar nada más) la guarda, también con tilde en el nombre', async () => {
+			await importSeedTags();
+			const { mod, commits } = await page({});
+			const image = await seedImage();
+			for (const name of ['Serie Fácil de Prueba', 'Serie Simple de Prueba']) {
+				expect(
+					await mod.actions.crear(
+						fakeRequestEvent({
+							platform: t.platform,
+							path: '/admin/eventos/series?/crear',
+							user: admin,
+							form: { name }
+						})
+					)
+				).toMatchObject({ created: { name } });
+				const current = /** @type {any} */ (
+					await mod.load(
+						/** @type {any} */ (
+							fakeRequestEvent({ platform: t.platform, path: '/admin/eventos/series', user: admin })
+						)
+					)
+				).series.find((/** @type {any} */ s) => s.id === name).edit;
+				// Lo que manda el formulario: los campos como estaban y el id de la imagen elegida.
+				const res = await mod.actions.editar(post({ ...current, imageId: String(image.id) }));
+				expect(res).toEqual({ edited: expect.objectContaining({ name, renamedFrom: null }) });
+				expect(await tagImages(name)).toEqual([image.id]);
+				// Sacarla también.
+				expect(await mod.actions.editar(post({ ...current, imageId: 'none' }))).toMatchObject({
+					edited: { name }
+				});
+				expect(await tagImages(name)).toEqual([]);
+			}
+			expect(commits).toHaveLength(0);
+		});
+
+		it('solo la imagen y no se pudo: error (no dice que se guardó)', async () => {
+			await importSeedTags();
+			const { mod } = await page({});
+			const current = /** @type {any} */ (
+				await mod.load(
+					/** @type {any} */ (
+						fakeRequestEvent({ platform: t.platform, path: '/admin/eventos/series', user: admin })
+					)
+				)
+			).series.find((/** @type {any} */ s) => s.id === 'Picantearla').edit;
+			// Una imagen que no está en la biblioteca.
+			const res = await mod.actions.editar(post({ ...current, imageId: '999999' }));
+			expect(res).toMatchObject({
+				status: 500,
+				data: { editing: 'Picantearla', error: expect.stringContaining('No se pudo') }
+			});
+		});
+	});
 });
