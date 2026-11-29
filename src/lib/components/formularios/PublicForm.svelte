@@ -95,6 +95,21 @@
 					Nos ayuda un montón para que lo próximo salga todavía mejor.{/if}
 			{/if}
 		</Notice>
+		{#if form.series}
+			{@const s = form.series}
+			<!-- «Avisame cuando haya otra edición» (docs/formularios.md): qué pasó con el aviso. -->
+			<Notice tone={s.state === 'error' ? 'error' : s.state === 'none' ? 'warn' : 'ok'}>
+				{#if s.state === 'confirmed'}
+					Listo: te avisamos cuando haya otra edición.
+				{:else if s.state === 'none'}
+					Para que te avisemos de la próxima edición, anotate en
+					{#each s.series as x, i (x.href)}{#if i > 0}{' y '}{/if}<a href={x.href}>{x.name}</a
+						>{/each}.
+				{:else}
+					{s.message}
+				{/if}
+			</Notice>
+		{/if}
 		<Button surface="sitio" variant="secondary" href="/calendario">Ver lo que viene</Button>
 	{:else if !data.open}
 		<h1 id="form-title">{heading}</h1>

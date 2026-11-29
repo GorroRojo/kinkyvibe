@@ -6,7 +6,8 @@
   respuestas de abajo). Completa 0006 (entradas), 0018 (propinas al Fondo) y 0040 (lista de
   espera). Cómo se devuelve todo de un evento cancelado lo completa
   [0051](0051-reembolsar-todas-evento-cancelado.md) («Reembolsar todas» para las órdenes de Mercado
-  Pago).
+  Pago). [0060](0060-pasar-una-compra-a-otro-evento.md) cambia en parte el «Descartado» del crédito
+  para otro evento: une admin puede pasar una compra a otro evento desde el panel (no es público).
 
 ## Contexto
 
@@ -64,7 +65,9 @@ código; faltaba decidir si se quedaba así.
 
 ## Descartado
 
-- Crédito para otro evento en lugar de la devolución cuando se cancela o se reprograma.
+- Crédito para otro evento en lugar de la devolución cuando se cancela o se reprograma (como
+  opción pública; desde [0060](0060-pasar-una-compra-a-otro-evento.md), une admin puede pasar una
+  compra a otro evento desde el panel).
 - Un tope del Fondo por evento: hoy no hace falta.
 - Cerrar la venta online antes del comienzo en todos los eventos.
 - Limitar los reembolsos a superadmins, o reembolsos parciales desde el panel.

@@ -27,6 +27,14 @@ import {
 } from '$lib/server/admin/orderActions.js';
 import { bulkMessage } from '$lib/admin/orderBulk.js';
 import { readEditInput, saveOrderEdit, undoOrderEdit } from '$lib/server/admin/orderEdits.js';
+import {
+	movePlan,
+	movePreview,
+	moveOrder,
+	readMoveTarget,
+	undoMove
+} from '$lib/server/admin/orderMove.js';
+import { eventHref } from '$lib/admin/nav.js';
 import { fieldsForEvent } from '$lib/server/tickets/signupFields.js';
 import {
 	passLinks,
@@ -47,7 +55,7 @@ import {
 	refundFromPanel
 } from '$lib/server/admin/refunds.js';
 import { formatARS } from '$lib/utils/money.js';
-import { readOverride } from '$lib/server/tickets/overrides.js';
+import { logOverride, readOverride } from '$lib/server/tickets/overrides.js';
 import {
 	getStreamLink,
 	normalizeStreamLink,
@@ -120,6 +128,85 @@ export async function afterRefund({
 			origin: siteOrigin(url)
 		});
 	}
+}
+
+/**
+ * Lo que sigue a pasar una compra a otro evento (`move`) o a deshacer un pase (`undoEdit`): queda
+ * en Actividad (`order.move`, y `tickets.override` si se pasó un límite), le sale enseguida el mail
+ * de las entradas del evento nuevo (con su .ics) y la lista de espera del evento de antes pasa a
+ * la próxima persona (se liberó un lugar).
+ *
+ * @param {{
+ *   db: import('@cloudflare/workers-types').D1Database,
+ *   locals: App.Locals,
+ *   platform: Readonly<App.Platform> | undefined,
+ *   url: URL,
+ *   fetch: typeof fetch,
+ *   before: import('$lib/server/tickets/orders.js').Order,
+ *   moved: Extract<Awaited<ReturnType<typeof moveOrder>>, { ok: true }>,
+ *   undoes?: number | null
+ * }} input
+ * @returns {Promise<boolean>} si salió el mail
+ */
+export async function afterMove({
+	db,
+	locals,
+	platform,
+	url,
+	fetch,
+	before,
+	moved,
+	undoes = null
+}) {
+	const ref = orderReference(before.id);
+	const { plan } = moved;
+	try {
+		await logAdminAction(db, locals, {
+			action: 'order.move',
+			targetType: 'order',
+			targetId: before.id,
+			summary: `${undoes ? 'Deshizo el pase de' : 'Pasó'} ${ref} de «${plan.from.title}» a «${plan.to.title}»`,
+			detail: {
+				event: plan.from.slug,
+				to: plan.to.slug,
+				type: plan.to.typeId,
+				tier: plan.to.tierId || null,
+				edit: moved.editId,
+				...(undoes ? { undoes } : {}),
+				...(moved.cleared ? { checkinsCleared: moved.cleared } : {}),
+				...(moved.limits.length ? { overrides: moved.limits } : {})
+			}
+		});
+		await logOverride(db, locals, {
+			event: plan.to.slug,
+			what: 'pase de una compra a otro evento',
+			orderId: before.id,
+			limits: moved.limits
+		});
+	} catch (error) {
+		console.error(`[tickets] no se pudo anotar el pase de ${before.id}:`, error);
+	}
+	let sent = false;
+	try {
+		sent =
+			(await sendOrderEmailResult({
+				db,
+				order: moved.order,
+				origin: siteOrigin(url),
+				fetch,
+				idempotent: false
+			})) === 'sent';
+	} catch (error) {
+		console.error(`[tickets] no se pudo mandar el mail del pase de ${before.id}:`, error);
+	}
+	queueWaitlistAdvance({
+		platform,
+		db,
+		eventSlug: plan.from.slug,
+		fetch,
+		origin: siteOrigin(url)
+	});
+	return sent;
 }
 
 /**
@@ -890,8 +977,58 @@ export const eventTicketActions = {
 		};
 	},
 
+	// «Pasar a otro evento…» (orderMove.js, decisión 0060): sin `confirm`, solo la confirmación
+	// (precios, diferencia, cupo y límites); con `confirm`, pasa la compra (con `override`, la clave
+	// de los límites que vio le admin).
+	move: async ({ locals, url, params, platform, request, fetch }) => {
+		const admin = requireAdmin(locals, url);
+		const db = getDB(platform);
+		if (!db) return fail(503, { orderMove: { ok: false, message: 'Sin base de datos.' } });
+		const form = await request.formData();
+		const orderId = String(form.get('order') ?? '').slice(0, 64);
+		const order = await getOrder(db, orderId);
+		if (!order || order.event_slug !== params.slug) {
+			return fail(400, {
+				orderMove: { ok: false, order: orderId, message: 'No encontramos esa orden.' }
+			});
+		}
+		const to = readMoveTarget(form);
+		if (form.get('confirm') !== '1') {
+			const r = await movePlan(db, { order, to });
+			if (!r.ok)
+				return fail(r.status, { orderMove: { ok: false, order: order.id, message: r.message } });
+			return {
+				orderMove: { ok: true, order: order.id, message: '', preview: movePreview(r.plan) }
+			};
+		}
+		const r = await moveOrder(db, { order, to, by: admin.login, override: readOverride(form) });
+		if (!r.ok) {
+			return fail(r.status, {
+				orderMove: {
+					ok: false,
+					order: order.id,
+					message:
+						'needsConfirmation' in r
+							? 'El cupo cambió mientras tanto: revisalo y confirmá de nuevo.'
+							: r.message,
+					...('plan' in r ? { preview: movePreview(r.plan) } : {})
+				}
+			});
+		}
+		const sent = await afterMove({ db, locals, platform, url, fetch, before: order, moved: r });
+		return {
+			orderMove: {
+				ok: true,
+				order: order.id,
+				message: moveMessage(r, sent),
+				slug: r.plan.to.slug,
+				href: `${eventHref(r.plan.to.slug, 'ordenes')}#orden-${order.id}`
+			}
+		};
+	},
+
 	// «Deshacer» un cambio de «Editar»: vuelve a lo que había y queda como otro cambio.
-	undoEdit: async ({ locals, url, params, platform, request }) => {
+	undoEdit: async ({ locals, url, params, platform, request, fetch }) => {
 		const admin = requireAdmin(locals, url);
 		const db = getDB(platform);
 		if (!db) return fail(503, { orderEdit: { ok: false, message: 'Sin base de datos.' } });
@@ -904,6 +1041,44 @@ export const eventTicketActions = {
 			});
 		}
 		const editId = Number(form.get('edit'));
+		// Deshacer un pase a otro evento: volver con los mismos controles (orderMove.js).
+		const back = await undoMove(db, {
+			order,
+			editId,
+			by: admin.login,
+			override: readOverride(form)
+		});
+		if (back && !back.ok) {
+			return fail(back.status, {
+				orderEdit: {
+					ok: false,
+					order: order.id,
+					message: back.message,
+					...('needsConfirmation' in back ? { needsConfirmation: back.needsConfirmation } : {})
+				}
+			});
+		}
+		if (back) {
+			const sent = await afterMove({
+				db,
+				locals,
+				platform,
+				url,
+				fetch,
+				before: order,
+				moved: back,
+				undoes: editId
+			});
+			return {
+				orderEdit: {
+					ok: true,
+					order: order.id,
+					message: moveMessage(back, sent),
+					slug: back.plan.to.slug,
+					href: `${eventHref(back.plan.to.slug, 'ordenes')}#orden-${order.id}`
+				}
+			};
+		}
 		const r = await undoOrderEdit(db, { order, editId, by: admin.login });
 		if (!r.ok) {
 			return fail(r.status, { orderEdit: { ok: false, order: order.id, message: r.message } });
@@ -980,5 +1155,29 @@ export function dateChangeSendMessage(r, who) {
 			`A ${who(r.gaveUp)} no le llegó después de varios intentos (ver logs; tocá el botón para reintentar).`
 		);
 	}
+	return parts.join(' ');
+}
+
+/**
+ * Qué pasó al pasar una compra (o deshacer el pase), para le admin.
+ *
+ * @param {Extract<Awaited<ReturnType<typeof moveOrder>>, { ok: true }>} r
+ * @param {boolean} sent si salió el mail
+ */
+export function moveMessage(r, sent) {
+	const ref = orderReference(r.order.id);
+	const parts = [`${ref} ahora es de «${r.plan.to.title}».`];
+	if (r.cleared) {
+		parts.push(
+			r.cleared === 1
+				? 'Se borró 1 ingreso (quedó en el historial).'
+				: `Se borraron ${r.cleared} ingresos (quedaron en el historial).`
+		);
+	}
+	parts.push(
+		sent
+			? `Le mandamos las entradas a ${r.order.buyer_email}.`
+			: 'El mail con las entradas no salió: usá «Reenviar mail».'
+	);
 	return parts.join(' ');
 }

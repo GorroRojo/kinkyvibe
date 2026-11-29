@@ -12,11 +12,11 @@
  *
  * Solo usa imports relativos.
  */
-import { ObjectError } from '../objects/errors.js';
+import { ObjectError, VersionConflictError } from '../objects/errors.js';
 import { OBJECT_COLUMNS, forViewer, rowToObject } from '../objects/read.js';
 import { saveObject } from '../objects/save.js';
 import { ANON, canSee, visibleWhere } from '../objects/visibility.js';
-import { MEDIA_KEY } from '../objects/types/imagen.js';
+import { ALT_MAX, MEDIA_KEY } from '../objects/types/imagen.js';
 import { FILE_KEY } from '../objects/types/archivo.js';
 import { fileKey, mediaKey, mediaPath, sha256Hex, sniffDocument, sniffImage } from './sniff.js';
 import { stripImageMetadata } from './metadata.js';
@@ -130,8 +130,11 @@ const FILE_LABELS = /** @type {Record<string, string>} */ ({
  * @typedef {{ id: number, kind: 'documento' | 'video', key: string, url: string, title: string,
  *   mime: string, size: number, typeLabel: string, originalName: string }} PublicFile
  *   Un documento o un video de la biblioteca (sin quién lo subió).
- * @typedef {(PublicImage & { kind: 'imagen', typeLabel: string }) | PublicFile} LibraryItem
- *   Lo que lista la biblioteca con filtro por tipo.
+ * @typedef {((PublicImage & { kind: 'imagen', typeLabel: string, originalName: string }) |
+ *   PublicFile) & { version?: number }} LibraryItem
+ *   Lo que lista la biblioteca con filtro por tipo; `version` (siempre en las de
+ *   {@link libraryItem}), para editar el nombre y el texto alternativo sin pisar otro cambio
+ *   ({@link editLibraryItem}).
  */
 
 /**
@@ -160,13 +163,79 @@ export function publicFile(o) {
  * @returns {LibraryItem}
  */
 export function libraryItem(o) {
-	if (o.type === FILE_TYPE) return publicFile(o);
+	if (o.type === FILE_TYPE) return { ...publicFile(o), version: o.version };
 	const image = publicImage(o);
+	const original = /** @type {Record<string, any>} */ (o.data).original_name;
 	return {
 		...image,
 		kind: 'imagen',
-		typeLabel: `Imagen ${image.mime.replace('image/', '').toUpperCase()}`
+		typeLabel: `Imagen ${image.mime.replace('image/', '').toUpperCase()}`,
+		originalName: typeof original === 'string' ? original : '',
+		version: o.version
 	};
+}
+
+/** Lo que se sacó o se editó mientras tanto. */
+export const LIBRARY_EDIT_CONFLICT =
+	'Esto cambió mientras lo editabas (o lo sacaron). Recargá la página y probá de nuevo.';
+
+/**
+ * Editar en Contenido › Biblioteca el nombre (para buscarla; en un documento o un video, el que
+ * se ve en el enlace) y, en una imagen, el texto alternativo. El archivo no cambia. Va con la
+ * versión que se estaba viendo (si cambió, no pisa nada) y con saveObject(), así queda en el
+ * historial (`also`: la versión del historial, la pone quien llama).
+ *
+ * @param {D1Database} db
+ * @param {{ id: number, version: number, title: unknown, alt?: unknown }} input
+ * @param {{ actor: string, now?: number,
+ *   also?: (self: import('../objects/save.js').SavedRef) => import('@cloudflare/workers-types').D1PreparedStatement[] }} ctx
+ * @returns {Promise<{ ok: true, item: LibraryItem, before: LibraryItem, changed: boolean }
+ *   | { ok: false, status: number, error: string }>}
+ */
+export async function editLibraryItem(db, input, { actor, now = Date.now(), also }) {
+	const o = await findLibraryObject(db, input.id);
+	if (!o || o.deleted_at !== null) return { ok: false, status: 404, error: LIBRARY_EDIT_CONFLICT };
+	const isImage = o.type === IMAGE_TYPE;
+	const title = cleanTitle(input.title);
+	if (!title) {
+		return {
+			ok: false,
+			status: 400,
+			error: isImage ? 'Escribí un nombre para buscar la imagen.' : FILE_TITLE_REQUIRED
+		};
+	}
+	const alt = isImage ? String(input.alt ?? '').trim() : '';
+	if (isImage && !alt) return { ok: false, status: 400, error: ALT_REQUIRED };
+	if (alt.length > ALT_MAX) {
+		return {
+			ok: false,
+			status: 400,
+			error: `El texto alternativo es muy largo (hasta ${ALT_MAX}).`
+		};
+	}
+	const before = libraryItem(o);
+	if (input.version !== o.version) return { ok: false, status: 409, error: LIBRARY_EDIT_CONFLICT };
+	const sameAlt = !isImage || alt === /** @type {any} */ (o.data.alt ?? '');
+	if (title === o.title && sameAlt) return { ok: true, item: before, before, changed: false };
+	try {
+		const saved = await saveObject(
+			db,
+			{
+				id: o.id,
+				type: o.type,
+				version: o.version,
+				title,
+				...(isImage ? { data: { ...o.data, alt } } : {})
+			},
+			{ actor, now, ...(also ? { also } : {}) }
+		);
+		return { ok: true, item: libraryItem(saved), before, changed: true };
+	} catch (e) {
+		if (e instanceof VersionConflictError) {
+			return { ok: false, status: 409, error: LIBRARY_EDIT_CONFLICT };
+		}
+		throw e;
+	}
 }
 
 /**

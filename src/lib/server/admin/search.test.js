@@ -287,6 +287,22 @@ describe('groupResults', () => {
 			)
 		).toEqual(['events', 'people', 'tickets']);
 	});
+	it('las series van en su grupo, antes de las etiquetas', () => {
+		const tag = { id: 'tag:latex', icon: 'tag', title: 'latex', sub: '', href: '/x' };
+		const serie = { id: 'serie:Serie Inventada', icon: 'serie', title: 's', sub: '', href: '/y' };
+		const groups = groupResults({
+			events: [],
+			orders: [],
+			tickets: [],
+			codes: [],
+			people: [],
+			tags: [tag, serie]
+		});
+		expect(groups.map((g) => [g.id, g.label, g.items.map((i) => i.id)])).toEqual([
+			['series', 'Series', ['serie:Serie Inventada']],
+			['tags', 'Etiquetas', ['tag:latex']]
+		]);
+	});
 });
 
 describe('searchDatabase: perfiles', () => {
@@ -347,6 +363,36 @@ describe('searchTags', () => {
 		expect(byAka[0].exact).toBe(true);
 		// Por nombre, sin tildes.
 		expect(searchTags(withAka, 'latex')[0]).toMatchObject({ id: 'tag:latex', exact: true });
+	});
+	it('una serie sale como serie y lleva a su tarjeta en Eventos › Series', () => {
+		const withSeries = [
+			...tags,
+			{ id: 'Serie Fácil', visible_name: 'Serie Fácil', icon: '🪝' },
+			{ id: 'serie vieja', aliasOf: 'Serie Fácil' }
+		];
+		const opts = { seriesIds: ['Serie Fácil'] };
+		expect(searchTags(withSeries, 'serie facil', opts)).toEqual([
+			{
+				id: 'serie:Serie Fácil',
+				icon: 'serie',
+				title: '🪝 Serie Fácil',
+				sub: 'serie',
+				href: '/admin/eventos/series#serie-serie-facil',
+				exact: true
+			}
+		]);
+		// Por un alias, también.
+		expect(searchTags(withSeries, 'vieja', opts)[0]).toMatchObject({
+			id: 'serie:Serie Fácil',
+			sub: 'serie · alias: serie vieja'
+		});
+		// Sin `seriesIds`, es una etiqueta más.
+		expect(searchTags(withSeries, 'serie facil')[0]).toMatchObject({
+			id: 'tag:Serie Fácil',
+			href: '/admin/etiquetas?etiqueta=Serie%20F%C3%A1cil'
+		});
+		// Las otras etiquetas no cambian.
+		expect(searchTags(withSeries, 'shib', opts)[0].id).toBe('tag:shibari');
 	});
 	it('solo exclusiones: todas las demás', () => {
 		expect(searchTags(tags, '-amba').map((x) => x.id)).toEqual(['tag:shibari']);

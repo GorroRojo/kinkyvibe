@@ -23,7 +23,8 @@ import {
 	getEventSurvey,
 	responseCount,
 	sendStats,
-	setFormOpen
+	setFormOpen,
+	surveyOverlap
 } from '$lib/server/formularios/store.js';
 import { getSurveyReplacement } from '$lib/server/formularios/surveyReplacement.js';
 import { FORM_TEMPLATES, SURVEY_TEMPLATE_SLUG } from '$lib/server/formularios/templates.js';
@@ -69,7 +70,10 @@ export async function load(event) {
 		},
 		{ eventTitle, origin: siteOrigin(event.url), defaults }
 	);
+	// Formularios propios para quienes tienen entrada: con la encuesta prendida, les llegan los dos.
+	const overlap = await surveyOverlap(db, event.params.slug, defaults).catch(() => null);
 	return {
+		ticketForms: overlap?.ticketForms ?? [],
 		survey: survey
 			? {
 					id: survey.id,

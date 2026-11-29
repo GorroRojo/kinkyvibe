@@ -15,7 +15,16 @@
 	import ChipCombobox from '$lib/components/admin/ChipCombobox.svelte';
 	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
 	import QuestionEditor from '$lib/components/admin/forms/QuestionEditor.svelte';
-	import { Badge, Button, Card, ChoiceCard, Field, Notice, Switch } from '$lib/components/ui';
+	import {
+		Badge,
+		Button,
+		Card,
+		Checkbox,
+		ChoiceCard,
+		Field,
+		Notice,
+		Switch
+	} from '$lib/components/ui';
 	import { fmtDateTime } from '$lib/admin/format.js';
 	import {
 		ACCESS,
@@ -26,7 +35,10 @@
 		PRIVACY,
 		PRIVACY_HELP,
 		PRIVACY_LABELS,
-		privacyChangeWarning
+		asksSeries,
+		ownQuestions,
+		privacyChangeWarning,
+		seriesAskProblem
 	} from '$lib/utils/formularios.js';
 
 	/** @type {import('./$types').PageData} */
@@ -59,6 +71,12 @@
 	$: save = form?.save ?? null;
 	$: errors = save && !save.ok ? (save.errors ?? {}) : {};
 	$: mail = form?.mail ?? null;
+	// «Avisar de la próxima edición»: un ajuste del formulario (la casilla fija la pone el
+	// servidor al final). Se ofrece si el evento elegido es de una serie (o si ya estaba prendido).
+	let seriesAsk = asksSeries(data.form.questions);
+	$: seriesNames = (needsEvent || survey ? data.seriesByEvent?.[eventSlug] : null) ?? [];
+	$: seriesProblem = seriesAskProblem({ access, hasSeries: seriesNames.length > 0 });
+	$: showSeries = Boolean(data.seriesByEvent) && (seriesNames.length > 0 || seriesAsk);
 	// «Programar»: de entrada, mañana a las 10:00 (hora de Buenos Aires).
 	const scheduleDefault = (() => {
 		const d = new Date(Date.now() - 3 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000);
@@ -148,6 +166,15 @@
 			{/if}
 			{#if data.ticketLinks?.length}
 				<TicketLinks links={data.ticketLinks} canSend={f.open && f.questions.length > 0} />
+			{/if}
+			{#if data.surveyOverlap && !asSurvey?.current && !asSurvey?.other}
+				<!-- Con «Usar como la encuesta del evento» (#703) a mano: es la salida más simple. -->
+				<Notice tone="warn" compact>
+					Este evento también tiene la encuesta automática prendida: a quienes tienen entrada les
+					llegan los dos mails. Si este formulario es la devolución del evento,
+					{#if asSurvey && !asSurvey.surveySent}usalo como la encuesta (abajo) o{/if}
+					<a href={data.surveyOverlap}>apagá la encuesta</a>.
+				</Notice>
 			{/if}
 			{#if !survey && f.access === 'ticket'}
 				<form
@@ -364,11 +391,31 @@
 		<Card title="Preguntas">
 			{#key data.form.updatedAt}
 				<QuestionEditor
-					questions={data.form.questions}
+					questions={ownQuestions(data.form.questions)}
 					errors={save && !save.ok ? (save.questionErrors ?? {}) : {}}
 					bind:dirty
 				/>
 			{/key}
+			{#if showSeries}
+				<div class="series-ask">
+					<Checkbox
+						name="seriesAsk"
+						bind:checked={seriesAsk}
+						disabled={Boolean(seriesProblem) && !seriesAsk}
+						label="Preguntar si quieren que les avisemos de la próxima edición"
+					/>
+					{#if errors.seriesAsk}
+						<small class="kv-error">{errors.seriesAsk}</small>
+					{:else if seriesProblem}
+						<small class="kv-note">{seriesProblem}</small>
+					{:else}
+						<small class="kv-note"
+							>Al final va «Avisame cuando haya otra edición de {seriesNames.join(' y ')}». Quien la
+							marca queda anotade en la serie.</small
+						>
+					{/if}
+				</div>
+			{/if}
 		</Card>
 
 		<div class="kv-row save-row">
@@ -457,6 +504,11 @@
 		display: block;
 		font-weight: 700;
 		margin-bottom: 0.35rem;
+	}
+	.series-ask {
+		margin-top: var(--space-s);
+		display: grid;
+		gap: var(--space-3xs);
 	}
 	.save-row {
 		align-items: center;

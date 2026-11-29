@@ -8,6 +8,7 @@ import { render } from 'svelte/server';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { ADMINS } from '$lib/server/auth.js';
 import { saveObject } from '$lib/server/objects/save.js';
+import { listAudit } from '$lib/server/admin/audit.js';
 import { fakeMp4, fakePdf, solidPng } from '$lib/server/media/testing.js';
 import { storeFile, storeImage } from '$lib/server/media/library.js';
 import * as library from '../../../../imagenes/+server.js';
@@ -167,6 +168,109 @@ describe('/admin/contenido/biblioteca', () => {
 		expect(body).toContain('PDF · 1 KB');
 		expect(body).toContain('Video MP4 · 1 KB');
 		expect(body).toContain(`href="${pdf.url}"`);
+		// El nombre del archivo original, también en las imágenes.
+		expect(body).toContain('Archivo original: cuadrado-violeta.png');
+		expect(body).toContain('Archivo original: guia.pdf');
+	});
+
+	/** «Editar» (acción `editar`) como `locals`. @param {any} locals @param {Record<string, string | number>} fields */
+	const editar = (locals, fields) => {
+		const form = new FormData();
+		for (const [k, v] of Object.entries(fields)) form.set(k, String(v));
+		return /** @type {Promise<any>} */ (
+			actions.editar(
+				/** @type {any} */ ({
+					locals,
+					url: new URL('/admin/contenido/biblioteca?/editar', ORIGIN),
+					platform: t.platform,
+					request: new Request(ORIGIN, { method: 'POST', body: form })
+				})
+			)
+		);
+	};
+	/** @param {number} id */
+	const itemOf = async (id) =>
+		(await loadAs(admin)).items.find((/** @type {any} */ i) => i.id === id);
+
+	it('editar una imagen: nombre y texto alternativo, con su versión, al historial y a Actividad', async () => {
+		const { image } = await seed();
+		const before = await itemOf(image.id);
+		expect(before.version).toBeTypeOf('number');
+		expect(await status(() => editar(notAdmin, { id: image.id, version: before.version }))).toBe(
+			403
+		);
+
+		const out = await editar(admin, {
+			id: image.id,
+			version: before.version,
+			title: '  Miniatura   inventada ',
+			alt: 'Un cuadrado violeta inventado'
+		});
+		expect(out.edited).toMatchObject({
+			id: image.id,
+			title: 'Miniatura inventada',
+			alt: 'Un cuadrado violeta inventado',
+			originalName: 'cuadrado-violeta.png',
+			version: before.version + 1
+		});
+		const after = await itemOf(image.id);
+		expect(after).toMatchObject({ title: 'Miniatura inventada', key: before.key, url: before.url });
+		// La versión de antes queda en el historial.
+		const revs = await t.db
+			.prepare('SELECT version, title FROM object_revisions WHERE object_id = ?1 ORDER BY version')
+			.bind(image.id)
+			.all();
+		expect(revs.results.at(-1)).toMatchObject({
+			version: before.version + 1,
+			title: 'Miniatura inventada'
+		});
+		const [log] = await listAudit(t.db, { targetType: 'library', targetId: String(image.id) });
+		expect(log).toMatchObject({ action: 'library.edit', actorLogin: ADMINS[0].login });
+		expect(log.summary).toBe(
+			'Editó la imagen «cuadrado-violeta» de la biblioteca (ahora «Miniatura inventada»)'
+		);
+
+		// Con la versión vieja (otra persona la cambió mientras tanto): no pisa nada.
+		const stale = await editar(admin, {
+			id: image.id,
+			version: before.version,
+			title: 'Otro nombre',
+			alt: 'Otro texto'
+		});
+		expect(stale.status).toBe(409);
+		expect((await itemOf(image.id)).title).toBe('Miniatura inventada');
+
+		// Sin texto alternativo, no.
+		const noAlt = await editar(admin, {
+			id: image.id,
+			version: after.version,
+			title: 'Otro nombre',
+			alt: '  '
+		});
+		expect(noAlt.status).toBe(400);
+		expect(noAlt.data.error).toMatch(/texto alternativo/);
+	});
+
+	it('editar un documento: solo el nombre; sin cambios no anota nada', async () => {
+		const { pdf } = await seed();
+		const before = await itemOf(pdf.id);
+		const out = await editar(admin, {
+			id: pdf.id,
+			version: before.version,
+			title: 'Guía inventada, segunda parte'
+		});
+		expect(out.edited).toMatchObject({ title: 'Guía inventada, segunda parte', kind: 'documento' });
+		const same = await editar(admin, {
+			id: pdf.id,
+			version: out.edited.version,
+			title: 'Guía inventada, segunda parte'
+		});
+		expect(same.edited.version).toBe(out.edited.version);
+		const logs = await listAudit(t.db, { targetType: 'library', targetId: String(pdf.id) });
+		expect(logs.map((/** @type {any} */ l) => l.action)).toEqual(['library.edit']);
+		// Sin nombre, no.
+		const empty = await editar(admin, { id: pdf.id, version: out.edited.version, title: ' ' });
+		expect(empty.status).toBe(400);
 	});
 
 	it('sacar algo: deja de estar en la lista; deshacer lo vuelve', async () => {

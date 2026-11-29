@@ -5,10 +5,16 @@
 	 * todavía no se deshicieron (`undoEdit`, $lib/server/admin/orderEdits.js). «Pasar la entrada»
 	 * (`passed`) queda con sus datos y la marca «entrada pasada», sin «Deshacer».
 	 *
-	 * Props: `orderId` y `edits` (del más nuevo al más viejo).
+	 * Un pase a otro evento («Pasar a otro evento…», orderMove.js) también se deshace acá: vuelve al
+	 * evento de antes con los mismos controles; si pasa un límite, pregunta con `dialog` (el
+	 * OverrideDialog de la página) y, si salió, va a Órdenes de ese evento.
+	 *
+	 * Props: `orderId`, `edits` (del más nuevo al más viejo) y `dialog`.
 	 */
 	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import { announceResult } from '$lib/admin/announce.js';
+	import { orderMoved } from '$lib/admin/orderMoved.js';
 	import { shortTime } from '$lib/admin/orderFormat.js';
 	import { argDayMonth } from '$lib/utils/dates.js';
 	import { showAnswer } from '$lib/utils/questions.js';
@@ -16,6 +22,8 @@
 	export let orderId = '';
 	/** @type {import('$lib/server/admin/orderEdits.js').OrderEdit[]} */
 	export let edits = [];
+	/** @type {import('$lib/components/admin/panel/OverrideDialog.svelte').default | undefined} */
+	export let dialog = undefined;
 
 	$: last = edits[0];
 	/** «Dato:» (como AnswerList: «¿Qué comida?» no lleva los dos puntos). @param {string} label */
@@ -26,8 +34,32 @@
 
 	/** @type {import('@sveltejs/kit').SubmitFunction} */
 	const undo =
-		() =>
+		({ formElement }) =>
 		async ({ result, update }) => {
+			// La clave de los límites vale para un solo envío.
+			formElement.querySelector('input[name=override]')?.remove();
+			const data = /** @type {any} */ (
+				result.type === 'success' || result.type === 'failure' ? result.data : null
+			)?.orderEdit;
+			if (data?.needsConfirmation && dialog) {
+				const key = await dialog.ask(data.needsConfirmation, {
+					title: 'No hay lugar para volver al evento de antes'
+				});
+				if (!key) return;
+				const input = document.createElement('input');
+				input.type = 'hidden';
+				input.name = 'override';
+				input.value = key;
+				formElement.append(input);
+				formElement.requestSubmit();
+				return;
+			}
+			if (data?.ok && data.href) {
+				announceResult(result, 'orderEdit');
+				orderMoved.set({ slug: data.slug, message: data.message });
+				await goto(data.href, { invalidateAll: true });
+				return;
+			}
 			await update();
 			announceResult(result, 'orderEdit');
 		};

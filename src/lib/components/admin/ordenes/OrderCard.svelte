@@ -9,8 +9,9 @@
 	 * estado: «Llegó la transferencia ✓» (la que toca ahora, resaltada) y «Cancelar» en una
 	 * transferencia por confirmar; «Reenviar mail» en una aprobada; «Deshacer rechazo» en una
 	 * transferencia cancelada por une admin; la casilla «Facturada» si la compra se factura; y en
-	 * «Más» lo raro: corregir el mail y reembolsar (con su paso de confirmación). En cada entrada de
-	 * una aprobada que no ingresó, «Pasar la entrada» (HolderRow, PassTicketForm). En todas,
+	 * «Más» lo raro: corregir el mail, pasar a otro evento (OrderMove) y reembolsar (con su paso de
+	 * confirmación). En cada entrada de una aprobada que no ingresó, «Pasar la entrada» (HolderRow,
+	 * PassTicketForm). En todas,
 	 * «Editar» (OrderEditor: quien compró, cada entrada y las respuestas) y, si se editó, «Editado
 	 * por X el dd/mm» con el historial y «Deshacer» (OrderHistory).
 	 *
@@ -29,6 +30,7 @@
 	import AnswerList from './AnswerList.svelte';
 	import OrderEditor from './OrderEditor.svelte';
 	import OrderHistory from './OrderHistory.svelte';
+	import OrderMove from './OrderMove.svelte';
 	import { announceResult } from '$lib/admin/announce.js';
 	import {
 		EMAIL_PROBLEM,
@@ -193,7 +195,7 @@
 				: ' (desde Mercado Pago)'}
 		{/if}
 	</div>
-	<OrderHistory orderId={o.id} edits={o.edits ?? []} />
+	<OrderHistory orderId={o.id} edits={o.edits ?? []} dialog={overrideDialog} />
 	{#if result}
 		<p class="kv-flash row-flash" class:bad={!result.ok} role="status">{result.message}</p>
 	{/if}
@@ -264,6 +266,8 @@
 							Las entradas salen a la dirección nueva; a la anterior no le mandamos nada más.
 						</p>
 					</details>
+					<!-- Solo admins (decisión 0060): con su paso de confirmación, como reembolsar. -->
+					<OrderMove {o} />
 					<!-- Paso de confirmación: se abre, se revisa y recién ahí se reembolsa. -->
 					<details class="refund">
 						<summary>Reembolsar…</summary>

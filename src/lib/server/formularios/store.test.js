@@ -19,7 +19,8 @@ import {
 	listResponses,
 	saveForm,
 	saveResponse,
-	slugTaken
+	slugTaken,
+	surveyOverlap
 } from './store.js';
 import { FORM_TEMPLATES, ensureTemplates } from './templates.js';
 import { checkInviteToken, inviteToken } from './invite.js';
@@ -332,5 +333,23 @@ describe('encuesta del evento', () => {
 		expect(a?.questions).toHaveLength(5);
 		const off = await ensureEventSurvey(t.db, '2099-02-02-otra', { ...by, open: false });
 		expect(off?.open).toBe(false);
+	});
+});
+
+describe('surveyOverlap: la encuesta y un formulario propio a la vez', () => {
+	it('prendida (sin fila todavía, si sale sola), con un formulario «quienes tenían entrada»', async () => {
+		const id = await createForm(t.db, { title: 'Devolución' }, by);
+		const f = /** @type {any} */ (await getForm(t.db, id));
+		await saveForm(t.db, id, { ...f, access: 'ticket', eventSlug: '2099-01-01-fiesta' }, by);
+		const on = await surveyOverlap(t.db, '2099-01-01-fiesta', { surveyAuto: true });
+		expect(on).toEqual({ surveyOn: true, ticketForms: [{ id, title: 'Devolución', open: false }] });
+		// Si la encuesta no sale sola, o el evento la apagó: no se pisan.
+		expect((await surveyOverlap(t.db, '2099-01-01-fiesta', { surveyAuto: false })).surveyOn).toBe(
+			false
+		);
+		await ensureEventSurvey(t.db, '2099-01-01-fiesta', { ...by, open: false });
+		expect((await surveyOverlap(t.db, '2099-01-01-fiesta', { surveyAuto: true })).surveyOn).toBe(
+			false
+		);
 	});
 });

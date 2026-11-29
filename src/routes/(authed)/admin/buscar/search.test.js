@@ -101,12 +101,12 @@ describe('/admin/buscar', () => {
 		const res = await call('fiesta', { platform: {} });
 		const body = await res.json();
 		// Sin base: los eventos con los atajos a las pestañas del primero (y las etiquetas, que
-		// salen del árbol en memoria; «fiesta» también es una etiqueta). Nada de lo que sale de la
-		// base.
+		// salen del árbol en memoria; «fiesta» también es una etiqueta y el nombre de alguna serie).
+		// Nada de lo que sale de la base.
 		expect(
 			body.groups
 				.map((/** @type {any} */ g) => g.id)
-				.filter((/** @type {string} */ id) => id !== 'tags')
+				.filter((/** @type {string} */ id) => id !== 'tags' && id !== 'series')
 		).toEqual(['events', 'event-tabs']);
 		expect(body.groups[0].id).toBe('events');
 		expect(body.groups[0].items[0]).toMatchObject({
@@ -116,6 +116,20 @@ describe('/admin/buscar', () => {
 		});
 	});
 
+	it('una etiqueta que es serie sale en «Series» y lleva a Eventos › Series', async () => {
+		// Picantearla es una serie del árbol en memoria (hija de «evento recurrente»).
+		const body = await (await call('picantearla', { platform: {} })).json();
+		const series = body.groups.find((/** @type {any} */ g) => g.id === 'series');
+		expect(series?.label).toBe('Series');
+		expect(series.items[0]).toMatchObject({
+			id: 'serie:Picantearla',
+			href: '/admin/eventos/series#serie-picantearla'
+		});
+		const tags = body.groups.find((/** @type {any} */ g) => g.id === 'tags');
+		expect((tags?.items ?? []).some((/** @type {any} */ i) => i.id === 'tag:Picantearla')).toBe(
+			false
+		);
+	});
 	it('del primer evento salen atajos a sus pestañas (vende entradas: Puerta, Ventas › Órdenes…)', async () => {
 		const body = await (await call('fiesta', { platform: {} })).json();
 		const tabs = body.groups.find((/** @type {any} */ g) => g.id === 'event-tabs');
