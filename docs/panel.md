@@ -300,7 +300,9 @@ Planilla:
 - **«Qué falta»** (`eventMissing.js`): imagen, resumen, dónde, región, precio, link o entradas, y
   quién organiza. Se ve en los borradores del calendario y en la planilla.
 - **«Confirmar»** un borrador (en la agenda y en la ficha del evento): le saca la marca y lo lista;
-  queda en Actividad (`event.confirm`). Publicarlo desde la planilla también le saca la marca.
+  queda en Actividad (`event.confirm`). Publicarlo desde la planilla también le saca la marca, y
+  también cualquier guardado que lo deje visible (el editor, el conector): un evento que se ve en la
+  agenda no es un borrador (`mdToEvent`, 29/11).
 - **Filtro «A confirmar»** (calendario y planilla): solo los borradores con la marca. Un evento no
   listado a propósito (sin la marca) no aparece ahí ni ofrece «Confirmar».
 - **Una palabra para cada cosa**: «Borrador» es solo el que tiene la marca; un evento sin listar a

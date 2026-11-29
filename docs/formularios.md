@@ -138,10 +138,19 @@ tenía un solo link, así que la segunda persona no podía responder. Ahora cada
 - Con nombre, la entrada 1 responde con los datos de la compra (como siempre); la n ≥ 2 con el
   nombre y los pronombres de su titular, y el mail de la compra (el único que hay).
 - En el panel, el editor de un formulario «quienes tenían entrada» (y de una encuesta) tiene
-  «Links por entrada» (cerrado): cada entrada de cada orden aprobada que ya recibió el mail, con su
-  titular, «Respondió» si ya lo usó y «Copiar link», para pasárselo a mano a quien no lo tiene. Si
-  el navegador no deja copiar, el link queda en un campo seleccionado. Los links se arman con el
-  origen de la página. «usados» cuenta los de todas las entradas.
+  «Links por entrada» (cerrado): cada compra confirmada del evento (con mail), agrupada, con cada
+  entrada, su titular, «Respondió» si ya lo usó y «Copiar link», para pasárselo a mano a quien no
+  lo tiene. Si el navegador no deja copiar, el link queda en un campo seleccionado. Los links se
+  arman con el origen de la página. «usados» cuenta los de todas las entradas.
+- Las compras que todavía no recibieron el mail dicen «Sin mandar» (y el título, «· N sin mandar»)
+  y tienen **«Mandar ahora»** (con el formulario abierto y con preguntas): manda el mail de esa
+  compra ya, con la misma reserva que el cron (`sendFormToOrder`; no sale dos veces, ni por otro
+  toque ni por el cron), con `optOut` y nunca con `MAILS_PAUSED`; sirve también para una compra
+  posterior a «Mandar el link». Las que fallaron todos sus intentos dicen «No salió» (se reintentan
+  desde «Para revisar»). Su **«Copiar link»** copia y además anota el link en el servidor
+  (`registerCopiedLink`: una fila `retry` de `form_sends` sin intentos gastados), así sirve desde
+  ya; el mail sigue pendiente y sale igual (cron o «Mandar ahora»). Las dos van a Actividad
+  (`form.send_order`, `form.link_copy`).
 
 ### Envío (`send.js`)
 
@@ -152,7 +161,12 @@ El cron de cada 15 minutos (`POST /api/cron/recordatorios`, con lo que sobra de 
   después de su fin (`eventEnd`; uno si no se cambió). **Sale siempre, aunque sea tarde** (gorrite,
   5/11; antes había un corte de 3 días). Si la encuesta no sale sola, solo sale la de los eventos
   que la prendieron;
-- los formularios `ticket` que une admin mandó, desde `send_at`;
+- los formularios `ticket` que une admin mandó, desde `send_at`. **Lo que sale por un botón sale
+  ya** (gorrite, 28/11): «Mandar el link a quienes tienen entrada» anota `send_at` y manda la
+  primera tanda («de a cuántos», Mensajes → Configuración) en el mismo pedido (`sendFormNow`: las
+  mismas órdenes, reservas y mail que el cron, nada más del cron); lo que quede lo sigue el cron.
+  Si Resend pide esperar, el botón lo dice y el cron termina. Con `MAILS_PAUSED` queda pedido y no
+  sale nada;
 - a cada compra aprobada creada antes de que tocara, una vez (`form_sends`, con reintentos), con
   `optOut` («No fui yo» y rebotes) y `Auto-Submitted`. Un solo mail por compra, a quien compró
   (la misma clave de idempotencia de siempre), con un link por entrada si tiene varias.

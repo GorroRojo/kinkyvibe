@@ -13,6 +13,8 @@ import { logDBError } from '$lib/server/db';
 import { TOOLS, ToolInputError, toolList } from './tools.js';
 import { EDIT_TOOLS } from './edicion.js';
 import { HISTORY_TOOL } from './historial.js';
+import { MAILS_TOOL } from './mails.js';
+import { ACCOUNTS_TOOL, ACTIVITY_TOOL } from './cuentas.js';
 import { editingOn } from './cambios.js';
 import { queueBurstAlert } from './avisoCambios.js';
 import { formsInstructions, formsOn, withForms } from './formularios.js';
@@ -32,8 +34,9 @@ export const RPC = Object.freeze({
 const INSTRUCTIONS =
 	'Conector de solo lectura del sitio de KinkyVibe (comunidad kinky de Buenos Aires), para les ' +
 	'admins. Pedí las cosas por nombre o slug: `buscar` para encontrar, `leer` para ver un objeto, ' +
-	'`ventas` para la venta de un evento, `eventos_proximos` para la agenda e `historial` para las ' +
-	'versiones de un objeto. Los datos de ' +
+	'`ventas` para la venta de un evento, `mails` para lo que se le mandó por mail a su gente, ' +
+	'`eventos_proximos` para la agenda, `historial` para las versiones de un objeto, `cuentas` ' +
+	'para las cuentas del público y `actividad` para cómo vienen. Los datos de ' +
 	'compradores son privados: usalos solo para lo que pidió le admin y no los repitas de más.';
 
 /** Lo que se suma a las instrucciones con los cambios prendidos. */
@@ -54,8 +57,14 @@ const EDIT_INSTRUCTIONS =
 	'usarla es un cambio más (`editar_objeto` con `imagen`). El sitio nunca baja nada de otra ' +
 	'dirección: los bytes van en el pedido.';
 
-/** Las de lectura: las de ./tools.js y `historial` (./historial.js). */
-const READ_TOOLS = { ...TOOLS, historial: HISTORY_TOOL };
+/** Las de lectura: las de ./tools.js, `historial` (./historial.js), `mails` (./mails.js), `cuentas` y `actividad` (./cuentas.js). */
+const READ_TOOLS = {
+	...TOOLS,
+	historial: HISTORY_TOOL,
+	mails: MAILS_TOOL,
+	cuentas: ACCOUNTS_TOOL,
+	actividad: ACTIVITY_TOOL
+};
 
 /**
  * La lista de las de lectura para `tools/list`, todas marcadas como de solo lectura. Con los
@@ -64,9 +73,13 @@ const READ_TOOLS = { ...TOOLS, historial: HISTORY_TOOL };
  */
 function readToolList(forms = false) {
 	const [first] = toolList();
-	return [...toolList(), { ...HISTORY_TOOL.definition, annotations: first.annotations }].map((t) =>
-		forms ? withForms(t) : t
-	);
+	return [
+		...toolList(),
+		{ ...HISTORY_TOOL.definition, annotations: first.annotations },
+		{ ...MAILS_TOOL.definition, annotations: first.annotations },
+		{ ...ACCOUNTS_TOOL.definition, annotations: first.annotations },
+		{ ...ACTIVITY_TOOL.definition, annotations: first.annotations }
+	].map((t) => (forms ? withForms(t) : t));
 }
 
 /**

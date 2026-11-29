@@ -279,3 +279,22 @@ describe('los eventos reales del repo', () => {
 		);
 	});
 });
+
+describe('la marca de borrador de la agenda', () => {
+	const meta = (/** @type {Record<string, unknown>} */ extra) => ({
+		title: 'Fiesta Inventada',
+		start: '2031-01-10T21:00:00-03:00',
+		borrador: true,
+		...extra
+	});
+
+	it('se guarda mientras el evento sigue oculto', () => {
+		const { data } = /** @type {any} */ (mdToEvent('x', meta({ force_unlisted: true }), ''));
+		expect(data.extra?.borrador).toBe(true);
+	});
+
+	it('un evento que se hizo visible sin «Confirmar» la pierde (29/11)', () => {
+		const { data } = /** @type {any} */ (mdToEvent('x', meta({}), ''));
+		expect(data.extra?.borrador).toBeUndefined();
+	});
+});

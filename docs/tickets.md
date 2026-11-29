@@ -555,7 +555,8 @@ filtros son funciones puras en `src/lib/admin/ordersView.js` y las partes, compo
   una aprobada, «Deshacer rechazo» en una transferencia cancelada por une admin, la casilla
   «Facturada» si la compra se factura, «Editar» en todas (ver
   [Editar una compra](#editar-una-compra)) y, en «Más», «Corregir el mail…» y «Reembolsar…» (con
-  su paso de confirmación).
+  su paso de confirmación). Una casilla por compra elige varias para la barra (ver
+  [Varias compras a la vez](#varias-compras-a-la-vez)).
 - **Filtros**: el estado, una sola opción con «🧾 compras · 👥 personas» (Transferencias por
   confirmar, Aprobadas, Pendientes MP, Reembolsadas, Todas; en la URL, `?estado=`): arranca en
   las transferencias por confirmar si hay, si no en las aprobadas. «Filtros» suma interruptores
@@ -617,6 +618,41 @@ Lo guardado vuelve al formulario con `answerFormValue`. Sirve en cualquier estad
   había y queda como otro cambio (también se deshace). Si un dato cambió después, pide deshacer
   primero lo más nuevo; un cambio se deshace una sola vez. Si otre admin guardó en el medio,
   «Guardar» no lo pisa y pide volver a abrir «Editar».
+
+#### Varias compras a la vez
+
+En «Compras» cada tarjeta tiene una casilla y, arriba de la lista, «Elegir todas las que se ven»
+elige las que muestran los filtros y el buscador de ese momento (plan `ordenes-editar`; lo puro
+en `src/lib/admin/orderBulk.js`, el servidor en `src/lib/server/admin/orderActions.js`). La
+selección queda solo con las que se ven: cambiar un filtro saca las que se esconden; volver a
+leer las órdenes (después de una acción o de «Mostrar») no la pierde.
+
+Con alguna elegida aparece abajo, pegada, la barra (`OrderBulkBar`) con cuántas y solo las
+acciones que aplican a alguna (entre paréntesis, a cuántas, si no son todas):
+
+- **Marcar facturadas** / **Desmarcar facturadas**: la casilla «Facturada» (`invoicedFromPanel`).
+- **Marcar revisadas**: las que están en «Para revisar» (`reviewOrderFromPanel`).
+- **Reenviar mail**: el de las entradas, solo a las aprobadas (`resendOrderFromPanel`); pregunta
+  antes y dice cuántas se saltean. Va de a 5 por pedido; si Resend pide esperar (cupo o tasa),
+  corta y las que faltan quedan salteadas.
+- **CSV**: el mismo de «CSV (una fila por entrada)», solo con las elegidas (POST a
+  `ordenes.csv`, así la lista de ids no va en la URL).
+- **Copiar mails**: los de quienes compraron, sin repetir, separados por coma.
+
+Cada acción pasa por la misma función que su botón en la tarjeta (las reglas son las mismas) y
+deja en Actividad una línea por compra, como si se hubiera tocado su botón (con `bulk: true` en
+el detalle). La página manda tandas (`?/bulk`, 50 por pedido; 5 al reenviar) y al final dice
+«3 hechas, 2 salteadas (1 ya facturada; 1 sin pago para facturar)». **Nada de plata**: ni
+reembolsos, ni cancelar, ni confirmar transferencias (siguen de a una en su tarjeta).
+
+#### Compras nuevas sin que salte la lista
+
+Mientras la página está abierta y a la vista, cada 30 segundos (y al volver a la pestaña)
+pregunta a `ordenes/nuevas?desde=<ms>` qué compras aprobadas o transferencias reservadas
+cambiaron desde que se leyeron las órdenes (`loadedAt`; devuelve solo ids y estados). Las que la
+página no tiene así (nuevas, o una reserva que se pagó) no se meten en la lista: arriba aparece
+«2 compras nuevas · Mostrar» y «Mostrar» vuelve a leer las órdenes, sin perder la selección ni
+dónde estabas (`src/lib/admin/newOrders.js`).
 
 #### La plata de cada orden en Órdenes
 
@@ -1258,7 +1294,7 @@ faltan. Solo admins: ni les organizadores ni la página pública la ven. Código
 - **«No fui yo»** (`src/lib/server/email/suppressions.js`, migración `0060_email_suppressions.sql`): el mail de entradas gratis y el de los datos para transferir llevan en el pie un link para que quien lo recibe diga que no fue. Desde ahí, a esa dirección no le sale ningún mail de una orden gratis o de una reserva sin pagar (la orden se crea y se aprueba igual); los de una compra pagada salen siempre. Ver [mails.md](mails.md#no-fui-yo).
 - **Recordatorios** (`src/lib/server/tickets/reminders.js`): lista configurable en Ajustes de venta (activado + cuándo: "N horas antes" del inicio, o "N días antes a las HH:MM" en hora de Argentina, UTC−3 fijo). Por defecto: **2 días antes** (48 h) y **el mismo día a las 9:00**. Un «el mismo día» de un evento que empieza antes de esa hora (o a esa hora) sale **el día anterior a las 20:00**, con el mismo id y «es mañana» (`reminderSchedule`; detalle en [mails.md](mails.md)). Un evento no los manda con `recordatorios: false` en el frontmatter. El mail lleva cuándo y dónde, el link y el código de cada entrada o, en eventos online, el link de la transmisión si ya está.
 - **Quién los manda:** `POST /api/cron/recordatorios` con el header `x-cron-secret` = `CRON_SECRET` (comparado en tiempo constante; sin `CRON_SECRET` responde 503). Lo llama cada 15 minutos el cron del propio Worker (`src/lib/server/scheduled.js`, horario en `[triggers]` de `wrangler.toml`), sin salir a internet. Es idempotente: `reminder_sends` (orden + id del recordatorio) se reserva antes de mandar (ver "Envíos en tandas"). Solo a órdenes aprobadas (no canceladas ni reembolsadas), de eventos que no empezaron ni se cancelaron, y compradas antes de la hora del recordatorio.
-- **Envíos en tandas** (`src/lib/server/tickets/sendState.js`, `mailQueue.js`, migración `0011_send_batches.sql`): cada corrida del cron manda como mucho **"Mails por tanda"** (Mensajes → Configuración; de 5 a 200, vacío = 40): primero los recordatorios que tocan (del evento más cercano al más lejano) y, con lo que sobre, lo que quede de cada "Enviar el link a todes" y de cada «Avisar a les compradores» (cambio de fecha). Lo demás sigue en la próxima corrida, así un evento grande no se corta por los límites de un pedido del Worker. Cada fila de `reminder_sends` / `stream_link_sends` tiene un estado: `sending` (reservada; si queda así más de 10 minutos, el Worker se cortó y se retoma), `sent`, `retry` (falló: se reintenta en la próxima corrida) o `failed` (falló 3 veces: no se reintenta solo). Dos corridas a la vez no duplican nada (la reserva es atómica) y cada mail lleva además una clave de idempotencia de Resend. Los `failed` aparecen en **Para revisar** del Inicio: los recordatorios con **Reintentar** (vuelven a la cola), el link con un acceso al evento (el botón los reintenta).
+- **Envíos en tandas** (`src/lib/server/tickets/sendState.js`, `mailQueue.js`, migración `0011_send_batches.sql`): cada corrida del cron manda como mucho **"Mails por tanda"** (Mensajes → Configuración; de 5 a 200, vacío = 40): primero los recordatorios que tocan (del evento más cercano al más lejano) y, con lo que sobre, lo que quede de cada "Enviar el link a todes" y de cada «Avisar a les compradores» (cambio de fecha). Lo demás sigue en la próxima corrida, así un evento grande no se corta por los límites de un pedido del Worker. Los botones mandan su primera tanda en el mismo pedido (lo que sale por un botón sale ya, gorrite 28/11; ver [mails.md](mails.md)). Cada fila de `reminder_sends` / `stream_link_sends` tiene un estado: `sending` (reservada; si queda así más de 10 minutos, el Worker se cortó y se retoma), `sent`, `retry` (falló: se reintenta en la próxima corrida) o `failed` (falló 3 veces: no se reintenta solo). Dos corridas a la vez no duplican nada (la reserva es atómica) y cada mail lleva además una clave de idempotencia de Resend. Los `failed` aparecen en **Para revisar** del Inicio: los recordatorios con **Reintentar** (vuelven a la cola), el link con un acceso al evento (el botón los reintenta).
 
 ### Ajustes de venta
 
