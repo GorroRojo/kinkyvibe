@@ -35,6 +35,7 @@
 	import { NEW_ORDERS_POLL_MS, countNewOrders, newOrdersText } from '$lib/admin/newOrders.js';
 	import { askConfirm } from '$lib/admin/confirm.js';
 	import { announceResult } from '$lib/admin/announce.js';
+	import { orderMoved } from '$lib/admin/orderMoved.js';
 	import { eventHref } from '$lib/admin/nav.js';
 	import { foldSearch } from '$lib/admin/eventFormat.js';
 	import { confirmPaymentSubmit, keepRows } from '$lib/admin/transferConfirm.js';
@@ -147,7 +148,11 @@
 			dniPending = new Set(dniPending);
 		}
 	}
-	onDestroy(() => clearTimeout(dniTimer));
+	onDestroy(() => {
+		clearTimeout(dniTimer);
+		// El aviso de un pase es de esta visita a Órdenes.
+		orderMoved.set(null);
+	});
 	// Reactiva (lee `dniHits`): así la lista se vuelve a filtrar cuando llega la respuesta.
 	/** @type {(word: string, hay: string, id: string) => boolean} */
 	$: matches = (word, hay, id) => {
@@ -502,6 +507,10 @@
 		>
 		<CsvButton href="{eventHref(e.slug)}/ordenes.csv" label="CSV (una fila por entrada)" />
 	</svelte:fragment>
+	{#if $orderMoved && $orderMoved.slug === e.slug}
+		<!-- Llegó de «Pasar a otro evento…» (OrderMove): qué pasó, arriba de la compra marcada. -->
+		<p class="kv-flash" role="status">{$orderMoved.message}</p>
+	{/if}
 	{#if newCount}
 		<p class="new-orders" role="status">
 			{newOrdersText(newCount)} ·
