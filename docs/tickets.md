@@ -466,7 +466,7 @@ Personas que la organización no admite en los eventos que organiza Kinky Vibe (
 
 - **Dónde se cargan:** Comunidad › **Avisos de puerta** (`/admin/comunidad/avisos-de-puerta`), solo admins (`requireAdmin` en la página y en cada acción). Es el único lugar donde se ve el motivo.
 - **Quién es:** un aviso es de un **mail** y, si el mail es de una cuenta (no borrada), también de esa **cuenta**; nunca de un nombre. Siempre se guarda el **hash** del mail (`email_hash`; `noticeEmailHash`: SHA-256 de `puerta:aviso:<mail normalizado>`, con un prefijo propio para que no se cruce con los otros hashes de mail de la base) y, si hay cuenta, también `account_id`. Coincide con las órdenes de esa cuenta y con las órdenes cuyo mail da el mismo hash (también el mail actual de la cuenta, si cambió). Para avisar alcanza con comparar, así que el mail no se guarda como texto, sino como código; el panel tampoco puede mostrarlo: la fila dice «Mail (guardado como código)» y se encuentra con «¿Hay un aviso para este mail?» (por POST, para que el mail no quede en la dirección). Límite conocido: quien tenga acceso a la base y sospeche de un mail puede confirmar si tiene aviso calculando el hash.
-- **Coincide por quien compró, no por quien entra:** se mira la orden (su cuenta y su mail), porque las entradas no tienen mail de titular. Todas las entradas de una compra hecha por una persona con aviso lo muestran (también las de sus amigues), y una persona con aviso que entra con una entrada comprada por otra persona no aparece. Lo dice «Cómo funciona» en el panel.
+- **Coincide por quien compró, no por quien entra:** se mira la orden (su cuenta y su mail), porque las entradas solo tienen mail propio si se pasaron a otra persona ([Pasar una entrada](#pasar-una-entrada)) y eso no se mira. Todas las entradas de una compra hecha por una persona con aviso lo muestran (también las de sus amigues), y una persona con aviso que entra con una entrada comprada por otra persona no aparece. Lo dice «Cómo funciona» en el panel.
 - **El mail se compara exacto**, salvo mayúsculas y espacios al principio y al final (`normalizeEmail`). Si la persona usa otras variantes de su mail, se carga un aviso por cada una.
 - **Es un registro propio de la organización, con vencimiento:** borrar la cuenta (`deleteAccount`, que no se toca acá) no lo apaga. La cuenta queda marcada como borrada y sin mail, y las órdenes sin cuenta, pero el aviso sigue por el hash del mail (compras nuevas sin sesión con ese mail y las entradas que ya tenía) hasta que vence o une admin lo quita. Si la fila de la cuenta se borrara de verdad, `account_id` pasa a `NULL` y queda el hash.
 - **Dos admins a la vez:** si dos cargan el mismo mail al mismo tiempo, el índice único deja entrar a uno y al otro le dice «Ya hay un aviso vigente…» (no un error).
@@ -618,6 +618,48 @@ Lo guardado vuelve al formulario con `answerFormValue`. Sirve en cualquier estad
   había y queda como otro cambio (también se deshace). Si un dato cambió después, pide deshacer
   primero lo más nuevo; un cambio se deshace una sola vez. Si otre admin guardó en el medio,
   «Guardar» no lo pisa y pide volver a abrir «Editar».
+
+#### Pasar una entrada
+
+«Pasar la entrada» en cada entrada de una compra aprobada que no ingresó (solo admins, como todo
+Órdenes; plan `pasar-entrada`, gorrite 29/11; `src/lib/server/tickets/pass.js`): nombre,
+pronombres y mail de la persona nueva (obligatorios, con las reglas de la compra) y un paso de
+confirmación. Antes de cambiar nada se revisa que el mail pueda llegar («No fui yo», dominio que no
+recibe correo). En una sola tanda:
+
+- La entrada queda a nombre de la persona nueva, con su mail en `tickets.holder_email` (migración
+  0088), y sale con **token y código nuevos**: el QR, el link y el código de antes dejan de andar
+  (en la puerta con conexión y en la página de la entrada). Un celu de la puerta sin conexión con la
+  lista vieja todavía reconoce el QR de antes hasta que la vuelve a bajar.
+- `tickets.link_version + 1`: el link de los formularios de esa entrada cambia y el de antes deja de
+  andar ([formularios.md](formularios.md#el-link-personal)); se borra su marca de «ya respondió».
+- Se borran las respuestas de esa entrada a las preguntas de inscripción (eran de la persona de
+  antes): las de «una vez por entrada» y, en una compra de una sola entrada, también las de «una vez
+  por compra».
+- Queda en el historial de la compra («Editado por…», con lo de antes y lo de después y la marca
+  «entrada pasada») y **no se deshace**: el QR de antes ya no anda y a la persona nueva ya le llegó
+  el suyo; para volver atrás, se pasa de nuevo. Actividad anota `ticket.pass` con el número de
+  entrada, sin el nombre ni el mail.
+
+Después le sale **en el momento** el mail «Te pasaron una entrada» (plantilla `pass`, editable como
+las demás; `sendPassEmail` en `index.js`): su entrada con el QR nuevo, sin el precio ni los códigos
+combo (son de quien compró) y, en «Antes del evento», el link para responder sus preguntas (si el
+evento tiene) y su link a cada formulario «quienes tenían entrada» del evento que ya le salió a esa
+compra y está abierto (con el interruptor `formularios` prendido). Si el mail no sale, el panel lo
+dice: se reintenta pasándosela de nuevo.
+
+**Sus preguntas** (`/entradas/t/<token>/preguntas`): solo para una entrada pasada (si no, 404), con
+las preguntas de esa entrada, los mismos campos (`SignupFieldInputs`) y la misma validación que la
+compra; se guardan en `order_answers` como las de la compra (las ven Órdenes, el CSV, la puerta y
+les organizadores). La protege el token de la entrada, como su página. Se pueden cambiar mientras la
+compra esté aprobada.
+
+**Quien compró** deja de ver esa entrada en sus mails (reenviar, recordatorios, cambio de fecha,
+link de la transmisión), en la página de la compra y en «Mis entradas» del bot (`buyerTickets` en
+`orders.js`; si todas se pasaron, esos mails no le salen). **Límite:** los mails automáticos que
+salen después (recordatorios, cambio de fecha, link de la transmisión, formularios) no le llegan a
+la persona nueva: van por compra a quien compró. El link de la transmisión está en la página de su
+entrada.
 
 #### Varias compras a la vez
 

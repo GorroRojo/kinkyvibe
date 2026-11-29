@@ -2,7 +2,8 @@
 	/**
 	 * Lo que se cambió con «Editar» en una compra (Ventas › Órdenes): «Editado por X el dd/mm» y,
 	 * al abrirlo, cada cambio (quién, cuándo, cada dato: antes → después) con «Deshacer» en los que
-	 * todavía no se deshicieron (`undoEdit`, $lib/server/admin/orderEdits.js).
+	 * todavía no se deshicieron (`undoEdit`, $lib/server/admin/orderEdits.js). «Pasar la entrada»
+	 * (`passed`) queda con sus datos y la marca «entrada pasada», sin «Deshacer».
 	 *
 	 * Props: `orderId` y `edits` (del más nuevo al más viejo).
 	 */
@@ -40,7 +41,10 @@
 				<li class:undone={e.undone}>
 					<div class="when">
 						{shortTime(e.at)} · {e.by}{#if e.undoes}{' '}· deshizo un cambio{/if}
-						{#if e.undone}
+						{#if e.passed}
+							<!-- «Pasar la entrada» no se deshace (pass.js). -->
+							<span class="tag">entrada pasada</span>
+						{:else if e.undone}
 							<span class="tag">deshecho</span>
 						{:else}
 							<form method="POST" action="?/undoEdit" use:enhance={undo}>
@@ -51,7 +55,7 @@
 						{/if}
 					</div>
 					<ul>
-						{#each e.changes as c (c.key)}
+						{#each e.changes.filter((c) => !c.key.startsWith('pass.')) as c (c.key)}
 							<li>
 								<span class="label">{withColon(c.label)}</span>
 								<del>{shown(c, c.before)}</del> → <ins>{shown(c, c.after)}</ins>

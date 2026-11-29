@@ -4,6 +4,7 @@
  * de espera, waitlistEmail.js).
  */
 import {
+	PASS_QUESTIONS_LABEL,
 	buildDateChangeEmail,
 	buildRefundEmail,
 	buildReminderEmail,
@@ -177,6 +178,20 @@ function buildPreview(
 				reason: 'closed',
 				eventUrl: `${origin}/calendario/fiesta-de-ejemplo`
 			});
+		case 'pass':
+			// La entrada que le pasaron a alguien: una sola, con un link de ejemplo a las preguntas.
+			return withPlaceholderQr(
+				buildTicketEmail({
+					...common,
+					order: { ...order, buyer_name: 'Persona Nueva de Ejemplo' },
+					tickets: [{ ...tickets[0], holder_name: 'Persona Nueva de Ejemplo' }],
+					event,
+					origin,
+					pass: {
+						links: [{ label: PASS_QUESTIONS_LABEL, href: `${origin}/entradas/t/ejemplo/preguntas` }]
+					}
+				})
+			);
 		case 'transfer':
 			return buildTransferEmail({
 				...common,

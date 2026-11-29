@@ -13,7 +13,8 @@
  * preguntas (`fields`) son las del formulario de compra, en su orden ($lib/admin/ordersView.js).
  *
  * «Editar» (`edit`, `undoEdit`; $lib/server/admin/orderEdits.js): cada compra trae su historial
- * de cambios (`edits`).
+ * de cambios (`edits`). «Pasar la entrada» (`pass`; $lib/server/tickets/pass.js), en cada entrada
+ * de una compra aprobada que no ingresó.
  *
  * Varias compras a la vez (`bulk`; $lib/server/admin/orderActions.js): la barra de «Compras»
  * marca o desmarca facturadas, marca revisadas y reenvía el mail, de a tandas. `loadedAt` es
@@ -162,5 +163,6 @@ export const actions = pickActions(
 	'reopen',
 	'edit',
 	'undoEdit',
+	'pass',
 	'bulk'
 );

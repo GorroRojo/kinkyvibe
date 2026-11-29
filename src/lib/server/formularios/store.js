@@ -551,14 +551,15 @@ export async function inviteUsed(db, formId, orderId, ticket = 1) {
  * @param {D1Database} db
  * @param {number} formId
  * @param {{ eventSlug?: string | null }} [opts]
+ * `version`: la de la entrada (`tickets.link_version`, migración 0088), para armar su link.
  * @returns {Promise<{ orderId: string, ticket: number, holderName: string, used: boolean,
- *   state: 'sent' | 'failed' | 'pending' }[]>}
+ *   state: 'sent' | 'failed' | 'pending', version: number }[]>}
  */
 export async function ticketLinkRows(db, formId, { eventSlug = null } = {}) {
 	const { results } = await db
 		.prepare(
 			`SELECT o.id AS order_id, s.status, COALESCE(s.used, 0) AS used, t.holder_name,
-				ROW_NUMBER() OVER (PARTITION BY t.order_id ORDER BY t.rowid) AS n
+				t.link_version, ROW_NUMBER() OVER (PARTITION BY t.order_id ORDER BY t.rowid) AS n
 			FROM orders o
 			JOIN tickets t ON t.order_id = o.id
 			LEFT JOIN form_sends s ON s.order_id = o.id AND s.form_id = ?1
@@ -581,7 +582,8 @@ export async function ticketLinkRows(db, formId, { eventSlug = null } = {}) {
 			ticket,
 			holderName: String(r.holder_name ?? ''),
 			used: ticket === 1 ? Number(r.used) === 1 : used.has(`${orderId}:${ticket}`),
-			state: r.status === 'sent' ? 'sent' : r.status === 'failed' ? 'failed' : 'pending'
+			state: r.status === 'sent' ? 'sent' : r.status === 'failed' ? 'failed' : 'pending',
+			version: Number(r.link_version ?? 0)
 		};
 	});
 }

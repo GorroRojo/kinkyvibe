@@ -3,12 +3,17 @@
 	 * Una entrada de una compra (Ventas › Órdenes, vista Compras): a nombre de quién, pronombres,
 	 * si ya entró (✓), «primera vez» y sus respuestas a las preguntas de una vez por entrada.
 	 *
-	 * Props: `holder` ({ name, pronouns, checkedIn, firstTime, firstFrom }), `index` (desde 0),
-	 * `answers` (las de esa entrada) y `onFilter` (ver AnswerList).
+	 * Si se pasó a otra persona, «pasada» y su mail. Con `pass` (una entrada de una compra aprobada
+	 * que no ingresó), «Pasar la entrada» (PassTicketForm).
+	 *
+	 * Props: `holder` ({ name, pronouns, checkedIn, firstTime, firstFrom, email, passed }), `index`
+	 * (desde 0), `answers` (las de esa entrada), `onFilter` (ver AnswerList) y `pass`
+	 * ({ orderId, form } o `null`).
 	 */
 	import { CircleCheck } from '@lucide/svelte';
 	import Badge from '$lib/components/admin/panel/Badge.svelte';
 	import AnswerList from './AnswerList.svelte';
+	import PassTicketForm from './PassTicketForm.svelte';
 
 	/** @type {import('$lib/admin/ordersView.js').ViewHolder} */
 	export let holder;
@@ -18,6 +23,8 @@
 	export let answers = [];
 	/** @type {(answer: import('$lib/admin/ordersView.js').ShownAnswer) => void} */
 	export let onFilter = () => {};
+	/** @type {{ orderId: string, form: any } | null} */
+	export let pass = null;
 </script>
 
 <li class="holder" class:inside={holder.checkedIn}>
@@ -37,8 +44,17 @@
 					: 'No tiene entradas en ediciones anteriores'}
 				><Badge tone="info">primera vez</Badge></span
 			>{/if}
+		{#if holder.passed}<Badge tone="neutral">pasada</Badge>{#if holder.email}<a
+					class="mail"
+					href="mailto:{holder.email}">{holder.email}</a
+				>{/if}{/if}
 	</div>
 	<AnswerList {answers} {onFilter} showTicket={false} />
+	{#if pass}
+		<div class="pass-row">
+			<PassTicketForm orderId={pass.orderId} {index} form={pass.form} />
+		</div>
+	{/if}
 </li>
 
 <style>
@@ -69,6 +85,12 @@
 	}
 	.muted {
 		color: var(--muted);
+	}
+	.mail {
+		font-size: var(--text-xs);
+	}
+	.pass-row {
+		grid-column: 1 / -1;
 	}
 	.in {
 		display: inline-flex;

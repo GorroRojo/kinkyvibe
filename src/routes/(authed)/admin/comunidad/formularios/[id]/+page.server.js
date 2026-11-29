@@ -68,7 +68,7 @@ async function ticketLinks(db, form, origin) {
 			ticket: r.ticket,
 			holderName: r.holderName,
 			used: r.used,
-			url: inviteUrl(origin, form, await sign(form.id, r.orderId, r.ticket))
+			url: inviteUrl(origin, form, await sign(form.id, r.orderId, r.ticket, r.version))
 		}))
 	);
 }

@@ -25,6 +25,7 @@ import { salePlaceText } from '$lib/utils/eventPlace.js';
 import {
 	WHY_BOUGHT,
 	WHY_FREE,
+	WHY_PASSED,
 	WHY_RESERVED,
 	renderBlockHtml,
 	renderInlineHtml,
@@ -196,6 +197,26 @@ function eventPreheader(lead, event) {
 	const day = d && !Number.isNaN(d.getTime()) ? argDateList(d, { now: d }) : '';
 	const place = event.online ? '' : (event.location_name?.trim() ?? '');
 	return [lead, day, place].filter(Boolean).join(' · ');
+}
+
+/**
+ * La plantilla con los textos de siempre de `id` (los de emailTemplates.js) debajo: cada parte
+ * vacía o que falta sale de la definición. Para los mails que arman su texto solo desde ahí.
+ *
+ * @param {import('$lib/utils/emailTemplates.js').TemplateId} id
+ * @param {Template} template
+ * @returns {Template}
+ */
+function withTemplateDefaults(id, template) {
+	const def = templateDef(id);
+	if (!def) return template;
+	/** @type {Record<string, string | null | undefined>} */
+	const out = { ...def.defaults };
+	for (const [k, v] of Object.entries(def.extras)) out[k] = v?.default ?? null;
+	for (const [k, v] of Object.entries(template ?? {})) {
+		if (typeof v === 'string' && v.trim()) out[k] = v;
+	}
+	return out;
 }
 
 /**
@@ -422,13 +443,18 @@ export function comboBlocks(title, combos) {
  *   contactEmail: string,
  *   template?: Template,
  *   combos?: import('./combos.js').ComboMailItem[] | null,
- *   optOutUrl?: string | null
+ *   optOutUrl?: string | null,
+ *   pass?: { links: { label: string, href: string }[] } | null
  * }} input
  * `event.parts`: la lista de partes si es un taller con una sola entrada.
  * `event.howTo`/`event.accessibility`: «Cómo llegar» y «Accesibilidad» del lugar, solo si la página
  * del evento se los muestra a cualquiera (`venueNotesForMail`).
  * `optOutUrl`: el link «No fui yo» (entradas gratis; email/suppressions.js), en el pie.
  * `combos`: los códigos combo de la compra (combos.js), en un bloque después de las entradas.
+ * `pass`: el mail de «Pasar la entrada» (pass.js) a la persona nueva: `order.buyer_name` es su
+ * nombre, `tickets` es solo esa entrada, `template` es la plantilla `pass` (con sus textos de
+ * siempre debajo), sin el precio ni los códigos combo (son de quien compró) y, después de la
+ * entrada, «Antes del evento» con `pass.links` (las preguntas de la compra y los formularios).
  * `event.slug`: con él, el mail lleva adjunto `<slug>.ics` (calendarFile.js), una línea
  * «Agregalo a tu calendario» con el link a Google Calendar y el marcado `EventReservation` para
  * Gmail; sin él (vistas previas, golden), sale como siempre. Un evento
@@ -444,23 +470,30 @@ export function buildTicketEmail({
 	contactEmail,
 	template,
 	combos,
-	optOutUrl = null
+	optOutUrl = null,
+	pass = null
 }) {
 	const title = event.title;
 	const optOut = mailOptOut(optOutUrl, '¿No pediste vos estas entradas?');
 	const when = formatEventWhen(event.start, event.end);
 	const online = Boolean(event.online);
 	const where = salePlaceText(online, event);
-	const custom = applyTemplate(template, templateVars(order, event, typeName));
+	const custom = applyTemplate(
+		pass ? withTemplateDefaults('pass', template) : template,
+		templateVars(order, event, typeName)
+	);
 	const subject = custom.subject ?? `Tus entradas para ${title}`;
-	const combo = comboBlocks(title, combos);
+	const combo = comboBlocks(title, pass ? null : combos);
+	const before = passLinkBlocks(pass?.links ?? []);
+	const why = pass ? WHY_PASSED : whyFor(order);
 	const links = tickets.map((t) => `${origin}/entradas/t/${t.token}`);
 
 	// Nombre y pronombres de cada entrada (nunca el DNI: los mails se reenvían y quedan guardados).
 	/** @param {import('./orders.js').Ticket} t */
 	const holder = (t) =>
 		t.holder_pronouns ? `${t.holder_name} (${t.holder_pronouns})` : t.holder_name;
-	const prices = priceLines(order, typeName);
+	// El precio es de quien compró: a quien le pasaron la entrada no se le muestra.
+	const prices = pass ? [] : priceLines(order, typeName);
 	const policy = policyBlocks(contactEmail);
 	const parts = partsBlocks(event.parts);
 	const cal = calendarExtras({ order, event, online, origin, markup: true });
@@ -511,7 +544,7 @@ export function buildTicketEmail({
 		titleHtml: custom.headingHtml ?? '¡Ya tenés tus entradas!',
 		contentHtml: `${custom.bodyHtml ?? `<p>Hola ${escapeHtml(order.buyer_name)}, gracias por ${order.payment_method === 'gratis' ? 'anotarte' : 'tu compra'}.</p>`}
 		<p><strong>${escapeHtml(title)}</strong><br>${escapeHtml(when)}${where ? `<br>${escapeHtml(where)}` : ''}${venue.linkHtml}</p>${venue.boxHtml}${parts.html}${cal.html}
-		<p>${prices.map(escapeHtml).join('<br>')}</p>
+		${prices.length ? `<p>${prices.map(escapeHtml).join('<br>')}</p>` : ''}
 		${online && event.streamLink ? streamLinkBlock(event.streamLink) : ''}`,
 		button: withLabel(
 			online && event.streamLink
@@ -520,11 +553,11 @@ export function buildTicketEmail({
 			custom.button
 		),
 		helpHtml: custom.helpHtml ?? intro,
-		afterHtml: `${ticketBlocks}${combo.html}
+		afterHtml: `${ticketBlocks}${before.html}${combo.html}
 		<p><strong>${escapeHtml(adultsOnlyText(online))}</strong></p>
 		<p style="${SMALL}">${purchaseNumber(order)}<br>Si tenés algún problema, respondé este mail.</p>
 		${policy.html}`,
-		whyHtml: custom.whyHtml ?? whyFor(order),
+		whyHtml: custom.whyHtml ?? why,
 		contactEmail,
 		optOutHtml: optOut.html
 	});
@@ -539,8 +572,7 @@ export function buildTicketEmail({
 		...venue.text,
 		...parts.text,
 		...cal.text,
-		'',
-		...prices,
+		...(prices.length ? ['', ...prices] : []),
 		'',
 		online && event.streamLink
 			? `Link de la transmisión: ${event.streamLink}`
@@ -553,6 +585,7 @@ export function buildTicketEmail({
 			(l, i) =>
 				`Entrada ${i + 1} · ${holder(tickets[i])}${!online && tickets[i].code ? ` · código ${displayCode(tickets[i].code)}` : ''}: ${l}`
 		),
+		...before.text,
 		...combo.text,
 		'',
 		adultsOnlyText(online),
@@ -564,13 +597,36 @@ export function buildTicketEmail({
 		'',
 		// Como en los demás mails, lo que se cambia en la plantilla (etiqueta, botón, pie) es solo
 		// del HTML: el texto plano dice siempre el «por qué te llega» de siempre.
-		whyFor(order),
+		why,
 		`¿Dudas? Escribinos a ${contactEmail}`
 	]
 		.filter((l) => l !== undefined)
 		.join('\n');
 
 	return cal.finish({ subject, html, text });
+}
+
+/** El link a las preguntas de inscripción en el mail de una entrada que se pasó (pass.js). */
+export const PASS_QUESTIONS_LABEL = 'Respondé las preguntas de inscripción';
+
+/**
+ * «Antes del evento» en el mail de una entrada que se pasó (pass.js): un link por cosa para
+ * completar (las preguntas de la compra, cada formulario). Sin links, nada.
+ *
+ * @param {readonly { label: string, href: string }[]} links
+ */
+function passLinkBlocks(links) {
+	if (!links.length) return { html: '', text: /** @type {string[]} */ ([]) };
+	return {
+		html: `<p style="margin:16px 0 4px"><strong>Antes del evento</strong></p>
+		<ul style="margin:0 0 16px;padding-left:20px">${links
+			.map(
+				(l) =>
+					`<li style="margin:4px 0"><a href="${escapeHtml(l.href)}" style="${MAIL_STYLES.link}">${escapeHtml(l.label)}</a></li>`
+			)
+			.join('')}</ul>`,
+		text: ['', 'Antes del evento:', ...links.map((l) => `${l.label}: ${l.href}`)]
+	};
 }
 
 /**

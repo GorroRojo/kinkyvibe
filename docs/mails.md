@@ -57,6 +57,7 @@ sus plantillas propias) está en la ficha del evento.
 | Mail                      | Cuándo sale                                                                           | Plantilla     | Código                                  |
 | ------------------------- | ------------------------------------------------------------------------------------- | ------------- | --------------------------------------- |
 | Tus entradas              | al aprobarse una compra o confirmarse una transferencia; "Reenviar"                   | `tickets`     | `buildTicketEmail` en `email.js`        |
+| Te pasaron una entrada    | «Pasar la entrada» en Órdenes, a la persona nueva, en el momento                      | `pass`        | `buildTicketEmail` (`pass`), `pass.js`  |
 | Reserva por transferencia | al reservar pagando por transferencia                                                 | `transfer`    | `buildTransferEmail`                    |
 | Link de la transmisión    | "Enviar el link a todes" en un evento online                                          | `stream`      | `buildStreamLinkEmail`, `stream.js`     |
 | Recordatorio              | antes del evento, según Mensajes → Configuración                                      | `reminder`    | `buildReminderEmail`, `reminders.js`    |
@@ -86,7 +87,7 @@ pedido, con la misma función, las mismas reservas y el mismo «No fui yo» que 
 resto pedido para el cron: «Enviar el link a todes», «Avisar a les compradores», «Mandar el link a
 quienes tienen entrada» (formularios). «Mail a compradores» manda una tanda por toque. Los de una
 persona («Reenviar mail», cargar una orden, la puerta, la prueba de una plantilla, «Mandar ahora»
-de un formulario) salen en el momento. Un botón nunca corre recordatorios, la conciliación con
+de un formulario, «Pasar la entrada») salen en el momento. Un botón nunca corre recordatorios, la conciliación con
 Mercado Pago ni el resto del cron (la lista de espera solo manda los mails de su evento cuando
 une admin la toca, como siempre).
 

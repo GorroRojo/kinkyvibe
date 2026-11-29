@@ -9,7 +9,8 @@
 	 * estado: «Llegó la transferencia ✓» (la que toca ahora, resaltada) y «Cancelar» en una
 	 * transferencia por confirmar; «Reenviar mail» en una aprobada; «Deshacer rechazo» en una
 	 * transferencia cancelada por une admin; la casilla «Facturada» si la compra se factura; y en
-	 * «Más» lo raro: corregir el mail y reembolsar (con su paso de confirmación). En todas,
+	 * «Más» lo raro: corregir el mail y reembolsar (con su paso de confirmación). En cada entrada de
+	 * una aprobada que no ingresó, «Pasar la entrada» (HolderRow, PassTicketForm). En todas,
 	 * «Editar» (OrderEditor: quien compró, cada entrada y las respuestas) y, si se editó, «Editado
 	 * por X el dd/mm» con el historial y «Deshacer» (OrderHistory).
 	 *
@@ -161,7 +162,15 @@
 	{#if o.holders.length}
 		<ul class="holders" aria-label="Entradas">
 			{#each o.holders as h, i (i)}
-				<HolderRow holder={h} index={i} answers={groups.holders[i]} {onFilter} />
+				<HolderRow
+					holder={h}
+					index={i}
+					answers={groups.holders[i]}
+					{onFilter}
+					pass={o.status === 'approved' && h.issued && !h.checkedIn
+						? { orderId: o.id, form }
+						: null}
+				/>
 			{/each}
 		</ul>
 	{/if}
