@@ -5,7 +5,9 @@
 	 * link a la ficha (quiénes lo gestionan, aprobar, ocultar, borrar), tipo, origen, visibilidad,
 	 * cuándo se creó y quiénes lo gestionan.
 	 * Props: `profiles` (AdminProfile de src/lib/server/admin/cuentas.js), `hrefFor` (link de cada
-	 * fila), `slugFor` (la dirección que se muestra), `showManagers`.
+	 * fila), `slugFor` (la dirección que se muestra), `showManagers` e `invitesUntil` (si viene,
+	 * cada perfil vivo lleva «Invitar a manejarlo», con el mail del perfil ya puesto, y dice hasta
+	 * cuándo vale la invitación pendiente; manda `?/invitar` de la página).
 	 */
 	import { fmtDate } from '$lib/admin/format.js';
 	import { accountHref, profileHref } from '$lib/admin/links.js';
@@ -23,6 +25,14 @@
 	/** @type {Record<string, string>} */
 	const ORIGIN_LABELS = PROFILE_ORIGINS;
 	export let showManagers = true;
+	/** @type {Record<number, number> | null} */
+	export let invitesUntil = null;
+
+	/** Un perfil de persona tiene una sola cuenta: si ya la tiene, no se invita a nadie más. */
+	/** @param {any} p */
+	const canInvite = (p) =>
+		!p.deletedAt &&
+		!(p.kind === 'persona' && p.managers.some((/** @type {any} */ m) => !m.deleted));
 </script>
 
 <div class="kv-table-wrap">
@@ -51,6 +61,31 @@
 								>no aparece en Amigues</Badge
 							>{/if}
 						{#if !p.deletedAt}<a class="ficha small" href={profileHref(p.id)}>ficha</a>{/if}
+						{#if invitesUntil && !p.deletedAt}
+							{#if invitesUntil[p.id]}
+								<small class="muted block"
+									>Invitación a manejarlo pendiente: vence el {fmtDate(invitesUntil[p.id])}</small
+								>
+							{/if}
+							{#if canInvite(p)}
+								<details class="invite">
+									<summary class="small">Invitar a manejarlo</summary>
+									<form method="POST" action="?/invitar" class="invite-form">
+										<input type="hidden" name="perfil" value={p.id} />
+										<label class="small"
+											>Mail <input
+												type="email"
+												name="email"
+												value={p.email}
+												required
+												autocomplete="off"
+											/></label
+										>
+										<button class="kv-btn" type="submit">Mandar invitación</button>
+									</form>
+								</details>
+							{/if}
+						{/if}
 					</td>
 					<td class="small">{KIND_LABELS[p.kind] ?? p.kind}</td>
 					<td class="hide-sm small">{ORIGIN_LABELS[p.origin] ?? ''}</td>
@@ -91,6 +126,23 @@
 	}
 	.ficha {
 		margin-left: 0.3rem;
+	}
+	.block {
+		display: block;
+	}
+	.invite summary {
+		cursor: pointer;
+		color: var(--link, inherit);
+	}
+	.invite-form {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		align-items: end;
+		margin: 0.4rem 0;
+	}
+	.invite-form input {
+		max-width: 100%;
 	}
 	.manager {
 		display: block;

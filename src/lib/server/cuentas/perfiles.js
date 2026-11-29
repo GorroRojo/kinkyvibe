@@ -16,7 +16,8 @@
  *   perfil "no existe" (mismo mensaje que si no existiera);
  * - un perfil de persona tiene una sola cuenta (su dueñe); un proyecto, al menos une dueñe: nadie
  *   se va ni pierde la propiedad si es le última (sentencias condicionales, sin carreras);
- * - las invitaciones a gestionar van por mail y nunca dicen si ese mail tiene cuenta;
+ * - las invitaciones a gestionar van por mail y nunca dicen si ese mail tiene cuenta (las de les
+ *   admins, «Invitar a manejarlo», usan la misma tabla con `invited_by` NULL: invitarManejar.js);
  * - el proyecto invita a perfiles de persona que puede ver (nunca ocultos) y la persona acepta o
  *   rechaza en Mi rincón; hasta que acepta, la invitación la ven solo ella y quienes gestionan el
  *   proyecto. Se va cuando quiere, sin pedirle nada a nadie. Si rechaza o se va, ese proyecto no la
@@ -742,6 +743,8 @@ export async function inviteManager(
 		now
 	);
 	if (!perGroup.allowed || !perAccount.allowed) return failure(429, MESSAGES.tooManyInviteMails);
+	// Una invitación de les admins a ese mail (`invited_by` NULL, invitarManejar.js) queda como
+	// está: deja como dueñe y vence más tarde.
 	await db.batch([
 		db
 			.prepare('DELETE FROM profile_invites WHERE profile_id = ?1 AND expires_at <= ?2')
@@ -752,7 +755,8 @@ export async function inviteManager(
 				VALUES (?1, ?2, ?3, ?4, ?5, ?6)
 				ON CONFLICT (profile_id, email_hash) DO UPDATE SET
 					invited_by = excluded.invited_by, created_at = excluded.created_at,
-					expires_at = excluded.expires_at`
+					expires_at = excluded.expires_at
+				WHERE profile_invites.invited_by IS NOT NULL`
 			)
 			.bind(crypto.randomUUID(), id, hash, accountId, now, now + INVITE_TTL_MS)
 	]);
@@ -826,7 +830,8 @@ export async function cancelInvite(db, accountId, slug, inviteId) {
 }
 
 /**
- * Las invitaciones para el mail (verificado) de esta cuenta, con el nombre del proyecto.
+ * Las invitaciones para el mail (verificado) de esta cuenta, con el nombre del proyecto. Sin las
+ * de les admins (`invited_by` NULL): esas van en la portada de Mi rincón (invitarManejar.js).
  *
  * @param {D1Database} db
  * @param {string} accountId
@@ -842,6 +847,7 @@ export async function myInvites(db, accountId, { now = Date.now() } = {}) {
 			`SELECT i.id, i.expires_at, o.title FROM profile_invites i
 			JOIN objects o ON o.id = i.profile_id
 			WHERE i.email_hash = ?1 AND i.expires_at > ?2 AND o.deleted_at IS NULL AND o.type = ?3
+			AND i.invited_by IS NOT NULL
 			AND NOT EXISTS (SELECT 1 FROM profile_managers p WHERE p.profile_id = i.profile_id AND p.account_id = ?4)
 			ORDER BY i.created_at`
 		)
@@ -855,7 +861,8 @@ export async function myInvites(db, accountId, { now = Date.now() } = {}) {
 }
 
 /**
- * Acepta o rechaza una invitación dirigida al mail verificado de esta cuenta.
+ * Acepta o rechaza una invitación de un proyecto dirigida al mail verificado de esta cuenta (las
+ * de les admins se responden con `answerManageInvite`, invitarManejar.js).
  *
  * @param {D1Database} db
  * @param {string} accountId
@@ -874,7 +881,7 @@ export async function answerInvite(db, accountId, inviteId, accept, { now = Date
 		.prepare(
 			`SELECT i.id, i.profile_id, o.slug, o.data FROM profile_invites i
 			JOIN objects o ON o.id = i.profile_id
-			WHERE i.id = ?1 AND i.email_hash = ?2 AND i.expires_at > ?3
+			WHERE i.id = ?1 AND i.email_hash = ?2 AND i.expires_at > ?3 AND i.invited_by IS NOT NULL
 			AND o.deleted_at IS NULL AND o.type = ?4`
 		)
 		.bind(text(inviteId), hash, now, PROFILE_TYPE)
