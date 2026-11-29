@@ -141,6 +141,11 @@ export function mdToEvent(legacySlug, meta, body) {
 		if (isEmpty(value)) continue;
 		if ((key === 'layout' || key === 'category') && value === EVENT_CATEGORY) continue;
 		if (MAPPED_KEYS.has(key) && key !== 'layout' && key !== 'category') continue;
+		// La marca de borrador de la agenda (`borrador: true`, DRAFT_KEY en sheetImport.js) es de un
+		// evento oculto que espera «Confirmar». Si se hizo visible por otro lado (el editor, el
+		// conector), deja de ser un borrador: no se guarda la marca (29/11, la Lucha figuraba como
+		// borrador estando en la agenda).
+		if (key === 'borrador' && !isTrue(meta.force_unlisted)) continue;
 		extra[key] = value;
 	}
 	if (Object.keys(extra).length) data.extra = extra;
