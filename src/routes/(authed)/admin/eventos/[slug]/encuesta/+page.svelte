@@ -76,7 +76,8 @@
 						: 'formularios'} para quienes tienen entrada:
 					{#each data.ticketForms as tf, i (tf.id)}{#if i},
 						{/if}<a href="/admin/comunidad/formularios/{tf.id}">«{tf.title}»</a>{/each}. Si es la
-					devolución del evento, apagá la encuesta para que no les lleguen los dos mails.
+					devolución del evento, abrilo y tocá «Usar como la encuesta del evento», o apagá esta para
+					que no les lleguen los dos mails.
 				</Notice>
 			{/if}
 			{#if data.cancelled}

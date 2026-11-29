@@ -210,14 +210,18 @@ export async function eventForms(db, eventSlug) {
  * @returns {Promise<{ surveyOn: boolean, ticketForms: { id: number, title: string, open: boolean }[] }>}
  */
 export async function surveyOverlap(db, eventSlug, defaults) {
-	const [survey, deleted, forms] = await Promise.all([
+	// Import dinámico: surveyReplacement.js importa de este archivo.
+	const { getSurveyReplacement } = await import('./surveyReplacement.js');
+	const [survey, deleted, forms, replacement] = await Promise.all([
 		getEventSurvey(db, eventSlug),
 		eventSurveyDeleted(db, eventSlug),
-		eventForms(db, eventSlug)
+		eventForms(db, eventSlug),
+		getSurveyReplacement(db, eventSlug)
 	]);
 	return {
-		// Sin fila todavía: la crea el cron si la encuesta sale sola (y no la borraron).
-		surveyOn: survey ? survey.open : !deleted && defaults.surveyAuto,
+		// Sin fila todavía: la crea el cron si la encuesta sale sola (y no la borraron). Si un
+		// formulario la reemplaza (#703), la de siempre no sale: no hay dos mails.
+		surveyOn: replacement ? false : survey ? survey.open : !deleted && defaults.surveyAuto,
 		ticketForms: forms
 			.filter((f) => f.kind === 'form' && f.access === 'ticket')
 			.map((f) => ({ id: f.id, title: f.title, open: f.open }))
@@ -226,7 +230,7 @@ export async function surveyOverlap(db, eventSlug, defaults) {
 
 /** El aviso de {@link surveyOverlap}, para el panel y el conector. */
 export const SURVEY_OVERLAP_WARNING =
-	'Este evento tiene la encuesta automática prendida y también un formulario para quienes tienen entrada: les van a llegar los dos mails. Si el formulario es la devolución del evento, apagá la encuesta (ficha del evento › Mails › Encuesta).';
+	'Este evento tiene la encuesta automática prendida y también un formulario para quienes tienen entrada: les van a llegar los dos mails. Si el formulario es la devolución del evento, usalo como la encuesta (en su página, «Usar como la encuesta del evento») o apagá la encuesta (ficha del evento › Mails › Encuesta).';
 
 /**
  * ¿Está usada esta dirección (por otro formulario que `exceptId`)?

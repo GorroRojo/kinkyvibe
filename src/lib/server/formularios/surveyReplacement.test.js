@@ -5,6 +5,7 @@
  * salió y no se deshace si el formulario ya salió como la encuesta.
  * D1 de miniflare; eventos y personas inventados.
  */
+import { surveyOverlap } from './store.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { clearFlagCache } from '$lib/server/flags.js';
@@ -139,6 +140,15 @@ const cron = (fetch, now) =>
 	runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now });
 
 describe('un formulario como la encuesta del evento', () => {
+	it('con el reemplazo, no hay aviso de dos mails (#697)', async () => {
+		const form = await ownForm('Contanos de la fiesta');
+		const before = await surveyOverlap(t.db, 'evento-de-prueba', { surveyAuto: true });
+		expect(before.surveyOn).toBe(true);
+		expect(await setSurveyReplacement(t.db, form, { by: 'x' })).toBe('ok');
+		const after = await surveyOverlap(t.db, 'evento-de-prueba', { surveyAuto: true });
+		expect(after.surveyOn).toBe(false);
+	});
+
 	it('sale a la hora de la encuesta, una vez por compra, y la encuesta de siempre no', async () => {
 		const a = await order('evento-de-prueba', 'a@example.com');
 		const b = await order('evento-de-prueba', 'b@example.com', [
