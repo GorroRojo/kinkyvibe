@@ -200,6 +200,20 @@ async function pendingFormItems(db, d, now, orderId = null) {
 }
 
 /**
+ * A cuántas compras les llegaría ahora el link de un formulario pedido desde `due` (las mismas
+ * órdenes que manda {@link sendFormNow}: aprobadas, con mail, creadas antes de `due` y sin envío
+ * hecho ni en curso). Solo lee: la vista previa del conector (src/lib/server/mcp/mandarFormulario.js).
+ *
+ * @param {D1Database} db
+ * @param {Form} form
+ * @param {{ due: number, now: number }} at
+ */
+export async function pendingFormCount(db, form, { due, now }) {
+	if (!form.eventSlug) return 0;
+	return (await pendingFormItems(db, { form, due, eventTitle: '' }, now)).length;
+}
+
+/**
  * Manda una tanda de links personales (`sendBatch`, con las reservas de `form_sends`: nada sale
  * dos veces aunque el cron y el panel corran a la vez). Lo comparten el cron, el botón «Mandar el
  * link a quienes tienen entrada» y «Mandar ahora» de una orden.

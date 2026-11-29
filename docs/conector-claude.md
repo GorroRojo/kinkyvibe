@@ -19,8 +19,9 @@ por la dirección (slug).
   (ver [Cambios](#cambios) y [Deshacer](#deshacer)). gorrite, 3/11: «editar todo, siempre que se
   pueda deshacer».
 - Claude también lee los **formularios** (con cuántas
-  respuestas tienen, nunca las respuestas) y, con los cambios, los crea (cerrados) y los edita (ver
-  [Formularios](#formularios)).
+  respuestas tienen, nunca las respuestas) y, con los cambios, los crea (cerrados), los edita y
+  **manda o programa el link** de uno «quienes tenían entrada» (ver [Formularios](#formularios) y
+  [Mandar un formulario](#mandar-un-formulario)).
 - Es la parte 1 y 2 de tres (plan: `conector-claude-lectura`, `conector-claude-edicion`,
   `conector-claude-borradores`); lo de plata (`proto-conector-claude`) va después. Decisión [0003](decisiones/0003-superadmins-y-permisos.md):
   «Claude puede operar el panel con un conector, siempre con permiso».
@@ -42,10 +43,13 @@ por la dirección (slug).
 - **Todo cambio se puede deshacer**: cada guardado deja una versión en el historial, con sus
   relaciones, y `deshacer` vuelve a cualquiera por el mismo guardado (ver [Deshacer](#deshacer)).
 - **Nada de plata ni mails**: ni ventas, ni reembolsos, ni envíos, ni cancelar un evento (ver
-  [Lo que no hace](#lo-que-no-hace)). **Una sola excepción** (gorrite, 26/11):
-  `confirmar_transferencia`, confirmar que llegó el pago de una transferencia, después de la
-  vista previa, por la misma función que «Confirmar pago» del panel y **sin pasar nunca un
-  límite** (ver [Confirmar una transferencia](#confirmar-una-transferencia)).
+  [Lo que no hace](#lo-que-no-hace)). **Dos excepciones**, siempre después de la vista previa:
+  `confirmar_transferencia` (gorrite, 26/11), confirmar que llegó el pago de una transferencia,
+  por la misma función que «Confirmar pago» del panel y **sin pasar nunca un límite** (ver
+  [Confirmar una transferencia](#confirmar-una-transferencia)); y `mandar_formulario` /
+  `cancelar_envio_formulario` (pedido de Gancho Fácil con el sí de gorrite, 29/11), mandar ya,
+  programar o cancelar el link de un formulario «quienes tenían entrada», por las mismas acciones
+  que los botones de su página del panel (ver [Mandar un formulario](#mandar-un-formulario)).
 - **Lo que se aplica es exactamente lo que se vio**: `aplicar` no guarda si lo que había cambió
   desde la vista previa o si las entradas no son las mismas.
 - **Sin SQL ni ids en las entradas.** Las herramientas reciben texto, un slug o un nombre; el
@@ -105,16 +109,16 @@ usa en 20 horas, también (el token de renovación vence).
 
 ## Las herramientas
 
-| Herramienta        | Qué recibe                                                                                                                            | Qué devuelve                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `buscar`           | `texto`; opcional `tipo` (evento, material, perfil, etiqueta, lugar) y `limite`                                                       | tipo, slug, título, visibilidad y enlaces (al sitio y al panel) de lo que coincide, también lo oculto. Usa el índice de búsqueda de la base (`searchObjects`, sin tildes, cada palabra como comienzo).                                                                                                                                                                                                                                                              |
-| `leer`             | `nombre` (slug o nombre); opcional `tipo`                                                                                             | todos los datos del objeto, como el editor del panel, quién y cuándo lo creó y editó, sus relaciones y sus enlaces (de un evento, también `preguntas_de_compra`: las preguntas del formulario de compra, nunca las respuestas); o las opciones si hay varios.                                                                                                                                                                                                       |
-| `ventas`           | `evento` (slug o nombre); opcional `estado` (todas, aprobadas, pendientes, reembolsadas, vencidas, canceladas) y `limite` (hasta 500) | el resumen de la pestaña Ventas (vendidas, reservadas, cupo, recaudado, neto sin la comisión de MP, Fondo, la ganancia con Gastos y reparto prendido, por tipo, órdenes por estado) y las órdenes como en la pestaña Órdenes: referencia, nombre, últimos 3 del DNI, mail, montos, su estado, pago MP, nota y respuestas. Cada transferencia que espera el pago (o vencida) trae además `a_transferir` (el monto exacto que se le pidió) y `vence` / `vence_texto`. |
-| `eventos_proximos` | opcional `dias` (hasta 365) y `limite`                                                                                                | los eventos desde hoy: slug, título, fechas, lugar, si está oculto, sin publicar o es borrador (con la marca y todavía oculto: uno que se hizo visible sin «Confirmar» ya no cuenta), y si vende entradas, vendidas, reservadas y cupo.                                                                                                                                                                                                                             |
-| `historial`        | `tipo` (evento, material, perfil, lugar, etiqueta, kinkipedia), `objeto` (slug o nombre); opcional `limite` (hasta 50)                | `version_actual` y `versiones`: `[{ version, cuando, quien, origen, cambios, es_la_actual?, deshacer_vuelve_aca?, sin_relaciones_guardadas? }]`. `cambios` son los nombres de los campos que cambiaron, no los valores.                                                                                                                                                                                                                                             |
-| `mails`            | `evento` (slug o nombre); opcional `limite` (avisos, hasta 100)                                                                       | `avisos` (Mails › Mandar un aviso, más nuevos primero): cuándo, quién, asunto y texto tal como se escribieron, cómo salió el asunto, a quiénes, cuántos salieron y fallaron, y si terminó. `automaticos`, por tanda: recordatorios, links de formularios, link de la transmisión, cambio de fecha y lista de espera, con cuántos salieron, fallaron o faltan, el primero y el último, y la plantilla de hoy (variables sin llenar). Nunca a quién le llegó.         |
-| `cuentas`          | opcional `cuenta` (id o mail exacto), `buscar` (parte del mail) y `limite` (hasta 500)                                                | sin `cuenta`: los totales y la lista como Comunidad › Cuentas (mail, verificada, con contraseña, creada, último ingreso, perfiles, cuántas cosas sigue, suspendida o borrada). Con `cuenta`: esa cuenta con sus perfiles y su rol, lo que sigue (con qué avisos), sus «Avisame si se repite» y sus compras. Nunca contraseñas, códigos ni sesiones.                                                                                                                 |
-| `actividad`        | opcional `semanas` (hasta 52) y `limite`                                                                                              | altas por semana (hora de Buenos Aires), cuántas cuentas entraron en el último día, 7 y 30 días, lo más seguido (con cuántes piden mail o Telegram) y los «Avisame si se repite» por serie. Sin mails ni nombres.                                                                                                                                                                                                                                                   |
+| Herramienta        | Qué recibe                                                                                                                            | Qué devuelve                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buscar`           | `texto`; opcional `tipo` (evento, material, perfil, etiqueta, lugar) y `limite`                                                       | tipo, slug, título, visibilidad y enlaces (al sitio y al panel) de lo que coincide, también lo oculto. Usa el índice de búsqueda de la base (`searchObjects`, sin tildes, cada palabra como comienzo).                                                                                                                                                                                                                                                                                                                                                                  |
+| `leer`             | `nombre` (slug o nombre); opcional `tipo`                                                                                             | todos los datos del objeto, como el editor del panel, quién y cuándo lo creó y editó, sus relaciones y sus enlaces (de un evento, también `preguntas_de_compra`: las preguntas del formulario de compra, nunca las respuestas); o las opciones si hay varios.                                                                                                                                                                                                                                                                                                           |
+| `ventas`           | `evento` (slug o nombre); opcional `estado` (todas, aprobadas, pendientes, reembolsadas, vencidas, canceladas) y `limite` (hasta 500) | el resumen de la pestaña Ventas (vendidas, reservadas, cupo, recaudado, neto sin la comisión de MP, Fondo, la ganancia con Gastos y reparto prendido, por tipo, órdenes por estado) y las órdenes como en la pestaña Órdenes: referencia, nombre, últimos 3 del DNI, mail, montos, su estado, pago MP, nota y respuestas. Cada transferencia que espera el pago (o vencida) trae además `a_transferir` (el monto exacto que se le pidió) y `vence` / `vence_texto`.                                                                                                     |
+| `eventos_proximos` | opcional `dias` (hasta 365) y `limite`                                                                                                | los eventos desde hoy: slug, título, fechas, lugar, si está oculto, sin publicar o es borrador (con la marca y todavía oculto: uno que se hizo visible sin «Confirmar» ya no cuenta), y si vende entradas, vendidas, reservadas y cupo.                                                                                                                                                                                                                                                                                                                                 |
+| `historial`        | `tipo` (evento, material, perfil, lugar, etiqueta, kinkipedia), `objeto` (slug o nombre); opcional `limite` (hasta 50)                | `version_actual` y `versiones`: `[{ version, cuando, quien, origen, cambios, es_la_actual?, deshacer_vuelve_aca?, sin_relaciones_guardadas? }]`. `cambios` son los nombres de los campos que cambiaron, no los valores.                                                                                                                                                                                                                                                                                                                                                 |
+| `mails`            | `evento` (slug o nombre); opcional `limite` (avisos, hasta 100)                                                                       | `avisos` (Mails › Mandar un aviso, más nuevos primero): cuándo, quién, asunto y texto tal como se escribieron, cómo salió el asunto, a quiénes, cuántos salieron y fallaron, y si terminó. `automaticos`, por tanda: recordatorios, links de formularios (de uno pedido o programado, también `envio`: para cuándo, o cuándo se pidió y a cuántas compras les falta), link de la transmisión, cambio de fecha y lista de espera, con cuántos salieron, fallaron o faltan, el primero y el último, y la plantilla de hoy (variables sin llenar). Nunca a quién le llegó. |
+| `cuentas`          | opcional `cuenta` (id o mail exacto), `buscar` (parte del mail) y `limite` (hasta 500)                                                | sin `cuenta`: los totales y la lista como Comunidad › Cuentas (mail, verificada, con contraseña, creada, último ingreso, perfiles, cuántas cosas sigue, suspendida o borrada). Con `cuenta`: esa cuenta con sus perfiles y su rol, lo que sigue (con qué avisos), sus «Avisame si se repite» y sus compras. Nunca contraseñas, códigos ni sesiones.                                                                                                                                                                                                                     |
+| `actividad`        | opcional `semanas` (hasta 52) y `limite`                                                                                              | altas por semana (hora de Buenos Aires), cuántas cuentas entraron en el último día, 7 y 30 días, lo más seguido (con cuántes piden mail o Telegram) y los «Avisame si se repite» por serie. Sin mails ni nombres.                                                                                                                                                                                                                                                                                                                                                       |
 
 `buscar` también encuentra formularios (sin `tipo` o con `tipo: formulario`) y `leer` con
 `tipo: formulario` da uno (ver [Formularios](#formularios)).
@@ -133,10 +137,10 @@ equipo muestra para pedir el ✅) y `aplicar` lo guarda, con las mismas entradas
 versión de la vista previa. En un chat con une admin pueden ir una atrás de la otra; lo que importa
 es que `aplicar` nunca guarda algo distinto de lo que alguien vio.
 
-| Herramienta    | Qué recibe                                                                                                       | Qué devuelve                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vista_previa` | `operacion` y, según la operación, `tipo`, `objeto`, `evento`, `a_version`, `cambios`                            | `resumen` (el antes y después en un texto corto), `cambios` (`[{ campo, antes, despues }]`), `avisos`, `hash`, `version`, `objetivo`, `titulo`, `enlaces`. No guarda nada.                                                                                                                                                                                                                |
-| `aplicar`      | lo mismo, más `hash` y `version` de la vista previa; opcional `confirmado_por` (hasta 40) y `pedido` (hasta 500) | `aplicado: true`, `resumen`, `avisos`, `confirmado_por`, `enlaces` (y `creado`, la dirección de un borrador); o `aplicado: false` con `motivo` (`cambió`, `no coincide`, `el panel no lo guardó`; en `confirmar_transferencia`, también `ya estaba`, `hay que pasar un límite: confirmalo en el panel` y los de [Confirmar una transferencia](#confirmar-una-transferencia)) y `mensaje`. |
+| Herramienta    | Qué recibe                                                                                                       | Qué devuelve                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vista_previa` | `operacion` y, según la operación, `tipo`, `objeto`, `evento`, `a_version`, `cambios`                            | `resumen` (el antes y después en un texto corto), `cambios` (`[{ campo, antes, despues }]`), `avisos`, `hash`, `version`, `objetivo`, `titulo`, `enlaces`. No guarda nada.                                                                                                                                                                                                                                                               |
+| `aplicar`      | lo mismo, más `hash` y `version` de la vista previa; opcional `confirmado_por` (hasta 40) y `pedido` (hasta 500) | `aplicado: true`, `resumen`, `avisos`, `confirmado_por`, `enlaces` (y `creado`, la dirección de un borrador); o `aplicado: false` con `motivo` (`cambió`, `no coincide`, `el panel no lo guardó`; en `confirmar_transferencia`, también `ya estaba`, `hay que pasar un límite: confirmalo en el panel` y los de [Confirmar una transferencia](#confirmar-una-transferencia); en `mandar_formulario`, `el panel no lo hizo`) y `mensaje`. |
 
 Operaciones (`operacion`):
 
@@ -154,6 +158,9 @@ Operaciones (`operacion`):
   `usos_maximos`, `entradas_maximas`. Los mismos campos y la misma validación que el formulario.
 - **`confirmar_transferencia`**: `evento` (slug o nombre) y `orden` (la referencia `KV-XXXXXXXX`
   o el id de la orden). Sin `cambios`. Ver [Confirmar una transferencia](#confirmar-una-transferencia).
+- **`mandar_formulario`** y **`cancelar_envio_formulario`**:
+  `objeto` (el formulario) y, para programar, `cuando`. Sin `cambios`. Ver
+  [Mandar un formulario](#mandar-un-formulario).
 
 Los `cambios` de cada tipo (lo que no se manda queda como está; fechas `AAAA-MM-DDTHH:MM`, hora de
 Argentina):
@@ -244,6 +251,50 @@ límite: confirmalo en el panel"` y `enlaces.panel` (Órdenes del evento), sin t
   texto del pedido no se guarda, como en los demás cambios); y `conector.aplicar` con «Claude,
   confirmado por Mel: confirmó la transferencia KV-… de «…»», sin datos de quien compró. Cuenta
   para el aviso de muchos cambios en una hora.
+
+## Mandar un formulario
+
+La otra excepción de mails (pedido 4 de Gancho Fácil, con el sí de gorrite en la Mesa, 29/11):
+mandar el link de un formulario «quienes tenían entrada» a las compras confirmadas de su evento,
+ya o programado, y cancelar un envío programado. Es lo mismo que «Mandar el link a quienes tienen
+entrada», «Programar para más tarde» y «Cancelar el envío programado» de la página del formulario
+en el panel, y nada más: ni la encuesta de un evento (sale sola), ni a una compra suelta, ni otros
+mails. Con los interruptores de cambios del conector. Código: `src/lib/server/mcp/mandarFormulario.js`.
+
+- **`vista_previa`** (`operacion: mandar_formulario`, `objeto`: la dirección o el nombre del
+  formulario; con `cuando`, «AAAA-MM-DDTHH:MM» en hora de Buenos Aires, lo programa): no manda ni
+  anota nada. Devuelve el `resumen` y `envio_formulario`: el formulario, el evento, `accion`
+  (`mandar ya` o `programar`), `le_llegaria_ahora` (las compras confirmadas con mail que todavía no
+  lo tienen: las mismas que manda el panel), `ya_lo_tienen`, `fallaron`, `saliendo`, `abierto` y,
+  si se programa, `programado_para` y su texto. Los avisos: que sale apenas se aplica (y que las
+  compras que lleguen después no lo reciben), si ya se pidió antes, si a algunas no les salió, el
+  de los dos mails si el evento también tiene la encuesta prendida (`SURVEY_OVERLAP_WARNING`) y si
+  los mails están en pausa. Mandarlo (o programarlo) lo **abre**, como en el panel: la vista previa
+  lo muestra como un cambio.
+- **Las reglas del panel**: solo un formulario «quienes tenían entrada» (no encuesta ni plantilla)
+  con su evento y al menos una pregunta; `cuando`, más de un minuto para adelante y hasta 60 días
+  (`FORM_SCHEDULE_MAX_MS`, el mismo tope del panel). Mandar ya sin nadie a quien mandarle da error
+  (no anota un pedido vacío). `cancelar_envio_formulario`, solo si hay uno programado que todavía
+  no salió.
+- **`aplicar`** (lo mismo más `hash`, `version`, `confirmado_por` y `pedido`) corre la **acción del
+  panel** (`send`, `schedule` o `unschedule` de la página del formulario): `requestFormSend`,
+  `sendFormNow` (lo pidió una persona, así que la primera tanda sale en el mismo pedido, como el
+  botón; lo que quede sigue con el cron), `cancelScheduledSend`, la pausa de emergencia
+  (`MAILS_PAUSED`: queda pedido y no sale nada) y la fila de Actividad del panel (`form.send`,
+  `form.schedule`, `form.unschedule`) a nombre de le admin. Devuelve el mensaje del panel y
+  `envio` (`enviados_ahora`, `enviados`, `fallaron`, `saliendo`, `faltan`; o `programado_para`).
+- **Una vez por compra**: las reservas de `form_sends` (las mismas del cron y del panel) no dejan
+  que una compra lo reciba dos veces. La **versión** es la fecha del último guardado del formulario,
+  que pedir, programar o cancelar cambian: un `aplicar` repetido no vuelve a mandar (da «no hay a
+  quién» o `cambió`).
+- **A cuántas les llegó, nunca a quién**: `leer` de un formulario «quienes tenían entrada» trae
+  `envio` (enviados, fallaron, saliendo, usados, y si está programado o pedido y a cuántas les
+  falta) y `mails` del evento lo muestra por formulario, también uno programado que todavía no
+  mandó nada.
+- **Actividad**: la fila del panel y `conector.aplicar` con «Claude, confirmado por Mel: mandó el
+  link del formulario «…» a quienes tienen entrada para «…» (salió a N compras)» (o «programó…»,
+  «canceló…»), con solo cantidades en el detalle; nunca mails ni nombres. Cuenta para el aviso de
+  muchos cambios en una hora.
 
 ## Deshacer
 
@@ -397,8 +448,9 @@ Docs del área: [formularios.md](formularios.md).
   no guardan versiones. Cubrirlos pediría una migración (una tabla de versiones), así que
   `historial` no los muestra y `deshacer` con `tipo: formulario` dice que no se puede. Para volver
   atrás, otra edición.
-- **Nada de mails**: «Mandar el link a quienes tienen entrada», borrar y recuperar, el mail propio
-  y «Cómo salen por defecto», desde el panel.
+- **Mandar el link** de uno «quienes tenían entrada» (ya o programado) y cancelar un envío
+  programado: ver [Mandar un formulario](#mandar-un-formulario). Borrar y recuperar, el mail propio,
+  «Mandar ahora» de una compra suelta y «Cómo salen por defecto», desde el panel.
 
 `cambios` de un formulario:
 
@@ -437,9 +489,10 @@ Lo que queda sin herramienta de lectura, para sumar de a poco (todo solo lectura
 ## Lo que no hace
 
 Nada que mande mails ni mueva plata (gorrite, 3/11): ni ventas, ni reembolsos, ni envíos, ni
-cambiar montos. La única excepción es confirmar que llegó una transferencia, sin pasar nunca un
-límite (gorrite, 26/11; ver [Confirmar una transferencia](#confirmar-una-transferencia)). En los
-eventos:
+cambiar montos. Las excepciones: confirmar que llegó una transferencia, sin pasar nunca un límite
+(gorrite, 26/11; ver [Confirmar una transferencia](#confirmar-una-transferencia)), y mandar o
+programar el link de un formulario «quienes tenían entrada» (Gancho Fácil con el sí de gorrite,
+29/11; ver [Mandar un formulario](#mandar-un-formulario)). En los eventos:
 
 - **Cancelar**: `estado: cancelado` (y `propiedades.status`, y deshacer hasta una versión cancelada)
   se rechaza con «Cancelar un evento no se hace desde el conector…». En el panel, cancelar cierra
@@ -533,6 +586,7 @@ claude.ai ──POST /mcp/token (code + code_verifier)           ──▶ token
 | Cambios (vista previa y aplicar)      | `src/lib/server/mcp/edicion.js`, `cambios.js`, `objetos.js`, `editarPost.js`, `editarEvento.js`, `editarMaterial.js`, `editarPerfil.js`, `editarEtiqueta.js`, `borradores.js`, `crearCodigo.js`  |
 | Confirmar una transferencia           | `src/lib/server/mcp/confirmarTransferencia.js`; la función compartida con el panel, `confirmTransferPayment` en `src/lib/server/admin/transfers.js`; pruebas en `confirmarTransferencia.test.js` |
 | Formularios                           | `src/lib/server/mcp/formularios.js`; la validación, `checkFormSave` en `src/lib/server/formularios/admin.js`                                                                                     |
+| Mandar un formulario                  | `src/lib/server/mcp/mandarFormulario.js`; las acciones del panel en `src/routes/(authed)/admin/comunidad/formularios/[id]/+page.server.js`; pruebas en `mandarFormulario.test.js`                |
 | Cuentas y actividad                   | `src/lib/server/mcp/cuentas.js`; pruebas en `cuentas.test.js`                                                                                                                                    |
 | Mails de un evento                    | `src/lib/server/mcp/mails.js`; pruebas en `mails.test.js`                                                                                                                                        |
 | Historial y deshacer                  | `src/lib/server/mcp/historial.js`; la versión con relaciones en `src/lib/server/contenido/revisions.js`                                                                                          |
@@ -565,7 +619,8 @@ evento de la semilla; después, la pestaña Editar muestra «Claude, confirmado 
 vuelve a ser el de antes. Formularios: `crear_borrador` con
 `tipo: formulario`, `leer` y `editar_objeto` con `abierto: true`. Las pruebas:
 `src/lib/server/mcp/*.test.js` (`deshacer.test.js`: deshacer, cada tipo, los borradores y lo que no
-se hace; `formularios.test.js`: los formularios) y `src/lib/server/db/migration0073.test.js`.
+se hace; `formularios.test.js`: los formularios; `mandarFormulario.test.js`: mandar, programar y
+cancelar el link de un formulario) y `src/lib/server/db/migration0073.test.js`.
 
 ## Lo que viene
 

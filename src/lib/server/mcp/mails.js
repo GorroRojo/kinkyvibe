@@ -8,6 +8,9 @@
  * - **Lo demás** (recordatorios, links de formularios, link de la transmisión, cambio de fecha y
  *   lista de espera): por tanda, cuántos salieron, fallaron o faltan, y cuándo; con el texto de la
  *   plantilla de hoy (con las variables sin llenar: pudo cambiar después del envío).
+ * - De cada formulario «quienes tenían entrada», además, si está programado (para cuándo) o ya se
+ *   pidió (cuándo y a cuántas compras les falta), también antes de la primera tanda (el conector
+ *   lo puede mandar: ./mandarFormulario.js).
  * - Nunca los mails de las personas, ni nada por persona: solo cantidades.
  */
 import { eventHref } from '$lib/admin/nav.js';
@@ -17,6 +20,9 @@ import { resolveTemplate } from '$lib/server/tickets/templates.js';
 import { mergeTemplates, templateDef } from '$lib/utils/emailTemplates.js';
 import { mailTexts } from '$lib/server/formularios/email.js';
 import { getFormDefaults } from '$lib/server/formularios/defaults.js';
+import { pendingFormCount } from '$lib/server/formularios/send.js';
+import { getForm } from '$lib/server/formularios/store.js';
+import { argDeadline } from '$lib/utils/dates.js';
 import { ToolInputError, resolveEvent } from './tools.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
@@ -188,28 +194,62 @@ async function waitlist(ctx, slug) {
 	);
 }
 
+/**
+ * El envío pedido de un formulario «quienes tenían entrada» (`send_at`): para cuándo está
+ * programado o, si ya llegó la hora, cuándo se pidió y a cuántas compras les falta.
+ * @param {ToolContext} ctx
+ * @param {number} id
+ * @param {number} sendAt
+ */
+async function formSendState(ctx, id, sendAt) {
+	if (sendAt > ctx.now)
+		return {
+			programado_para: iso(sendAt),
+			programado_para_texto: `${argDeadline(sendAt)} (hora de Buenos Aires)`
+		};
+	const form = await getForm(ctx.db, id);
+	return {
+		pedido: iso(sendAt),
+		faltan: form ? await pendingFormCount(ctx.db, form, { due: sendAt, now: ctx.now }) : 0
+	};
+}
+
 /** @param {ToolContext} ctx @param {string} slug */
 async function formLinks(ctx, slug) {
-	const list = await rows(
+	const sent = await rows(
 		ctx,
-		`SELECT f.slug, f.title, f.kind, f.mail_subject, f.mail_body, ${COUNTS('s')}
+		`SELECT f.id, f.slug, f.title, f.kind, f.mail_subject, f.mail_body, f.send_at, ${COUNTS('s')}
 		FROM form_sends s JOIN orders o ON o.id = s.order_id JOIN forms f ON f.id = s.form_id
 		WHERE o.event_slug = ?1 GROUP BY s.form_id ORDER BY first`,
 		[slug]
 	);
+	// Los pedidos o programados que todavía no mandaron nada.
+	const asked = await rows(
+		ctx,
+		`SELECT f.id, f.slug, f.title, f.kind, f.mail_subject, f.mail_body, f.send_at FROM forms f
+		WHERE f.event_slug = ?1 AND f.kind = 'form' AND f.access = 'ticket' AND f.deleted_at IS NULL
+			AND f.send_at IS NOT NULL ORDER BY f.send_at`,
+		[slug]
+	);
+	const list = [...sent, ...asked.filter((a) => !sent.some((r) => Number(r.id) === Number(a.id)))];
 	if (!list.length) return null;
 	const defaults = await getFormDefaults(ctx.db).catch(() => null);
-	return list.map((r) => {
-		const t = mailTexts(
-			{ kind: String(r.kind), mailSubject: r.mail_subject, mailBody: r.mail_body },
-			defaults
-		);
-		return {
-			formulario: { slug: r.slug, titulo: r.title, es_encuesta: r.kind === 'survey' },
-			...counts(r),
-			plantilla: { asunto: t.subject, texto: t.body }
-		};
-	});
+	return Promise.all(
+		list.map(async (r) => {
+			const t = mailTexts(
+				{ kind: String(r.kind), mailSubject: r.mail_subject, mailBody: r.mail_body },
+				defaults
+			);
+			return {
+				formulario: { slug: r.slug, titulo: r.title, es_encuesta: r.kind === 'survey' },
+				...counts(r),
+				...(r.send_at != null && r.kind === 'form'
+					? { envio: await formSendState(ctx, Number(r.id), Number(r.send_at)) }
+					: {}),
+				plantilla: { asunto: t.subject, texto: t.body }
+			};
+		})
+	);
 }
 
 /**
