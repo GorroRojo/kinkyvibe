@@ -33,6 +33,7 @@ import { argDeadline } from '$lib/utils/dates.js';
 import { isFlagOn } from '$lib/server/flags.js';
 import { runQuery } from '$lib/server/db/batch.js';
 import { profitsQuery } from '$lib/server/tickets/ganancia.js';
+import { eventSignupFields } from '$lib/server/tickets/signupFields.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/objects/read.js').StoredObject} StoredObject */
@@ -227,6 +228,22 @@ function linksOf(o) {
 	return out;
 }
 
+/**
+ * Una pregunta del formulario de compra como la ve quien compra (sin lo del panel).
+ * @param {import('$lib/utils/signupFields.js').SignupField} f
+ */
+export function questionForClaude(f) {
+	return {
+		pregunta: f.label,
+		tipo: f.kind,
+		obligatoria: f.required,
+		...(f.options?.length ? { opciones: f.options } : {}),
+		...(f.help ? { ayuda: f.help } : {}),
+		...(f.perTicket ? { una_por_entrada: true } : {}),
+		...(f.ticketTypes?.length ? { solo_para_tipos: f.ticketTypes } : {})
+	};
+}
+
 /** Una fila corta de un objeto (búsquedas y opciones). @param {StoredObject} o */
 function brief(o) {
 	return {
@@ -368,7 +385,8 @@ export const TOOLS = {
 			description:
 				'Lee un evento, material, perfil, lugar o etiqueta por su slug o su nombre: todos sus ' +
 				'campos (los públicos y los que ve el panel), quién y cuándo lo editó, sus relaciones y ' +
-				'sus enlaces. Si el nombre coincide con varios, devuelve las opciones para elegir por slug. ' +
+				'sus enlaces; de un evento, también las preguntas que se hacen al comprar ' +
+				'(`preguntas_de_compra`, nunca las respuestas). Si el nombre coincide con varios, devuelve las opciones para elegir por slug. ' +
 				'Con `tipo: imagen` o `tipo: archivo`, una cosa de la biblioteca (por id, slug, dirección ' +
 				'o nombre): nombre, texto alternativo, peso, medidas, copias chicas, quién la subió y dónde se usa.',
 			inputSchema: {
@@ -425,9 +443,12 @@ export const TOOLS = {
 				};
 			}
 			const o = r.object;
-			const [edges, [last]] = await Promise.all([
+			const [edges, [last], questions] = await Promise.all([
 				getEdges(ctx.db, o.id, viewerOf(ctx)).catch(() => []),
-				listRevisions(ctx.db, o.id, { limit: 1 }).catch(() => [])
+				listRevisions(ctx.db, o.id, { limit: 1 }).catch(() => []),
+				// Las preguntas del formulario de compra (Preguntas de inscripción); no viven en el
+				// objeto. Nunca las respuestas.
+				o.type === 'evento' ? eventSignupFields(ctx.db, o.slug).catch(() => []) : []
 			]);
 			return {
 				result: {
@@ -447,6 +468,7 @@ export const TOOLS = {
 							: {})
 					},
 					datos: o.data,
+					...(o.type === 'evento' ? { preguntas_de_compra: questions.map(questionForClaude) } : {}),
 					relaciones: edges.map((e) => ({
 						tipo_de_relacion: e.kind,
 						tipo: e.object.type,
@@ -644,7 +666,9 @@ export const TOOLS = {
 					lugar: e.location || undefined,
 					oculto: e.unlisted || undefined,
 					sin_publicar: e.unpublished || undefined,
-					borrador: e.draft || undefined,
+					// Borrador = todavía no se ve en la agenda: con la marca y oculto. Uno que se hizo
+					// visible sin «Confirmar» conserva la marca, pero ya está publicado.
+					borrador: (e.draft && e.unlisted) || undefined,
 					vende_entradas: Boolean(s),
 					...(s ? { vendidas: s.sold, reservadas: s.held, cupo: s.capacity } : {}),
 					panel: eventHref(e.slug)
