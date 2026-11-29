@@ -20,6 +20,7 @@ import {
 import { delayText, getFormDefaults } from '$lib/server/formularios/defaults.js';
 import { mailTexts } from '$lib/server/formularios/email.js';
 import { mailAction, mailPreview } from '$lib/server/formularios/mailAdmin.js';
+import { seriesNamesByEvent } from '$lib/server/formularios/serie.js';
 import { inviteSigner, inviteUrl } from '$lib/server/formularios/invite.js';
 import { siteOrigin } from '$lib/server/tickets/index.js';
 import { isValidOrderId } from '$lib/server/tickets/orders.js';
@@ -118,12 +119,22 @@ export async function load(event) {
 			? await surveyOverlap(db, form.eventSlug, defaults).catch(() => null)
 			: null;
 	const eventTitle = events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
+	// «Avisar de la próxima edición»: las series de cada evento que se puede elegir (las
+	// plantillas, no).
+	const seriesByEvent =
+		form.kind === 'template'
+			? null
+			: await seriesNamesByEvent([
+					...events.map((e) => e.slug),
+					...(form.eventSlug ? [form.eventSlug] : [])
+				]);
 	const asSurvey = canReplaceSurvey(form)
 		? await surveyReplacementState(db, form, { due: await surveyDue(form, defaults) })
 		: null;
 	return {
 		form,
 		asSurvey,
+		seriesByEvent,
 		path: form.kind === 'template' ? null : formPath(form),
 		responses,
 		events,
@@ -195,7 +206,8 @@ export const actions = {
 			access: data.get('access'),
 			privacy: data.get('privacy'),
 			audience: data.get('audience'),
-			eventSlug: String(data.get('eventSlug') ?? '').slice(0, 200)
+			eventSlug: String(data.get('eventSlug') ?? '').slice(0, 200),
+			seriesAsk: data.get('seriesAsk') === 'on'
 		};
 		const checked = await checkFormSave(
 			form,

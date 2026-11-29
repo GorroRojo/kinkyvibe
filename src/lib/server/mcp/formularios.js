@@ -31,9 +31,11 @@ import {
 	AUDIENCE_LABELS,
 	PRIVACY_LABELS,
 	QUESTION_KIND_LABELS,
+	asksSeries,
 	formPath,
 	longText,
 	oneLine,
+	ownQuestions,
 	privacyChangeWarning
 } from '$lib/utils/formularios.js';
 import { foldText } from '$lib/utils/text.js';
@@ -276,7 +278,8 @@ export async function formForClaude(ctx, f) {
 		privacidad: keyOf(PRIVACY_IN, f.privacy),
 		quien_ve: keyOf(AUDIENCE_IN, f.audience),
 		abierto: f.open,
-		preguntas: f.questions.map(questionOut),
+		// Sin la casilla fija de «Avisame cuando haya otra edición» (un ajuste del panel).
+		preguntas: ownQuestions(f.questions).map(questionOut),
 		cantidad_de_respuestas: f.responses,
 		...(links.publico ? { url_publica: `${ctx.origin}${links.publico}` } : {}),
 		editado: { cuando: new Date(f.updatedAt).toISOString() },
@@ -490,7 +493,9 @@ async function savePanelForm(c, id, s, questions) {
 	form.set('privacy', String(s.privacy));
 	form.set('audience', String(s.audience));
 	form.set('eventSlug', s.eventSlug ? String(s.eventSlug) : '');
-	form.set('questions', JSON.stringify(questions));
+	// Como el editor: las preguntas propias y, aparte, si va la casilla fija de la serie.
+	form.set('questions', JSON.stringify(ownQuestions(questions)));
+	if (asksSeries(questions)) form.set('seriesAsk', 'on');
 	const r = /** @type {any} */ (
 		await runPanelAction(c, actions.save, {
 			path: `/admin/comunidad/formularios/${id}?/save`,
@@ -569,11 +574,14 @@ export async function planFormEdit(ctx, operation, query, cambios) {
 		access: input.quien_responde ?? form.access,
 		privacy: input.privacidad ?? form.privacy,
 		audience: input.quien_ve ?? form.audience,
-		eventSlug: input.evento !== undefined ? (input.evento ?? '') : (form.eventSlug ?? '')
+		eventSlug: input.evento !== undefined ? (input.evento ?? '') : (form.eventSlug ?? ''),
+		// «Avisame cuando haya otra edición» se prende y se apaga en el panel: queda como está.
+		seriesAsk: asksSeries(form.questions)
 	};
+	const own = ownQuestions(form.questions);
 	const questionsRaw = input.preguntas
-		? keepIds(/** @type {Array<Record<string, unknown>>} */ (input.preguntas), form.questions)
-		: form.questions;
+		? keepIds(/** @type {Array<Record<string, unknown>>} */ (input.preguntas), own)
+		: own;
 	const checked = await checkFormSave(form, raw, questionsRaw);
 	if (!checked.ok) throw new ToolInputError(checkMessage(checked));
 	const s = checked.settings;

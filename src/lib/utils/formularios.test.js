@@ -9,8 +9,12 @@ import {
 	MAX_MULTI_OPTIONS,
 	MAX_OPTIONS,
 	MAX_QUESTIONS,
+	LABEL_MAX,
 	MULTI_SEPARATOR,
+	SERIES_ASK_PROBLEMS,
+	SERIES_QUESTION_ID,
 	answerName,
+	asksSeries,
 	formPath,
 	formSlug,
 	isAnonymousResponse,
@@ -18,11 +22,14 @@ import {
 	isIsoDate,
 	newQuestionId,
 	organizersSee,
+	ownQuestions,
 	parseNumber,
 	parseStoredQuestions,
 	photoKey,
 	privacyChangeWarning,
 	responsesCsvRows,
+	seriesAskProblem,
+	seriesQuestion,
 	showAnswer,
 	showsIdentity,
 	shuffled,
@@ -616,5 +623,35 @@ describe('«Foto»', () => {
 		expect(a).toEqual(['2026-11-25', 'sí']);
 		expect(b).toEqual(['2026-11-25', '']);
 		expect(showAnswer('photo', key)).toBe('Foto');
+	});
+});
+
+describe('«Avisame cuando haya otra edición» (ajuste del formulario)', () => {
+	it('la casilla fija, con el nombre de la serie, y las preguntas propias sin ella', () => {
+		const fixed = seriesQuestion(['Serie Uno', 'Serie Dos']);
+		expect(fixed).toEqual({
+			id: SERIES_QUESTION_ID,
+			kind: 'checkbox',
+			label: 'Avisame cuando haya otra edición de Serie Uno y Serie Dos',
+			required: false,
+			options: []
+		});
+		expect(seriesQuestion(['x'.repeat(200)]).label).toHaveLength(LABEL_MAX);
+		/** @type {import('./formularios.js').Question} */
+		const own = { id: 'p1', kind: 'text', label: 'Contanos', required: false, options: [] };
+		expect(ownQuestions([own, fixed])).toEqual([own]);
+		expect(asksSeries([own, fixed])).toBe(true);
+		expect(asksSeries([own, { ...fixed, kind: 'text' }])).toBe(false);
+		// Lo guardado vuelve igual (es una pregunta más del JSON).
+		expect(parseStoredQuestions(JSON.stringify([fixed]))).toEqual([fixed]);
+	});
+
+	it('solo con entrada o con cuenta, y con un evento de una serie', () => {
+		expect(seriesAskProblem({ access: 'ticket', hasSeries: true })).toBe(null);
+		expect(seriesAskProblem({ access: 'account', hasSeries: true })).toBe(null);
+		expect(seriesAskProblem({ access: 'link', hasSeries: true })).toBe(SERIES_ASK_PROBLEMS.noMail);
+		expect(seriesAskProblem({ access: 'ticket', hasSeries: false })).toBe(
+			SERIES_ASK_PROBLEMS.noSeries
+		);
 	});
 });
