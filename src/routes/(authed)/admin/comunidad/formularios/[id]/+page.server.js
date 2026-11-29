@@ -19,6 +19,7 @@ import {
 import { delayText, getFormDefaults } from '$lib/server/formularios/defaults.js';
 import { mailTexts } from '$lib/server/formularios/email.js';
 import { mailAction, mailPreview } from '$lib/server/formularios/mailAdmin.js';
+import { seriesNamesByEvent } from '$lib/server/formularios/serie.js';
 import { inviteSigner, inviteUrl } from '$lib/server/formularios/invite.js';
 import { siteOrigin } from '$lib/server/tickets/index.js';
 import { isValidOrderId } from '$lib/server/tickets/orders.js';
@@ -89,8 +90,17 @@ export async function load(event) {
 	// El mail con el link personal: en la encuesta y en los «quienes tenían entrada».
 	const mails = form.kind === 'survey' || (form.kind === 'form' && form.access === 'ticket');
 	const eventTitle = events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
+	// «Anotar en la serie»: las series de cada evento que se puede elegir (las plantillas, no).
+	const seriesByEvent =
+		form.kind === 'template'
+			? null
+			: await seriesNamesByEvent([
+					...events.map((e) => e.slug),
+					...(form.eventSlug ? [form.eventSlug] : [])
+				]);
 	return {
 		form,
+		seriesByEvent,
 		path: form.kind === 'template' ? null : formPath(form),
 		responses,
 		events,

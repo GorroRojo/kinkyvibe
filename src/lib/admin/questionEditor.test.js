@@ -148,3 +148,18 @@ describe('número y lista desplegable', () => {
 		expect(optionRows(Array.from({ length: 30 }, (_, i) => `o${i}`).join('\n'))).toBe(12);
 	});
 });
+
+describe('«Anotar en la serie»', () => {
+	it('una casilla de un formulario la manda; otro tipo o las de inscripción, nunca', () => {
+		const [casilla, texto] = toEditorItems([
+			{ id: 'p1', kind: 'checkbox', label: 'Avisame', series: true },
+			{ id: 'p2', kind: 'text', label: 'Contanos' }
+		]);
+		expect(casilla.series).toBe(true);
+		expect(texto.series).toBe(false);
+		expect(blankItem().series).toBe(false);
+		expect(toPayload([casilla])[0]).toMatchObject({ kind: 'checkbox', series: true });
+		expect(toPayload([{ ...casilla, kind: 'text' }])[0]).not.toHaveProperty('series');
+		expect(toPayload([casilla], { signup: true })[0]).not.toHaveProperty('series');
+	});
+});

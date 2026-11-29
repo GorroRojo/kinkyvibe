@@ -25,7 +25,8 @@
 		PRIVACY,
 		PRIVACY_HELP,
 		PRIVACY_LABELS,
-		privacyChangeWarning
+		privacyChangeWarning,
+		seriesLinkProblem
 	} from '$lib/utils/formularios.js';
 
 	/** @type {import('./$types').PageData} */
@@ -56,6 +57,14 @@
 	$: save = form?.save ?? null;
 	$: errors = save && !save.ok ? (save.errors ?? {}) : {};
 	$: mail = form?.mail ?? null;
+	// «Anotar en la serie» (casillas): la serie del evento elegido y si se puede usar.
+	$: seriesNames = (needsEvent || survey ? data.seriesByEvent?.[eventSlug] : null) ?? [];
+	$: seriesLink = data.seriesByEvent
+		? {
+				names: seriesNames,
+				problem: seriesLinkProblem({ access, privacy, hasSeries: seriesNames.length > 0 })
+			}
+		: null;
 
 	/** @param {string} q */
 	const searchEvents = (q) => {
@@ -288,6 +297,7 @@
 				<QuestionEditor
 					questions={data.form.questions}
 					errors={save && !save.ok ? (save.questionErrors ?? {}) : {}}
+					{seriesLink}
 					bind:dirty
 				/>
 			{/key}

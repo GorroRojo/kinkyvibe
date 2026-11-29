@@ -10,6 +10,8 @@ import {
 	MAX_OPTIONS,
 	MAX_QUESTIONS,
 	MULTI_SEPARATOR,
+	SERIES_LINK_PROBLEMS,
+	SERIES_REQUIRED,
 	answerName,
 	formPath,
 	formSlug,
@@ -23,6 +25,7 @@ import {
 	photoKey,
 	privacyChangeWarning,
 	responsesCsvRows,
+	seriesLinkProblem,
 	showAnswer,
 	showsIdentity,
 	shuffled,
@@ -616,5 +619,78 @@ describe('«Foto»', () => {
 		expect(a).toEqual(['2026-11-25', 'sí']);
 		expect(b).toEqual(['2026-11-25', '']);
 		expect(showAnswer('photo', key)).toBe('Foto');
+	});
+});
+
+describe('«Anotar en la serie» (una casilla que anota en «Avisame si se repite»)', () => {
+	/** @type {import('./formularios.js').Question} */
+	const casilla = {
+		id: 'p1',
+		kind: 'checkbox',
+		label: 'Avisame cuando haya otra edición',
+		required: false,
+		options: [],
+		series: true
+	};
+	/** @type {import('./formularios.js').Question} */
+	const texto = { id: 'p2', kind: 'text', label: 'Contanos', required: false, options: [] };
+
+	it('se guarda solo en una casilla y nunca obligatoria', () => {
+		const ok = /** @type {any} */ (validateQuestions([casilla, { ...texto, series: true }]));
+		expect(ok.ok).toBe(true);
+		expect(ok.questions[0].series).toBe(true);
+		expect(ok.questions[1].series).toBeUndefined();
+		const bad = /** @type {any} */ (validateQuestions([{ ...casilla, required: true }]));
+		expect(bad.ok).toBe(false);
+		expect(bad.errors[0].series).toBe(SERIES_REQUIRED);
+		const stored = parseStoredQuestions(
+			JSON.stringify([casilla, { ...texto, series: true }, { ...casilla, id: 'p3', series: 1 }])
+		);
+		expect(stored.map((q) => q.series)).toEqual([true, undefined, undefined]);
+	});
+
+	it('la respuesta a la casilla no se guarda: solo dice que hay que anotar', () => {
+		const marked = new Map([
+			[answerName('p1'), 'on'],
+			[answerName('p2'), 'Todo bien']
+		]);
+		expect(validateFormAnswers([casilla, texto], marked)).toEqual({
+			ok: true,
+			answers: [{ id: 'p2', label: 'Contanos', value: 'Todo bien' }],
+			series: true
+		});
+		// Solo la casilla: alcanza para mandarlo (sin respuestas guardadas).
+		expect(validateFormAnswers([casilla, texto], new Map([[answerName('p1'), 'on']]))).toEqual({
+			ok: true,
+			answers: [],
+			series: true
+		});
+		expect(validateFormAnswers([casilla, texto], new Map([[answerName('p2'), 'Hola']]))).toEqual({
+			ok: true,
+			answers: [{ id: 'p2', label: 'Contanos', value: 'Hola' }]
+		});
+		expect(validateFormAnswers([casilla, texto], new Map())).toMatchObject({ ok: false });
+	});
+
+	it('no va en el resumen ni en el CSV', () => {
+		expect(summarize([casilla, texto], []).map((s) => s.id)).toEqual(['p2']);
+		expect(responsesCsvRows([casilla, texto], [], 'anonymous')[0]).not.toContain(casilla.label);
+	});
+
+	it('hace falta un evento de una serie y el mail de quien responde', () => {
+		expect(seriesLinkProblem({ access: 'ticket', privacy: 'anonymous', hasSeries: true })).toBe(
+			null
+		);
+		expect(seriesLinkProblem({ access: 'account', privacy: 'anonymous', hasSeries: true })).toBe(
+			null
+		);
+		expect(seriesLinkProblem({ access: 'link', privacy: 'named', hasSeries: true })).toBe(null);
+		expect(seriesLinkProblem({ access: 'ticket', privacy: 'named', hasSeries: false })).toBe(
+			SERIES_LINK_PROBLEMS.noSeries
+		);
+		for (const privacy of /** @type {const} */ (['anonymous', 'choose']))
+			expect(seriesLinkProblem({ access: 'link', privacy, hasSeries: true })).toBe(
+				SERIES_LINK_PROBLEMS.needsMail
+			);
 	});
 });

@@ -8,7 +8,12 @@ import { requireAdmin } from '$lib/server/auth';
 import { getDB } from '$lib/server/db';
 import { formulariosEnabled } from '$lib/server/flags.js';
 import { getEventMeta, getEventTickets, listTicketedEvents } from '$lib/server/tickets/events.js';
-import { validateFormSettings, validateQuestions } from '$lib/utils/formularios.js';
+import {
+	seriesLinkProblem,
+	validateFormSettings,
+	validateQuestions
+} from '$lib/utils/formularios.js';
+import { formEventSeries } from './serie.js';
 import { getForm } from './store.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -55,8 +60,10 @@ export async function ticketedEventChoices() {
 
 /**
  * Lo que valida el «Guardar» del editor de un formulario antes de guardar: lo general
- * (`validateFormSettings`), las preguntas (`validateQuestions`) y que el evento exista (y venda
- * entradas, si responden quienes tenían entrada o es una encuesta). Lo usan el editor y el
+ * (`validateFormSettings`), las preguntas (`validateQuestions`), que el evento exista (y venda
+ * entradas, si responden quienes tenían entrada o es una encuesta) y que una casilla «Anotar en la
+ * serie» se pueda usar (`seriesLinkProblem`: el evento es de una serie y se sabe el mail de quien
+ * responde). Lo usan el editor y el
  * conector de Claude (src/lib/server/mcp/formularios.js), así las reglas están en un solo lugar.
  *
  * @param {{ kind: 'form' | 'survey' | 'template' }} form
@@ -84,12 +91,31 @@ export async function checkFormSave(form, raw, questionsRaw) {
 				: Boolean(await getEventMeta(evt));
 		if (!exists) errors.eventSlug = 'Ese evento no existe o no vende entradas.';
 	}
-	if (!settings.ok || !questions.ok || Object.keys(errors).length) {
+	/** @type {Record<number, Record<string, string>>} */
+	const seriesErrors = {};
+	if (settings.ok && questions.ok && questions.questions.some((q) => q.series)) {
+		const s = settings.settings;
+		const problem = seriesLinkProblem({
+			access: s.access,
+			privacy: s.privacy,
+			hasSeries: form.kind !== 'template' && (await formEventSeries(s.eventSlug)).length > 0
+		});
+		if (problem)
+			questions.questions.forEach((q, i) => {
+				if (q.series) seriesErrors[i] = { series: problem };
+			});
+	}
+	if (
+		!settings.ok ||
+		!questions.ok ||
+		Object.keys(errors).length ||
+		Object.keys(seriesErrors).length
+	) {
 		return {
 			ok: false,
 			message: !questions.ok ? questions.message : 'Revisá lo marcado.',
 			errors,
-			questionErrors: questions.ok ? {} : questions.errors
+			questionErrors: questions.ok ? seriesErrors : questions.errors
 		};
 	}
 	return { ok: true, settings: settings.settings, questions: questions.questions };

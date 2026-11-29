@@ -53,7 +53,9 @@ Las preguntas de inscripción se editan con el editor nuevo igual.
   anónimamente» marcada (que esconde los tres campos), se guarda solo lo respondido y el **día**
   (sin hora): ni nombre, ni pronombre, ni mail, ni cuenta, ni compra. `saveResponse` ni siquiera
   los manda, y los CHECK de `form_responses` (0079 y el de `pronouns` en 0080) lo impiden igual.
-  Lo prueban `store.test.js`, `segunda-parte.test.js` y `formularios-publico.test.js`.
+  Lo prueban `store.test.js`, `segunda-parte.test.js` y `formularios-publico.test.js`. Una casilla
+  «Anotar en la serie» no se guarda como respuesta, así que tampoco une una respuesta con quien se
+  anotó ([Anotar en la serie](#anotar-en-la-serie), `formularios-serie.test.js`).
 - **El link personal sirve una vez.** La respuesta y la marca (`form_sends.used` en la entrada 1,
   una fila de `form_ticket_uses` en las demás) van en la misma tanda, condicionadas a que el link
   de esa entrada no se haya usado: dos envíos a la vez guardan una sola.
@@ -311,6 +313,38 @@ que haga falta lo escribe quien arma el formulario en la ayuda de la pregunta.
   formularios comunes con al menos una «Foto». El contrato, con un ejemplo:
   [gancho-api.md](gancho-api.md).
 
+### Anotar en la serie
+
+(Pedido de les organizadores de Gancho Fácil, aprobado por gorrite en la Mesa, 29/11.) En un
+formulario de un evento que es parte de una serie, una «Casilla (sí / no)» puede llevar **«Anotar
+en la serie»** (en el editor, al lado de «Obligatoria»): quien la marca (por ejemplo, «Avisame
+cuando haya otra edición») queda en «Avisame si se repite» de esa serie
+([series](decisiones/0005-series-lugares-roles-campos.md), `series/subscriptions.js`). La pregunta
+guarda `series: true` en el JSON de `forms.questions` (sin migración).
+
+- **Con el mecanismo de siempre** (`serie.js`, `signUpForSeries`): con sesión de cuenta, la cuenta,
+  en el acto (`subscribeAccount`; con «Lo que sigo» prendido, seguir la serie con mail). Sin
+  sesión, el mail de confirmar de «Avisame» (`subscribeEmail`, con sus límites y el mismo tiempo
+  de respuesta): **nunca se anota un mail sin confirmar**. Ese mail es el de la compra en la
+  entrada 1 de un link personal, o el que escribió la persona en uno «Con nombre» abierto a
+  cualquiera. En la entrada 2, 3… sin sesión no se anota a nadie (el único mail es el de quien
+  compró, que no lo pidió).
+- **Cuándo se puede** (`seriesLinkProblem`, lo controla el «Guardar» en `checkFormSave` y el editor
+  lo muestra apagado con el motivo): el evento del formulario es de una serie y se sabe el mail de
+  quien responde: «quienes tenían entrada», «con cuenta» o «cualquiera con el link» solo «Con
+  nombre» (en uno anónimo abierto a cualquiera no hay mail, y pedirlo rompería el anonimato). Nunca
+  obligatoria. No está en las preguntas de inscripción ni en las plantillas.
+- **Lo anónimo sigue anónimo.** La respuesta a esa casilla **no se guarda** (`validateFormAnswers`
+  la saca de `answers`, en todos los modos), así que ninguna respuesta dice si quien la mandó se
+  anotó, y la suscripción (`series_subscriptions`) no dice de qué formulario vino: nada une una
+  respuesta anónima con el mail o la cuenta que se anotó. No va en el resumen ni en el CSV
+  (`summarize`). Una respuesta con solo esa casilla marcada se guarda vacía (cuenta como
+  respondido y gasta el link personal).
+- **Después de mandar**, la página dice qué pasó: «Te mandamos un mail para confirmar…», «Listo: te
+  avisamos…», «…anotate en la página de <serie>» (entrada 2 sin sesión) o el error de las series.
+- **El conector de Claude** no la cambia: al editar las preguntas, la que sigue siendo la misma
+  (mismo id) la conserva.
+
 ### El editor de preguntas compartido
 
 `QuestionEditor.svelte` (una tarjeta por pregunta, ↑ ↓ y arrastrar, «Duplicar», «Sacar», vista
@@ -341,6 +375,7 @@ Actividad) y el orden va a `position` (las que ya había quedan en el orden que 
 | Organizadores                     | `organiza.js`, `src/routes/(content)/mi-rincon/perfiles/[slug]/respuestas/[event]/formularios/`             |
 | Componentes                       | `src/lib/components/formularios/` (público), `src/lib/components/admin/forms/` (panel)                      |
 | Foto y API de Gancho              | `photos.js`, `…/respuestas/fotos/[file]`, `src/lib/server/gancho/api.js`, `src/routes/api/gancho/`          |
+| Anotar en la serie                | `serie.js` (usa `src/lib/server/series/subscriptions.js`), `seriesLinkProblem` en `formularios.js`          |
 
 ## Cómo probarlo
 

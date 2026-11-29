@@ -16,6 +16,8 @@
  * - **Fotos.** Las preguntas «Foto» llegan como archivo (el formulario va `multipart`): las lee
  *   y limpia `takePhotos` (photos.js) y se guardan en R2 recién cuando todo lo demás está bien.
  *   La respuesta guarda la clave privada; un texto en un campo de foto se ignora.
+ * - **Anotar en la serie.** Una casilla marcada con «Anotar en la serie» no se guarda como
+ *   respuesta: anota a quien la marcó en «Avisame si se repite» (serie.js), después de guardar.
  */
 import { error, fail } from '@sveltejs/kit';
 import { sha256Hex } from '$lib/server/hash.js';
@@ -39,6 +41,7 @@ import {
 import { checkInviteToken } from './invite.js';
 import { inviteUsed, saveResponse } from './store.js';
 import { storePhotos, takePhotos } from './photos.js';
+import { signUpForSeries } from './serie.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('./store.js').Form} Form */
@@ -286,5 +289,16 @@ export async function submitPublicForm(event, form) {
 		identity,
 		invite
 	});
-	return saved === 'ok' ? { sent: true } : { sent: true, repeated: true };
+	if (saved !== 'ok') return { sent: true, repeated: true };
+	if (!checked.series) return { sent: true };
+	// El mail que se puede confirmar: el de la compra en la entrada 1 (el de quien la hizo), o el
+	// que escribió la persona. Nunca el de quien compró desde la entrada de otra persona.
+	const email = order
+		? invite?.ticket === 1
+			? order.buyer_email
+			: null
+		: form.access === 'link' && !anonymous
+			? typed.email
+			: null;
+	return { sent: true, series: await signUpForSeries(event, db, form, { email }) };
 }

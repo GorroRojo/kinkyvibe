@@ -139,8 +139,11 @@ export const AUDIENCE_LABELS = Object.freeze({
  *   low?: string,
  *   high?: string,
  *   min?: number,
- *   max?: number
+ *   max?: number,
+ *   series?: boolean
  * }} Question
+ *   `series`: una «Casilla» que anota en «Avisame si se repite» de la serie del evento a quien la
+ *   marca (ver {@link seriesLinkProblem}); su respuesta no se guarda.
  * @typedef {{ id: string, label: string, value: string }} FormAnswer
  */
 
@@ -197,9 +200,17 @@ export function validateQuestions(raw, { kinds = QUESTION_KINDS, max = MAX_QUEST
 			errors[i] = r.errors;
 			return;
 		}
+		// Anotar en la serie es un pedido de quien responde: nunca obligatorio.
+		if (item?.series === true && r.question.kind === 'checkbox' && r.question.required) {
+			errors[i] = { series: SERIES_REQUIRED };
+			return;
+		}
 		const rawId = typeof item?.id === 'string' ? item.id : '';
 		const id = QUESTION_ID.test(rawId) && !ids.has(rawId) ? rawId : '';
-		questions.push({ id, ...r.question });
+		/** @type {Question} */
+		const question = { id, ...r.question };
+		if (item?.series === true && question.kind === 'checkbox') question.series = true;
+		questions.push(question);
 		if (id) ids.add(id);
 	});
 	if (Object.keys(errors).length) {
@@ -247,6 +258,7 @@ export function parseStoredQuestions(json) {
 			options: Array.isArray(q.options) ? q.options.map(String) : []
 		};
 		Object.assign(item, parseQuestionSettings(q.kind, q));
+		if (q.kind === 'checkbox' && q.series === true) item.series = true;
 		out.push(item);
 	}
 	return out;
@@ -273,12 +285,15 @@ function allValues(form, name) {
 
 /**
  * Valida una respuesta contra las preguntas. Las vacías de preguntas opcionales no se guardan; si
- * todas quedaron vacías, error (no se guarda una respuesta en blanco).
+ * todas quedaron vacías, error (no se guarda una respuesta en blanco). Una casilla «Anotar en la
+ * serie» (`series`) no va en `answers` (no se guarda: así no se puede cruzar una respuesta anónima
+ * con quien se anotó): si está marcada, `series` es `true` (si no, no viene), y alcanza para mandar
+ * el formulario.
  *
  * @param {readonly Question[]} questions
  * @param {{ get(name: string): unknown, getAll?: (name: string) => unknown[] }} form FormData o
  *   un Map
- * @returns {{ ok: true, answers: FormAnswer[] }
+ * @returns {{ ok: true, answers: FormAnswer[], series?: boolean }
  *   | { ok: false, message: string, errors: Record<string, string> }}
  */
 export function validateFormAnswers(questions, form) {
@@ -286,6 +301,7 @@ export function validateFormAnswers(questions, form) {
 	const errors = {};
 	/** @type {FormAnswer[]} */
 	const answers = [];
+	let series = false;
 	for (const q of questions) {
 		const name = answerName(q.id);
 		/** @type {string | null} */
@@ -305,19 +321,21 @@ export function validateFormAnswers(questions, form) {
 			if ('error' in r) errors[q.id] = r.error;
 			else value = r.value;
 		}
-		if (value !== null && !errors[q.id]) answers.push({ id: q.id, label: q.label, value });
+		if (value === null || errors[q.id]) continue;
+		if (q.series) series = true;
+		else answers.push({ id: q.id, label: q.label, value });
 	}
 	if (Object.keys(errors).length) {
 		return { ok: false, message: 'Revisá lo marcado.', errors };
 	}
-	if (!answers.length) {
+	if (!answers.length && !series) {
 		return {
 			ok: false,
 			message: 'Contestá al menos una pregunta para mandarlo.',
 			errors: {}
 		};
 	}
-	return { ok: true, answers };
+	return series ? { ok: true, answers, series } : { ok: true, answers };
 }
 
 /**
@@ -472,10 +490,13 @@ export function summarize(questions, responses) {
 	 *   low?: string, high?: string }>}
 	 */
 	const cols = new Map(
-		questions.map((q) => [
-			q.id,
-			{ id: q.id, label: q.label, kind: q.kind, options: q.options, low: q.low, high: q.high }
-		])
+		// «Anotar en la serie» no guarda respuestas: no va en el resumen ni en el CSV.
+		questions
+			.filter((q) => !q.series)
+			.map((q) => [
+				q.id,
+				{ id: q.id, label: q.label, kind: q.kind, options: q.options, low: q.low, high: q.high }
+			])
 	);
 	for (const r of responses) {
 		for (const a of r.answers) {
@@ -613,4 +634,29 @@ export function validateFormSettings(raw, { kind = 'form' } = {}) {
  */
 export function organizersSee(form) {
 	return form.audience === 'organizers' && Boolean(form.eventSlug);
+}
+
+/** Una casilla «Anotar en la serie» no puede ser obligatoria. */
+export const SERIES_REQUIRED = 'Si anota en la serie, no puede ser obligatoria.';
+
+/** Por qué no se puede usar «Anotar en la serie» en una casilla (editor y servidor). */
+export const SERIES_LINK_PROBLEMS = Object.freeze({
+	noSeries: 'Solo en un formulario de un evento que es parte de una serie.',
+	needsMail:
+		'Hace falta el mail de quien responde: con «Cualquiera con el link», solo «Con nombre».'
+});
+
+/**
+ * ¿Una casilla de este formulario puede anotar en la serie del evento («Avisame si se repite»)?
+ * `null` si puede; si no, por qué. Hace falta un evento de una serie y poder saber el mail de
+ * quien responde: el de la compra («quienes tenían entrada»), el de la cuenta («con cuenta») o el
+ * que escribe en uno «Con nombre» abierto a cualquiera. En uno anónimo abierto a cualquiera no hay
+ * mail (y pedirlo rompería el anonimato).
+ *
+ * @param {{ access: Access, privacy: Privacy, hasSeries: boolean }} form
+ */
+export function seriesLinkProblem({ access, privacy, hasSeries }) {
+	if (!hasSeries) return SERIES_LINK_PROBLEMS.noSeries;
+	if (access === 'link' && privacy !== 'named') return SERIES_LINK_PROBLEMS.needsMail;
+	return null;
 }

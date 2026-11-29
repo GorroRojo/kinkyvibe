@@ -95,6 +95,25 @@
 					Nos ayuda un montón para que lo próximo salga todavía mejor.{/if}
 			{/if}
 		</Notice>
+		{#if form.series}
+			{@const s = form.series}
+			<!-- «Anotar en la serie» (docs/formularios.md): qué pasó con el aviso de la próxima edición. -->
+			<Notice tone={s.state === 'error' ? 'error' : s.state === 'none' ? 'warn' : 'ok'}>
+				{#if s.state === 'pending'}
+					Te mandamos un mail para confirmar que querés que te avisemos cuando haya otra edición de
+					{s.series.map((/** @type {any} */ x) => x.name).join(' y ')}.
+				{:else if s.state === 'confirmed'}
+					Listo: te avisamos cuando haya otra edición de
+					{s.series.map((/** @type {any} */ x) => x.name).join(' y ')}.
+				{:else if s.state === 'none'}
+					Para que te avisemos cuando haya otra edición, anotate en la página de
+					{#each s.series as x, i (x.href)}{#if i > 0}{' y '}{/if}<a href={x.href}>{x.name}</a
+						>{/each}.
+				{:else}
+					{s.message}
+				{/if}
+			</Notice>
+		{/if}
 		<Button surface="sitio" variant="secondary" href="/calendario">Ver lo que viene</Button>
 	{:else if !data.open}
 		<h1 id="form-title">{heading}</h1>

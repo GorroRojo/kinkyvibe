@@ -14,7 +14,8 @@
 	 * menos «Foto»), `signup` (preguntas de inscripción: etiqueta corta, «una vez por entrada» y a
 	 * qué entradas aplica), `types` (los tipos de entrada del evento), `errors` (por posición, lo que devolvió el
 	 * servidor), `name`, `max`, `dirty` (bind: hay cambios sin guardar), `removed` (bind: cuántas
-	 * preguntas guardadas se sacaron).
+	 * preguntas guardadas se sacaron), `seriesLink` (solo formularios: las series del evento y, si no
+	 * se puede, por qué; con él, cada «Casilla» ofrece «Anotar en la serie»).
 	 */
 	import { tick } from 'svelte';
 	import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from '@lucide/svelte';
@@ -56,6 +57,8 @@
 	export let dirty = false;
 	export let removed = 0;
 	export let idPrefix = 'preguntas';
+	/** @type {{ names: string[], problem: string | null } | null} */
+	export let seriesLink = null;
 
 	let items = toEditorItems(questions);
 	const initial = JSON.stringify(toPayload(items, { signup }));
@@ -279,7 +282,26 @@
 								label="Una vez por entrada (si compran 3, responden 3 veces)"
 							/>
 						{/if}
+						{#if seriesLink && q.kind === 'checkbox'}
+							<Checkbox
+								bind:checked={q.series}
+								disabled={Boolean(seriesLink.problem) && !q.series}
+								label="Anotar en la serie"
+							/>
+						{/if}
 					</div>
+					{#if seriesLink && q.kind === 'checkbox'}
+						{#if err.series}
+							<small class="kv-error">{err.series}</small>
+						{:else if seriesLink.problem}
+							<small class="kv-note">{seriesLink.problem}</small>
+						{:else}
+							<small class="kv-note"
+								>Quien la marca queda en «Avisame si se repite» de {seriesLink.names.join(' y ')}
+								(con su cuenta, o confirmando por mail). Su respuesta no se guarda.</small
+							>
+						{/if}
+					{/if}
 					{#if signup && types.length > 1}
 						<div class="kind">
 							<span class="kv-label">¿A qué entradas aplica?</span>
