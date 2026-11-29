@@ -1,4 +1,5 @@
 <script>
+	import { enhance } from '$app/forms';
 	/**
 	 * «Invitar en tanda»: la lista para revisar (cada perfil con su mail, todos marcados salvo los de
 	 * mail no válido), desmarcar los que no van y «Mandar». Ver +page.server.js.
@@ -41,7 +42,7 @@
 		<p class="kv-note">
 			Revisá cada mail y desmarcá los que no van. No sale nada hasta que tocás «Mandar».
 		</p>
-		<form method="POST" action="?/mandar">
+		<form method="POST" action="?/mandar" use:enhance>
 			<div class="kv-table-wrap">
 				<table class="kv-table">
 					<thead>

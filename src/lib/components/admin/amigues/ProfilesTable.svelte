@@ -1,4 +1,5 @@
 <script>
+	import { enhance } from '$app/forms';
 	/**
 	 * Tabla de perfiles del panel (Comunidad › Perfiles): nombre (link al editor, o a la ficha si
 	 * está borrado), dirección, estado (borrado, para revisar, rechazado, no aparece en Amigues),
@@ -70,7 +71,7 @@
 							{#if canInvite(p)}
 								<details class="invite">
 									<summary class="small">Invitar a manejarlo</summary>
-									<form method="POST" action="?/invitar" class="invite-form">
+									<form method="POST" action="?/invitar" class="invite-form" use:enhance>
 										<input type="hidden" name="perfil" value={p.id} />
 										<label class="small"
 											>Mail <input
