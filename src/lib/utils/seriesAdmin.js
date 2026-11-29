@@ -7,6 +7,7 @@
 import { SERIES_PARENT } from './series.js';
 import { seriesNameFromTitle } from './seriesDetect.js';
 import { isTagImage, validateTagName } from './tagConfig.js';
+import { foldText } from './text.js';
 
 const IMAGE_ERROR =
 	'La imagen tiene que ser un archivo de src/lib/assets o la de un evento (calendario:<evento>/1.webp).';
@@ -180,4 +181,20 @@ export function readSeriesChoice(form, { seriesIds, exists = () => false }) {
 		return { ok: true, choice: { type: 'add', name, markSource } };
 	}
 	return { ok: false, error: 'Respuesta inválida a «¿Es parte de una serie?».' };
+}
+
+/**
+ * El filtro de la lista de Eventos › Series: las series cuyo nombre de etiqueta (`id`) o nombre
+ * visible (`name`) tienen lo escrito, sin mayúsculas ni tildes («gancho facil» encuentra a
+ * «Gancho Fácil»). Sin nada escrito, todas.
+ *
+ * @template {{ id: string, name?: string }} S
+ * @param {S[]} list
+ * @param {string} q
+ * @returns {S[]}
+ */
+export function filterSeries(list, q) {
+	const needle = foldText(q);
+	if (!needle) return list;
+	return list.filter((s) => [s.id, s.name].some((n) => foldText(n ?? '').includes(needle)));
 }
