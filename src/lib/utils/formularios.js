@@ -14,6 +14,7 @@ import { slugify } from './text.js';
 import {
 	DEFAULT_HIGH,
 	DEFAULT_LOW,
+	LABEL_MAX,
 	QUESTION_KINDS,
 	isQuestionKind,
 	longText,
@@ -198,7 +199,9 @@ export function validateQuestions(raw, { kinds = QUESTION_KINDS, max = MAX_QUEST
 			return;
 		}
 		const rawId = typeof item?.id === 'string' ? item.id : '';
-		const id = QUESTION_ID.test(rawId) && !ids.has(rawId) ? rawId : '';
+		// `serie` es de la casilla fija de «Avisame cuando haya otra edición» (la pone el servidor).
+		const id =
+			QUESTION_ID.test(rawId) && rawId !== SERIES_QUESTION_ID && !ids.has(rawId) ? rawId : '';
 		questions.push({ id, ...r.question });
 		if (id) ids.add(id);
 	});
@@ -613,4 +616,57 @@ export function validateFormSettings(raw, { kind = 'form' } = {}) {
  */
 export function organizersSee(form) {
 	return form.audience === 'organizers' && Boolean(form.eventSlug);
+}
+
+/**
+ * «Avisame cuando haya otra edición» (docs/formularios.md, «Avisar de la próxima edición»): un
+ * ajuste del formulario, no de cada pregunta. Prendido, el servidor pone al final una casilla fija
+ * con este id; su respuesta se guarda como cualquier otra (respetando la privacidad del
+ * formulario) y, si está marcada, anota a quien respondió en «Avisame si se repite» de la serie.
+ * Sin migración: es una pregunta más del JSON de `forms.questions`.
+ */
+export const SERIES_QUESTION_ID = 'serie';
+
+/** ¿Es la casilla fija de la serie? @param {Pick<Question, 'id' | 'kind'>} q */
+export const isSeriesQuestion = (q) => q.id === SERIES_QUESTION_ID && q.kind === 'checkbox';
+
+/** Las preguntas que arma le admin (sin la casilla fija). @param {readonly Question[]} questions */
+export const ownQuestions = (questions) => questions.filter((q) => !isSeriesQuestion(q));
+
+/** ¿El formulario pregunta si avisar de la próxima edición? @param {readonly Question[]} questions */
+export const asksSeries = (questions) => questions.some(isSeriesQuestion);
+
+/**
+ * La casilla fija, con el nombre de la serie (o las series) del evento.
+ * @param {readonly string[]} names
+ * @returns {Question}
+ */
+export function seriesQuestion(names) {
+	return {
+		id: SERIES_QUESTION_ID,
+		kind: 'checkbox',
+		label: `Avisame cuando haya otra edición de ${names.join(' y ')}`.slice(0, LABEL_MAX),
+		required: false,
+		options: []
+	};
+}
+
+/** Por qué no se puede prender (editor y servidor). */
+export const SERIES_ASK_PROBLEMS = Object.freeze({
+	noSeries: 'Solo si el evento es parte de una serie.',
+	noMail:
+		'Solo con «Quienes tenían entrada» o «Con cuenta»: ahí sabemos que el mail es de quien responde.'
+});
+
+/**
+ * ¿Se puede preguntar si avisar de la próxima edición? `null` si sí; si no, por qué. Hace falta un
+ * evento de una serie y saber que el mail es de quien responde: el de la compra (el link personal
+ * le llegó a ese mail) o el de la cuenta (confirmado). Con «cualquiera con el link», no.
+ *
+ * @param {{ access: Access, hasSeries: boolean }} form
+ */
+export function seriesAskProblem({ access, hasSeries }) {
+	if (!hasSeries) return SERIES_ASK_PROBLEMS.noSeries;
+	if (access === 'link') return SERIES_ASK_PROBLEMS.noMail;
+	return null;
 }

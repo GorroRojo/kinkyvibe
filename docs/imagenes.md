@@ -56,7 +56,10 @@ adentro del JSON; ver [objetos.md](objetos.md)). Cada documento o video es un **
   `alt` (texto alternativo), `original_name` y, si vino del repo, `source_path`. Quién la subió y
   cuándo: `created_by`/`created_at` (solo les admins lo ven).
 - **Usos (edges)**: evento → imagen `portada`, material → imagen `portada`, etiqueta de una serie →
-  imagen `imagen`, perfil → imagen `avatar`. Uno por objeto (`max: 1`).
+  imagen `imagen`, perfil → imagen `avatar`. Uno por objeto (`max: 1`). La imagen de una serie se
+  elige en Eventos › Series; en Etiquetas, una serie no tiene el campo viejo «Imagen (series)» (que
+  solo aceptaba archivos de `src/lib/assets`): dice «La imagen de una serie se elige en Eventos ›
+  Series», con el enlace, y si tenía un valor viejo lo muestra sin poder cambiarlo.
 - **Todo lo que se sube queda en la biblioteca.** Ya no existe la pregunta «¿para todas las
   ediciones o solo esta?»: para que todas las ediciones usen la misma imagen, se elige la misma
   imagen en cada una (pestaña «De este evento» → las de la serie).
@@ -299,8 +302,17 @@ videos, en tarjetas de a 48 (`LIBRARY_PAGE`) con «Cargar más» (`/imagenes?tip
   (la misma búsqueda que los selectores: `browseLibrary` en `src/lib/server/media/library.js`; los
   documentos y los videos se separan por el mime en la consulta, así la paginación no saltea nada).
 - Cada cosa muestra su miniatura (imágenes) o el ícono de su tipo, el nombre, el texto alternativo
-  (o el nombre del archivo original), el tipo y el peso, **dónde se usa** (con enlace a la ficha del
-  evento, al editor del material, a la ficha del perfil o a Series; `libraryUses`) y «Abrir».
+  (imágenes), «Archivo original: …» (el `original_name`, también en las imágenes), el tipo y el
+  peso, **dónde se usa** (con enlace a la ficha del evento, al editor del material, a la ficha del
+  perfil o a Series; `libraryUses`) y «Abrir».
+- **Editar** (en la misma tarjeta): en una imagen, el nombre para buscarla y el texto alternativo
+  (obligatorio, como al subir); en un documento o un video, el nombre (el que se ve en el enlace).
+  El archivo no cambia. Es la acción `editar` de la página (solo admins, como subir y sacar):
+  `editLibraryItem` en `src/lib/server/media/library.js` guarda con `saveObject` y la versión que
+  se estaba viendo (si alguien la cambió o la sacó mientras tanto, avisa y no pisa nada), con su
+  versión en el historial (`object_revisions`), y queda en Actividad (`library.edit`, con el antes
+  y el después). Sirve para ordenar subidas repetidas (por ejemplo, varias «miniatura …» iguales):
+  el nombre las distingue; sacar las que sobran sigue siendo «Sacar».
 - **Subir** imágenes y archivos con el mismo `POST /imagenes` y los mismos límites (imágenes 10 MB,
   achicadas en el navegador con el mismo tope de 300 KB que el selector; documentos y videos
   25 MB).

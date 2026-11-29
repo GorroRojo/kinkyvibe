@@ -778,7 +778,10 @@ La paleta (`SearchBox.svelte`) junta **acciones** (en el navegador) y **registro
 - **Qué encuentra y adónde lleva**: eventos (a la ficha; del primero salen atajos a Puerta,
   Órdenes, Mail a compradores y Ventas si vende entradas, y Duplicar siempre), órdenes (a la
   orden), personas (a **su ficha**, `personHref`), perfiles (al editor), etiquetas (también por
-  sus alias: `aka` o `{ id, aliasOf }` llevan a la etiqueta de verdad), entradas y códigos.
+  sus alias: `aka` o `{ id, aliasOf }` llevan a la etiqueta de verdad), entradas y códigos. Las
+  etiquetas que son **series** (hijas de «evento recurrente») salen en su propio grupo, «Series»,
+  y llevan a su tarjeta en Eventos › Series (`seriesHref`: `/admin/eventos/series#serie-<nombre>`,
+  la tarjeta queda marcada), donde se edita su imagen; las demás, al árbol de Etiquetas.
 - **Acciones**: cada sección del menú (`buildCommands`) más las de `paletteActions.js`: «Para
   revisar», Nuevo material, Nuevo perfil, Clasificar perfiles, Importar lugares (Importar
   eventos es «Importar planilla»), Vincular lugares, «Nuevo código de descuento» (abre el

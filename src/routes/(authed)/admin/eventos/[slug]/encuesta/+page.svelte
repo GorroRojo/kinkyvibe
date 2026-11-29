@@ -69,6 +69,17 @@
 					on:change={() => toggle.requestSubmit()}
 				/>
 			</form>
+			{#if on && data.ticketForms.length}
+				<Notice tone="warn" compact role={null}>
+					Este evento también tiene {data.ticketForms.length === 1
+						? 'un formulario'
+						: 'formularios'} para quienes tienen entrada:
+					{#each data.ticketForms as tf, i (tf.id)}{#if i},
+						{/if}<a href="/admin/comunidad/formularios/{tf.id}">«{tf.title}»</a>{/each}. Si es la
+					devolución del evento, abrilo y tocá «Usar como la encuesta del evento», o apagá esta para
+					que no les lleguen los dos mails.
+				</Notice>
+			{/if}
 			{#if data.cancelled}
 				<Notice tone="warn" compact role={null}
 					>El evento está cancelado: la encuesta no sale.</Notice

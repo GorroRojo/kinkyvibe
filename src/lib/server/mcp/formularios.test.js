@@ -42,7 +42,12 @@ vi.mock('$lib/server/eventos/index.js', () => ({
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { ADMINS } from '$lib/server/auth';
 import { clearFlagCache } from '$lib/server/flags.js';
-import { getForm, saveForm, saveResponse } from '$lib/server/formularios/store.js';
+import {
+	ensureEventSurvey,
+	getForm,
+	saveForm,
+	saveResponse
+} from '$lib/server/formularios/store.js';
 import { handleMessage } from './rpc.js';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -537,5 +542,30 @@ describe('leer y buscar', () => {
 		for (const text of [read.content[0].text, found.content[0].text]) {
 			expect(text).not.toMatch(/example\.com|Persona|secreto/);
 		}
+	});
+});
+
+describe('la encuesta y un formulario «quienes tenían entrada» a la vez (Gancho Fácil, 29/11)', () => {
+	const args = {
+		operacion: 'crear_borrador',
+		tipo: 'formulario',
+		cambios: {
+			nombre: 'Devolución',
+			quien_responde: 'entrada',
+			evento: 'Fiesta Inventada',
+			preguntas: QUESTIONS
+		}
+	};
+
+	it('con la encuesta prendida, la vista previa avisa que les llegan los dos mails', async () => {
+		const preview = await call('vista_previa', args);
+		expect(preview.isError, preview.content[0].text).toBe(false);
+		expect(preview.structuredContent.avisos.join('\n')).toMatch(/les van a llegar los dos mails/);
+	});
+
+	it('con la encuesta apagada, no avisa', async () => {
+		await ensureEventSurvey(t.db, EVENT, { by: 'x', open: false });
+		const preview = await call('vista_previa', args);
+		expect(preview.structuredContent.avisos ?? []).toEqual([]);
 	});
 });

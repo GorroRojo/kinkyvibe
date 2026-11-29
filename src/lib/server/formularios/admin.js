@@ -8,7 +8,13 @@ import { requireAdmin } from '$lib/server/auth';
 import { getDB } from '$lib/server/db';
 import { formulariosEnabled } from '$lib/server/flags.js';
 import { getEventMeta, getEventTickets, listTicketedEvents } from '$lib/server/tickets/events.js';
-import { validateFormSettings, validateQuestions } from '$lib/utils/formularios.js';
+import {
+	seriesAskProblem,
+	seriesQuestion,
+	validateFormSettings,
+	validateQuestions
+} from '$lib/utils/formularios.js';
+import { formEventSeries } from './serie.js';
 import { getForm } from './store.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -56,13 +62,16 @@ export async function ticketedEventChoices() {
 /**
  * Lo que valida el «Guardar» del editor de un formulario antes de guardar: lo general
  * (`validateFormSettings`), las preguntas (`validateQuestions`) y que el evento exista (y venda
- * entradas, si responden quienes tenían entrada o es una encuesta). Lo usan el editor y el
- * conector de Claude (src/lib/server/mcp/formularios.js), así las reglas están en un solo lugar.
+ * entradas, si responden quienes tenían entrada o es una encuesta). Con `seriesAsk` («Preguntar si
+ * quieren que les avisemos de la próxima edición»), que se pueda (`seriesAskProblem`) y la casilla
+ * fija al final de las preguntas (`seriesQuestion`). Lo usan el editor y el conector de Claude
+ * (src/lib/server/mcp/formularios.js), así las reglas están en un solo lugar.
  *
  * @param {{ kind: 'form' | 'survey' | 'template' }} form
  * @param {Record<string, unknown>} raw `title`, `intro`, `slug`, `access`, `privacy`, `audience`,
- *   `eventSlug`
- * @param {unknown} questionsRaw la lista de preguntas (o su JSON)
+ *   `eventSlug` y `seriesAsk` (`true` o `'on'`)
+ * @param {unknown} questionsRaw la lista de preguntas que arma le admin (o su JSON), sin la casilla
+ *   fija
  * @returns {Promise<{ ok: true, settings: { title: string, intro: string, slug: string,
  *   access: import('$lib/utils/formularios.js').Access,
  *   privacy: import('$lib/utils/formularios.js').Privacy,
@@ -84,6 +93,18 @@ export async function checkFormSave(form, raw, questionsRaw) {
 				: Boolean(await getEventMeta(evt));
 		if (!exists) errors.eventSlug = 'Ese evento no existe o no vende entradas.';
 	}
+	const seriesAsk = raw.seriesAsk === true || raw.seriesAsk === 'on';
+	/** @type {string[]} */
+	let seriesNames = [];
+	if (seriesAsk && settings.ok) {
+		if (form.kind !== 'template')
+			seriesNames = (await formEventSeries(settings.settings.eventSlug)).map((s) => s.name);
+		const problem = seriesAskProblem({
+			access: settings.settings.access,
+			hasSeries: seriesNames.length > 0
+		});
+		if (problem) errors.seriesAsk = problem;
+	}
 	if (!settings.ok || !questions.ok || Object.keys(errors).length) {
 		return {
 			ok: false,
@@ -92,5 +113,11 @@ export async function checkFormSave(form, raw, questionsRaw) {
 			questionErrors: questions.ok ? {} : questions.errors
 		};
 	}
-	return { ok: true, settings: settings.settings, questions: questions.questions };
+	return {
+		ok: true,
+		settings: settings.settings,
+		questions: seriesAsk
+			? [...questions.questions, seriesQuestion(seriesNames)]
+			: questions.questions
+	};
 }

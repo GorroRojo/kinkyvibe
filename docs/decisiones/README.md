@@ -129,6 +129,9 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
 - [0056](0056-extras-en-la-compra.md): Extras en la compra: el Fondo y los códigos solo para las
   entradas, el recargo de MP sobre todo; canje de a uno en la puerta o con un «Link de barra»
   (4/11)
+- [0060](0060-pasar-una-compra-a-otro-evento.md): Pasar una compra a otro evento sin reembolso:
+  solo admins desde Órdenes, no público, la plata queda como se pagó y pasa al evento nuevo;
+  cambia en parte 0044 (29/11)
 
 ### Propinas
 
