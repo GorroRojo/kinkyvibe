@@ -15,7 +15,9 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 const HOUR = 60 * 60 * 1000;
 /** Fin del evento de prueba (hora argentina, 03:00 del 15/11/2099); la encuesta, un día después. */
 const END = Date.parse('2099-11-15T03:00:00-03:00');
-const DUE = END + 24 * HOUR;
+// Cuándo toca la encuesta con lo de siempre: termina de madrugada, así que ese mismo día a las 10:00
+// (encuesta-hora, gorrite 29/11).
+const DUE = Date.parse('2099-11-15T10:00:00-03:00');
 
 vi.mock('$lib/server/tickets/events.js', async () => {
 	const { parseTicketConfig } = await import('$lib/server/tickets/config.js');
