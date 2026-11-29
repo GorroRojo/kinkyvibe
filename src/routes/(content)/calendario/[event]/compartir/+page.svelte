@@ -277,10 +277,6 @@
 	<header>
 		<h1>Compartir como imagen</h1>
 		<p class="subtitle"><a href={data.path}>{data.meta.title}</a></p>
-		<p class="lead">
-			Descargá las imágenes para compartir el evento. Elegí el diseño, los colores y la tipografía,
-			y prendé, apagá o corregí cada dato: los cambios quedan solo en tu dispositivo.
-		</p>
 		{#if info.ended}
 			<Notice tone="warn" role={null}>Ojo: este evento ya pasó.</Notice>
 		{/if}
@@ -525,9 +521,6 @@
 	}
 	.subtitle {
 		font-size: var(--step-1);
-		margin-top: 0;
-	}
-	.lead {
 		margin-top: 0;
 	}
 	.workspace {
