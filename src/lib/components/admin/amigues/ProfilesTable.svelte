@@ -74,6 +74,7 @@
 										<input type="hidden" name="perfil" value={p.id} />
 										<label class="small"
 											>Mail <input
+												class="kv-input"
 												type="email"
 												name="email"
 												value={p.email}
