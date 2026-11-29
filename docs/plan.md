@@ -291,6 +291,8 @@ CI) va en la fase 0.
 - `ci-mas-rapida` · fase 0 · hecho · pruebas · CI más rápida (pedido de gorrite, 5/11): vitest en 4 partes parejas, base sembrada en caché, Chromium sin `apt` si no hace falta, cachés que solo guarda `main`, `main` no se cancela, E2E se saltea si el PR no toca el sitio construido, e `ui-impacto` captura los dos lados a la vez (y ya no pierde 2 min en la grilla del calendario) · [pruebas-y-ci.md](pruebas-y-ci.md#tiempos-de-la-ci)
 - `tests-rapidos` · fase 0 · hecho · pruebas · Pruebas y CI más rápidas, `test:related` · #307, #311, #312, #285
 - `prueba-fugas` · fase 0 · hecho · pruebas · Prueba de que lo privado no sale en público · #291
+- `serie-imagen-guardar` · fase 0 · en curso · panel · Eventos › Series: elegir solo la imagen de la biblioteca (sin cambiar nada más de la serie) decía «No cambiaste nada.» y no la guardaba; ahora la guarda (y si falla, lo dice) · [imagenes.md](imagenes.md#el-selector-imagepicker)
+- `panel-imagenes-resto` · fase 0 · sigue · panel · Lo que quedó del pedido de la imagen de una serie (gorrite, 29/11): en Etiquetas, «Imagen (series)» todavía pide un archivo de `src/lib/assets` (cambiarlo por el selector o mandar a Series); un buscador en Eventos › Series; el buscador del panel muestra una serie como «etiqueta» y lleva a Etiquetas, no a Series; en Contenido › Biblioteca, editar el nombre y el texto alternativo (depende de: serie-imagen-guardar) · [imagenes.md](imagenes.md)
 
 ## Fase 1
 
