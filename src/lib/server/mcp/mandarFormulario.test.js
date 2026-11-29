@@ -188,9 +188,7 @@ const audit = async () =>
 	);
 
 const formSends = async () =>
-	Number(
-		/** @type {any} */ (await t.db.prepare('SELECT COUNT(*) AS n FROM form_sends').first()).n
-	);
+	Number(/** @type {any} */ (await t.db.prepare('SELECT COUNT(*) AS n FROM form_sends').first()).n);
 
 /** Un momento como el `datetime-local` del panel (hora de Buenos Aires). @param {number} ms */
 const local = (ms) => new Date(ms - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
@@ -338,9 +336,7 @@ describe('mandar_formulario', () => {
 		expect(await error({ objeto: 'sin-preguntas' })).toContain('no tiene preguntas');
 		const objeto = 'devolucion-inventada';
 		expect(await error({ objeto, cuando: 'mañana a la noche' })).toContain('AAAA-MM-DDTHH:MM');
-		expect(await error({ objeto, cuando: local(Date.now() - DAY) })).toContain(
-			'todavía no pasó'
-		);
+		expect(await error({ objeto, cuando: local(Date.now() - DAY) })).toContain('todavía no pasó');
 		expect(await error({ objeto, cuando: local(Date.now() + 61 * DAY) })).toContain('60 días');
 		expect(sent).toHaveLength(0);
 		expect(await formSends()).toBe(0);
