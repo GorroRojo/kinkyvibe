@@ -14,6 +14,7 @@ import { slugify } from './text.js';
 import {
 	DEFAULT_HIGH,
 	DEFAULT_LOW,
+	LABEL_MAX,
 	QUESTION_KINDS,
 	isQuestionKind,
 	longText,
@@ -139,11 +140,8 @@ export const AUDIENCE_LABELS = Object.freeze({
  *   low?: string,
  *   high?: string,
  *   min?: number,
- *   max?: number,
- *   series?: boolean
+ *   max?: number
  * }} Question
- *   `series`: una «Casilla» que anota en «Avisame si se repite» de la serie del evento a quien la
- *   marca (ver {@link seriesLinkProblem}); su respuesta no se guarda.
  * @typedef {{ id: string, label: string, value: string }} FormAnswer
  */
 
@@ -200,17 +198,11 @@ export function validateQuestions(raw, { kinds = QUESTION_KINDS, max = MAX_QUEST
 			errors[i] = r.errors;
 			return;
 		}
-		// Anotar en la serie es un pedido de quien responde: nunca obligatorio.
-		if (item?.series === true && r.question.kind === 'checkbox' && r.question.required) {
-			errors[i] = { series: SERIES_REQUIRED };
-			return;
-		}
 		const rawId = typeof item?.id === 'string' ? item.id : '';
-		const id = QUESTION_ID.test(rawId) && !ids.has(rawId) ? rawId : '';
-		/** @type {Question} */
-		const question = { id, ...r.question };
-		if (item?.series === true && question.kind === 'checkbox') question.series = true;
-		questions.push(question);
+		// `serie` es de la casilla fija de «Avisame cuando haya otra edición» (la pone el servidor).
+		const id =
+			QUESTION_ID.test(rawId) && rawId !== SERIES_QUESTION_ID && !ids.has(rawId) ? rawId : '';
+		questions.push({ id, ...r.question });
 		if (id) ids.add(id);
 	});
 	if (Object.keys(errors).length) {
@@ -258,7 +250,6 @@ export function parseStoredQuestions(json) {
 			options: Array.isArray(q.options) ? q.options.map(String) : []
 		};
 		Object.assign(item, parseQuestionSettings(q.kind, q));
-		if (q.kind === 'checkbox' && q.series === true) item.series = true;
 		out.push(item);
 	}
 	return out;
@@ -285,15 +276,12 @@ function allValues(form, name) {
 
 /**
  * Valida una respuesta contra las preguntas. Las vacías de preguntas opcionales no se guardan; si
- * todas quedaron vacías, error (no se guarda una respuesta en blanco). Una casilla «Anotar en la
- * serie» (`series`) no va en `answers` (no se guarda: así no se puede cruzar una respuesta anónima
- * con quien se anotó): si está marcada, `series` es `true` (si no, no viene), y alcanza para mandar
- * el formulario.
+ * todas quedaron vacías, error (no se guarda una respuesta en blanco).
  *
  * @param {readonly Question[]} questions
  * @param {{ get(name: string): unknown, getAll?: (name: string) => unknown[] }} form FormData o
  *   un Map
- * @returns {{ ok: true, answers: FormAnswer[], series?: boolean }
+ * @returns {{ ok: true, answers: FormAnswer[] }
  *   | { ok: false, message: string, errors: Record<string, string> }}
  */
 export function validateFormAnswers(questions, form) {
@@ -301,7 +289,6 @@ export function validateFormAnswers(questions, form) {
 	const errors = {};
 	/** @type {FormAnswer[]} */
 	const answers = [];
-	let series = false;
 	for (const q of questions) {
 		const name = answerName(q.id);
 		/** @type {string | null} */
@@ -321,21 +308,19 @@ export function validateFormAnswers(questions, form) {
 			if ('error' in r) errors[q.id] = r.error;
 			else value = r.value;
 		}
-		if (value === null || errors[q.id]) continue;
-		if (q.series) series = true;
-		else answers.push({ id: q.id, label: q.label, value });
+		if (value !== null && !errors[q.id]) answers.push({ id: q.id, label: q.label, value });
 	}
 	if (Object.keys(errors).length) {
 		return { ok: false, message: 'Revisá lo marcado.', errors };
 	}
-	if (!answers.length && !series) {
+	if (!answers.length) {
 		return {
 			ok: false,
 			message: 'Contestá al menos una pregunta para mandarlo.',
 			errors: {}
 		};
 	}
-	return series ? { ok: true, answers, series } : { ok: true, answers };
+	return { ok: true, answers };
 }
 
 /**
@@ -490,13 +475,10 @@ export function summarize(questions, responses) {
 	 *   low?: string, high?: string }>}
 	 */
 	const cols = new Map(
-		// «Anotar en la serie» no guarda respuestas: no va en el resumen ni en el CSV.
-		questions
-			.filter((q) => !q.series)
-			.map((q) => [
-				q.id,
-				{ id: q.id, label: q.label, kind: q.kind, options: q.options, low: q.low, high: q.high }
-			])
+		questions.map((q) => [
+			q.id,
+			{ id: q.id, label: q.label, kind: q.kind, options: q.options, low: q.low, high: q.high }
+		])
 	);
 	for (const r of responses) {
 		for (const a of r.answers) {
@@ -636,27 +618,55 @@ export function organizersSee(form) {
 	return form.audience === 'organizers' && Boolean(form.eventSlug);
 }
 
-/** Una casilla «Anotar en la serie» no puede ser obligatoria. */
-export const SERIES_REQUIRED = 'Si anota en la serie, no puede ser obligatoria.';
+/**
+ * «Avisame cuando haya otra edición» (docs/formularios.md, «Avisar de la próxima edición»): un
+ * ajuste del formulario, no de cada pregunta. Prendido, el servidor pone al final una casilla fija
+ * con este id; su respuesta se guarda como cualquier otra (respetando la privacidad del
+ * formulario) y, si está marcada, anota a quien respondió en «Avisame si se repite» de la serie.
+ * Sin migración: es una pregunta más del JSON de `forms.questions`.
+ */
+export const SERIES_QUESTION_ID = 'serie';
 
-/** Por qué no se puede usar «Anotar en la serie» en una casilla (editor y servidor). */
-export const SERIES_LINK_PROBLEMS = Object.freeze({
-	noSeries: 'Solo en un formulario de un evento que es parte de una serie.',
-	needsMail:
-		'Hace falta el mail de quien responde: con «Cualquiera con el link», solo «Con nombre».'
+/** ¿Es la casilla fija de la serie? @param {Pick<Question, 'id' | 'kind'>} q */
+export const isSeriesQuestion = (q) => q.id === SERIES_QUESTION_ID && q.kind === 'checkbox';
+
+/** Las preguntas que arma le admin (sin la casilla fija). @param {readonly Question[]} questions */
+export const ownQuestions = (questions) => questions.filter((q) => !isSeriesQuestion(q));
+
+/** ¿El formulario pregunta si avisar de la próxima edición? @param {readonly Question[]} questions */
+export const asksSeries = (questions) => questions.some(isSeriesQuestion);
+
+/**
+ * La casilla fija, con el nombre de la serie (o las series) del evento.
+ * @param {readonly string[]} names
+ * @returns {Question}
+ */
+export function seriesQuestion(names) {
+	return {
+		id: SERIES_QUESTION_ID,
+		kind: 'checkbox',
+		label: `Avisame cuando haya otra edición de ${names.join(' y ')}`.slice(0, LABEL_MAX),
+		required: false,
+		options: []
+	};
+}
+
+/** Por qué no se puede prender (editor y servidor). */
+export const SERIES_ASK_PROBLEMS = Object.freeze({
+	noSeries: 'Solo si el evento es parte de una serie.',
+	noMail:
+		'Solo con «Quienes tenían entrada» o «Con cuenta»: ahí sabemos que el mail es de quien responde.'
 });
 
 /**
- * ¿Una casilla de este formulario puede anotar en la serie del evento («Avisame si se repite»)?
- * `null` si puede; si no, por qué. Hace falta un evento de una serie y poder saber el mail de
- * quien responde: el de la compra («quienes tenían entrada»), el de la cuenta («con cuenta») o el
- * que escribe en uno «Con nombre» abierto a cualquiera. En uno anónimo abierto a cualquiera no hay
- * mail (y pedirlo rompería el anonimato).
+ * ¿Se puede preguntar si avisar de la próxima edición? `null` si sí; si no, por qué. Hace falta un
+ * evento de una serie y saber que el mail es de quien responde: el de la compra (el link personal
+ * le llegó a ese mail) o el de la cuenta (confirmado). Con «cualquiera con el link», no.
  *
- * @param {{ access: Access, privacy: Privacy, hasSeries: boolean }} form
+ * @param {{ access: Access, hasSeries: boolean }} form
  */
-export function seriesLinkProblem({ access, privacy, hasSeries }) {
-	if (!hasSeries) return SERIES_LINK_PROBLEMS.noSeries;
-	if (access === 'link' && privacy !== 'named') return SERIES_LINK_PROBLEMS.needsMail;
+export function seriesAskProblem({ access, hasSeries }) {
+	if (!hasSeries) return SERIES_ASK_PROBLEMS.noSeries;
+	if (access === 'link') return SERIES_ASK_PROBLEMS.noMail;
 	return null;
 }

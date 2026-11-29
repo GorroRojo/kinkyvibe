@@ -24,10 +24,8 @@ import { hasOptions, parseNumber } from '$lib/utils/formularios.js';
  *   max: string,
  *   perTicket: boolean,
  *   scope: 'all' | 'some',
- *   ticketTypes: string[],
- *   series: boolean
+ *   ticketTypes: string[]
  * }} EditorQuestion
- *   `series`: en un formulario, una casilla que anota en la serie del evento («Anotar en la serie»).
  */
 
 let counter = 0;
@@ -56,8 +54,7 @@ export function toEditorItems(questions) {
 		max: q.max === undefined || q.max === null ? '' : String(q.max),
 		perTicket: Boolean(q.perTicket),
 		scope: q.ticketTypes?.length ? 'some' : 'all',
-		ticketTypes: Array.isArray(q.ticketTypes) ? [...q.ticketTypes] : [],
-		series: q.series === true
+		ticketTypes: Array.isArray(q.ticketTypes) ? [...q.ticketTypes] : []
 	}));
 }
 
@@ -78,8 +75,7 @@ export function blankItem() {
 		max: '',
 		perTicket: false,
 		scope: 'all',
-		ticketTypes: [],
-		series: false
+		ticketTypes: []
 	};
 }
 
@@ -123,8 +119,8 @@ export function duplicateItem(list, index) {
 
 /**
  * Lo que se manda al guardar (JSON en el campo `questions`), en el orden de la lista: la ayuda,
- * los extremos del puntaje y el mínimo y el máximo de un número (y, en un formulario, si una
- * casilla anota en la serie); las de inscripción, también su etiqueta corta y su alcance.
+ * los extremos del puntaje y el mínimo y el máximo de un número; las de inscripción, también su
+ * etiqueta corta y su alcance.
  *
  * @param {readonly EditorQuestion[]} list
  * @param {{ signup?: boolean }} [opts]
@@ -141,8 +137,7 @@ export function toPayload(list, { signup = false } = {}) {
 			...(q.kind === 'rating' ? { low: q.low, high: q.high } : {}),
 			...(q.kind === 'number' ? { min: q.min, max: q.max } : {})
 		};
-		if (!signup)
-			return q.kind === 'checkbox' && q.series ? { ...question, series: true } : question;
+		if (!signup) return question;
 		return {
 			...question,
 			shortLabel: q.shortLabel,

@@ -16,8 +16,9 @@
  * - **Fotos.** Las preguntas «Foto» llegan como archivo (el formulario va `multipart`): las lee
  *   y limpia `takePhotos` (photos.js) y se guardan en R2 recién cuando todo lo demás está bien.
  *   La respuesta guarda la clave privada; un texto en un campo de foto se ignora.
- * - **Anotar en la serie.** Una casilla marcada con «Anotar en la serie» no se guarda como
- *   respuesta: anota a quien la marcó en «Avisame si se repite» (serie.js), después de guardar.
+ * - **Avisar de la próxima edición.** Si el formulario la pregunta y la casilla fija llega marcada,
+ *   después de guardar (como cualquier otra respuesta) anota a quien respondió en la serie
+ *   (serie.js): con el mail de la compra en la entrada 1, o con su cuenta.
  */
 import { error, fail } from '@sveltejs/kit';
 import { sha256Hex } from '$lib/server/hash.js';
@@ -33,7 +34,9 @@ import {
 	MULTI_SEPARATOR,
 	NAME_MAX,
 	PRONOUNS_MAX,
+	SERIES_QUESTION_ID,
 	answerName,
+	asksSeries,
 	isAnonymousResponse,
 	oneLine,
 	validateFormAnswers
@@ -290,15 +293,12 @@ export async function submitPublicForm(event, form) {
 		invite
 	});
 	if (saved !== 'ok') return { sent: true, repeated: true };
-	if (!checked.series) return { sent: true };
-	// El mail que se puede confirmar: el de la compra en la entrada 1 (el de quien la hizo), o el
-	// que escribió la persona. Nunca el de quien compró desde la entrada de otra persona.
-	const email = order
-		? invite?.ticket === 1
-			? order.buyer_email
-			: null
-		: form.access === 'link' && !anonymous
-			? typed.email
-			: null;
-	return { sent: true, series: await signUpForSeries(event, db, form, { email }) };
+	const wantsSeries =
+		asksSeries(form.questions) && checked.answers.some((a) => a.id === SERIES_QUESTION_ID);
+	if (!wantsSeries || form.access === 'link') return { sent: true };
+	// Un mail que sabemos que es suyo: el de la compra, respondiendo con el link de la entrada 1
+	// (le llegó a ese mail). Si no, su cuenta (la del formulario «con cuenta», o la sesión).
+	const email = order && invite?.ticket === 1 ? order.buyer_email : null;
+	const accountId = email ? null : (event.locals.member?.id ?? null);
+	return { sent: true, series: await signUpForSeries(event, db, form, { email, accountId }) };
 }

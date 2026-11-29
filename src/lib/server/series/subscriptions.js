@@ -7,6 +7,8 @@
  *   vence en CONFIRM_TTL_MS (el cron lo borra).
  * - **Con cuenta** (sesión abierta): confirmada en el acto, sin
  *   guardar el mail (se usa el de la cuenta al mandar).
+ * - **Desde un formulario con link personal** ({@link subscribeKnownEmail}): el link llegó a ese
+ *   mail, así que se confirma en el acto, sin mail de confirmar.
  *
  * Darse de baja borra la fila. El link de baja va firmado ($lib/server/signedLinks.js), así se
  * puede poner en cada mail sin guardar otro token. Los mensajes nunca dicen si un mail ya estaba
@@ -221,6 +223,32 @@ export async function subscribeAccount({ db, seriesTag, accountId, now = Date.no
 			ON CONFLICT (series_tag, subscriber_key) DO NOTHING`
 		)
 		.bind(crypto.randomUUID(), seriesTag, accountId, `a:${accountId}`, now)
+		.run();
+	return { ok: true, status: 'confirmed' };
+}
+
+/**
+ * Suscribe un mail que ya se sabe que es de quien lo pide, confirmada en el acto y sin mail de
+ * confirmar: lo usan los formularios cuando alguien marca «Avisame cuando haya otra edición»
+ * respondiendo por el link personal que le llegó a ese mail (formularios/serie.js). Si ya estaba
+ * esperando confirmar, queda confirmada; si ya estaba, igual. Nunca dice de qué formulario vino.
+ *
+ * @param {{ db: D1Database, seriesTag: string, email: unknown, now?: number }} input
+ * @returns {Promise<SubscribeResult>}
+ */
+export async function subscribeKnownEmail({ db, seriesTag, email: rawEmail, now = Date.now() }) {
+	const email = normalizeEmail(rawEmail);
+	if (!email) return { ok: false, status: 400, message: SERIES_MESSAGES.badEmail };
+	await db
+		.prepare(
+			`INSERT INTO series_subscriptions
+				(id, series_tag, email, subscriber_key, created_at, confirmed_at)
+			VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+			ON CONFLICT (series_tag, subscriber_key) DO UPDATE SET
+				confirmed_at = COALESCE(series_subscriptions.confirmed_at, excluded.confirmed_at),
+				confirm_hash = NULL, confirm_expires_at = NULL`
+		)
+		.bind(crypto.randomUUID(), seriesTag, email, `e:${await emailHash(email)}`, now)
 		.run();
 	return { ok: true, status: 'confirmed' };
 }

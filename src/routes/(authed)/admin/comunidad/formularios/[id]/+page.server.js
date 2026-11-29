@@ -93,7 +93,8 @@ export async function load(event) {
 	// El mail con el link personal: en la encuesta y en los «quienes tenían entrada».
 	const mails = form.kind === 'survey' || (form.kind === 'form' && form.access === 'ticket');
 	const eventTitle = events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
-	// «Anotar en la serie»: las series de cada evento que se puede elegir (las plantillas, no).
+	// «Avisar de la próxima edición»: las series de cada evento que se puede elegir (las
+	// plantillas, no).
 	const seriesByEvent =
 		form.kind === 'template'
 			? null
@@ -172,7 +173,8 @@ export const actions = {
 			access: data.get('access'),
 			privacy: data.get('privacy'),
 			audience: data.get('audience'),
-			eventSlug: String(data.get('eventSlug') ?? '').slice(0, 200)
+			eventSlug: String(data.get('eventSlug') ?? '').slice(0, 200),
+			seriesAsk: data.get('seriesAsk') === 'on'
 		};
 		const checked = await checkFormSave(
 			form,
