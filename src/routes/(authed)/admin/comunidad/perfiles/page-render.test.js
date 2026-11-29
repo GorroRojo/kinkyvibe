@@ -50,5 +50,58 @@ describe('/admin/comunidad/perfiles (Perfiles)', () => {
 		expect(body).toContain('name="origen"');
 		expect(body).toContain('name="estado"');
 		expect(body).toContain('name="tipo"');
+		expect(body).toContain('href="/admin/comunidad/perfiles/invitar"');
+	});
+
+	it('«Invitar a manejarlo»: con el mail del perfil ya puesto y la pendiente a la vista; no en una persona que ya tiene cuenta', () => {
+		/** @param {number} id @param {string} title @param {object} [more] */
+		const row = (id, title, more = {}) => ({
+			id,
+			title,
+			slug: `perfil-${id}`,
+			kind: 'persona',
+			visibility: 'public',
+			createdAt: 1,
+			deletedAt: null,
+			managers: [],
+			email: '',
+			...more
+		});
+		const data = {
+			...dbData(),
+			profiles: [
+				row(1, 'Con Mail Inventado', { email: 'con-mail@example.com' }),
+				row(2, 'Con Dueñe Inventade', {
+					managers: [{ accountId: 'a', email: 'x@example.com', role: 'owner', deleted: false }]
+				})
+			],
+			invitesUntil: { 1: Date.parse('2026-12-29T15:00:00Z') }
+		};
+		const { body } = render(Page, {
+			props: { data, form: { invite: { ok: true, message: 'Listo: mandada.' } } }
+		});
+		expect(body.match(/Invitar a manejarlo<\/summary>/g)).toHaveLength(1);
+		expect(body).toContain('value="con-mail@example.com"');
+		expect(body).toContain('action="?/invitar"');
+		expect(body).toMatch(/Invitación a manejarlo pendiente: vence el/);
+		expect(body).toContain('Listo: mandada.');
+	});
+});
+
+describe('/admin/comunidad/perfiles/invitar (Invitar en tanda)', () => {
+	it('cada perfil con su mail, marcado salvo el de mail no válido, y «Mandar» con la cuenta', async () => {
+		const { default: Batch } = await import('./invitar/+page.svelte');
+		const candidates = [
+			{ id: 1, title: 'A Inventade', kind: 'persona', email: 'a@example.com', valid: true },
+			{ id: 2, title: 'B Inventade', kind: 'proyecto', email: 'roto', valid: false }
+		];
+		const { body } = render(Batch, { props: { data: { candidates }, form: null } });
+		expect(body).toContain('a@example.com');
+		expect(body).toContain('mail no válido');
+		expect(body).toMatch(/<input[^>]*value="1"[^>]*checked/);
+		expect(body).toMatch(/<input[^>]*value="2"[^>]*disabled/);
+		expect(body).toMatch(/Mandar \(1\)/);
+		const empty = render(Batch, { props: { data: { candidates: [] }, form: null } }).body;
+		expect(empty).toContain('No hay perfiles para invitar');
 	});
 });

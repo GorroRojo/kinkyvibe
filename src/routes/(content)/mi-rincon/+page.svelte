@@ -171,6 +171,8 @@
 			<h2 id="manejar-title">Te invitamos a manejar un perfil</h2>
 			{#if form?.action === 'manejarPerfil' && form.error}
 				<p class="error" role="alert">{form.error}</p>
+			{:else if form?.action === 'manejarPerfil' && form.message}
+				<p class="ok" role="status">{form.message}</p>
 			{/if}
 			<p class="hint">Si aceptás, el perfil queda a tu cargo: lo editás vos desde Tus perfiles.</p>
 			<ul class="orders">
