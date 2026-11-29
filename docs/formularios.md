@@ -50,7 +50,10 @@ gorrite: [0057](decisiones/0057-formularios.md).
 - **El conector de Claude** ([conector-claude.md](conector-claude.md#formularios)), con este
   interruptor prendido: busca y lee formularios (con cuántas respuestas tienen, nunca las
   respuestas), los crea cerrados y los edita, con vista previa y por las mismas acciones del editor
-  (`checkFormSave`).
+  (`checkFormSave`); y manda ya, programa o cancela el link de uno «quienes tenían entrada» por las
+  acciones `send`, `schedule` y `unschedule` de su página (Gancho Fácil, 29/11; ver
+  [Mandar un formulario](conector-claude.md#mandar-un-formulario)), y muestra a cuántas compras les
+  llegó (nunca a quién).
 
 Apagado, nada de esto se ve: las páginas públicas y las del panel dan 404 y el cron no manda nada.
 Las preguntas de inscripción se editan con el editor nuevo igual.

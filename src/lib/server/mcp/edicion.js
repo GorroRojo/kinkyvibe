@@ -16,9 +16,11 @@
  *   les admins (./avisoCambios.js, lo dispara ./rpc.js después de anotarlo en Actividad). Guarda
  *   con las reglas de HTML de le admin que autorizó, como el panel (decisión 0004).
  * - Nada de plata ni mails: ni ventas, ni reembolsos, ni envíos, ni cancelar un evento
- *   (./editarEvento.js, `eventMailGuard`). La única excepción (gorrite, 26/11):
- *   `confirmar_transferencia`, confirmar que llegó el pago de una transferencia, por la misma
- *   función que el panel y sin pasar nunca un límite (./confirmarTransferencia.js).
+ *   (./editarEvento.js, `eventMailGuard`). Dos excepciones: `confirmar_transferencia` (gorrite,
+ *   26/11), confirmar que llegó el pago de una transferencia, por la misma función que el panel y
+ *   sin pasar nunca un límite (./confirmarTransferencia.js); y `mandar_formulario` /
+ *   `cancelar_envio_formulario` (Gancho Fácil, 29/11), mandar ya, programar o cancelar el link de
+ *   un formulario «quienes tenían entrada», por las acciones del panel (./mandarFormulario.js).
  * - Con los mismos permisos, subir imágenes y archivos a la biblioteca (`subir_imagen`,
  *   `subir_archivo`, `pedir_subida`, `confirmar_subida`; ./biblioteca.js).
  */
@@ -100,6 +102,7 @@ import {
 	planTransferConfirm,
 	transferEarlyResult
 } from './confirmarTransferencia.js';
+import { FORM_SEND_OPERATIONS, applyFormSend, planFormSend } from './mandarFormulario.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
 /** @typedef {import('./tools.js').ToolOutput} ToolOutput */
@@ -208,9 +211,11 @@ const BASE_PROPERTIES = {
  *   warnings: string[],
  *   links: Record<string, string>,
  *   apply: (ctx: ToolContext) => Promise<ApplyResult>,
- *   transfer?: import('./confirmarTransferencia.js').TransferPlan
+ *   transfer?: import('./confirmarTransferencia.js').TransferPlan,
+ *   formSend?: import('./mandarFormulario.js').FormSendPlan
  * }} Plan
- * `transfer`: solo en `confirmar_transferencia`, que `aplicar` atiende aparte.
+ * `transfer`: solo en `confirmar_transferencia`, y `formSend`, solo en `mandar_formulario` y
+ * `cancelar_envio_formulario`: `aplicar` las atiende aparte.
  */
 
 /**
@@ -372,6 +377,8 @@ async function planEdit(ctx, operation, tipo, query, cambios) {
  */
 export async function planChange(ctx, args) {
 	const operation = typeof args.operacion === 'string' ? args.operacion : '';
+	// Mandar un formulario: con los formularios prendidos (./formularios.js, `withForms`).
+	if (FORM_SEND_OPERATIONS.includes(operation)) return planFormSend(ctx, operation, args);
 	if (!OPERATIONS.includes(operation))
 		throw new ToolInputError(`\`operacion\` es una de: ${OPERATIONS.join(', ')}.`);
 	const eventQuery = typeof args.evento === 'string' ? args.evento.trim().slice(0, 200) : '';
@@ -481,6 +488,7 @@ function whatOf(p) {
 		case TRANSFER_OPERATION:
 			return `confirmar la transferencia ${p.targetTitle} de «${p.transfer?.eventTitle}»`;
 		default:
+			if (p.formSend) return p.formSend.what;
 			return `un cambio en ${typeText(p)} «${p.targetTitle}»`;
 	}
 }
@@ -550,7 +558,8 @@ export const EDIT_TOOLS = {
 					hash,
 					version: p.base,
 					enlaces: p.links,
-					...(p.transfer ? { transferencia: p.transfer.preview } : {})
+					...(p.transfer ? { transferencia: p.transfer.preview } : {}),
+					...(p.formSend ? { envio_formulario: p.formSend.preview } : {})
 				},
 				log: {
 					summary: `Claude: vista previa de ${whatOf(p)} (${fieldsOf(p)})`,
@@ -639,6 +648,13 @@ export const EDIT_TOOLS = {
 					/** @type {Plan & { transfer: import('./confirmarTransferencia.js').TransferPlan }} */ (
 						p
 					),
+					{ confirmedBy, request, who, refused, summary: summaryText(p) }
+				);
+			}
+			if (p.formSend) {
+				return applyFormSend(
+					ctx,
+					/** @type {Plan & { formSend: import('./mandarFormulario.js').FormSendPlan }} */ (p),
 					{ confirmedBy, request, who, refused, summary: summaryText(p) }
 				);
 			}
