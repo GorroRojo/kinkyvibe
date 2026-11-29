@@ -113,7 +113,7 @@ export async function checkInvite(db, form, token) {
 	if (invite.ticket > 1 && !ticket) return { state: 'invalid' };
 	// Una entrada que se pasó a otra persona (migración 0088): solo sirve el link de su versión de
 	// hoy; el de antes de pasarla, no.
-	if (invite.version !== Number(ticket?.link_version ?? 0)) return { state: 'invalid' };
+	if ((invite.version ?? 0) !== Number(ticket?.link_version ?? 0)) return { state: 'invalid' };
 	const used = await inviteUsed(db, form.id, invite.orderId, invite.ticket);
 	if (used === null) return { state: 'invalid' };
 	return used ? { state: 'used' } : { state: 'ok', order, number: invite.ticket, ticket };

@@ -82,13 +82,14 @@ export async function inviteToken(db, formId, orderId, ticket = 1, version = 0) 
 }
 
 /**
- * La orden, el número de entrada y la versión de la clave (0 si no lleva), o `null` si no es de
- * este formulario. Que la versión sea la de hoy de la entrada lo mira `checkInvite`.
+ * La orden, el número de entrada y, si la clave la lleva, la versión (`version`: solo en una entrada
+ * que se pasó), o `null` si no es de este formulario. Que la versión sea la de hoy de la entrada lo
+ * mira `checkInvite`.
  *
  * @param {D1Database} db
  * @param {number} formId
  * @param {unknown} token
- * @returns {Promise<{ orderId: string, ticket: number, version: number } | null>}
+ * @returns {Promise<{ orderId: string, ticket: number, version?: number } | null>}
  */
 export async function checkInviteToken(db, formId, token) {
 	if (typeof token !== 'string' || token.length > 200) return null;
@@ -112,7 +113,7 @@ export async function checkInviteToken(db, formId, token) {
 		message(formId, orderId, ticket, version),
 		parts.at(-1)
 	))
-		? { orderId, ticket, version }
+		? { orderId, ticket, ...(version ? { version } : {}) }
 		: null;
 }
 

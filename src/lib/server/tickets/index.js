@@ -601,8 +601,10 @@ export async function sendOrderEmailResult({
 			return 'undeliverable';
 		}
 		// Las entradas que se pasaron a otra persona no van (pass.js): su QR es de quien la tiene.
-		const list = buyerTickets(tickets?.length ? tickets : await getOrderTickets(db, order.id));
-		if (!list.length) return 'simulated';
+		// Si se pasaron todas, no sale (no queda nada de quien compró).
+		const all = tickets?.length ? tickets : await getOrderTickets(db, order.id);
+		const list = buyerTickets(all);
+		if (all.length && !list.length) return 'simulated';
 		const config = await getEventTickets(order.event_slug);
 		const typeName =
 			config?.types.find((t) => t.id === order.ticket_type)?.name ?? order.ticket_type;
@@ -837,9 +839,11 @@ export async function sendStreamLinkEmails({
 		now,
 		limit: limit ?? mailBatchSize((await getSalesSettings(db)).mail_batch_size),
 		send: async (order) => {
-			// Las entradas que se pasaron a otra persona no van en los mails de quien compró (pass.js).
-			const tickets = buyerTickets(await getOrderTickets(db, order.id));
-			if (!tickets.length) return true;
+			// Las entradas que se pasaron a otra persona no van en los mails de quien compró (pass.js);
+			// si se pasaron todas, a quien compró no le sale.
+			const all = await getOrderTickets(db, order.id);
+			const tickets = buyerTickets(all);
+			if (all.length && !tickets.length) return true;
 			const message = buildStreamLinkEmail({
 				order,
 				tickets,
@@ -914,9 +918,11 @@ export async function sendDateChangeEmails({
 		now,
 		limit: limit ?? mailBatchSize((await getSalesSettings(db)).mail_batch_size),
 		send: async (order) => {
-			// Las entradas que se pasaron a otra persona no van en los mails de quien compró (pass.js).
-			const tickets = buyerTickets(await getOrderTickets(db, order.id));
-			if (!tickets.length) return true;
+			// Las entradas que se pasaron a otra persona no van en los mails de quien compró (pass.js);
+			// si se pasaron todas, a quien compró no le sale.
+			const all = await getOrderTickets(db, order.id);
+			const tickets = buyerTickets(all);
+			if (all.length && !tickets.length) return true;
 			const message = buildDateChangeEmail({
 				order,
 				tickets,
@@ -1151,9 +1157,11 @@ export async function sendReminderEmails({ db, origin, fetch: fetchFn, now = Dat
 			}
 			const linkInfo = config.online ? (links.get(e.slug) ?? null) : null;
 			if (!dateChanges.has(e.slug)) dateChanges.set(e.slug, await dateChangeVersionFor(db, e.slug));
-			// Las entradas que se pasaron a otra persona no van en los mails de quien compró (pass.js).
-			const tickets = buyerTickets(await getOrderTickets(db, order.id));
-			if (!tickets.length) return true;
+			// Las entradas que se pasaron a otra persona no van en los mails de quien compró (pass.js);
+			// si se pasaron todas, a quien compró no le sale.
+			const all = await getOrderTickets(db, order.id);
+			const tickets = buyerTickets(all);
+			if (all.length && !tickets.length) return true;
 			if (!venues.has(where)) venues.set(where, await buyerLocation(db, where));
 			const venue = venues.get(where);
 			if (!venueNotes.has(where)) venueNotes.set(where, await venueNotesForMail(db, where));

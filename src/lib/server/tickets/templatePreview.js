@@ -183,8 +183,7 @@ function buildPreview(
 			return withPlaceholderQr(
 				buildTicketEmail({
 					...common,
-					order: { ...order, buyer_name: 'Persona Nueva de Ejemplo' },
-					tickets: [{ ...tickets[0], holder_name: 'Persona Nueva de Ejemplo' }],
+					tickets: tickets.slice(0, 1),
 					event,
 					origin,
 					pass: {
