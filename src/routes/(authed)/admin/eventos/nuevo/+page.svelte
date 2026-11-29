@@ -911,6 +911,26 @@
 							{/if}
 						</dd>
 					</dl>
+					{#if data.copyOptions?.length}
+						<!-- Lo atado al original en la base (eventos/duplicar.js); solo lo que tiene. -->
+						<input type="hidden" name="copiarElegido" value="1" />
+						<fieldset class="card" id="copiar">
+							<legend>También copiar</legend>
+							{#each data.copyOptions as option (option.kind)}
+								<label class="check">
+									<input
+										type="checkbox"
+										name="copiar"
+										value={option.kind}
+										checked={option.checked}
+									/>
+									{option.label}
+								</label>
+								{#if option.hint}<p class="hint sub">{option.hint}</p>{/if}
+							{/each}
+							<p class="hint">Nunca se copian respuestas ni compras.</p>
+						</fieldset>
+					{/if}
 					<FilePreview content={generated.md} savesToDb={data.savesToDb} />
 
 					<div class="bar publish">
@@ -1001,6 +1021,13 @@
 	}
 	.series-prompt .sub {
 		margin-left: 1.8rem;
+	}
+	/* «También copiar» (al duplicar) */
+	#copiar {
+		margin-bottom: var(--space-s);
+		.sub {
+			margin: 0 0 0.4rem 1.8rem;
+		}
 	}
 	/* Shared form look: $lib/components/admin/admin.scss (class kv-admin). Page-specific below. */
 	.steps {
