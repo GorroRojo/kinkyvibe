@@ -146,8 +146,11 @@ describe('Ventas (/admin/estadisticas/ventas)', () => {
 		// Solo fondo.kinkyvibe.ar (suscripciones de «Fondo y finanzas»), nunca la API de Cloudflare.
 		expect(fetchedHosts().every((h) => h === 'fondo.kinkyvibe.ar')).toBe(true);
 		expect(queries.some((q) => q.sql.includes('analytics_monthly'))).toBe(false);
-		// Una consulta a las órdenes, desde el comienzo del período anterior (para comparar).
-		const ordersQuery = queries.filter((q) => /\bFROM orders\b/.test(q.sql));
+		// Una consulta a las órdenes, desde el comienzo del período anterior (para comparar). Aparte,
+		// la de la ganancia (Gastos y reparto, sin interruptor desde el 29/11), sumada por evento.
+		const ordersQuery = queries.filter(
+			(q) => /\bFROM orders\b/.test(q.sql) && !/GROUP BY event_slug/.test(q.sql)
+		);
 		expect(ordersQuery).toHaveLength(1);
 		expect(ordersQuery[0].sql).toContain('o.created_at >= ?1');
 		expect(ordersQuery[0].args).toEqual([NOW - 60 * DAY]);
@@ -195,7 +198,10 @@ describe('Asistencia (/admin/estadisticas/asistencia)', () => {
 		expect(loadPeopleOrders).toHaveBeenCalledTimes(1);
 		expect(loadVisits).not.toHaveBeenCalled();
 		expect(fetchSpy).not.toHaveBeenCalled();
-		const ordersQuery = queries.filter((q) => /\bFROM orders\b/.test(q.sql));
+		// Aparte de la de la ganancia (Gastos y reparto), sumada por evento.
+		const ordersQuery = queries.filter(
+			(q) => /\bFROM orders\b/.test(q.sql) && !/GROUP BY event_slug/.test(q.sql)
+		);
 		expect(ordersQuery).toHaveLength(1);
 		expect(ordersQuery[0].sql).not.toContain('created_at >=');
 		expect(queries.some((q) => q.sql.includes('analytics_monthly'))).toBe(false);

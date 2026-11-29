@@ -792,8 +792,8 @@
 						locationName={values.location_name}
 						hasVenue={venue.venueId != null}
 						transferReady={data.transferReady}
-						extrasEnabled={data.extrasEnabled ?? false}
-						profitGoal={data.profitGoal ?? false}
+						showExtras
+						profitGoal
 						fondoPercent={data.fondoPercent ?? null}
 						errors={ticketsCheck.errors}
 						showErrors={showProblems}

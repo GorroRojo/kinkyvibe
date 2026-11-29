@@ -1,7 +1,7 @@
 /**
  * Comunidad › Formularios (docs/formularios.md): la lista de formularios, las encuestas de los
  * eventos y las plantillas; «Formulario nuevo» y «Usar esta plantilla» (una copia que se edita).
- * Solo admins y con el interruptor `formularios` (si no, 404).
+ * Solo admins.
  */
 import { fail, redirect } from '@sveltejs/kit';
 import { logAdminAction } from '$lib/server/admin/audit.js';

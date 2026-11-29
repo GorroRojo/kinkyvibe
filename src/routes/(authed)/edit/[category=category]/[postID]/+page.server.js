@@ -97,11 +97,8 @@ export async function _editLoad({ locals, params, url, platform, fetch: fetchFn 
 		// anotada por alcance (no deja apagarla ni cambiar el alcance con gente anotada).
 		isEvent ? isFlagOn(db, 'lista_espera') : null,
 		isEvent ? waitlistLiveFor(db, params.postID) : null,
-		// «Extras» en la sección Entradas (interruptor `extras`, decisión 0056).
-		isEvent ? isFlagOn(db, 'extras') : false,
+		// Vendidos y reservados por extra («Extras» en la sección Entradas, decisión 0056).
 		isEvent ? extrasSalesFor(db, params.postID) : null,
-		// La meta de ganancia, con Gastos y reparto (interruptor `gastos_reparto`).
-		isEvent ? isFlagOn(db, 'gastos_reparto') : false,
 		// «Lugar» del formulario: los lugares y el elegido (edge `lugar` del evento, no en el archivo).
 		isEvent ? venuePickerData(db, params.postID) : null,
 		// ¿Hay datos para transferir? Solo sí/no: el editor avisa si «Transferencia» no se ofrece.
@@ -122,9 +119,7 @@ export async function _editLoad({ locals, params, url, platform, fetch: fetchFn 
 		sales,
 		waitlistEnabled,
 		waitlistLive,
-		extrasEnabled,
 		extrasSales,
-		profitGoal,
 		venuePicker,
 		transfer,
 		editor,
@@ -136,9 +131,7 @@ export async function _editLoad({ locals, params, url, platform, fetch: fetchFn 
 		sales,
 		waitlistEnabled,
 		waitlistLive,
-		extrasEnabled,
 		extrasSales,
-		profitGoal,
 		venuePicker,
 		salesUnavailable: isEvent && sales === null,
 		transferReady: transfer,

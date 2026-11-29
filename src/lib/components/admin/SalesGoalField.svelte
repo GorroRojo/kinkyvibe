@@ -4,8 +4,8 @@
 	`bind:kind` y `bind:value`).
 
 	Props: `kind` ('' | 'plata' | 'entradas' | 'ganancia'), `value`, `idPrefix`, `legend`, `help`
-	(texto debajo), `error`, `profitGoal` (ofrece «Ganancia»: con el interruptor `gastos_reparto`;
-	una meta de ganancia ya guardada se sigue viendo).
+	(texto debajo), `error`, `profitGoal` (ofrece «Ganancia»: el editor de eventos sí, el
+	importador no; una meta de ganancia ya guardada se sigue viendo).
 -->
 <script>
 	import { formatARS } from '$lib/utils/money.js';

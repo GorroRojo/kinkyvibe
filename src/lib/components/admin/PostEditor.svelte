@@ -554,8 +554,8 @@
 					fondoPercent={data.fondoPercent ?? null}
 					waitlistEnabled={data.waitlistEnabled ?? null}
 					waitlistLive={data.waitlistLive ?? null}
-					extrasEnabled={data.extrasEnabled ?? false}
-					profitGoal={data.profitGoal ?? false}
+					showExtras
+					profitGoal
 					extrasSales={data.extrasSales ?? null}
 					errors={ticketsCheck.errors}
 					bind:touched={ticketsTouched}

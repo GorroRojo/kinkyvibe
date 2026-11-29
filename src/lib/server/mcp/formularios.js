@@ -1,7 +1,7 @@
 /**
  * Formularios en el conector de Claude (docs/conector-claude.md, «Formularios»;
- * docs/formularios.md). Solo con el interruptor `formularios` prendido, además de los del conector:
- * apagado, ni aparecen en las herramientas.
+ * docs/formularios.md). Con los interruptores del conector; los formularios ya no tienen el suyo
+ * (gorrite, 29/11): las herramientas los nombran siempre.
  *
  * - **Leer** (`buscar` y `leer` con `tipo: formulario`): la definición (nombre, dirección, texto,
  *   quién responde, evento, privacidad, quién ve las respuestas, preguntas), la dirección pública,
@@ -16,7 +16,6 @@
  *   migración.
  * - Nada de mails: mandar el link a quienes tenían entrada, desde el panel.
  */
-import { isFlagOn } from '$lib/server/flags.js';
 import { checkFormSave } from '$lib/server/formularios/admin.js';
 import { getFormDefaults } from '$lib/server/formularios/defaults.js';
 import { getForm, listForms, slugTaken } from '$lib/server/formularios/store.js';
@@ -106,18 +105,18 @@ const CLASS_OF = /** @type {Record<string, string>} */ ({
 const keyOf = (map, value) => Object.keys(map).find((k) => map[k] === value) ?? value;
 
 /**
- * Lo que se suma a la descripción de cada herramienta con los formularios prendidos.
+ * Lo que se suma a la descripción de cada herramienta por los formularios.
  * `historial` no: los formularios no tienen historial.
  */
 const TOOL_TEXT = /** @type {Record<string, string>} */ ({
 	buscar:
-		' Con los formularios prendidos, también formularios (`tipo: formulario`): nombre, dirección, si recibe respuestas y cuántas tiene.',
+		' También formularios (`tipo: formulario`): nombre, dirección, si recibe respuestas y cuántas tiene.',
 	leer: ' Un formulario (`tipo: formulario`): su configuración y sus preguntas, la dirección pública, si recibe respuestas y cuántas tiene (nunca las respuestas ni quién respondió).',
 	vista_previa:
 		' Formularios: `crear_borrador` y `editar_objeto` con `tipo: formulario`. Uno nuevo nace cerrado: abrirlo es otra edición (`abierto: true`). Los formularios no tienen historial: no se deshacen.',
 	aplicar: '',
 	mails:
-		' Con los formularios prendidos, `automaticos.formularios` trae también los links de los formularios del evento, por formulario.'
+		' `automaticos.formularios` trae también los links de los formularios del evento, por formulario.'
 });
 
 /** Los campos de un formulario en `cambios` (la descripción de `vista_previa` y `aplicar`). */
@@ -133,9 +132,9 @@ const CAMBIOS_TEXT =
 	'opciones, varias_opciones ninguna con «|»; numero puede llevar minimo y maximo; fecha se ' +
 	'responde aaaa-mm-dd).';
 
-/** Las instrucciones del servidor con los formularios prendidos. @param {boolean} edit */
+/** Lo que se suma a las instrucciones del servidor por los formularios. @param {boolean} edit */
 export const formsInstructions = (edit) =>
-	' Con los formularios prendidos, `buscar` y `leer` con `tipo: formulario` muestran cada ' +
+	' `buscar` y `leer` con `tipo: formulario` muestran cada ' +
 	'formulario y cuántas respuestas tiene, nunca las respuestas' +
 	(edit
 		? '; `crear_borrador` crea uno (nace cerrado) y `editar_objeto` lo cambia o lo abre. Los formularios no tienen historial ni se deshacen, y mandarlos por mail se hace desde el panel.'
@@ -154,17 +153,6 @@ export function withForms(definition) {
 	if (Array.isArray(props.tipo?.enum)) props.tipo.enum.push(FORM_TYPE);
 	if (props.cambios) props.cambios.description += CAMBIOS_TEXT;
 	return d;
-}
-
-/** ¿Están prendidos los formularios? @param {ToolContext} ctx */
-export const formsOn = (ctx) => isFlagOn(ctx.db, 'formularios').catch(() => false);
-
-/** Sin el interruptor `formularios`: un error claro. @param {ToolContext} ctx */
-export async function requireForms(ctx) {
-	if (!(await formsOn(ctx)))
-		throw new ToolInputError(
-			'Los formularios están apagados (Ajustes → Interruptores → «Formularios»).'
-		);
 }
 
 /** Las direcciones de un formulario. @param {Form} f */
@@ -528,7 +516,6 @@ async function setPanelOpen(c, id, open) {
  * @returns {Promise<Plan>}
  */
 export async function planFormEdit(ctx, operation, query, cambios) {
-	await requireForms(ctx);
 	const form = await findForm(ctx, query);
 	const input = await readInputs(ctx, cambios);
 	if (!Object.keys(input).length) throw new ToolInputError('No hay nada para cambiar.');
@@ -648,7 +635,6 @@ export async function planFormEdit(ctx, operation, query, cambios) {
  * @returns {Promise<Plan>}
  */
 export async function planFormCreate(ctx, cambios) {
-	await requireForms(ctx);
 	const input = await readInputs(ctx, cambios);
 	if (input.abierto === true)
 		throw new ToolInputError(

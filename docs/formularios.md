@@ -2,8 +2,9 @@
 
 ## Qué hace
 
-Detrás del interruptor `formularios` (apagado; [interruptores.md](interruptores.md)). Decisión de
-gorrite: [0057](decisiones/0057-formularios.md).
+Sin interruptor: el que tenía (`formularios`) se sacó porque ya estaba prendido en producción
+(gorrite, Mesa 29/11: «ya no hace falta el interruptor»; [interruptores.md](interruptores.md)).
+Decisión de gorrite: [0057](decisiones/0057-formularios.md).
 
 - **Panel › Comunidad › Formularios** (`/admin/comunidad/formularios`): la lista de formularios,
   las encuestas de los eventos y las plantillas. Cada formulario tiene su editor (nombre,
@@ -18,9 +19,8 @@ gorrite: [0057](decisiones/0057-formularios.md).
   formularios», «Plantilla de formulario: …» por cada plantilla, «Crear: Formulario»); «+ Crear ▾»
   (Formulario); la ficha de cada evento (Resumen › «Formularios de este evento», con la encuesta y
   los formularios que lo eligieron, y Mails › Encuesta, con links a todos los formularios y a «Cómo
-  salen por defecto»); y la descripción del interruptor en Ajustes › Interruptores. El Inicio no
-  tiene un lugar para funciones (sus «Acciones rápidas» son lo de todos los días): no se sumó.
-  Con el interruptor apagado no aparece nada de esto (`paletteCommands({ flags })`).
+  salen por defecto»). El Inicio no tiene un lugar para funciones (sus «Acciones rápidas» son lo
+  de todos los días): no se sumó.
 - **Formularios propios** en `kinkyvibe.ar/formularios/<dirección>` (la dirección sale del nombre
   y se puede cambiar).
 - **La encuesta después de cada evento** en `/calendario/<evento>/encuesta`: un día después de
@@ -39,13 +39,10 @@ gorrite: [0057](decisiones/0057-formularios.md).
   se borró).
 - **Les organizadores** ven las respuestas de los formularios de sus eventos en Mi rincón, como las
   de inscripción.
-- **El conector de Claude** ([conector-claude.md](conector-claude.md#formularios)), con este
-  interruptor prendido: busca y lee formularios (con cuántas respuestas tienen, nunca las
+- **El conector de Claude** ([conector-claude.md](conector-claude.md#formularios)): busca y lee
+  formularios (con cuántas respuestas tienen, nunca las
   respuestas), los crea cerrados y los edita, con vista previa y por las mismas acciones del editor
   (`checkFormSave`).
-
-Apagado, nada de esto se ve: las páginas públicas y las del panel dan 404 y el cron no manda nada.
-Las preguntas de inscripción se editan con el editor nuevo igual.
 
 ## Lo que nunca se tiene que romper
 
@@ -175,7 +172,7 @@ El cron de cada 15 minutos (`POST /api/cron/recordatorios`, con lo que sobra de 
   `optOut` («No fui yo» y rebotes) y `Auto-Submitted`. Un solo mail por compra, a quien compró
   (la misma clave de idempotencia de siempre), con un link por entrada si tiene varias.
 
-A CONFIRMAR: para que al prender el interruptor no les llegue la encuesta de todos los eventos
+A CONFIRMAR: para que al prender los formularios no les llegara la encuesta de todos los eventos
 viejos a la vez, la primera vuelta del cron anota desde cuándo salen (`forms_surveys_since` en
 `ticket_settings`, `surveysSince`): una encuesta que tocaba antes no sale nunca (la ficha lo
 dice); una que toca después sale siempre, aunque sea tarde.
@@ -358,7 +355,7 @@ nuevas»). La caja de opciones crece con la lista (de 4 a 12 renglones, `optionR
 la vista previa queda pegada al costado debajo de la barra de arriba del panel, con su propio scroll
 si es más larga que la pantalla (antes quedaba tapada abajo con muchas opciones).
 
-En las preguntas de inscripción (con el interruptor prendido), `?/saveFields`
+En las preguntas de inscripción, `?/saveFields`
 (`saveFieldsAction`) guarda la lista en `signup_fields` como siempre: las que traen su id se
 editan si cambiaron, las nuevas se crean, las que se sacaron se borran (suave, se recuperan desde
 Actividad) y el orden va a `position` (las que ya había quedan en el orden que tenían).
@@ -389,7 +386,7 @@ npx vitest run src/lib/utils/formularios.test.js src/lib/admin/questionEditor.te
 La foto (subida, R2, metadatos, tope, panel y API de Gancho):
 `npx vitest run "src/routes/(content)/formularios/formularios-foto.test.js"`. E2E (editor → página pública → miniatura del panel; corre en la tanda nocturna de entradas): `npx playwright test -c playwright.tickets.config.js formularios-foto` (con `FOTO_SHOTS_DIR=<carpeta>` guarda capturas).
 
-A mano: `FORMULARIOS_ENABLED=1 npm run dev:admin`, Comunidad › Formularios.
+A mano: `npm run dev:admin`, Comunidad › Formularios.
 
 E2E de «Varias opciones» (editor → página pública → resumen):
 `npx playwright test -c playwright.tickets.config.js formularios-varias-opciones` (con
@@ -409,8 +406,8 @@ E2E de «Varias opciones» (editor → página pública → resumen):
 
 Lo eligió la sesión que lo armó, para avanzar (gorrite no lo decidió):
 
-- A CONFIRMAR: al prender el interruptor no sale la encuesta de los eventos que ya tocaban (ver
-  Envío).
+- A CONFIRMAR: en la primera vuelta del cron no sale la encuesta de los eventos que ya tocaban
+  (ver Envío).
 - A CONFIRMAR: con cuenta, el nombre y los pronombres son opcionales (el mail es el de la cuenta);
   con entrada, van los de la compra.
 - A CONFIRMAR: al duplicar un evento no se copian los otros formularios atados a él.

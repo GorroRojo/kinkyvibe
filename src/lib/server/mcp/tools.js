@@ -30,7 +30,6 @@ import { getCounts, foldText } from '$lib/server/tickets/orders.js';
 import { fondoOptionLabel } from '$lib/utils/tickets.js';
 import { orderPaid } from '$lib/utils/extras.js';
 import { argDeadline } from '$lib/utils/dates.js';
-import { isFlagOn } from '$lib/server/flags.js';
 import { runQuery } from '$lib/server/db/batch.js';
 import { profitsQuery } from '$lib/server/tickets/ganancia.js';
 import { eventSignupFields } from '$lib/server/tickets/signupFields.js';
@@ -120,19 +119,11 @@ function intIn(v, min, max, fallback) {
 	return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 }
 
-/**
- * ./formularios.js si el interruptor `formularios` está prendido; si no, `null`. (Se carga acá
- * adentro porque ./formularios.js usa este módulo.)
- * @param {ToolContext} ctx
- */
-async function formsModule(ctx) {
-	const forms = await import('./formularios.js');
-	return (await forms.formsOn(ctx)) ? forms : null;
-}
+/** ./formularios.js (se carga acá adentro porque ./formularios.js usa este módulo). */
+const formsModule = () => import('./formularios.js');
 
-/** El error de un `tipo` que no existe. @param {boolean} forms */
-const typeError = (forms) =>
-	`\`tipo\` es uno de: ${[...OBJECT_TYPES, ...(forms ? ['formulario'] : [])].join(', ')}.`;
+/** El error de un `tipo` que no existe. */
+const typeError = () => `\`tipo\` es uno de: ${[...OBJECT_TYPES, 'formulario'].join(', ')}.`;
 
 /** @param {unknown} t */
 const objectType = (t) =>
@@ -347,21 +338,21 @@ export const TOOLS = {
 				});
 			}
 			const texto = cleanText(args.texto, 100);
-			const forms = await formsModule(ctx);
-			const tipo = forms && args.tipo === forms.FORM_TYPE ? forms.FORM_TYPE : objectType(args.tipo);
+			const forms = await formsModule();
+			const tipo = args.tipo === forms.FORM_TYPE ? forms.FORM_TYPE : objectType(args.tipo);
 			if (!texto) throw new ToolInputError('Falta `texto`.');
-			if (tipo === false) throw new ToolInputError(typeError(Boolean(forms)));
+			if (tipo === false) throw new ToolInputError(typeError());
 			const limite = intIn(args.limite, 1, 50, 20);
 			const found =
-				tipo === forms?.FORM_TYPE
+				tipo === forms.FORM_TYPE
 					? []
 					: await searchObjects(ctx.db, texto, viewerOf(ctx), {
 							type: tipo ?? undefined,
 							limit: tipo ? limite : 100
 						});
-			// Los formularios (con su interruptor): sin respuestas, solo cuántas tiene cada uno.
+			// Los formularios: sin respuestas, solo cuántas tiene cada uno.
 			const formRows =
-				forms && (tipo === null || tipo === forms.FORM_TYPE)
+				tipo === null || tipo === forms.FORM_TYPE
 					? (await forms.searchForms(ctx, texto)).map(forms.formBrief)
 					: [];
 			const items = [
@@ -410,11 +401,11 @@ export const TOOLS = {
 				return library.readLibraryForClaude(ctx, nombre, args.tipo);
 			}
 			const nombre = cleanText(args.nombre, 200);
-			const forms = await formsModule(ctx);
-			const tipo = forms && args.tipo === forms.FORM_TYPE ? forms.FORM_TYPE : objectType(args.tipo);
+			const forms = await formsModule();
+			const tipo = args.tipo === forms.FORM_TYPE ? forms.FORM_TYPE : objectType(args.tipo);
 			if (!nombre) throw new ToolInputError('Falta `nombre`.');
-			if (tipo === false) throw new ToolInputError(typeError(Boolean(forms)));
-			if (forms && tipo === forms.FORM_TYPE) {
+			if (tipo === false) throw new ToolInputError(typeError());
+			if (tipo === forms.FORM_TYPE) {
 				// La definición y cuántas respuestas tiene; nunca las respuestas ni quién respondió.
 				const f = await forms.findForm(ctx, nombre);
 				return {
@@ -697,13 +688,12 @@ export function toolList() {
 
 /**
  * La ganancia de un evento para `ventas` (Gastos y reparto; $lib/admin/ganancia.js), o `null`
- * con el interruptor apagado, sin ventas ni cierre, o si no se puede leer.
+ * sin ventas ni cierre, o si no se puede leer.
  * @param {import('@cloudflare/workers-types').D1Database} db
  * @param {string} slug
  */
 async function ventasProfit(db, slug) {
 	try {
-		if (!(await isFlagOn(db, 'gastos_reparto'))) return null;
 		return (await runQuery(db, profitsQuery([slug]))).get(slug) ?? null;
 	} catch {
 		return null;

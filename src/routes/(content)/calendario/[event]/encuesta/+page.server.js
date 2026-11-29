@@ -1,8 +1,7 @@
 /**
  * La encuesta de después de un evento en `/calendario/<evento>/encuesta` (docs/formularios.md):
  * es para quienes tenían entrada, con el link personal del mail (la clave va en el fragmento, ver
- * PublicForm.svelte). Con el interruptor `formularios` apagado, o si el evento no tiene encuesta,
- * 404. Las reglas: src/lib/server/formularios/public.js.
+ * PublicForm.svelte). Si el evento no tiene encuesta, 404. Las reglas: src/lib/server/formularios/public.js.
  */
 import { error } from '@sveltejs/kit';
 import { getEventSurvey } from '$lib/server/formularios/store.js';

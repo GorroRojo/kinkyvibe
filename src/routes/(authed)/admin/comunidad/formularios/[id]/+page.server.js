@@ -5,8 +5,7 @@
  * mismo pedido: gorrite, 28/11), su mail y los links por entrada (para copiar y pasar a mano, o
  * «Mandar ahora» el de una compra que todavía no lo tiene) y «Usar como la encuesta del evento»
  * (surveyReplacement.js). Lo mismo para la
- * encuesta de un evento y para las plantillas. Borrar (suave): vuelve desde Actividad. Solo admins
- * y con el interruptor `formularios`.
+ * encuesta de un evento y para las plantillas. Borrar (suave): vuelve desde Actividad. Solo admins.
  */
 import { fail, redirect } from '@sveltejs/kit';
 import { logAdminAction } from '$lib/server/admin/audit.js';
@@ -293,7 +292,6 @@ export const actions = {
 		const requested = (await getForm(db, form.id)) ?? form;
 		const r = await sendFormNow({
 			db,
-			platform: event.platform,
 			origin: siteOrigin(event.url),
 			fetch: event.fetch,
 			form: requested,
@@ -440,7 +438,6 @@ export const actions = {
 		}
 		const r = await sendFormToOrder({
 			db,
-			platform: event.platform,
 			origin: siteOrigin(event.url),
 			fetch: event.fetch,
 			form,
@@ -456,7 +453,7 @@ export const actions = {
 				detail: { order: orderId, result: r, by: admin.login }
 			});
 		}
-		const message = SEND_ORDER_TEXT[r ?? 'invalid'];
+		const message = SEND_ORDER_TEXT[r];
 		return r === 'sent'
 			? { sendOrder: { ok: true, order: orderId, message } }
 			: fail(r === 'invalid' ? 400 : r === 'already' ? 409 : 502, {

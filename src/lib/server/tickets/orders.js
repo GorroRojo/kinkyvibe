@@ -176,7 +176,7 @@ export function newToken() {
  *   extras?: (import('$lib/utils/extras.js').ExtraLine & { capacity: number | null })[]
  * }} input
  * Con `type.capacity` `null` (sin cupo) no hay límite de entradas del tipo.
- * `extras` (interruptor `extras`, decisión 0056): lo que se lleva además de las entradas, a precio
+ * `extras` (decisión 0056): lo que se lleva además de las entradas, a precio
  * de lista (sin Fondo ni código). Se suma a lo que se paga y al recargo de MP (`computePrice`), va a
  * `orders.extras_amount` y a `order_extras` en la misma tanda, con el tope de cada extra controlado
  * ahí (extras.js). Si un extra no alcanza no se crea nada: `reason: 'extras'`. Sin `extras` (o

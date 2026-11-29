@@ -1,6 +1,6 @@
 /**
  * Extras de la compra en D1 (tabla `order_extras` y `orders.extras_amount`, migración 0077;
- * docs/tickets.md, «Extras»; decisión 0056). Prototipo detrás del interruptor `extras`.
+ * docs/tickets.md, «Extras»; decisión 0056).
  *
  * - **Tope sin sobreventa:** cada extra se inserta en la **misma tanda** que la orden, con una
  *   sentencia que mira lo tomado (aprobadas + reservas vigentes, la misma regla que el cupo de las

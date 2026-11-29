@@ -71,7 +71,7 @@ import {
 	waitlistGuard,
 	waitlistShareMessage
 } from './waitlistPurchase.js';
-import { extrasEnabled, listaEsperaEnabled } from '$lib/server/flags.js';
+import { listaEsperaEnabled } from '$lib/server/flags.js';
 import { extrasAvailability } from './extras.js';
 import { extrasLeftMessage, readExtrasChoice, validateExtrasChoice } from '$lib/utils/extras.js';
 import { queueWaitlistAdvance } from './waitlistEngine.js';
@@ -148,9 +148,9 @@ export const CHECKOUT_RATE_LIMITS = {
  *     available: number }[]
  * }} TicketsView
  *
- * Extras (decisión 0056; solo con el interruptor `extras` prendido, `opts.extras`, y si el evento
- * tiene): `available` es cuántos se pueden llevar en UNA compra (máximo por compra y, con tope, lo
- * que queda). Sin el interruptor no hay `extras` en la vista.
+ * Extras (decisión 0056; solo con `opts.extras` y si el evento tiene): `available` es cuántos se
+ * pueden llevar en UNA compra (máximo por compra y, con tope, lo que queda). Sin `opts.extras` no
+ * hay `extras` en la vista.
  *
  * Preventas: en un tipo con tramos, `price` y `fondo` son los del tramo vigente, `tier` dice cuál
  * es (la página muestra "Preventa 1" y manda su id, para avisar si cambió antes de cobrar) y
@@ -344,7 +344,7 @@ export function prefetchTicketsView(db, slug, now, { waitlist } = {}) {
  * @param {typeof fetch} [fetchFn] para leer el porcentaje automático del Fondo
  * @param {{ waitlist?: boolean, offerId?: string | null, now?: number, extras?: boolean,
  *   fondo?: { staleOk?: boolean, waitUntil?: (task: Promise<unknown>) => void } }} [opts]
- *   `extras`: el interruptor `extras` prendido (la vista trae los extras del evento).
+ *   `extras`: la vista trae los extras del evento (la página de compra).
  *   Lista de espera (docs/tickets.md): con `waitlist` (el interruptor `lista_espera` prendido),
  *   lo que se puede comprar es lo que sobra después de la fila (waitlistPurchase.js); con
  *   `offerId` (la anotación de una oferta vigente, de `findOffer`), lo que sobra después de los
@@ -630,8 +630,7 @@ function readForm(form) {
 		fondoPercent: str('fondo_percent', 5).trim(),
 		// Link de una oferta de la lista de espera (`?lista=<token>`, campo oculto).
 		lista: str('lista', 60).trim(),
-		// Extras elegidos (`extra_<id>`): los lee buyAction, que sabe cuáles hay (interruptor
-		// `extras`).
+		// Extras elegidos (`extra_<id>`): los lee buyAction, que sabe cuáles hay.
 		extras: /** @type {Record<string, string>} */ ({}),
 		method: str('method', 30),
 		option: str('option', 30),
@@ -987,16 +986,14 @@ export async function buyAction(event) {
 			? { ...config, types: config.types.map((t) => (t.id === effective?.id ? effective : t)) }
 			: config;
 
-	// Extras (interruptor `extras`, decisión 0056): lo elegido, contra el máximo por compra y lo que
-	// queda. Apagado (o un evento sin extras), nada de esto cambia la compra.
+	// Extras (decisión 0056): lo elegido, contra el máximo por compra y lo que queda. En un evento
+	// sin extras, nada de esto cambia la compra.
 	/** @type {(import('$lib/utils/extras.js').ExtraLine & { capacity: number | null })[]} */
 	let extraLines = [];
 	/** @type {Record<string, string>} */
 	let extrasErrors = {};
-	let extrasOn = false;
 	try {
-		extrasOn = config.extras.length > 0 && (await extrasEnabled(platform));
-		if (extrasOn) {
+		if (config.extras.length > 0) {
 			values.extras = readExtrasChoice(config.extras, (k) => form.get(k));
 			const available = await extrasAvailability(db, params.event, config.extras, now);
 			const check = validateExtrasChoice(config.extras, values.extras, { available });

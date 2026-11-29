@@ -636,7 +636,8 @@ describe('navLink y navState', () => {
 		}
 	});
 	it('navFlagKeys: los interruptores que usa el menú, sin repetir', () => {
-		expect(navFlagKeys().sort()).toEqual(['formularios']);
+		// Ninguno desde que Formularios dejó de tener interruptor (gorrite, 29/11).
+		expect(navFlagKeys().sort()).toEqual([]);
 	});
 	it('areaCount suma los contadores de las secciones del área', () => {
 		expect(areaCount('ventas', { transfers: 3 })).toBe(3);

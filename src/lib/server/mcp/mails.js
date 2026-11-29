@@ -18,7 +18,6 @@ import { mergeTemplates, templateDef } from '$lib/utils/emailTemplates.js';
 import { mailTexts } from '$lib/server/formularios/email.js';
 import { getFormDefaults } from '$lib/server/formularios/defaults.js';
 import { ToolInputError, resolveEvent } from './tools.js';
-import { formsOn } from './formularios.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
 /** @typedef {import('./tools.js').ToolOutput} ToolOutput */
@@ -191,7 +190,6 @@ async function waitlist(ctx, slug) {
 
 /** @param {ToolContext} ctx @param {string} slug */
 async function formLinks(ctx, slug) {
-	if (!(await formsOn(ctx))) return null;
 	const list = await rows(
 		ctx,
 		`SELECT f.slug, f.title, f.kind, f.mail_subject, f.mail_body, ${COUNTS('s')}

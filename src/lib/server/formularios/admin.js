@@ -1,12 +1,11 @@
 /**
  * Panel › Comunidad › Formularios (docs/formularios.md): lo común a sus páginas. Cada `load` y cada
- * acción llama a {@link requireFormsAdmin} (las acciones no pasan por el layout): solo admins, con
- * base y con el interruptor `formularios` prendido (si no, 404).
+ * acción llama a {@link requireFormsAdmin} (las acciones no pasan por el layout): solo admins y con
+ * base.
  */
 import { error } from '@sveltejs/kit';
 import { requireAdmin } from '$lib/server/auth';
 import { getDB } from '$lib/server/db';
-import { formulariosEnabled } from '$lib/server/flags.js';
 import { getEventMeta, getEventTickets, listTicketedEvents } from '$lib/server/tickets/events.js';
 import { validateFormSettings, validateQuestions } from '$lib/utils/formularios.js';
 import { getForm } from './store.js';
@@ -20,7 +19,6 @@ import { getForm } from './store.js';
  */
 export async function requireFormsAdmin({ locals, url, platform }) {
 	const admin = requireAdmin(locals, url);
-	if (!(await formulariosEnabled(platform))) error(404, 'Not found');
 	const db = getDB(platform);
 	if (!db) error(503, 'No hay base de datos disponible.');
 	return { admin, db };

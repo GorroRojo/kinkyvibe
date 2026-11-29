@@ -2,8 +2,7 @@
  * Comunidad › Formularios › Cómo salen por defecto (docs/formularios.md): la encuesta de después de
  * cada evento (si sale sola, cuántos días después, privacidad, quién ve las respuestas y su mail),
  * los formularios nuevos (quién responde y privacidad) y el mail con el link de un formulario
- * «quienes tenían entrada». Se guarda en `ticket_settings` (`defaults.js`). Solo admins y con el
- * interruptor `formularios`.
+ * «quienes tenían entrada». Se guarda en `ticket_settings` (`defaults.js`). Solo admins.
  */
 import { fail } from '@sveltejs/kit';
 import { logAdminAction } from '$lib/server/admin/audit.js';
