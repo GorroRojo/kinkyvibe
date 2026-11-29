@@ -3,7 +3,8 @@
  * interruptor (si no, 404); crear y copiar una plantilla; guardar (dirección única, preguntas en
  * su orden, evento que exista); pasar un formulario con nombre a anónimo esconde los nombres de lo
  * que ya llegó (página y CSV); todo queda en Actividad; la encuesta de un evento se apaga desde su
- * ficha; los links por entrada de un formulario «quienes tenían entrada». D1 de miniflare; datos
+ * ficha; un formulario «quienes tenían entrada» se usa como la encuesta del evento (y se deshace);
+ * los links por entrada de un formulario «quienes tenían entrada». D1 de miniflare; datos
  * inventados (example.com).
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -281,6 +282,40 @@ describe('encuesta del evento (ficha › Mails › Encuesta)', () => {
 		expect(surveys[0]).toMatchObject({ open: false, eventSlug: SLUG, privacy: 'anonymous' });
 		await encuesta.actions.setOpen(fakeEvent({ params: { slug: SLUG }, form: { open: 'on' } }));
 		expect((await getForm(t.db, surveys[0].id))?.open).toBe(true);
+	});
+});
+
+describe('usar un formulario como la encuesta del evento', () => {
+	it('se elige desde su editor, la ficha del evento lo muestra y se deshace', async () => {
+		const id = await create('Contanos de la fiesta');
+		await save(id, { slug: 'contanos', access: 'ticket', eventSlug: SLUG });
+		const params = { id: String(id) };
+		let data = /** @type {any} */ (await editor.load(fakeEvent({ params })));
+		expect(data.asSurvey).toMatchObject({ current: false, other: null, surveySent: false });
+		expect(await editor.actions.useAsSurvey(fakeEvent({ params, form: {} }))).toEqual({
+			asSurvey: { ok: true }
+		});
+		data = /** @type {any} */ (await editor.load(fakeEvent({ params })));
+		expect(data.asSurvey).toMatchObject({ current: true, locked: false });
+		expect(data.form.open).toBe(true);
+		const ficha = /** @type {any} */ (await encuesta.load(fakeEvent({ params: { slug: SLUG } })));
+		expect(ficha.replacement).toEqual({ id, title: 'Pedido de beca', open: true });
+		// Otro formulario del mismo evento no puede.
+		const other = await create('Otro');
+		await save(other, { slug: 'otro', access: 'ticket', eventSlug: SLUG });
+		const taken = /** @type {any} */ (
+			await editor.actions.useAsSurvey(fakeEvent({ params: { id: String(other) }, form: {} }))
+		);
+		expect(taken.status).toBe(409);
+		expect(await editor.actions.stopAsSurvey(fakeEvent({ params, form: {} }))).toEqual({
+			asSurvey: { ok: true }
+		});
+		const after = /** @type {any} */ (await encuesta.load(fakeEvent({ params: { slug: SLUG } })));
+		expect(after.replacement).toBeNull();
+		const { results } = await t.db
+			.prepare("SELECT action FROM admin_audit WHERE action LIKE 'form.as_survey%' ORDER BY id")
+			.all();
+		expect(results.map((r) => r.action)).toEqual(['form.as_survey', 'form.as_survey_undo']);
 	});
 });
 

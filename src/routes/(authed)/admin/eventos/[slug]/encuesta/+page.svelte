@@ -1,8 +1,9 @@
 <script>
 	/**
 	 * Ficha del evento › Mails › Encuesta (docs/formularios.md): prenderla o apagarla para este
-	 * evento, cuándo sale, cómo va, su mail (con vista previa) y borrarla. Links a todos los
-	 * formularios y a «Cómo salen por defecto». Solo piezas compartidas del panel.
+	 * evento, cuándo sale, cómo va, su mail (con vista previa) y borrarla; si un formulario propio la
+	 * reemplaza, cuál (con su link). Links a todos los formularios y a «Cómo salen por defecto».
+	 * Solo piezas compartidas del panel.
 	 */
 	import '$lib/admin/panel-forms.scss';
 	import { enhance } from '$app/forms';
@@ -30,7 +31,14 @@
 
 <div class="kv-stack encuesta">
 	<Card title="Encuesta de después del evento">
-		{#if data.deleted}
+		{#if data.replacement}
+			<Notice compact role={null}
+				>En este evento la encuesta es el formulario <a
+					href="/admin/comunidad/formularios/{data.replacement.id}">«{data.replacement.title}»</a
+				>: sale ese, {data.delayText}, y no esta.{#if !data.replacement.open}
+					Está cerrado: no sale hasta que lo abras.{/if}</Notice
+			>
+		{:else if data.deleted}
 			<Notice tone="warn" compact role={null}
 				>La encuesta de este evento está borrada: no sale. La recuperás (con sus respuestas) desde <a
 					href="/admin/ajustes/actividad">Ajustes › Actividad</a
@@ -128,7 +136,7 @@
 		</p>
 	</Card>
 
-	{#if !data.deleted}
+	{#if !data.deleted && !data.replacement}
 		<Card title="El mail de la encuesta">
 			<p class="kv-note">Solo para este evento. Vacío, va el de «Cómo salen por defecto».</p>
 			<FormMailEditor
