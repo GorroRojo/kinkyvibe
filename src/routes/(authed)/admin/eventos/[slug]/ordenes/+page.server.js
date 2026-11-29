@@ -162,5 +162,6 @@ export const actions = pickActions(
 	'reopen',
 	'edit',
 	'undoEdit',
+	'move',
 	'bulk'
 );

@@ -83,6 +83,7 @@ export const actions = {
 			detail: {
 				surveyAuto: checked.value.surveyAuto,
 				surveyDelayDays: checked.value.surveyDelayDays,
+				surveyTime: checked.value.surveyTime,
 				surveyPrivacy: checked.value.surveyPrivacy,
 				surveyAudience: checked.value.surveyAudience,
 				formAccess: checked.value.formAccess,

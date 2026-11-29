@@ -30,6 +30,7 @@
 	import { wikiEditHref } from '$lib/admin/nav.js';
 	import { sigoRankingHref } from '$lib/admin/links.js';
 	import { tagSlug } from '$lib/utils/tagSlug.js';
+	import { seriesTagIndex } from '$lib/utils/series.js';
 	import {
 		USAGE_CATEGORIES,
 		analyzeTags,
@@ -56,6 +57,9 @@
 	$: current = data.entries;
 	$: view = analyzeTags(current, data.usage, data.wikiPosts);
 	$: byId = new Map(view.nodes.map((n) => [n.id, n]));
+	// Las series (hijas y nietas de «evento recurrente»): su imagen se elige en Eventos › Series,
+	// con el selector de la biblioteca (docs/imagenes.md), no acá.
+	$: seriesIds = new Set(seriesTagIndex(current).values());
 	$: allNames = view.nodes
 		.map((n) => n.id)
 		.filter((id) => id !== 'root')
@@ -503,13 +507,25 @@
 							placeholder="(el de su madre)"
 						/></label
 					>
-					<label
-						>Imagen (series) <input
-							class="kv-input"
-							bind:value={fields.image}
-							placeholder="Ej.: serie.webp"
-						/></label
-					>
+					{#if seriesIds.has(n.id)}
+						<!-- Sin campo: el valor viejo (`image`) viaja igual en `fields` y no cambia. -->
+						<p class="series-image">
+							<span>Imagen</span>
+							<a href="/admin/eventos/series">La imagen de una serie se elige en Eventos › Series</a
+							>
+							{#if fields.image.trim()}<small
+									>Imagen vieja guardada acá: <code>{fields.image}</code></small
+								>{/if}
+						</p>
+					{:else}
+						<label
+							>Imagen (series) <input
+								class="kv-input"
+								bind:value={fields.image}
+								placeholder="Ej.: serie.webp"
+							/></label
+						>
+					{/if}
 
 					<label
 						>Relacionadas <input
@@ -970,6 +986,16 @@
 	}
 	.grid .wide {
 		grid-column: 1 / -1;
+	}
+	.series-image {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3xs);
+		margin: 0;
+		font-size: var(--text-xs);
+	}
+	.series-image span {
+		font-weight: 700;
 	}
 	textarea {
 		border: 1px solid var(--field);

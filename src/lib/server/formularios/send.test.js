@@ -1,7 +1,7 @@
 /**
  * El cron de los formularios (runFormsCron, docs/formularios.md): la encuesta sale un día después
  * del fin de cada evento a cada orden aprobada, una vez; no sale si el evento la apagó, si pasaron
- * más de 3 días o con el interruptor apagado; el link lleva la clave en el fragmento; un formulario
+ * más de 3 días; el link lleva la clave en el fragmento; un formulario
  * «quienes tenían entrada» sale cuando une admin lo pide; una orden con varias entradas recibe un
  * solo mail con un link por entrada. Lo que se le manda a Resend se captura.
  * D1 de miniflare; eventos y personas inventados.
@@ -16,6 +16,8 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 const HOUR = 60 * 60 * 1000;
 /** Fin del evento de prueba (hora argentina, 03:00 del 15/11/2099). */
 const END = Date.parse('2099-11-15T03:00:00-03:00');
+/** Cuándo toca la encuesta con lo de siempre: termina de madrugada, así que ese mismo día a las 10:00 (hora argentina). */
+const DUE = Date.parse('2099-11-15T10:00:00-03:00');
 
 vi.mock('$lib/server/tickets/events.js', async () => {
 	const { parseTicketConfig } = await import('$lib/server/tickets/config.js');
@@ -105,10 +107,22 @@ function captureFetch() {
 const ORIGIN = 'https://kinkyvibe.example';
 
 describe('encuesta después del evento', () => {
-	it('toca un día después del fin', () => {
+	it('toca al día siguiente a las 10:00; de madrugada, cuenta la noche anterior (gorrite, 29/11)', () => {
 		expect(
 			surveyDueAt({ start: '2099-11-14T22:00:00-03:00', end: '2099-11-15T03:00:00-03:00' })
-		).toBe(END + 24 * HOUR);
+		).toBe(DUE);
+	});
+
+	it('un evento que termina a la medianoche no la manda a la medianoche (gorrite, 29/11)', () => {
+		const config = { start: '2099-11-28T21:30:00-03:00', end: '2099-11-29T00:00:00-03:00' };
+		expect(surveyDueAt(config)).toBe(Date.parse('2099-11-29T10:00:00-03:00'));
+		// Sin hora: a la misma hora en que terminó (lo de antes). Con 0 días: apenas termina.
+		const end = Date.parse(config.end);
+		expect(surveyDueAt(config, { surveyDelayDays: 1, surveyTime: '' })).toBe(end + 24 * HOUR);
+		expect(surveyDueAt(config, { surveyDelayDays: 0, surveyTime: '10:00' })).toBe(end);
+		expect(surveyDueAt(config, { surveyDelayDays: 2, surveyTime: '18:30' })).toBe(
+			Date.parse('2099-11-30T18:30:00-03:00')
+		);
 	});
 
 	it('sale una vez a cada orden aprobada, con la clave en el fragmento', async () => {
@@ -116,7 +130,7 @@ describe('encuesta después del evento', () => {
 		await order('evento-de-prueba', 'b@example.com');
 		await order('evento-cancelado', 'c@example.com');
 		const { sent, fetch } = captureFetch();
-		const now = END + 25 * HOUR;
+		const now = DUE + HOUR;
 		// Antes de tiempo, nada.
 		expect(await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END + HOUR })).toMatchObject({
 			sent: 0
@@ -153,7 +167,7 @@ describe('encuesta después del evento', () => {
 		// La primera vuelta del cron con el interruptor prendido, antes de que toque.
 		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END });
 		// Diez días tarde: sale igual.
-		const late = END + 24 * HOUR + 240 * HOUR;
+		const late = DUE + 240 * HOUR;
 		const r = await runFormsCron({
 			db: t.db,
 			origin: ORIGIN,
@@ -172,7 +186,7 @@ describe('encuesta después del evento', () => {
 			db: t.db,
 			origin: ORIGIN,
 			fetch,
-			now: END + 24 * HOUR + 5 * HOUR
+			now: DUE + 5 * HOUR
 		});
 		expect(sent).toHaveLength(0);
 		expect(await getEventSurvey(t.db, 'evento-de-prueba')).toBeNull();
@@ -182,7 +196,7 @@ describe('encuesta después del evento', () => {
 		await order('evento-de-prueba', 'a@example.com');
 		const { sent, fetch } = captureFetch();
 		// Apagada en el evento.
-		const now = END + 25 * HOUR;
+		const now = DUE + HOUR;
 		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END });
 		const { ensureEventSurvey } = await import('./store.js');
 		const survey = /** @type {any} */ (
@@ -224,14 +238,14 @@ describe('cómo salen por defecto y el mail', () => {
 			db: t.db,
 			origin: ORIGIN,
 			fetch,
-			now: END + 25 * HOUR
+			now: DUE + HOUR
 		});
 		expect(sent).toHaveLength(0);
 		await runFormsCron({
 			db: t.db,
 			origin: ORIGIN,
 			fetch,
-			now: END + 73 * HOUR
+			now: DUE + 49 * HOUR
 		});
 		expect(sent).toHaveLength(1);
 		expect(sent[0].subject).toBe('Contanos de Fiesta de prueba');
@@ -246,7 +260,7 @@ describe('cómo salen por defecto y el mail', () => {
 		await order('evento-de-prueba', 'a@example.com');
 		const { sent, fetch } = captureFetch();
 		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END });
-		const now = END + 25 * HOUR;
+		const now = DUE + HOUR;
 		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now });
 		expect(sent).toHaveLength(0);
 		const { ensureEventSurvey } = await import('./store.js');
@@ -278,7 +292,7 @@ describe('cómo salen por defecto y el mail', () => {
 			db: t.db,
 			origin: ORIGIN,
 			fetch,
-			now: END + 25 * HOUR
+			now: DUE + HOUR
 		});
 		expect(sent.map((m) => m.subject)).toEqual(['El de este evento']);
 		// El texto vacío: el de siempre.
@@ -321,7 +335,7 @@ describe('una orden con varias entradas', () => {
 			db: t.db,
 			origin: ORIGIN,
 			fetch,
-			now: END + 25 * HOUR
+			now: DUE + HOUR
 		});
 		expect(sent).toHaveLength(1);
 		const [mail] = sent;
@@ -367,7 +381,7 @@ describe('una orden con varias entradas', () => {
 			db: t.db,
 			origin: ORIGIN,
 			fetch,
-			now: END + 25 * HOUR
+			now: DUE + HOUR
 		});
 		const text = String(sent[0].text);
 		const inBody = text.match(/Tu link: (\S+)/)?.[1];

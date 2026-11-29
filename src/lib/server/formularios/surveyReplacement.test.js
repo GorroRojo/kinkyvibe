@@ -5,6 +5,7 @@
  * salió y no se deshace si el formulario ya salió como la encuesta.
  * D1 de miniflare; eventos y personas inventados.
  */
+import { surveyOverlap } from './store.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { clearFlagCache } from '$lib/server/flags.js';
@@ -15,7 +16,9 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 const HOUR = 60 * 60 * 1000;
 /** Fin del evento de prueba (hora argentina, 03:00 del 15/11/2099); la encuesta, un día después. */
 const END = Date.parse('2099-11-15T03:00:00-03:00');
-const DUE = END + 24 * HOUR;
+// Cuándo toca la encuesta con lo de siempre: termina de madrugada, así que ese mismo día a las 10:00
+// (encuesta-hora, gorrite 29/11).
+const DUE = Date.parse('2099-11-15T10:00:00-03:00');
 
 vi.mock('$lib/server/tickets/events.js', async () => {
 	const { parseTicketConfig } = await import('$lib/server/tickets/config.js');
@@ -136,6 +139,15 @@ const ORIGIN = 'https://kinkyvibe.example';
 const cron = (fetch, now) => runFormsCron({ db: t.db, origin: ORIGIN, fetch, now });
 
 describe('un formulario como la encuesta del evento', () => {
+	it('con el reemplazo, no hay aviso de dos mails (#697)', async () => {
+		const form = await ownForm('Contanos de la fiesta');
+		const before = await surveyOverlap(t.db, 'evento-de-prueba', { surveyAuto: true });
+		expect(before.surveyOn).toBe(true);
+		expect(await setSurveyReplacement(t.db, form, { by: 'x' })).toBe('ok');
+		const after = await surveyOverlap(t.db, 'evento-de-prueba', { surveyAuto: true });
+		expect(after.surveyOn).toBe(false);
+	});
+
 	it('sale a la hora de la encuesta, una vez por compra, y la encuesta de siempre no', async () => {
 		const a = await order('evento-de-prueba', 'a@example.com');
 		const b = await order('evento-de-prueba', 'b@example.com', [

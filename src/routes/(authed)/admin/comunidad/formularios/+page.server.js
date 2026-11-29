@@ -42,8 +42,8 @@ export async function load(event) {
 	}));
 	return {
 		surveyText: defaults.surveyAuto
-			? `Cada evento con entradas manda su encuesta ${delayText(defaults.surveyDelayDays)}, a quienes tenían entrada.`
-			: `La encuesta sale solo en los eventos que la prenden, ${delayText(defaults.surveyDelayDays)}.`,
+			? `Cada evento con entradas manda su encuesta ${delayText(defaults.surveyDelayDays, defaults.surveyTime)}, a quienes tenían entrada.`
+			: `La encuesta sale solo en los eventos que la prenden, ${delayText(defaults.surveyDelayDays, defaults.surveyTime)}.`,
 		deleted: event.url.searchParams.has('borrado'),
 		forms: rows.filter((f) => f.kind === 'form'),
 		surveys: rows.filter((f) => f.kind === 'survey'),
