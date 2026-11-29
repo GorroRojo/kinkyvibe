@@ -343,3 +343,70 @@ describe('«Copiar link» antes del mail', () => {
 		expect(after.map((r) => r.state)).toEqual(['sent', 'sent']);
 	});
 });
+
+describe('«Programar para más tarde» (Gancho Fácil, 29/11)', () => {
+	/** Un valor de `datetime-local` en hora de Buenos Aires, `ms` desde ahora. @param {number} ms */
+	const local = (ms) => new Date(Date.now() + ms - 3 * 3600_000).toISOString().slice(0, 16);
+
+	it('no manda nada al programar; el cron lo manda cuando llega la hora, una vez', async () => {
+		await order('a@example.com');
+		await order('b@example.com');
+		const id = await ticketForm();
+		const { sent, fetch } = captureFetch();
+		const r = /** @type {any} */ (
+			await actions.schedule(event(id, 'schedule', fetch, { at: local(2 * 3600_000) }))
+		);
+		expect(r.schedule.ok).toBe(true);
+		expect(r.schedule.message).toMatch(/^Programado: sale el .+ \(hora de Buenos Aires\)/);
+		expect(sent).toHaveLength(0);
+		const form = /** @type {any} */ (await getForm(t.db, id));
+		expect(form.sendAt).toBeGreaterThan(Date.now() + 3600_000);
+		// Antes de la hora, el cron no lo manda.
+		await runFormsCron({ db: t.db, platform: t.platform, origin: ORIGIN, fetch });
+		expect(sent).toHaveLength(0);
+		// A la hora, sí (una vez a cada compra), y la vuelta siguiente no repite.
+		const later = form.sendAt + 60_000;
+		await runFormsCron({ db: t.db, platform: t.platform, origin: ORIGIN, fetch, now: later });
+		await runFormsCron({
+			db: t.db,
+			platform: t.platform,
+			origin: ORIGIN,
+			fetch,
+			now: later + 900_000
+		});
+		expect(recipients(sent)).toEqual(['a@example.com', 'b@example.com']);
+		expectNoOtherCronWork();
+	});
+
+	it('rechaza una hora que ya pasó, sin fecha o a más de 60 días', async () => {
+		await order('a@example.com');
+		const id = await ticketForm();
+		const { fetch } = captureFetch();
+		for (const at of [local(-3600_000), '', local(61 * 24 * 3600_000), 'mañana']) {
+			const r = /** @type {any} */ (await actions.schedule(event(id, 'schedule', fetch, { at })));
+			expect(r.status, at).toBe(400);
+		}
+		expect(/** @type {any} */ (await getForm(t.db, id)).sendAt).toBeNull();
+	});
+
+	it('«Cancelar el envío programado» lo saca antes de que salga', async () => {
+		await order('a@example.com');
+		const id = await ticketForm();
+		const { sent, fetch } = captureFetch();
+		await actions.schedule(event(id, 'schedule', fetch, { at: local(2 * 3600_000) }));
+		const sendAt = /** @type {any} */ (await getForm(t.db, id)).sendAt;
+		const r = /** @type {any} */ (await actions.unschedule(event(id, 'unschedule', fetch)));
+		expect(r.schedule.ok).toBe(true);
+		await runFormsCron({
+			db: t.db,
+			platform: t.platform,
+			origin: ORIGIN,
+			fetch,
+			now: sendAt + 60_000
+		});
+		expect(sent).toHaveLength(0);
+		// Sin nada programado, cancelar avisa.
+		const again = /** @type {any} */ (await actions.unschedule(event(id, 'unschedule', fetch)));
+		expect(again.status).toBe(409);
+	});
+});

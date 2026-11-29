@@ -169,7 +169,10 @@ El cron de cada 15 minutos (`POST /api/cron/recordatorios`, con lo que sobra de 
   primera tanda («de a cuántos», Mensajes → Configuración) en el mismo pedido (`sendFormNow`: las
   mismas órdenes, reservas y mail que el cron, nada más del cron); lo que quede lo sigue el cron.
   Si Resend pide esperar, el botón lo dice y el cron termina. Con `MAILS_PAUSED` queda pedido y no
-  sale nada;
+  sale nada. **«Programar para más tarde»** (Gancho Fácil, 29/11) anota un `send_at` futuro (día y
+  hora de Buenos Aires, hasta 60 días) sin mandar nada: lo manda el cron en su vuelta de esa hora
+  (hasta 15 minutos después), a las compras hechas hasta ese momento. «Cancelar el envío
+  programado» lo saca mientras no llegó la hora; «Mandar el link» ahora lo reemplaza;
 - a cada compra aprobada creada antes de que tocara, una vez (`form_sends`, con reintentos), con
   `optOut` («No fui yo» y rebotes) y `Auto-Submitted`. Un solo mail por compra, a quien compró
   (la misma clave de idempotencia de siempre), con un link por entrada si tiene varias.

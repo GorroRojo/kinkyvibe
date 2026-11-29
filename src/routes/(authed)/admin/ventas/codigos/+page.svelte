@@ -89,7 +89,7 @@
 	];
 </script>
 
-<PageHeader title="Códigos de descuento" subtitle="La persona escribe el código al comprar.">
+<PageHeader title="Códigos de descuento">
 	<svelte:fragment slot="actions">
 		<a class="kv-btn" href="#nuevo"><Plus size={16} aria-hidden="true" /> Nuevo código</a>
 		<CsvButton rows={data.codes} {columns} filename={csvFilename('codigos')} />

@@ -438,17 +438,36 @@ export async function setFormOpen(db, id, open, { by, now = Date.now() }) {
 
 /**
  * Pide mandar el link personal de un formulario «quienes tenían entrada» (no encuesta): desde
- * ahora, a las órdenes aprobadas de su evento (lo manda el cron, send.js).
+ * ahora (o desde `at`, si se programó para más adelante), a las órdenes aprobadas de su evento
+ * hechas hasta ese momento (lo manda el cron, send.js: `send_at <= ahora`).
+ *
+ * @param {D1Database} db
+ * @param {number} id
+ * @param {{ by: string, now?: number, at?: number }} opts `at`: el momento programado (ms)
+ */
+export async function requestFormSend(db, id, { by, now = Date.now(), at = now }) {
+	const res = await db
+		.prepare(
+			`UPDATE forms SET send_at = ?4, open = 1, updated_at = ?2, updated_by = ?3
+			WHERE id = ?1 AND kind = 'form' AND access = 'ticket'`
+		)
+		.bind(id, now, by, at)
+		.run();
+	return res.meta.changes === 1;
+}
+
+/**
+ * Cancela un envío programado que todavía no llegó (`send_at` en el futuro). Lo que ya salió queda.
  *
  * @param {D1Database} db
  * @param {number} id
  * @param {{ by: string, now?: number }} opts
  */
-export async function requestFormSend(db, id, { by, now = Date.now() }) {
+export async function cancelScheduledSend(db, id, { by, now = Date.now() }) {
 	const res = await db
 		.prepare(
-			`UPDATE forms SET send_at = ?2, open = 1, updated_at = ?2, updated_by = ?3
-			WHERE id = ?1 AND kind = 'form' AND access = 'ticket'`
+			`UPDATE forms SET send_at = NULL, updated_at = ?2, updated_by = ?3
+			WHERE id = ?1 AND send_at > ?2`
 		)
 		.bind(id, now, by)
 		.run();

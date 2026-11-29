@@ -59,7 +59,7 @@
 		t.gorra ? `a la gorra, sugerido ${formatARS(t.gorra.suggested)}` : formatARS(t.price);
 </script>
 
-<PageHeader title="Ventas" subtitle="Entradas de todos los eventos que venden por el sitio.">
+<PageHeader title="Ventas">
 	<svelte:fragment slot="actions">
 		<a class="kv-btn ghost" href="/admin/ventas/transferencias">
 			<ArrowRightLeft size={16} aria-hidden="true" /> Transferencias

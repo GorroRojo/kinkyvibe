@@ -8,6 +8,7 @@ import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { eventOrderRows } from '$lib/server/admin/eventOrders.js';
 import { insertOrder, insertTicket } from '$lib/server/admin/testRows.js';
 import { saveObject } from '$lib/server/objects/save.js';
+import { createField } from '$lib/server/tickets/signupFields.js';
 import { TOOLS, orderForClaude } from './tools.js';
 
 const SLUG = 'fiesta-inventada';
@@ -26,7 +27,22 @@ vi.mock('$lib/server/tickets/events.js', () => ({
 }));
 vi.mock('$lib/server/eventos/index.js', () => ({
 	listEvents: async () => [
-		{ slug: 'fiesta-inventada', title: 'Fiesta Inventada', start: '2031-01-10T21:00:00-03:00' }
+		{ slug: 'fiesta-inventada', title: 'Fiesta Inventada', start: '2031-01-10T21:00:00-03:00' },
+		// Un borrador de la agenda (oculto) y uno que se hizo visible sin «Confirmar».
+		{
+			slug: 'borrador-oculto',
+			title: 'Borrador Oculto',
+			start: '2030-12-20T21:00:00-03:00',
+			draft: true,
+			unlisted: true
+		},
+		{
+			slug: 'borrador-visible',
+			title: 'Borrador Visible',
+			start: '2030-12-21T21:00:00-03:00',
+			draft: true,
+			unlisted: false
+		}
 	]
 }));
 vi.mock('$lib/server/tickets/fondo.js', () => ({
@@ -170,5 +186,45 @@ describe('leer: todos los datos del objeto, como el editor', () => {
 		const out = await TOOLS.leer.run(ctx(), { nombre: 'evento-inventado', tipo: 'evento' });
 		expect(out.result.datos).toMatchObject({ body, extra });
 		expect(JSON.stringify(out.log)).not.toContain('Texto largo');
+	});
+});
+
+describe('leer y eventos_proximos: lo que necesita el asistente', () => {
+	it('leer un evento da las preguntas del formulario de compra', async () => {
+		await saveObject(
+			t.db,
+			{
+				type: 'evento',
+				slug: 'evento-inventado',
+				title: 'Evento Inventado',
+				data: { start: '2031-01-10T21:00:00-03:00' },
+				visibility: 'public'
+			},
+			{ actor: 'admin-de-prueba' }
+		);
+		await createField(
+			t.db,
+			'evento-inventado',
+			{ label: '¿Venís por primera vez?', kind: 'select', required: true, options: ['Sí', 'No'] },
+			{ by: 'admin-de-prueba' }
+		);
+		const out = await TOOLS.leer.run(ctx(), { nombre: 'evento-inventado', tipo: 'evento' });
+		expect(/** @type {any} */ (out.result).preguntas_de_compra).toEqual([
+			{
+				pregunta: '¿Venís por primera vez?',
+				tipo: 'select',
+				obligatoria: true,
+				opciones: ['Sí', 'No']
+			}
+		]);
+	});
+
+	it('borrador solo si todavía está oculto (uno visible sin «Confirmar» ya se ve en la agenda)', async () => {
+		const out = await TOOLS.eventos_proximos.run(ctx(), {});
+		const bySlug = Object.fromEntries(
+			/** @type {any} */ (out.result).eventos.map((/** @type {any} */ e) => [e.slug, e])
+		);
+		expect(bySlug['borrador-oculto'].borrador).toBe(true);
+		expect(bySlug['borrador-visible'].borrador).toBeUndefined();
 	});
 });

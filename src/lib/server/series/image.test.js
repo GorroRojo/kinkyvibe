@@ -24,3 +24,25 @@ describe('seriesImageURL', () => {
 		expect(await seriesImageURL('no-existe-esta-imagen.webp')).toBeUndefined();
 	});
 });
+
+describe('editionCover: una serie sin imagen propia usa la portada de su última edición', () => {
+	const ed = (/** @type {string} */ slug, /** @type {string | undefined} */ featured) =>
+		/** @type {any} */ ({
+			slug,
+			title: slug,
+			start: '',
+			status: '',
+			path: '',
+			number: 1,
+			...(featured ? { featured } : {})
+		});
+
+	it('la más nueva que tenga portada', async () => {
+		const { editionCover } = await import('./index.js');
+		const a = '/media/img/' + 'a'.repeat(64) + '.webp';
+		const b = '/media/img/' + 'b'.repeat(64) + '.webp';
+		expect(editionCover([ed('uno', a), ed('dos', b), ed('tres')])).toBe(b);
+		expect(editionCover([ed('uno'), ed('dos')])).toBeUndefined();
+		expect(editionCover([])).toBeUndefined();
+	});
+});

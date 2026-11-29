@@ -60,12 +60,7 @@
 	<h1>Lo que sigo</h1>
 	<p class="hint">
 		Etiquetas, series, perfiles y lugares que seguís. Por cada uno elegís si sus eventos van a tu
-		calendario, si te avisamos cuando se anuncia algo nuevo y si te recordamos el día antes. Lo que
-		seguís es privado: no lo ve nadie más.
-	</p>
-	<p class="hint">
-		Más abajo, <a href="#calendario">tu calendario</a>: lo que seguís, tus entradas y donde
-		participás, todo junto para sumar a tu app de calendario.
+		calendario, si te avisamos cuando se anuncia algo nuevo y si te recordamos el día antes.
 	</p>
 
 	{#if form?.error && form.action !== 'seguir'}

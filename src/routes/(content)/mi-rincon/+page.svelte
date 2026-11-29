@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { Trash2 } from '@lucide/svelte';
+	import HelpToggle from '$lib/components/ui/HelpToggle.svelte';
 	import { formatARS } from '$lib/utils/money.js';
 	import { argDateList, argDateLong } from '$lib/utils/dates.js';
 	import { lastSeenText, loginMethodText } from '$lib/utils/sessionInfo.js';
@@ -78,7 +79,13 @@
 	<h1>Mi rincón</h1>
 
 	<section class="surface-card" aria-labelledby="compras-title">
-		<h2 id="compras-title">Tus compras y entradas</h2>
+		<HelpToggle id="compras-ayuda" label="tus compras">
+			<svelte:fragment slot="title"
+				><h2 id="compras-title">Tus compras y entradas</h2></svelte:fragment
+			>
+			Acá aparecen las compras hechas con tu mail, también las de antes de tener cuenta. Las entradas
+			gratis pedidas sin entrar a tu cuenta te las preguntamos antes.
+		</HelpToggle>
 		{#if form?.action === 'elegirOrden'}
 			{#if form.error}
 				<p class="error" role="alert">{form.error}</p>
@@ -136,20 +143,18 @@
 				{/each}
 			</ul>
 		{/if}
-		<p class="hint">
-			Acá aparecen las compras hechas con tu mail, también las de antes de tener cuenta. Las
-			entradas gratis pedidas sin entrar a tu cuenta te las preguntamos antes.
-		</p>
 	</section>
 
 	{#if data.sigoOn}
 		<!-- «Lo que sigo» y el calendario personal son una sola cosa: una tarjeta, una página. -->
 		<section class="surface-card" aria-labelledby="sigo-title">
-			<h2 id="sigo-title">Lo que seguís y tu calendario</h2>
-			<p class="hint">
-				Etiquetas, series, perfiles y lugares que seguís y de qué te escribimos. Y tu calendario
-				personal: lo que seguís, tus entradas y donde participás, en tu app de calendario.
-			</p>
+			<HelpToggle id="sigo-ayuda" label="lo que seguís">
+				<svelte:fragment slot="title"
+					><h2 id="sigo-title">Lo que seguís y tu calendario</h2></svelte:fragment
+				>
+				Etiquetas, series, perfiles y lugares que seguís y de qué te escribimos. Y tu calendario personal:
+				lo que seguís, tus entradas y donde participás, en tu app de calendario.
+			</HelpToggle>
 			<a class="pill-btn ghost start" href="/mi-rincon/sigo">Ver lo que seguís</a>
 		</section>
 	{:else}
