@@ -183,6 +183,7 @@ CI) va en la fase 0.
 - `mapa-direccion-libre` · fase 0 · sigue · sitio · Mapa para eventos con dirección en texto libre (sin lugar cargado); vincular datos de producción, lo hace Claude de a tandas, cada una con el OK de gorrite en la Mesa (12/10) · [0044](decisiones/0044-reglas-de-la-venta-de-entradas.md)
 - `compartir-imagen-mas` · fase 0 · algún día · sitio · Imagen para compartir: más paletas, apaisado y carrusel, estilo por serie
 - `icono-tipo-series` · fase 0 · hecho · sitio · Ícono grande del tipo en el encabezado cuando no hay miniatura, también en las series · #327
+- `serie-portada-edicion` · fase 0 · en curso · sitio · Una serie sin imagen propia muestra la portada de su edición más nueva (página de la serie, Kinkipedia, el evento y el panel), sin guardarla: la serie nueva de Gancho Fácil no tenía imagen (29/11) · [docs/etiquetas.md](etiquetas.md)
 - `borrador-visible` · fase 0 · en curso · panel · Un evento que se hace visible sin «Confirmar» (el editor, el conector) pierde la marca de borrador al guardarse: no aparece más en «A confirmar» ni como borrador (la Lucha, 26/11) · [docs/panel.md](panel.md)
 - `ldtag-plantilla` · fase 0 · hecho · sitio · `LDTag.svelte` tiene datos de una plantilla vieja: borrarlo o pasarlo a datos de Kinky Vibe · #327
 - `missing-tags` · fase 0 · hecho · sitio · `missingTags` siempre vuelve vacío (lo documenta un `it.fails` en `src/lib/utils/tags.test.js`): hacerlo andar, así los links de descripciones a etiquetas que no existen pasan a texto · #545

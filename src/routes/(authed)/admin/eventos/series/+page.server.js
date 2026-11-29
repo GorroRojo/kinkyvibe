@@ -77,6 +77,8 @@ export async function load({ locals, url, platform, setHeaders }) {
 			icon: s.icon,
 			href: s.href,
 			image: s.image ?? null,
+			// Sin imagen propia: la portada de su última edición (se muestra, no se guarda).
+			imageFromEdition: s.imageFromEdition,
 			libraryImage: library.get(s.id) ?? null,
 			description: s.description,
 			total: s.editions.length,
