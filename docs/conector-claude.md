@@ -427,6 +427,10 @@ eventos:
 - **Con gente en la lista de espera**, no cambia el estado ni la venta salvo los precios (el cupo,
   las tandas, un tipo nuevo, el cierre): un lugar que se libera le manda la oferta por mail a la
   próxima persona. Desde el panel.
+- **Los precios, con el Fondo a la vista**: en un evento de Kinky Vibe, la vista previa de un cambio de
+  precios avisa que son los completos y cómo quedan con el porcentaje del Fondo de este mes (28/11:
+  unas preventas se armaron como «precio final después del Fondo», y el sitio lo iba a descontar
+  otra vez).
 - **La fecha sí**: cambiarla solo anota el cambio y la ficha ofrece «Avisar a les compradores»,
   que nunca sale solo (como en #607). La vista previa lo avisa si hay entradas vendidas.
 - **La venta**: los medios de pago, la meta, la lista de espera, la puerta y prender o apagar la

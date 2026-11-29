@@ -46,8 +46,11 @@ import {
 	applyTicketsToMarkdown,
 	emptyTicketType,
 	emptyTier,
+	isKinkyVibeEvent,
 	readTicketsForm
 } from '$lib/utils/ticketsEditor.js';
+import { priceWithFondo, shownFondoPercent } from '$lib/utils/fondoPrices.js';
+import { resolveFondoPercent } from '$lib/server/tickets/fondo.js';
 import {
 	extrasSalesFor,
 	salesByType,
@@ -416,6 +419,48 @@ const capacityText = (t) => (t.capacity === '' ? 'sin límite' : t.capacity);
  */
 
 /**
+ * En un evento de Kinky Vibe, los precios que se cargan son los completos: el Fondo les descuenta
+ * solo el porcentaje del mes. El aviso dice cómo quedan con el Fondo, para no restarlo dos veces
+ * (28/11: unas preventas se armaron como «precio final después del Fondo»). `null` sin la etiqueta,
+ * sin porcentaje o si no se pudo leer.
+ *
+ * @param {ToolContext} ctx
+ * @param {Record<string, any>} meta el evento como va a quedar (para las etiquetas)
+ * @param {Array<{ name: string, mode: string, price: string, tiers: Array<{ name: string, price: string }> }>} types
+ */
+export async function fondoWarning(ctx, meta, types) {
+	if (!isKinkyVibeEvent(meta)) return null;
+	/** @type {number | null} */
+	let percent;
+	try {
+		percent = shownFondoPercent(
+			(await resolveFondoPercent({ db: ctx.db, fetch: ctx.fetch, staleOk: true })).percent
+		);
+	} catch {
+		return null;
+	}
+	if (percent === null) return null;
+	/** @param {string} raw */
+	const pair = (raw) => {
+		const n = Number(raw);
+		const w = Number.isFinite(n) && n > 0 ? priceWithFondo(n, percent) : null;
+		return w === null ? null : `${formatARS(n)} → ${formatARS(w)}`;
+	};
+	const lines = types.flatMap((t) =>
+		t.mode === 'tiers'
+			? t.tiers
+					.map((tr) => [tr.name, pair(tr.price)])
+					.filter(([, p]) => p)
+					.map(([n, p]) => `«${t.name}» ${n}: ${p}`)
+			: t.mode === 'price' && pair(t.price)
+				? [`«${t.name}»: ${pair(t.price)}`]
+				: []
+	);
+	if (!lines.length) return null;
+	return `Son los precios completos: a quien elige el Fondo se le descuenta solo el ${percent} % de este mes, así que no hay que restarlo. Con el Fondo quedan: ${lines.join('; ')}.`;
+}
+
+/**
  * Arma el cambio: el texto nuevo (como lo armaría el editor del panel), el lugar, la imagen y el
  * antes y después en palabras. Valida con las reglas del panel (fecha, entradas, propiedades,
  * etiquetas, personas) y con {@link eventMailGuard}. Tira {@link EventChangeError} si algo no se
@@ -502,6 +547,8 @@ export async function planEventChange(
 	// Entradas: como el editor, siempre por applyTicketsToMarkdown (con el lugar que va a quedar).
 	const initialTickets = readTicketsForm(state.meta);
 	const tickets = readTicketsForm(state.meta);
+	/** Los tipos cuyo precio se puso o cambió (para el aviso del Fondo). */
+	const priced = [];
 	if (inputs.entradas !== undefined) {
 		for (const row of /** @type {Array<Record<string, any>>} */ (inputs.entradas)) {
 			const i = initialTickets.types.findIndex((t) => (t.origId || t.name) === row.tipo);
@@ -534,6 +581,7 @@ export async function planEventChange(
 			}
 			if (row.cupo !== undefined) t.capacity = row.cupo === null ? '' : String(row.cupo);
 			if (i < 0) tickets.types.push(t);
+			if (row.precio !== undefined || row.tandas) priced.push(t);
 			const name = t.name || row.tipo;
 			if (!was) {
 				changes.push({
@@ -559,6 +607,9 @@ export async function planEventChange(
 	}
 
 	if (!changes.length) throw new EventChangeError('Eso ya está así: no hay nada para cambiar.');
+
+	const fondo = priced.length ? await fondoWarning(ctx, { ...state.meta, ...fm }, priced) : null;
+	if (fondo) warnings.push(fondo);
 
 	const hasVenue = (venue ? venue.venueId : state.venue.venueId) != null;
 	let content;
