@@ -26,7 +26,9 @@ gorrite: [0057](decisiones/0057-formularios.md).
 - **La encuesta después de cada evento** en `/calendario/<evento>/encuesta`: el día siguiente al
   fin de un evento con entradas, a las 10:00 de Buenos Aires (días y hora se cambian en «Cómo
   salen por defecto»; gorrite, 29/11: un evento que terminaba a las 00:00 la mandaba a la
-  medianoche), a cada compra
+  medianoche). Un evento que termina de madrugada (antes de las 6) cuenta como de la noche
+  anterior: una fiesta que termina el sábado a la 1:00 manda la encuesta el sábado a las 10:00
+  (gorrite, Mesa 29/11). Nunca sale antes de que termine. A cada compra
   confirmada le llega un mail con un link personal que sirve una sola vez. Sale siempre, aunque
   sea tarde (gorrite, 5/11). Es anónima por defecto, con las 5 preguntas del prototipo (#566).
   Cada evento la prende o la apaga, cambia su mail o la borra en su ficha › Mails › Encuesta. Al
@@ -209,7 +211,7 @@ de cada formulario «quienes tenían entrada» y en «Cómo salen por defecto» 
 | Qué                                               | Lo de siempre          |
 | ------------------------------------------------- | ---------------------- |
 | La encuesta sale sola en cada evento con entradas | sí                     |
-| Cuántos días después del evento (0 a 14)          | 1                      |
+| Cuándo sale (apenas termina, al día siguiente…)   | al día siguiente       |
 | A qué hora sale (vacío: a la hora en que terminó) | 10:00                  |
 | Privacidad de la encuesta                         | Anónimo                |
 | Quién ve las respuestas de la encuesta            | admins y organizadores |

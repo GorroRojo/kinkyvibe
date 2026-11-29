@@ -28,6 +28,11 @@ const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /** Argentina no tiene horario de verano: UTC−3 todo el año. */
 const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
+/**
+ * Un evento que termina antes de esta hora (Buenos Aires) cuenta como de la noche anterior: «al
+ * día siguiente» de una fiesta que termina el sábado a la 1:00 es el sábado (gorrite, Mesa 29/11).
+ */
+const NIGHT_ENDS_HOUR = 6;
 
 /**
  * @typedef {{
@@ -238,15 +243,18 @@ export function surveyDueAfter(end, d) {
 	const m = TIME_RE.exec(d.surveyTime ?? '');
 	if (!m) return end + surveyDelayMs(d);
 	const local = new Date(end - AR_OFFSET_MS);
-	return (
+	// De madrugada, el día del evento es el anterior (la noche que empezó).
+	const night = local.getUTCHours() < NIGHT_ENDS_HOUR ? 1 : 0;
+	const at = (/** @type {number} */ extra) =>
 		Date.UTC(
 			local.getUTCFullYear(),
 			local.getUTCMonth(),
-			local.getUTCDate() + d.surveyDelayDays,
+			local.getUTCDate() + d.surveyDelayDays - night + extra,
 			Number(m[1]),
 			Number(m[2])
-		) + AR_OFFSET_MS
-	);
+		) + AR_OFFSET_MS;
+	// Nunca antes de que termine (termina a las 5:30 y la hora es 5:00: al otro día).
+	return at(0) > end ? at(0) : at(1);
 }
 
 /**
@@ -257,6 +265,11 @@ export function surveyDueAfter(end, d) {
  */
 export function delayText(days, time = '') {
 	if (days === 0) return 'apenas termina el evento';
-	const when = days === 1 ? 'un día después del evento' : `${days} días después del evento`;
+	const when =
+		days === 1
+			? 'al día siguiente del evento'
+			: days === 7
+				? 'una semana después del evento'
+				: `${days} días después del evento`;
 	return TIME_RE.test(time) ? `${when}, a las ${time}` : when;
 }

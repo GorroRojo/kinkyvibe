@@ -16,8 +16,8 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 const HOUR = 60 * 60 * 1000;
 /** Fin del evento de prueba (hora argentina, 03:00 del 15/11/2099). */
 const END = Date.parse('2099-11-15T03:00:00-03:00');
-/** Cuándo toca la encuesta con lo de siempre: el día siguiente al fin, a las 10:00 (hora argentina). */
-const DUE = Date.parse('2099-11-16T10:00:00-03:00');
+/** Cuándo toca la encuesta con lo de siempre: termina de madrugada, así que ese mismo día a las 10:00 (hora argentina). */
+const DUE = Date.parse('2099-11-15T10:00:00-03:00');
 
 vi.mock('$lib/server/tickets/events.js', async () => {
 	const { parseTicketConfig } = await import('$lib/server/tickets/config.js');
@@ -109,7 +109,7 @@ const platform = () => /** @type {any} */ ({ env: { DB: t.db } });
 const ORIGIN = 'https://kinkyvibe.example';
 
 describe('encuesta después del evento', () => {
-	it('toca el día siguiente al fin, a las 10:00', () => {
+	it('toca al día siguiente a las 10:00; de madrugada, cuenta la noche anterior (gorrite, 29/11)', () => {
 		expect(
 			surveyDueAt({ start: '2099-11-14T22:00:00-03:00', end: '2099-11-15T03:00:00-03:00' })
 		).toBe(DUE);
@@ -117,13 +117,13 @@ describe('encuesta después del evento', () => {
 
 	it('un evento que termina a la medianoche no la manda a la medianoche (gorrite, 29/11)', () => {
 		const config = { start: '2099-11-28T21:30:00-03:00', end: '2099-11-29T00:00:00-03:00' };
-		expect(surveyDueAt(config)).toBe(Date.parse('2099-11-30T10:00:00-03:00'));
+		expect(surveyDueAt(config)).toBe(Date.parse('2099-11-29T10:00:00-03:00'));
 		// Sin hora: a la misma hora en que terminó (lo de antes). Con 0 días: apenas termina.
 		const end = Date.parse(config.end);
 		expect(surveyDueAt(config, { surveyDelayDays: 1, surveyTime: '' })).toBe(end + 24 * HOUR);
 		expect(surveyDueAt(config, { surveyDelayDays: 0, surveyTime: '10:00' })).toBe(end);
 		expect(surveyDueAt(config, { surveyDelayDays: 2, surveyTime: '18:30' })).toBe(
-			Date.parse('2099-12-01T18:30:00-03:00')
+			Date.parse('2099-11-30T18:30:00-03:00')
 		);
 	});
 
