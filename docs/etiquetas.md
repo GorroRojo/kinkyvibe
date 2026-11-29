@@ -258,12 +258,17 @@ para siempre y salió de Interruptores («Contenido solo en la base», paso 2).
   visible, ícono, imagen (de las imágenes de series de siempre) y descripción (`seriesEditOps`,
   `src/lib/utils/seriesAdmin.js`). Se guarda como en Etiquetas: en la base al momento
   (`src/lib/server/etiquetas/panel.js`). Los campos son un
-  componente (`SeriesFields.svelte`) que usan crear y editar.
+  componente (`SeriesFields.svelte`) que usan crear y editar. Arriba de la lista, **Buscar**
+  filtra en el navegador por nombre de la etiqueta o nombre visible, sin mayúsculas ni tildes
+  (`filterSeries`). Cada tarjeta tiene su ancla (`#serie-<nombre>`, `seriesAnchor` en
+  `src/lib/admin/links.js`): la paleta del panel lleva ahí a las etiquetas que son series.
 - **Imagen de la serie** (`image` de la etiqueta): el nombre de una de las viejas imágenes de
   `src/lib/assets` (`picantearla-miniatura.webp`) o, sin copiarla, la imagen de un evento viejo:
   `calendario:<evento>/<archivo>` (`calendario:colectiver-2026-08/1.webp`). Esos archivos ya no
   están en el repo (0032): `src/lib/utils/legacyMedia.js` da su copia en la biblioteca. Con el edge
-  `imagen` (biblioteca) manda la imagen elegida ahí. Lo resuelven `eventImageRef`
+  `imagen` (biblioteca) manda la imagen elegida ahí. Una serie sin ninguna de las dos muestra la
+  portada de su edición más nueva que tenga (`editionCover`; Gancho Fácil, 29/11): se ve, no se
+  guarda, y el editor no la toma como la imagen de la serie. Lo resuelven `eventImageRef`
   (`src/lib/utils/series.js`) y `seriesImageURL`; lo validan el editor (`isTagImage`) y el tipo
   (`IMAGE_KEY`), así que el importador lo copia a la base igual. El selector de Editar solo ofrece
   esos nombres viejos (`legacyAssetNames`); la imagen de un evento se conserva si no se cambia.

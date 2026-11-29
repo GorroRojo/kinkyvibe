@@ -20,7 +20,7 @@ import { argDateList } from '$lib/utils/dates.js';
 import { logDBError } from '$lib/server/db';
 import { foldText, normalizeTicketCode } from '$lib/server/tickets/orders.js';
 import { orderReference } from '$lib/utils/tickets.js';
-import { eventLink, orderHref, personHref } from '$lib/admin/links.js';
+import { eventLink, orderHref, personHref, seriesHref } from '$lib/admin/links.js';
 import { eventHref } from '$lib/admin/nav.js';
 import { normalizeEmail, personId } from '$lib/server/admin/people.js';
 import {
@@ -299,12 +299,16 @@ export function eventTabActions(e, { tickets = false, tab = null } = {}) {
  * Con `#…`/`etiqueta:…` busca eso (y no el resto del texto, que es para los eventos); sin las
  * que dicen algo excluido (`-palabra`).
  *
+ * Las que son series (`seriesIds`, hijas de «evento recurrente») salen como «serie» (id
+ * `serie:…`) y llevan a su tarjeta en Eventos › Series, donde se edita su imagen y su texto.
+ *
  * @param {TagNode[]} tags
  * @param {string | ParsedQuery} q
- * @param {{ limit?: number }} [opts]
+ * @param {{ limit?: number, seriesIds?: readonly string[] }} [opts]
  * @returns {SearchItem[]}
  */
-export function searchTags(tags, q, { limit = 5 } = {}) {
+export function searchTags(tags, q, { limit = 5, seriesIds = [] } = {}) {
+	const series = new Set(seriesIds);
 	const pq = asQuery(q);
 	if (!allowsKind(pq, 'tags')) return [];
 	const f = pq.tags.length ? pq.tags[0] : [...pq.words, ...pq.phrases].join(' ');
@@ -345,20 +349,23 @@ export function searchTags(tags, q, { limit = 5 } = {}) {
 	return shown
 		.sort((a, b) => a.rank - b.rank || String(a.t.id).localeCompare(String(b.t.id)))
 		.slice(0, limit)
-		.map(({ t, rank, alias }) => ({
-			id: `tag:${t.id}`,
-			icon: 'tag',
-			title: `${t.icon ? `${t.icon} ` : ''}${t.visible_name ?? t.id}`,
-			sub: [
-				'etiqueta',
-				t.visible_name && t.visible_name !== t.id ? t.id : '',
-				alias ? `alias: ${alias}` : ''
-			]
-				.filter(Boolean)
-				.join(' · '),
-			href: `/admin/etiquetas?etiqueta=${encodeURIComponent(t.id)}`,
-			...(rank === 0 ? { exact: true } : {})
-		}));
+		.map(({ t, rank, alias }) => {
+			const isSeries = series.has(t.id);
+			return {
+				id: `${isSeries ? 'serie' : 'tag'}:${t.id}`,
+				icon: isSeries ? 'serie' : 'tag',
+				title: `${t.icon ? `${t.icon} ` : ''}${t.visible_name ?? t.id}`,
+				sub: [
+					isSeries ? 'serie' : 'etiqueta',
+					t.visible_name && t.visible_name !== t.id ? t.id : '',
+					alias ? `alias: ${alias}` : ''
+				]
+					.filter(Boolean)
+					.join(' · '),
+				href: isSeries ? seriesHref(t.id) : `/admin/etiquetas?etiqueta=${encodeURIComponent(t.id)}`,
+				...(rank === 0 ? { exact: true } : {})
+			};
+		});
 }
 
 /**
@@ -610,6 +617,9 @@ export async function searchDatabase(db, q, { titles = new Map() } = {}) {
  *
  * Con una pestaña pedida (`e:latex puerta`), su atajo va primero.
  *
+ * Las etiquetas que son series (las de `searchTags` con id `serie:…`) van en su propio grupo,
+ * «Series».
+ *
  * @param {{ events: SearchItem[], eventTabs?: SearchItem[], eventTabsLabel?: string, tabFirst?: boolean, orders: SearchItem[], tickets: SearchItem[], codes: SearchItem[], people: SearchItem[], profiles?: SearchItem[], tags?: SearchItem[] }} r
  * @returns {SearchGroup[]}
  */
@@ -620,12 +630,14 @@ export function groupResults(r) {
 		label: r.eventTabsLabel ?? 'En el evento',
 		items: r.eventTabs ?? []
 	};
+	const tags = r.tags ?? [];
 	return [
 		...(r.tabFirst ? [tabs, events] : [events, tabs]),
 		{ id: 'orders', label: 'Órdenes', items: r.orders },
 		{ id: 'people', label: 'Personas', items: r.people },
 		{ id: 'profiles', label: 'Perfiles', items: r.profiles ?? [] },
-		{ id: 'tags', label: 'Etiquetas', items: r.tags ?? [] },
+		{ id: 'series', label: 'Series', items: tags.filter((t) => t.id.startsWith('serie:')) },
+		{ id: 'tags', label: 'Etiquetas', items: tags.filter((t) => !t.id.startsWith('serie:')) },
 		{ id: 'tickets', label: 'Entradas', items: r.tickets },
 		{ id: 'codes', label: 'Códigos de descuento', items: r.codes }
 	].filter((g) => g.items.length);

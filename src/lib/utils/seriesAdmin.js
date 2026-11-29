@@ -7,6 +7,7 @@
 import { SERIES_PARENT } from './series.js';
 import { seriesNameFromTitle } from './seriesDetect.js';
 import { isTagImage, validateTagName } from './tagConfig.js';
+import { foldText } from './text.js';
 
 const IMAGE_ERROR =
 	'La imagen tiene que ser un archivo de src/lib/assets o la de un evento (calendario:<evento>/1.webp).';
@@ -76,11 +77,17 @@ const DESCRIPTION_TOO_LONG = `La descripción es demasiado larga (máximo ${SERI
  *
  * @param {{ key?: unknown, visible_name?: unknown, icon?: unknown, image?: unknown, description?: unknown }} input
  * @param {{ id: string, visible_name?: string, icon?: string, image?: string, description?: string }} current
- * @param {{ keepAlias?: boolean, exists?: (name: string) => boolean }} [opts] `exists`: si un
- *   nombre ya es otra etiqueta (o alias)
+ * @param {{ keepAlias?: boolean, exists?: (name: string) => boolean, imageChanged?: boolean }} [opts]
+ *   `exists`: si un nombre ya es otra etiqueta (o alias). `imageChanged`: se eligió o se sacó una
+ *   imagen en el selector (va aparte, como edge `imagen`): entonces no cambiar nada más de la
+ *   etiqueta vale (`ops` vacío) y no es «No cambiaste nada».
  * @returns {{ ok: true, name: string, renamed: string | null, ops: import('./tagConfig.js').TagOp[] } | { ok: false, error: string }}
  */
-export function seriesEditOps(input, current, { keepAlias = false, exists = () => false } = {}) {
+export function seriesEditOps(
+	input,
+	current,
+	{ keepAlias = false, exists = () => false, imageChanged = false } = {}
+) {
 	const from = current.id;
 	const key = input.key === undefined ? from : clean(input.key) || from;
 	if (key !== from) {
@@ -126,7 +133,7 @@ export function seriesEditOps(input, current, { keepAlias = false, exists = () =
 	const ops = [];
 	if (key !== from) ops.push({ type: 'rename', from, to: key, keepAlias });
 	if (Object.keys(set).length) ops.push({ type: 'update', id, set });
-	if (!ops.length) return { ok: false, error: 'No cambiaste nada.' };
+	if (!ops.length && !imageChanged) return { ok: false, error: 'No cambiaste nada.' };
 	return { ok: true, name: id, renamed: key !== from ? from : null, ops };
 }
 
@@ -180,4 +187,20 @@ export function readSeriesChoice(form, { seriesIds, exists = () => false }) {
 		return { ok: true, choice: { type: 'add', name, markSource } };
 	}
 	return { ok: false, error: 'Respuesta inválida a «¿Es parte de una serie?».' };
+}
+
+/**
+ * El filtro de la lista de Eventos › Series: las series cuyo nombre de etiqueta (`id`) o nombre
+ * visible (`name`) tienen lo escrito, sin mayúsculas ni tildes («gancho facil» encuentra a
+ * «Gancho Fácil»). Sin nada escrito, todas.
+ *
+ * @template {{ id: string, name?: string }} S
+ * @param {S[]} list
+ * @param {string} q
+ * @returns {S[]}
+ */
+export function filterSeries(list, q) {
+	const needle = foldText(q);
+	if (!needle) return list;
+	return list.filter((s) => [s.id, s.name].some((n) => foldText(n ?? '').includes(needle)));
 }

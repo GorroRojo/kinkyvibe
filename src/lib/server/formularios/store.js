@@ -200,6 +200,39 @@ export async function eventForms(db, eventSlug) {
 }
 
 /**
+ * ¿Les llegan dos mails a quienes tienen entrada? Un evento con la encuesta automática prendida y,
+ * además, un formulario «quienes tenían entrada» propio (Gancho Fácil, 29/11: se armó un
+ * formulario de devolución y hubo que apagar la encuesta a mano para que no llegaran los dos).
+ *
+ * @param {D1Database} db
+ * @param {string} eventSlug
+ * @param {{ surveyAuto: boolean }} defaults lo de «Cómo salen por defecto»
+ * @returns {Promise<{ surveyOn: boolean, ticketForms: { id: number, title: string, open: boolean }[] }>}
+ */
+export async function surveyOverlap(db, eventSlug, defaults) {
+	// Import dinámico: surveyReplacement.js importa de este archivo.
+	const { getSurveyReplacement } = await import('./surveyReplacement.js');
+	const [survey, deleted, forms, replacement] = await Promise.all([
+		getEventSurvey(db, eventSlug),
+		eventSurveyDeleted(db, eventSlug),
+		eventForms(db, eventSlug),
+		getSurveyReplacement(db, eventSlug)
+	]);
+	return {
+		// Sin fila todavía: la crea el cron si la encuesta sale sola (y no la borraron). Si un
+		// formulario la reemplaza (#703), la de siempre no sale: no hay dos mails.
+		surveyOn: replacement ? false : survey ? survey.open : !deleted && defaults.surveyAuto,
+		ticketForms: forms
+			.filter((f) => f.kind === 'form' && f.access === 'ticket')
+			.map((f) => ({ id: f.id, title: f.title, open: f.open }))
+	};
+}
+
+/** El aviso de {@link surveyOverlap}, para el panel y el conector. */
+export const SURVEY_OVERLAP_WARNING =
+	'Este evento tiene la encuesta automática prendida y también un formulario para quienes tienen entrada: les van a llegar los dos mails. Si el formulario es la devolución del evento, usalo como la encuesta (en su página, «Usar como la encuesta del evento») o apagá la encuesta (ficha del evento › Mails › Encuesta).';
+
+/**
  * ¿Está usada esta dirección (por otro formulario que `exceptId`)?
  *
  * @param {D1Database} db
@@ -409,17 +442,36 @@ export async function setFormOpen(db, id, open, { by, now = Date.now() }) {
 
 /**
  * Pide mandar el link personal de un formulario «quienes tenían entrada» (no encuesta): desde
- * ahora, a las órdenes aprobadas de su evento (lo manda el cron, send.js).
+ * ahora (o desde `at`, si se programó para más adelante), a las órdenes aprobadas de su evento
+ * hechas hasta ese momento (lo manda el cron, send.js: `send_at <= ahora`).
+ *
+ * @param {D1Database} db
+ * @param {number} id
+ * @param {{ by: string, now?: number, at?: number }} opts `at`: el momento programado (ms)
+ */
+export async function requestFormSend(db, id, { by, now = Date.now(), at = now }) {
+	const res = await db
+		.prepare(
+			`UPDATE forms SET send_at = ?4, open = 1, updated_at = ?2, updated_by = ?3
+			WHERE id = ?1 AND kind = 'form' AND access = 'ticket'`
+		)
+		.bind(id, now, by, at)
+		.run();
+	return res.meta.changes === 1;
+}
+
+/**
+ * Cancela un envío programado que todavía no llegó (`send_at` en el futuro). Lo que ya salió queda.
  *
  * @param {D1Database} db
  * @param {number} id
  * @param {{ by: string, now?: number }} opts
  */
-export async function requestFormSend(db, id, { by, now = Date.now() }) {
+export async function cancelScheduledSend(db, id, { by, now = Date.now() }) {
 	const res = await db
 		.prepare(
-			`UPDATE forms SET send_at = ?2, open = 1, updated_at = ?2, updated_by = ?3
-			WHERE id = ?1 AND kind = 'form' AND access = 'ticket'`
+			`UPDATE forms SET send_at = NULL, updated_at = ?2, updated_by = ?3
+			WHERE id = ?1 AND send_at > ?2`
 		)
 		.bind(id, now, by)
 		.run();

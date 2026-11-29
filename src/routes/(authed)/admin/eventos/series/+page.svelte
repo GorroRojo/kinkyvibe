@@ -23,6 +23,8 @@
 	import { eventPanelLink } from '$lib/admin/nav.js';
 	import { typeIcon } from '$lib/admin/typeIcons.js';
 	import { editionDateLabel } from '$lib/utils/series.js';
+	import { filterSeries } from '$lib/utils/seriesAdmin.js';
+	import { seriesAnchor } from '$lib/admin/links.js';
 
 	export let data;
 	/** @type {any} */
@@ -61,6 +63,9 @@
 		.filter((/** @type {any} */ s) => !s.parent)
 		.map((/** @type {any} */ s) => ({ id: s.id, name: s.name, icon: s.icon }));
 	let busy = false;
+	/** El filtro de la lista (en el navegador): nombre de la etiqueta o nombre visible. */
+	let query = '';
+	$: shown = filterSeries(data.series, query);
 	/** La serie que se está editando (su id), o ''. */
 	let editing = '';
 	$: if (form?.error && !form?.editing) creating = true;
@@ -177,14 +182,34 @@
 		/>
 	</Card>
 {:else}
+	<div class="filters">
+		<label class="kv-field grow">
+			<span>Buscar</span>
+			<input
+				type="search"
+				bind:value={query}
+				placeholder="Nombre de la serie"
+				autocomplete="off"
+				on:keydown={(e) => e.key === 'Enter' && e.preventDefault()}
+			/>
+		</label>
+	</div>
+	{#if shown.length === 0}
+		<p class="muted small">Ninguna serie coincide con «{query.trim()}».</p>
+	{/if}
 	<div class="list">
-		{#each data.series as s (s.id)}
+		{#each shown as s (s.id)}
+			<!-- Adonde lleva la paleta del panel a esta serie (seriesHref); marca la tarjeta que sigue. -->
+			<span class="anchor" id={seriesAnchor(s.id)}></span>
 			<Card>
 				<div class="head">
-					{#if s.image}<img src={s.image} alt="" width="96" height="96" />{:else}<div
-							class="type-icon"
-							aria-hidden="true"
-						>
+					{#if s.image}<img
+							src={s.image}
+							alt=""
+							width="96"
+							height="96"
+							title={s.imageFromEdition ? 'Sin imagen propia: la de su última edición' : undefined}
+						/>{:else}<div class="type-icon" aria-hidden="true">
 							<svelte:component this={typeIcon('serie')} size={40} strokeWidth={1.75} />
 						</div>{/if}
 					<div class="info">
@@ -254,7 +279,7 @@
 						{/key}
 						<ImagePicker
 							bind:value={editImage}
-							legacyUrl={s.libraryImage ? null : s.image}
+							legacyUrl={s.libraryImage || s.imageFromEdition ? null : s.image}
 							target="etiqueta:{s.id}"
 							contextLabel="De esta serie"
 							idPrefix="editar-imagen-{s.edit.id}"
@@ -347,9 +372,30 @@
 	.edit {
 		margin-top: 0.75rem;
 	}
+	/* Sin `gap`: el espacio entre tarjetas lo pone el ancla de cada una (abajo). */
 	.list {
 		display: grid;
-		gap: var(--space-xs);
+	}
+	.filters {
+		display: flex;
+		margin-bottom: var(--space-xs);
+	}
+	.grow {
+		flex: 1 1 16rem;
+		max-width: 28rem;
+	}
+	/* Al llegar desde el buscador del panel (#serie-…): la tarjeta de abajo queda marcada. */
+	.anchor {
+		display: block;
+		height: 0;
+		scroll-margin-top: var(--space-l, 1.5rem);
+	}
+	.anchor:not(:first-child) {
+		margin-top: var(--space-xs);
+	}
+	.anchor:target + :global(.card) {
+		outline: 2px solid var(--accent, var(--1));
+		outline-offset: 2px;
 	}
 	.head {
 		display: flex;

@@ -554,8 +554,9 @@ filtros son funciones puras en `src/lib/admin/ordersView.js` y las partes, compo
   transferencia ✓» (resaltada) y «Cancelar» en una transferencia por confirmar, «Reenviar mail» en
   una aprobada, «Deshacer rechazo» en una transferencia cancelada por une admin, la casilla
   «Facturada» si la compra se factura, «Editar» en todas (ver
-  [Editar una compra](#editar-una-compra)) y, en «Más», «Corregir el mail…» y «Reembolsar…» (con
-  su paso de confirmación). Una casilla por compra elige varias para la barra (ver
+  [Editar una compra](#editar-una-compra)) y, en «Más», «Corregir el mail…», «Pasar a otro
+  evento…» (ver [Pasar una compra a otro evento](#pasar-una-compra-a-otro-evento)) y
+  «Reembolsar…» (con su paso de confirmación). Una casilla por compra elige varias para la barra (ver
   [Varias compras a la vez](#varias-compras-a-la-vez)).
 - **Filtros**: el estado, una sola opción con «🧾 compras · 👥 personas» (Transferencias por
   confirmar, Aprobadas, Pendientes MP, Reembolsadas, Todas; en la URL, `?estado=`): arranca en
@@ -618,6 +619,42 @@ Lo guardado vuelve al formulario con `answerFormValue`. Sirve en cualquier estad
   había y queda como otro cambio (también se deshace). Si un dato cambió después, pide deshacer
   primero lo más nuevo; un cambio se deshace una sola vez. Si otre admin guardó en el medio,
   «Guardar» no lo pisa y pide volver a abrir «Editar».
+
+#### Pasar una compra a otro evento
+
+«Pasar a otro evento…», en «Más» de una compra aprobada (solo admins; decisión
+[0060](decisiones/0060-pasar-una-compra-a-otro-evento.md), plan `mover-compra-evento`; código en
+`src/lib/server/admin/orderMove.js` y `OrderMove.svelte`). **No es público**: nada en el sitio, los
+textos de políticas ni los mails a quien compra lo ofrece.
+
+- **Elegir**: al abrirlo, la tarjeta pide `ordenes/mover` (los eventos con entradas, sin el de la
+  compra: los próximos primero y después los que ya pasaron, sin límite de tiempo) y se elige el
+  evento, el tipo y el tramo. «Revisar» (acción `move` sin `confirm`) muestra los dos precios de
+  lista, la diferencia, lo pagado y el cupo del tipo (y del tramo) en el evento nuevo, con los
+  límites que pasaría. No se puede con extras, sin aprobar, al mismo evento ni si la cuenta de
+  alguno de los dos eventos está cerrada en Gastos y reparto.
+- **La plata no cambia**: la orden queda con sus montos (más caro no se cobra, más barato no se
+  devuelve) y, como todo suma por `orders.event_slug`, pasa entera al evento nuevo. Los
+  reembolsos de MP siguen andando (van por la orden). El código de descuento cuenta igual (va por
+  código).
+- **Cupo**: en la misma sentencia que pasa la orden (como `reserveOrder`); si no alcanza, se
+  confirma con la clave de «Pasar límites» y queda `tickets.override` en Actividad. El lugar
+  liberado empuja la lista de espera del evento de antes (`queueWaitlistAdvance`).
+- **Entradas**: mismo id y mismo token (el QR sigue valiendo); el código corto cambia solo si
+  choca con otro del evento nuevo. Si una ya ingresó (también a una parte de un taller,
+  `ticket_part_checkins`), el ingreso se borra para que pueda entrar al evento nuevo.
+- **Recordatorios**: se borran las filas de `reminder_sends` y `date_change_sends` de la orden,
+  así el evento nuevo le manda los suyos. Las respuestas a las preguntas de inscripción quedan
+  como estaban (pueden no coincidir con las del evento nuevo).
+- **Mail**: sale enseguida el de las entradas, del evento nuevo y con su .ics (el mismo de
+  «Reenviar mail»). Si no salió, la tarjeta lo dice.
+- **Historial y Deshacer**: una fila en `order_edits` (sin migración) con el evento, la entrada,
+  los códigos cambiados y los ingresos borrados (con fecha y quién); lo que hace falta para volver
+  va guardado en la misma fila y no se muestra. Las filas de la orden pasan al evento nuevo, así
+  la tarjeta sigue mostrando su historial. «Deshacer» la vuelve al evento de antes con los mismos
+  controles (y el mismo diálogo si pasa un límite), le devuelve los ingresos y los códigos (si
+  siguen libres) y vuelve a mandar el mail. Actividad anota `order.move`.
+- Después de pasarla, la página va a Órdenes del evento nuevo, a esa compra, con el aviso arriba.
 
 #### Varias compras a la vez
 

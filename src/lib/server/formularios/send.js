@@ -11,6 +11,9 @@
  *   Si el evento todavía no tiene encuesta y la encuesta sale sola, se copia de la plantilla
  *   (abierta); si no sale sola, solo salen las que un evento prendió. Si el evento la apagó (o la
  *   borró), no sale.
+ * - **Un formulario que reemplaza la encuesta** («Usar como la encuesta del evento»,
+ *   surveyReplacement.js): sale él, a la misma hora y con las mismas reglas, y la encuesta de
+ *   siempre no (aunque el evento la tuviera prendida).
  * - **Un formulario «quienes tenían entrada»** que une admin mandó («Mandar el link»): desde
  *   `send_at`. El botón manda la primera tanda en el mismo pedido ({@link sendFormNow}) y el cron
  *   sigue con lo que quede; «Mandar ahora» de «Links por entrada» manda el de una orden
@@ -35,19 +38,14 @@ import {
 	pendingSendSql,
 	sendBatch
 } from '$lib/server/tickets/sendState.js';
-import { FORM_DEFAULTS, getFormDefaults, surveyDelayMs } from './defaults.js';
+import { FORM_DEFAULTS, getFormDefaults, surveyDueAfter } from './defaults.js';
 import { buildFormEmail, mailTexts } from './email.js';
 import { inviteSigner, inviteUrl } from './invite.js';
 import { ensureEventSurvey, getEventSurvey, rowToForm } from './store.js';
+import { listSurveyReplacements } from './surveyReplacement.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('./store.js').Form} Form */
-
-/**
- * Cuánto después del fin del evento sale la encuesta, si no se cambió en «Cómo salen por defecto»
- * (`defaults.js`).
- */
-export const SURVEY_DELAY_MS = surveyDelayMs(FORM_DEFAULTS);
 
 /** Clave de `ticket_settings`: desde cuándo salen las encuestas (la primera vuelta del cron). */
 export const SURVEYS_SINCE_KEY = 'forms_surveys_since';
@@ -99,9 +97,10 @@ export async function surveysSince(db, now) {
  * Cuándo toca la encuesta de un evento (ms), o `null` si no tiene fecha.
  *
  * @param {{ start?: unknown, end?: unknown }} config
- * @param {number} [delayMs] cuánto después del fin (el de «Cómo salen por defecto»)
+ * @param {Pick<import('./defaults.js').FormDefaults, 'surveyDelayDays' | 'surveyTime'>} [timing]
+ *   cuántos días después del fin y a qué hora (lo de «Cómo salen por defecto»)
  */
-export function surveyDueAt(config, delayMs = SURVEY_DELAY_MS) {
+export function surveyDueAt(config, timing = FORM_DEFAULTS) {
 	if (typeof config.start !== 'string' && !(config.start instanceof Date)) return null;
 	const end = eventEnd(
 		/** @type {string | Date} */ (config.start),
@@ -109,7 +108,7 @@ export function surveyDueAt(config, delayMs = SURVEY_DELAY_MS) {
 			typeof config.end === 'string' || config.end instanceof Date ? config.end : undefined
 		)
 	).getTime();
-	return Number.isFinite(end) ? end + delayMs : null;
+	return Number.isFinite(end) ? surveyDueAfter(end, timing) : null;
 }
 
 /**
@@ -123,14 +122,21 @@ export function surveyDueAt(config, delayMs = SURVEY_DELAY_MS) {
 async function dueForms(db, now, defaults) {
 	/** @type {{ form: Form, due: number, eventTitle: string }[]} */
 	const out = [];
-	const delay = surveyDelayMs(defaults);
 	const since = await surveysSince(db, now);
 	const events = await listTicketedEvents();
 	const titles = new Map(events.map((e) => [e.slug, e.config.title || e.slug]));
+	const replacements = await listSurveyReplacements(db);
 	for (const { slug, config } of events) {
 		if (config.status === 'cancelado') continue;
-		const due = surveyDueAt(config, delay);
+		const due = surveyDueAt(config, defaults);
 		if (due === null || due > now || due < since) continue;
+		// Un formulario propio reemplaza la encuesta: sale él (si está abierto) y la de siempre no.
+		const replacement = replacements.get(slug);
+		if (replacement) {
+			if (replacement.open)
+				out.push({ form: replacement, due, eventTitle: titles.get(slug) ?? slug });
+			continue;
+		}
 		// Si la encuesta no sale sola, solo salen las que un evento prendió (ya existen).
 		const form = defaults.surveyAuto
 			? await ensureEventSurvey(db, slug, { by: 'sistema', now, defaults })
@@ -147,6 +153,12 @@ async function dueForms(db, now, defaults) {
 	for (const r of results) {
 		const form = rowToForm(r);
 		if (!form.eventSlug || !titles.has(form.eventSlug)) continue;
+		// Si además es la encuesta del evento, una sola vez, con el corte más tarde.
+		const twice = out.find((d) => d.form.id === form.id);
+		if (twice) {
+			twice.due = Math.max(twice.due, /** @type {number} */ (form.sendAt));
+			continue;
+		}
 		out.push({
 			form,
 			due: /** @type {number} */ (form.sendAt),

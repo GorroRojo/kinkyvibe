@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	filterSeries,
 	readSeriesChoice,
 	seriesCreateOps,
 	seriesEditOps,
@@ -158,6 +159,13 @@ describe('seriesEditOps', () => {
 	it('errores: sin cambios, imagen de afuera, corchetes, textos largos', () => {
 		const same = { visible_name: '', icon: '🎭', image: 'vieja.webp', description: '' };
 		expect(seriesEditOps(same, current)).toEqual({ ok: false, error: 'No cambiaste nada.' });
+		// Solo la imagen del selector (va aparte, como edge): sin operaciones, pero vale.
+		expect(seriesEditOps(same, current, { imageChanged: true })).toEqual({
+			ok: true,
+			name: current.id,
+			renamed: null,
+			ops: []
+		});
 		expect(seriesEditOps({ ...same, image: '../x.webp' }, current).ok).toBe(false);
 		expect(seriesEditOps({ ...same, image: 'https://x.test/a.webp' }, current).ok).toBe(false);
 		expect(seriesEditOps({ ...same, visible_name: 'Con [[link]]' }, current).ok).toBe(false);
@@ -197,5 +205,22 @@ describe('seriesEditOps', () => {
 			error: expect.stringContaining('Ya existe')
 		});
 		expect(seriesEditOps({ ...same, key: 'Con [corchete]' }, current).ok).toBe(false);
+	});
+});
+
+describe('filterSeries', () => {
+	const list = [
+		{ id: 'Gancho Fácil', name: 'Gancho Fácil' },
+		{ id: 'Taller de prueba', name: 'Prueba Única' },
+		{ id: 'Otra serie', name: 'Otra serie' }
+	];
+	it('sin nada escrito, todas', () => {
+		expect(filterSeries(list, '  ')).toBe(list);
+	});
+	it('por nombre de etiqueta o nombre visible, sin mayúsculas ni tildes', () => {
+		expect(filterSeries(list, 'GANCHO facil').map((s) => s.id)).toEqual(['Gancho Fácil']);
+		expect(filterSeries(list, 'unica').map((s) => s.id)).toEqual(['Taller de prueba']);
+		expect(filterSeries(list, 'taller').map((s) => s.id)).toEqual(['Taller de prueba']);
+		expect(filterSeries(list, 'nada que ver')).toEqual([]);
 	});
 });

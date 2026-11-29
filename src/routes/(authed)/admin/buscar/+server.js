@@ -14,6 +14,7 @@ import {
 	searchTags
 } from '$lib/server/admin/search.js';
 import { currentSiteTags } from '$lib/utils/siteTags.js';
+import { seriesTagIds } from '$lib/utils/series.js';
 import { listEvents } from '$lib/server/eventos/index.js';
 import { isTestEventSlug, listTicketedEvents } from '$lib/server/tickets/events.js';
 import { checkinHref } from '$lib/admin/links.js';
@@ -67,7 +68,8 @@ export async function GET({ locals, url, platform }) {
 
 	if (!searching) return json({ groups: [], today: todayEvents }, { headers });
 
-	const tags = currentSiteTags().tagsData();
+	const tagManager = currentSiteTags();
+	const tags = tagManager.tagsData();
 	const records = await searchDatabase(db, pq, { titles });
 	const found = searchEvents(visible, pq, { ticketed, tags });
 	const top = found.length ? visible.find((e) => `event:${e.slug}` === found[0].id) : undefined;
@@ -77,7 +79,8 @@ export async function GET({ locals, url, platform }) {
 		eventTabsLabel: top ? eventTabsLabel(top.title) : undefined,
 		tabFirst: Boolean(pq.tab),
 		...records,
-		tags: searchTags(tags, pq)
+		// Las series salen aparte («Series») y llevan a Eventos › Series.
+		tags: searchTags(tags, pq, { seriesIds: seriesTagIds(tagManager) })
 	});
 	return json({ groups, today: todayEvents }, { headers });
 }

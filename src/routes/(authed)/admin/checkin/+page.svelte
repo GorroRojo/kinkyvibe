@@ -22,10 +22,7 @@
 	$: firstSlug = SECTIONS.map(([id]) => data.groups[id][0]?.slug).find(Boolean) ?? null;
 </script>
 
-<PageHeader
-	title="Puerta"
-	subtitle="Elegí el evento para abrir su Puerta: pantalla oscura, sin menús, que no se apaga y sigue andando sin conexión."
-/>
+<PageHeader title="Puerta" />
 
 {#if !data.hasDb}
 	<p class="note">No hay base de datos disponible: los conteos no se pueden mostrar.</p>

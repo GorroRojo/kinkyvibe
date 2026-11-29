@@ -3,7 +3,8 @@
 	 * Contenido › Biblioteca (docs/imagenes.md): imágenes, documentos y videos de la biblioteca, con
 	 * dónde se usa cada cosa. Buscar (por nombre o texto alternativo) con filtro por tipo, «Cargar
 	 * más», subir (imágenes hasta 10 MB, achicadas en el navegador; documentos y videos hasta 25 MB)
-	 * y sacar (borrado suave, con confirmación que dice dónde se usa y «Deshacer»).
+	 * y sacar (borrado suave, con confirmación que dice dónde se usa y «Deshacer»). «Editar» cambia
+	 * en la misma tarjeta el nombre y, en una imagen, el texto alternativo (acción `editar`).
 	 */
 	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -13,6 +14,7 @@
 		FileText,
 		Film,
 		Images,
+		Pencil,
 		Presentation,
 		SearchX,
 		Sheet,
@@ -176,6 +178,58 @@
 			undoError = 'No se pudo deshacer. Revisá tu conexión y probá de nuevo.';
 		} finally {
 			undoing = false;
+		}
+	}
+
+	/* ---------- Editar el nombre y el texto alternativo ---------- */
+	/** La que se está editando (su id), o 0. */
+	let editingId = 0;
+	let draftTitle = '';
+	let draftAlt = '';
+	let editBusy = false;
+	let editError = '';
+
+	/** @param {Item} item */
+	function startEdit(item) {
+		editingId = item.id;
+		draftTitle = item.title;
+		draftAlt = item.kind === 'imagen' ? item.alt : '';
+		editError = '';
+	}
+
+	/** @param {Item} item */
+	async function saveEdit(item) {
+		if (editBusy) return;
+		editBusy = true;
+		editError = '';
+		try {
+			const body = new FormData();
+			body.set('id', String(item.id));
+			body.set('version', String(item.version));
+			body.set('title', draftTitle);
+			if (item.kind === 'imagen') body.set('alt', draftAlt);
+			const res = await fetch('?/editar', {
+				method: 'POST',
+				body,
+				headers: { 'x-sveltekit-action': 'true' }
+			});
+			const result = deserialize(await res.text());
+			if (result.type !== 'success') {
+				editError =
+					(result.type === 'failure' && /** @type {any} */ (result.data)?.error) ||
+					'No se pudo guardar. Probá de nuevo.';
+				return;
+			}
+			const edited = /** @type {any} */ (result.data)?.edited;
+			if (edited) {
+				// Lo de la tarjeta que no viene de la base (dónde se usa) queda como estaba.
+				items = items.map((i) => (i.id === item.id ? { ...i, ...edited } : i));
+			}
+			editingId = 0;
+		} catch {
+			editError = 'No se pudo guardar. Revisá tu conexión y probá de nuevo.';
+		} finally {
+			editBusy = false;
 		}
 	}
 
@@ -376,11 +430,46 @@
 					{/if}
 				</a>
 				<div class="info">
-					<b class="title">{item.title}</b>
-					{#if item.kind === 'imagen' && item.alt}
-						<span class="alt">{item.alt}</span>
-					{:else if item.kind !== 'imagen' && item.originalName}
-						<span class="alt">{item.originalName}</span>
+					{#if editingId === item.id}
+						<form class="edit" on:submit|preventDefault={() => saveEdit(item)}>
+							{#if item.kind === 'imagen'}
+								<Field label="Nombre (para buscarla)" bind:value={draftTitle} maxlength={200} />
+								<Field
+									type="textarea"
+									rows={3}
+									label="Texto alternativo (qué se ve)"
+									bind:value={draftAlt}
+									help="Lo leen quienes usan lector de pantalla."
+								/>
+							{:else}
+								<Field
+									label="Nombre"
+									bind:value={draftTitle}
+									maxlength={200}
+									help="Es lo que se ve en el enlace."
+								/>
+							{/if}
+							{#if editError}<Notice tone="error">{editError}</Notice>{/if}
+							<div class="row">
+								<Button type="submit" size="small" disabled={editBusy} busy={editBusy}
+									>{editBusy ? 'Guardando…' : 'Guardar'}</Button
+								>
+								<Button
+									variant="link"
+									size="small"
+									disabled={editBusy}
+									on:click={() => (editingId = 0)}>Cancelar</Button
+								>
+							</div>
+						</form>
+					{:else}
+						<b class="title">{item.title}</b>
+						{#if item.kind === 'imagen' && item.alt}
+							<span class="alt">{item.alt}</span>
+						{/if}
+					{/if}
+					{#if item.originalName}
+						<span class="alt">Archivo original: {item.originalName}</span>
 					{/if}
 					<span class="meta">{item.typeLabel} · {sizeText(item.size)}</span>
 					{#if item.uses.length}
@@ -403,6 +492,11 @@
 						aria-label="Abrir «{item.title}» (se abre en otra pestaña)"
 						><ExternalLink size={16} aria-hidden="true" /> Abrir</a
 					>
+					{#if editingId !== item.id}
+						<Button variant="secondary" size="small" icon={Pencil} on:click={() => startEdit(item)}
+							>Editar<span class="visually-hidden"> «{item.title}»</span></Button
+						>
+					{/if}
 					<Button variant="danger" size="small" icon={Trash2} on:click={() => remove(item)}
 						>Sacar<span class="visually-hidden"> «{item.title}» de la biblioteca</span></Button
 					>
@@ -550,6 +644,10 @@
 		flex-wrap: wrap;
 		gap: var(--space-2xs);
 		padding: 0 var(--space-xs) var(--space-xs);
+	}
+	.edit {
+		display: grid;
+		gap: var(--space-2xs);
 	}
 	.more {
 		display: flex;
