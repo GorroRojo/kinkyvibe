@@ -29,6 +29,7 @@
 	const d = data.defaults;
 	let surveyAuto = d.surveyAuto;
 	let surveyDelayDays = String(d.surveyDelayDays);
+	let surveyTime = d.surveyTime;
 	let surveyPrivacy = d.surveyPrivacy;
 	let surveyAudience = d.surveyAudience;
 	let formAccess = d.formAccess;
@@ -99,6 +100,14 @@
 				bind:value={surveyDelayDays}
 				help="De 0 (apenas termina) a 14. Hoy: {data.builtIn.surveyDelayDays} si no lo cambiás."
 				error={errors.surveyDelayDays ?? ''}
+			/>
+			<Field
+				label="A qué hora"
+				name="surveyTime"
+				type="time"
+				bind:value={surveyTime}
+				help="El día que toca, en hora de Buenos Aires. Vacío: a la misma hora en que terminó el evento. Con 0 días sale apenas termina."
+				error={errors.surveyTime ?? ''}
 			/>
 			<span class="kv-label">Privacidad</span>
 			<div class="choices">

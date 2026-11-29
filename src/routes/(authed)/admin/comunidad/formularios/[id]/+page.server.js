@@ -96,7 +96,7 @@ export async function load(event) {
 		events,
 		stats,
 		ticketLinks: links,
-		delayText: delayText(defaults.surveyDelayDays),
+		delayText: delayText(defaults.surveyDelayDays, defaults.surveyTime),
 		mail: mails
 			? {
 					preview: mailPreview(

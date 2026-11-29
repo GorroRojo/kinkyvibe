@@ -23,10 +23,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Días después del fin del evento en que sale la encuesta: de 0 a 14. */
 export const SURVEY_DELAY_DAYS_MAX = 14;
 
+/** Una hora «HH:MM» de 00:00 a 23:59. */
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** Argentina no tiene horario de verano: UTC−3 todo el año. */
+const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
+
 /**
  * @typedef {{
  *   surveyAuto: boolean,
  *   surveyDelayDays: number,
+ *   surveyTime: string,
  *   surveyPrivacy: import('$lib/utils/formularios.js').Privacy,
  *   surveyAudience: import('$lib/utils/formularios.js').Audience,
  *   formAccess: 'link' | 'account',
@@ -46,6 +53,9 @@ export const SURVEY_DELAY_DAYS_MAX = 14;
 export const FORM_DEFAULTS = Object.freeze({
 	surveyAuto: true,
 	surveyDelayDays: 1,
+	// A qué hora sale (Buenos Aires) el día que toca; vacío = a la misma hora en que terminó el
+	// evento. gorrite, 29/11: con un evento que termina a las 00:00 salía a la medianoche.
+	surveyTime: '10:00',
 	surveyPrivacy: 'anonymous',
 	surveyAudience: 'organizers',
 	formAccess: 'link',
@@ -99,6 +109,10 @@ export function parseFormDefaults(raw) {
 	return {
 		surveyAuto: typeof v.surveyAuto === 'boolean' ? v.surveyAuto : d.surveyAuto,
 		surveyDelayDays: intIn(v.surveyDelayDays, 0, SURVEY_DELAY_DAYS_MAX) ?? d.surveyDelayDays,
+		surveyTime:
+			typeof v.surveyTime === 'string' && (v.surveyTime === '' || TIME_RE.test(v.surveyTime))
+				? v.surveyTime
+				: d.surveyTime,
 		surveyPrivacy: /** @type {FormDefaults['surveyPrivacy']} */ (
 			oneOf(v.surveyPrivacy, PRIVACIES, d.surveyPrivacy)
 		),
@@ -130,6 +144,8 @@ export function validateFormDefaults(fd) {
 	const delay = intIn(fd.get('surveyDelayDays'), 0, SURVEY_DELAY_DAYS_MAX);
 	if (delay === null)
 		errors.surveyDelayDays = `Poné un número de días de 0 a ${SURVEY_DELAY_DAYS_MAX}.`;
+	const time = String(fd.get('surveyTime') ?? '').trim();
+	if (time && !TIME_RE.test(time)) errors.surveyTime = 'Poné una hora como 10:00, o dejala vacía.';
 	/** @param {'surveyMailSubject' | 'surveyMailBody' | 'formMailSubject' | 'formMailBody'} key */
 	const mail = (key) => {
 		const x = String(fd.get(key) ?? '').trim();
@@ -146,6 +162,7 @@ export function validateFormDefaults(fd) {
 	const value = {
 		surveyAuto: fd.get('surveyAuto') === 'on',
 		surveyDelayDays: delay ?? 0,
+		surveyTime: time,
 		surveyPrivacy: /** @type {FormDefaults['surveyPrivacy']} */ (pick('surveyPrivacy', PRIVACIES)),
 		surveyAudience: /** @type {FormDefaults['surveyAudience']} */ (
 			pick('surveyAudience', AUDIENCES)
@@ -209,11 +226,37 @@ export async function saveFormDefaults(db, value, { by, now = Date.now() }) {
 export const surveyDelayMs = (d) => d.surveyDelayDays * DAY_MS;
 
 /**
- * «apenas termina el evento», «un día después del evento», «3 días después del evento»: para los
- * textos del panel.
- * @param {number} days
+ * Cuándo sale la encuesta de un evento que terminó en `end` (ms). Con 0 días, apenas termina. Si
+ * no, ese día (contado en Buenos Aires) a la hora de `surveyTime`; sin hora, a la misma hora en
+ * que terminó.
+ *
+ * @param {number} end
+ * @param {Pick<FormDefaults, 'surveyDelayDays' | 'surveyTime'>} d
  */
-export function delayText(days) {
+export function surveyDueAfter(end, d) {
+	if (d.surveyDelayDays === 0) return end;
+	const m = TIME_RE.exec(d.surveyTime ?? '');
+	if (!m) return end + surveyDelayMs(d);
+	const local = new Date(end - AR_OFFSET_MS);
+	return (
+		Date.UTC(
+			local.getUTCFullYear(),
+			local.getUTCMonth(),
+			local.getUTCDate() + d.surveyDelayDays,
+			Number(m[1]),
+			Number(m[2])
+		) + AR_OFFSET_MS
+	);
+}
+
+/**
+ * «apenas termina el evento», «un día después del evento, a las 10:00», «3 días después del
+ * evento»: para los textos del panel.
+ * @param {number} days
+ * @param {string} [time] la hora («HH:MM»), si sale a una hora fija
+ */
+export function delayText(days, time = '') {
 	if (days === 0) return 'apenas termina el evento';
-	return days === 1 ? 'un día después del evento' : `${days} días después del evento`;
+	const when = days === 1 ? 'un día después del evento' : `${days} días después del evento`;
+	return TIME_RE.test(time) ? `${when}, a las ${time}` : when;
 }
