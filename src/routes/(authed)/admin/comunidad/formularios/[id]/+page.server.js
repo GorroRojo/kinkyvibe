@@ -3,7 +3,8 @@
  * quién responde, privacidad, quién ve las respuestas y las preguntas con el editor compartido),
  * abrirlo o cerrarlo y, en uno «quienes tenían entrada», mandar el link (la primera tanda sale en el
  * mismo pedido: gorrite, 28/11), su mail y los links por entrada (para copiar y pasar a mano, o
- * «Mandar ahora» el de una compra que todavía no lo tiene). Lo mismo para la
+ * «Mandar ahora» el de una compra que todavía no lo tiene) y «Usar como la encuesta del evento»
+ * (surveyReplacement.js). Lo mismo para la
  * encuesta de un evento y para las plantillas. Borrar (suave): vuelve desde Actividad. Solo admins
  * y con el interruptor `formularios`.
  */
@@ -16,7 +17,7 @@ import {
 	requireFormsAdmin,
 	ticketedEventChoices
 } from '$lib/server/formularios/admin.js';
-import { delayText, getFormDefaults } from '$lib/server/formularios/defaults.js';
+import { delayText, getFormDefaults, surveyDelayMs } from '$lib/server/formularios/defaults.js';
 import { mailTexts } from '$lib/server/formularios/email.js';
 import { mailAction, mailPreview } from '$lib/server/formularios/mailAdmin.js';
 import { inviteSigner, inviteUrl } from '$lib/server/formularios/invite.js';
@@ -32,8 +33,16 @@ import {
 	formSendMessage,
 	registerCopiedLink,
 	sendFormNow,
-	sendFormToOrder
+	sendFormToOrder,
+	surveyDueAt
 } from '$lib/server/formularios/send.js';
+import {
+	canReplaceSurvey,
+	clearSurveyReplacement,
+	setSurveyReplacement,
+	surveyReplacementState
+} from '$lib/server/formularios/surveyReplacement.js';
+import { getEventTickets } from '$lib/server/tickets/events.js';
 import {
 	cancelScheduledSend,
 	deleteForm,
@@ -76,6 +85,17 @@ async function ticketLinks(db, form, origin) {
 	);
 }
 
+/**
+ * Cuándo toca la encuesta del evento de este formulario (ms), o `null`.
+ *
+ * @param {import('$lib/server/formularios/store.js').Form} form
+ * @param {import('$lib/server/formularios/defaults.js').FormDefaults} defaults
+ */
+async function surveyDue(form, defaults) {
+	const config = form.eventSlug ? await getEventTickets(form.eventSlug) : null;
+	return config ? surveyDueAt(config, surveyDelayMs(defaults)) : null;
+}
+
 /** @type {import('./$types').PageServerLoad} */
 export async function load(event) {
 	const { db } = await requireFormsAdmin(event);
@@ -92,8 +112,12 @@ export async function load(event) {
 	// El mail con el link personal: en la encuesta y en los «quienes tenían entrada».
 	const mails = form.kind === 'survey' || (form.kind === 'form' && form.access === 'ticket');
 	const eventTitle = events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
+	const asSurvey = canReplaceSurvey(form)
+		? await surveyReplacementState(db, form, { due: await surveyDue(form, defaults) })
+		: null;
 	return {
 		form,
+		asSurvey,
 		path: form.kind === 'template' ? null : formPath(form),
 		responses,
 		events,
@@ -297,6 +321,38 @@ export const actions = {
 			? fail(502, { send: { ok: false, message } })
 			: { send: { ok: true, message } };
 	},
+	// «Usar como la encuesta del evento»: la reemplaza y sale solo a la hora de la encuesta.
+	useAsSurvey: async (event) => {
+		const { admin, db } = await requireFormsAdmin(event);
+		const form = await formOr404(db, event.params.id);
+		const r = await setSurveyReplacement(db, form, { by: admin.login });
+		if (r !== 'ok')
+			return fail(r === 'taken' || r === 'sent' ? 409 : 400, {
+				asSurvey: { ok: false, message: AS_SURVEY_TEXT[r] }
+			});
+		await logAdminAction(db, event.locals, {
+			action: 'form.as_survey',
+			targetType: 'form',
+			targetId: String(form.id),
+			summary: `Usó «${form.title}» como la encuesta de ${form.eventSlug}`
+		});
+		return { asSurvey: { ok: true } };
+	},
+	stopAsSurvey: async (event) => {
+		const { admin, db } = await requireFormsAdmin(event);
+		const form = await formOr404(db, event.params.id);
+		const due = await surveyDue(form, await getFormDefaults(db));
+		const r = await clearSurveyReplacement(db, form, { due });
+		if (r !== 'ok') return fail(409, { asSurvey: { ok: false, message: AS_SURVEY_TEXT[r] } });
+		await logAdminAction(db, event.locals, {
+			action: 'form.as_survey_undo',
+			targetType: 'form',
+			targetId: String(form.id),
+			summary: `Dejó de usar «${form.title}» como la encuesta de ${form.eventSlug} (vuelve la de siempre)`,
+			detail: { by: admin.login }
+		});
+		return { asSurvey: { ok: true } };
+	},
 	// «Programar»: el mismo envío, para un día y una hora (Buenos Aires). Lo manda el cron en su
 	// vuelta de esa hora (cada 15 minutos). Gancho Fácil, 29/11: para no tener que estar despierte.
 	schedule: async (event) => {
@@ -453,6 +509,16 @@ function linkActionError(form, orderId) {
 	if (!isValidOrderId(orderId)) return 'Recargá la página y probá de nuevo.';
 	return null;
 }
+
+/** Por qué no se pudo «Usar como la encuesta del evento» o deshacerlo. */
+const AS_SURVEY_TEXT = {
+	invalid: 'Solo un formulario «quienes tenían entrada» de un evento.',
+	empty: 'Agregá al menos una pregunta y guardá.',
+	taken: 'Otro formulario ya es la encuesta de este evento.',
+	sent: 'La encuesta de este evento ya salió.',
+	missing: 'Este formulario no es la encuesta del evento.',
+	locked: 'Ya salió como la encuesta: no se puede deshacer.'
+};
 
 /** Lo que ve le admin después de «Mandar ahora». */
 const SEND_ORDER_TEXT = {

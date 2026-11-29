@@ -2,13 +2,14 @@
 	/**
 	 * Editor de un formulario (docs/formularios.md): lo general, quién responde, privacidad (con el
 	 * aviso de qué pasa con lo que ya llegó), quién ve las respuestas y las preguntas con el editor
-	 * compartido. Arriba, abrirlo o cerrarlo (o, en una encuesta, si se manda) y el link. Solo
-	 * piezas compartidas del panel.
+	 * compartido. Arriba, abrirlo o cerrarlo (o, en una encuesta, si se manda), el link y, en uno
+	 * «quienes tenían entrada», «Usar como la encuesta del evento». Solo piezas compartidas del
+	 * panel.
 	 */
 	import '$lib/admin/panel-forms.scss';
 	import { enhance } from '$app/forms';
 	import { askConfirm } from '$lib/admin/confirm.js';
-	import { ExternalLink, Inbox, Send, Trash2 } from '@lucide/svelte';
+	import { ClipboardCheck, ExternalLink, Inbox, Send, Trash2 } from '@lucide/svelte';
 	import FormMailEditor from '$lib/components/admin/forms/FormMailEditor.svelte';
 	import TicketLinks from '$lib/components/admin/forms/TicketLinks.svelte';
 	import ChipCombobox from '$lib/components/admin/ChipCombobox.svelte';
@@ -53,6 +54,8 @@
 	$: warning = privacyChangeWarning(data.form.privacy, privacy, data.responses);
 	$: needsEvent = !survey && !template && (access === 'ticket' || audience === 'organizers');
 	$: eventTitle = data.events.find((e) => e.slug === eventSlug)?.title ?? eventSlug;
+	$: savedEventTitle = data.events.find((e) => e.slug === f.eventSlug)?.title ?? f.eventSlug ?? '';
+	$: asSurvey = data.asSurvey;
 	$: save = form?.save ?? null;
 	$: errors = save && !save.ok ? (save.errors ?? {}) : {};
 	$: mail = form?.mail ?? null;
@@ -191,6 +194,52 @@
 				{/if}
 				{#if form?.schedule}<Notice tone={form.schedule.ok ? 'ok' : 'error'} compact
 						>{form.schedule.message}</Notice
+					>{/if}
+			{/if}
+			{#if asSurvey}
+				{#if asSurvey.current}
+					<p class="kv-note">
+						Es la encuesta de {savedEventTitle}: sale sola {data.delayText}, en lugar de la de
+						siempre.{#if !f.open}
+							Está cerrado: no sale hasta que lo abras.{/if}
+					</p>
+					{#if asSurvey.locked}
+						<p class="kv-note">Ya salió como la encuesta.</p>
+					{:else}
+						<form method="POST" action="?/stopAsSurvey" use:enhance>
+							<Button type="submit" variant="secondary" size="small"
+								>Dejar de usarlo como encuesta</Button
+							>
+						</form>
+					{/if}
+				{:else if asSurvey.other}
+					<p class="kv-note">
+						La encuesta de este evento ya es <a
+							href="/admin/comunidad/formularios/{asSurvey.other.id}">«{asSurvey.other.title}»</a
+						>.
+					</p>
+				{:else if asSurvey.surveySent}
+					<p class="kv-note">La encuesta de este evento ya salió: no se puede reemplazar.</p>
+				{:else}
+					<form
+						method="POST"
+						action="?/useAsSurvey"
+						use:enhance={async ({ cancel }) => {
+							const ok = await askConfirm({
+								title: '¿Usarlo como la encuesta del evento?',
+								text: `Sale solo ${data.delayText} a quienes tenían entrada para ${savedEventTitle}, en lugar de la encuesta de siempre. Queda abierto.`,
+								confirmLabel: 'Usar'
+							});
+							if (!ok) cancel();
+						}}
+					>
+						<Button type="submit" variant="secondary" icon={ClipboardCheck}
+							>Usar como la encuesta del evento</Button
+						>
+					</form>
+				{/if}
+				{#if form?.asSurvey && !form.asSurvey.ok}<Notice tone="error" compact
+						>{form.asSurvey.message}</Notice
 					>{/if}
 			{/if}
 		</Card>
