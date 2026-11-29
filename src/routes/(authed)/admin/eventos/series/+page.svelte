@@ -181,10 +181,13 @@
 		{#each data.series as s (s.id)}
 			<Card>
 				<div class="head">
-					{#if s.image}<img src={s.image} alt="" width="96" height="96" />{:else}<div
-							class="type-icon"
-							aria-hidden="true"
-						>
+					{#if s.image}<img
+							src={s.image}
+							alt=""
+							width="96"
+							height="96"
+							title={s.imageFromEdition ? 'Sin imagen propia: la de su última edición' : undefined}
+						/>{:else}<div class="type-icon" aria-hidden="true">
 							<svelte:component this={typeIcon('serie')} size={40} strokeWidth={1.75} />
 						</div>{/if}
 					<div class="info">
@@ -254,7 +257,7 @@
 						{/key}
 						<ImagePicker
 							bind:value={editImage}
-							legacyUrl={s.libraryImage ? null : s.image}
+							legacyUrl={s.libraryImage || s.imageFromEdition ? null : s.image}
 							target="etiqueta:{s.id}"
 							contextLabel="De esta serie"
 							idPrefix="editar-imagen-{s.edit.id}"
