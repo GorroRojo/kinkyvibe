@@ -173,9 +173,7 @@
 
 <fieldset class="group">
 	<legend>{count === 1 ? 'Tu entrada' : 'Las entradas'}</legend>
-	<small class="hint">
-		Como le conocen: no tiene que ser el del documento.
-	</small>
+	<small class="hint"> Como le conocen: no tiene que ser el del documento. </small>
 	{#each indexes as i (i)}
 		<fieldset class="holder">
 			<legend
