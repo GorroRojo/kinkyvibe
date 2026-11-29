@@ -17,7 +17,7 @@ import {
 	requireFormsAdmin,
 	ticketedEventChoices
 } from '$lib/server/formularios/admin.js';
-import { delayText, getFormDefaults, surveyDelayMs } from '$lib/server/formularios/defaults.js';
+import { delayText, getFormDefaults } from '$lib/server/formularios/defaults.js';
 import { mailTexts } from '$lib/server/formularios/email.js';
 import { mailAction, mailPreview } from '$lib/server/formularios/mailAdmin.js';
 import { inviteSigner, inviteUrl } from '$lib/server/formularios/invite.js';
@@ -93,7 +93,7 @@ async function ticketLinks(db, form, origin) {
  */
 async function surveyDue(form, defaults) {
 	const config = form.eventSlug ? await getEventTickets(form.eventSlug) : null;
-	return config ? surveyDueAt(config, surveyDelayMs(defaults)) : null;
+	return config ? surveyDueAt(config, defaults) : null;
 }
 
 /** @type {import('./$types').PageServerLoad} */
@@ -123,7 +123,7 @@ export async function load(event) {
 		events,
 		stats,
 		ticketLinks: links,
-		delayText: delayText(defaults.surveyDelayDays),
+		delayText: delayText(defaults.surveyDelayDays, defaults.surveyTime),
 		mail: mails
 			? {
 					preview: mailPreview(
