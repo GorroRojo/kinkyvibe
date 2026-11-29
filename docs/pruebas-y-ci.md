@@ -282,6 +282,8 @@ se dice; nunca para tapar una falla real):
     interruptor apagado (el cron ya no devuelve `null`).
   - `mcp/formularios.test.js`: «apagado, los formularios no aparecen ni andan» (pedía que
     ninguna herramienta nombrara «formulario»: ahora las descripciones los nombran siempre).
+  - `mcp/mandarFormulario.test.js`: «solo con los formularios prendidos» pasa a «las operaciones y
+    `cuando` aparecen en `vista_previa`» (el tramo apagado ya no existe).
   - `paletteActions.test.js`: «apagado: nada de Formularios (sus páginas dan 404)».
   - `extras-barra.test.js`: «apagado, los extras del formulario se ignoran» y los tramos de
     `/barra` con 404 y del CSV sin columnas de extras con el interruptor apagado.
