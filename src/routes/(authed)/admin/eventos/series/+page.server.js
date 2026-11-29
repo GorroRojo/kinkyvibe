@@ -153,7 +153,9 @@ export const actions = {
 		if (!current) return fail(404, { editing: id, error: 'Esa serie ya no existe.' });
 		const planned = seriesEditOps(input, current, {
 			keepAlias,
-			exists: (n) => tagExists(n, tags)
+			exists: (n) => tagExists(n, tags),
+			// Elegir solo la imagen (sin tocar nada más de la etiqueta) también es un cambio.
+			imageChanged: readImageChoice(data.get('imageId')).action !== 'keep'
 		});
 		const values = { ...textValues(input), keepAlias: keepAlias ? '1' : '' };
 		if (!planned.ok) return fail(400, { editing: id, error: planned.error, values });
@@ -175,14 +177,24 @@ export const actions = {
 				}
 			};
 		}
-		const res = await saveSeriesOps(locals, login, platform, planned.ops, {
-			name: planned.name,
-			summary: planned.renamed
-				? `renombrar «${id}» a «${planned.name}»`
-				: `editar «${planned.name}»`
-		});
+		// Sin cambios en la etiqueta (solo la imagen): no hay nada que guardar en ella.
+		const res = planned.ops.length
+			? await saveSeriesOps(locals, login, platform, planned.ops, {
+					name: planned.name,
+					summary: planned.renamed
+						? `renombrar «${id}» a «${planned.name}»`
+						: `editar «${planned.name}»`
+				})
+			: /** @type {const} */ ({ ok: true, saved: { db: true, commit: null, publish: null } });
 		if (!res.ok) return fail(res.status, { editing: id, error: res.error, values });
 		const imageWarning = await saveSeriesImage(login, platform, planned.name, data);
+		// Solo la imagen y no se pudo: no se guardó nada.
+		if (imageWarning && !planned.ops.length)
+			return fail(500, {
+				editing: id,
+				error: 'No se pudo cambiar la imagen de la serie. Probá de nuevo.',
+				values
+			});
 		return {
 			edited: { name: planned.name, renamedFrom: planned.renamed, ...res.saved },
 			...(imageWarning ? { warning: imageWarning } : {})

@@ -158,6 +158,13 @@ describe('seriesEditOps', () => {
 	it('errores: sin cambios, imagen de afuera, corchetes, textos largos', () => {
 		const same = { visible_name: '', icon: '🎭', image: 'vieja.webp', description: '' };
 		expect(seriesEditOps(same, current)).toEqual({ ok: false, error: 'No cambiaste nada.' });
+		// Solo la imagen del selector (va aparte, como edge): sin operaciones, pero vale.
+		expect(seriesEditOps(same, current, { imageChanged: true })).toEqual({
+			ok: true,
+			name: current.id,
+			renamed: null,
+			ops: []
+		});
 		expect(seriesEditOps({ ...same, image: '../x.webp' }, current).ok).toBe(false);
 		expect(seriesEditOps({ ...same, image: 'https://x.test/a.webp' }, current).ok).toBe(false);
 		expect(seriesEditOps({ ...same, visible_name: 'Con [[link]]' }, current).ok).toBe(false);
