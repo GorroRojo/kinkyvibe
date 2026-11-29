@@ -294,7 +294,7 @@ CI) va en la fase 0.
 - `tests-rapidos` · fase 0 · hecho · pruebas · Pruebas y CI más rápidas, `test:related` · #307, #311, #312, #285
 - `prueba-fugas` · fase 0 · hecho · pruebas · Prueba de que lo privado no sale en público · #291
 - `serie-imagen-guardar` · fase 0 · en curso · panel · Eventos › Series: elegir solo la imagen de la biblioteca (sin cambiar nada más de la serie) decía «No cambiaste nada.» y no la guardaba; ahora la guarda (y si falla, lo dice) · [imagenes.md](imagenes.md#el-selector-imagepicker)
-- `panel-imagenes-resto` · fase 0 · sigue · panel · Lo que quedó del pedido de la imagen de una serie (gorrite, 29/11): en Etiquetas, «Imagen (series)» todavía pide un archivo de `src/lib/assets` (cambiarlo por el selector o mandar a Series); un buscador en Eventos › Series; el buscador del panel muestra una serie como «etiqueta» y lleva a Etiquetas, no a Series; en Contenido › Biblioteca, editar el nombre y el texto alternativo (depende de: serie-imagen-guardar) · [imagenes.md](imagenes.md)
+- `panel-imagenes-resto` · fase 0 · en curso · panel · Lo que quedó del pedido de la imagen de una serie (gorrite, 29/11). Hecho: en Etiquetas, una serie ya no tiene «Imagen (series)» (que solo aceptaba un archivo de `src/lib/assets`) sino un enlace a Eventos › Series, donde se elige con el selector, y el valor viejo se ve; en Contenido › Biblioteca, «Editar» el nombre y el texto alternativo (y el nombre de documentos y videos), con versión, historial y Actividad, y el nombre del archivo original también en las imágenes. El buscador de Series y la paleta que lleva las series a Series van aparte (`series-buscar`, #707) (depende de: serie-imagen-guardar) · [imagenes.md](imagenes.md#contenido--biblioteca-la-página-del-panel)
 
 ## Fase 1
 
