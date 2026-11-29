@@ -231,8 +231,8 @@ describe('tu calendario: en esta misma página (antes, Mi rincón → Calendario
 		expect(cal).not.toContain('href="/mi-rincon/calendario"');
 	});
 
-	it('el intro de la página lleva a la sección', () => {
-		expect(page()).toContain('href="#calendario"');
+	it('sin el intro que llevaba a la sección (gorrite, 29/11: texto de más)', () => {
+		expect(page()).not.toContain('href="#calendario"');
 	});
 
 	it('con `series` y sin link: «Crear mi link», sin revocar', () => {

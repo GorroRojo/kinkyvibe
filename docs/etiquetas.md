@@ -263,7 +263,9 @@ para siempre y salió de Interruptores («Contenido solo en la base», paso 2).
   `src/lib/assets` (`picantearla-miniatura.webp`) o, sin copiarla, la imagen de un evento viejo:
   `calendario:<evento>/<archivo>` (`calendario:colectiver-2026-08/1.webp`). Esos archivos ya no
   están en el repo (0032): `src/lib/utils/legacyMedia.js` da su copia en la biblioteca. Con el edge
-  `imagen` (biblioteca) manda la imagen elegida ahí. Lo resuelven `eventImageRef`
+  `imagen` (biblioteca) manda la imagen elegida ahí. Una serie sin ninguna de las dos muestra la
+  portada de su edición más nueva que tenga (`editionCover`; Gancho Fácil, 29/11): se ve, no se
+  guarda, y el editor no la toma como la imagen de la serie. Lo resuelven `eventImageRef`
   (`src/lib/utils/series.js`) y `seriesImageURL`; lo validan el editor (`isTagImage`) y el tipo
   (`IMAGE_KEY`), así que el importador lo copia a la base igual. El selector de Editar solo ofrece
   esos nombres viejos (`legacyAssetNames`); la imagen de un evento se conserva si no se cambia.
