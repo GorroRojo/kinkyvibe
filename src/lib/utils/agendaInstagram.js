@@ -544,19 +544,28 @@ p { margin: 0; }
 .fonly .fr .t1 { font-size: 43.2px; line-height: 39px; }
 .fonly .fr .t2 { font-size: 33px; line-height: 33px; margin-top: 4px; }
 /* Los anuncios (como en los posts): la línea chica violeta, el título rosa y el texto. */
-.note { text-align: center; }
-.note .ns { color: ${C.purple}; font-size: 55px; line-height: 58px; text-transform: none; }
-.note .nb { color: ${C.pink}; font-size: 75px; line-height: 72px; }
-.note .nt { font-size: 32.8px; line-height: 34px; margin-top: 14px; white-space: pre-line; }
+.note { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.note p { margin: 0; }
+/* La placa de anuncios (medida del post de diciembre): la línea chica violeta, el título rosa con
+   el zigzag amarillo del ancho del título y el texto a la izquierda. */
+.nslide { position: absolute; left: 133.6px; right: 133.6px; top: 346px; display: flex; flex-direction: column; gap: 43px; }
+.nslide .ns { color: ${C.purple}; font-size: 55px; line-height: 46px; text-transform: none; }
+.nslide .nb { color: ${C.pink}; white-space: nowrap; line-height: 0.95; }
+.nslide svg { display: block; margin-top: 4px; }
+.nslide .nt { align-self: stretch; text-align: left; font-size: 32.8px; line-height: 32.8px; margin-top: 16px; white-space: pre-line; }
+.ntitle { position: absolute; left: 72.9px; top: 210.5px; width: 930px; height: 115px; background: ${C.pink}; border: 3px solid ${C.ink};
+  border-radius: 40px 40px 0 0; color: #fff; text-align: center; font-size: 88px; line-height: 109px; text-transform: uppercase; }
+/* Abajo de los últimos eventos (medido del post de junio): el bloque gris con las líneas grandes en
+   1797 POSTER, el título en violeta y lo que va entre paréntesis en violeta y 1797 MEDIUM. Con dos
+   eventos arriba queda menos lugar: todo más chico. */
 .events .notes { flex: 1 1 auto; margin: 40px 0 0; background: ${C.grey}; display: flex; flex-direction: column; justify-content: center;
-  gap: 40px; padding: 30px 70px; }
-.events .notes .ns { font-size: 66px; line-height: 70px; }
-.events .notes .nb { font-size: 96px; line-height: 92px; }
-.events .notes .nt { font-size: 40px; line-height: 44px; }
-.ntitle { position: absolute; left: 72.9px; top: 210.5px; width: 930px; height: 115px; background: ${C.pink}; border: 1.5px solid ${C.ink};
-  border-radius: 18px; color: #fff; text-align: center; font-size: 88px; line-height: 113px; text-transform: uppercase; }
-.nslide { position: absolute; left: 110px; right: 110px; top: 360px; bottom: 90px; display: flex; flex-direction: column;
-  justify-content: center; gap: 60px; }
+  gap: 36px; padding: 30px 60px; }
+.notes .ns, .notes .nl { color: ${C.ink}; font-size: 78px; line-height: 74px; text-transform: none; }
+.notes .nb { color: ${C.purple}; font-size: 102.8px; line-height: 100px; }
+.notes .np { color: ${C.purple}; font-size: 52.5px; line-height: 56px; }
+.notes.small .ns, .notes.small .nl { font-size: 54px; line-height: 52px; }
+.notes.small .nb { font-size: 70px; line-height: 68px; }
+.notes.small .np { font-size: 38px; line-height: 40px; }
 /* La banda de vacaciones (medida de los posts): 330 px de alto, las dos líneas grandes del mismo
    ancho (unos 767 px) y el zigzag amarillo abajo. */
 .vac-wrap { flex: 1 1 auto; display: flex; align-items: center; }
@@ -822,7 +831,7 @@ ${slide.text ? `<p class="sub arial">${xml(slide.text)}</p>` : ''}
 			: slide.notes?.length
 				? eventsColumn(evs).replace(
 						'<div class="edge end"></div>',
-						`<div class="notes">${slide.notes.map(noteHtml).join('')}</div>`
+						`<div class="notes${slide.rows.length > 1 ? ' small' : ''}">${slide.notes.map(blockNoteHtml).join('')}</div>`
 					)
 				: eventsColumn(evs);
 		inner = `${top(assets)}${column}
@@ -920,6 +929,20 @@ const bandEm = (text, italic) =>
 		return t + (/[.,:;'¡!/]/.test(ch) ? 0.2 : 0.4);
 	}, 0);
 /**
+ * El zigzag amarillo de los posts, de `w` px de ancho (un pico cada unos 98 px).
+ * @param {number} w
+ */
+function zigzag(w) {
+	if (!w) return '';
+	const n = Math.max(4, Math.round(w / 49));
+	const pts = Array.from(
+		{ length: n + 1 },
+		(_, i) => `${((w * i) / n).toFixed(1)},${i % 2 ? 24 : 4}`
+	).join(' ');
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="28" viewBox="0 0 ${w} 28"><polyline points="${pts}" fill="none" stroke="${C.yellow}" stroke-width="7"/></svg>`;
+}
+
+/**
  * La banda de vacaciones: cada línea grande con el tamaño que la deja del ancho de la banda (como
  * en los posts), sin pasarse de un poco más que el original.
  * @param {Vacation} v
@@ -937,23 +960,43 @@ function vacationHtml(v) {
 			Math.max(v.dates ? bandEm(v.dates, false) * s2 : 0, v.title ? bandEm(v.title, true) * s3 : 0)
 		)
 	);
-	const pts = Array.from(
-		{ length: 17 },
-		(_, i) => `${((w * i) / 16).toFixed(1)},${i % 2 ? 24 : 4}`
-	).join(' ');
-	const zig = w
-		? `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="28" viewBox="0 0 ${w} 28"><polyline points="${pts}" fill="none" stroke="${C.yellow}" stroke-width="7"/></svg>`
-		: '';
+	const zig = zigzag(w);
 	return `<div class="vac">${v.small ? `<p class="v1 medium">${xml(v.small)}</p>` : ''}${
 		v.dates ? `<p class="v2 poster" style="font-size:${s2}px">${xml(v.dates)}</p>` : ''
 	}${v.title ? `<p class="v3" style="font-size:${s3}px">${xml(v.title)}</p>` : ''}${zig}</div>`;
 }
 
 /** Un anuncio. @param {Notice} n */
-const noteHtml = (n) =>
-	`<div class="note">${n.small ? `<p class="ns poster">${xml(n.small)}</p>` : ''}${
-		n.big ? `<p class="nb poster">${xml(n.big)}</p>` : ''
+const noteHtml = (n) => {
+	const size = n.big ? +Math.min(75, 813 / (bandEm(n.big, false) || 1)).toFixed(1) : 0;
+	return `<div class="note">${n.small ? `<p class="ns poster">${xml(n.small)}</p>` : ''}${
+		n.big
+			? `<p class="nb poster" style="font-size:${size}px">${xml(n.big)}</p>${zigzag(Math.round(bandEm(n.big, false) * size))}`
+			: ''
 	}${n.text ? `<p class="nt signage">${xml(n.text)}</p>` : ''}</div>`;
+};
+
+/**
+ * Un anuncio en el bloque gris abajo de los eventos, como en el post de junio: cada renglón del
+ * texto en 1797 POSTER; los que van entre paréntesis, en violeta y 1797 MEDIUM.
+ * @param {Notice} n
+ */
+const blockNoteHtml = (n) => {
+	// Lo que está entre paréntesis (aunque siga en el renglón de abajo) va en violeta.
+	let paren = false;
+	const lines = n.text
+		.split('\n')
+		.map((l) => l.trim())
+		.filter(Boolean)
+		.map((l) => {
+			const inParen = paren || l.startsWith('(');
+			paren = inParen && !l.includes(')');
+			return inParen ? `<p class="np medium">${xml(l)}</p>` : `<p class="nl poster">${xml(l)}</p>`;
+		});
+	return `<div class="note">${n.small ? `<p class="ns poster">${xml(n.small)}</p>` : ''}${
+		n.big ? `<p class="nb poster">${xml(n.big)}</p>` : ''
+	}${lines.join('')}</div>`;
+};
 
 /**
  * Párrafos (separados por un renglón en blanco) con las direcciones en cursiva.

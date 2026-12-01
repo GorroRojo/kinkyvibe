@@ -724,11 +724,14 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
     mes:» (`FRIENDS_TITLE`). Cada amigo, con quién organiza (los autores menos KinkyVibe),
     la imagen chica, el título y «SÁB 10 DE OCTUBRE I ALMAGRO» (la 1797 no dibuja la barra «|»: los
     posts usan una «I»);
-  - **anuncios** (opcionales, como en los posts): cada uno con una línea chica violeta, el título
-    grande rosa y un texto. Van abajo de los últimos eventos, en el bloque gris del espacio que
-    queda (uno por cada lugar libre de esa placa; si no entran, en su placa), o en su placa
-    («Un anuncio», «Un par de anuncios» o «Anuncios», o el título que se escriba) después o antes
-    de los eventos;
+  - **anuncios** (opcionales, como en los posts): cada uno con una línea chica, el título y un
+    texto. **En su placa** (después o antes de los eventos) van como el post de diciembre: el
+    recuadro rosa con el título («Un anuncio», «Un par de anuncios» o «Anuncios», o el que se
+    escriba), y cada anuncio con la línea chica violeta, el título rosa con el zigzag amarillo y
+    el texto a la izquierda. **Abajo de los últimos eventos** (uno por cada lugar libre de esa
+    placa; si no entran, en su placa) van como el post de junio: el bloque gris con las líneas en
+    1797 POSTER (el título en violeta), un renglón por línea del texto, y lo que va entre
+    paréntesis en violeta y 1797 MEDIUM;
   - **vacaciones**: con las fechas, los días cerrados van en rosa en la grilla de la portada y
     va la banda de vacaciones de los posts (rosa, 330 px: «y luego», las fechas en blanco y «Nos
     tomamos vacaciones» en 1797 ITALIC, las dos líneas grandes del mismo ancho, con el zigzag
