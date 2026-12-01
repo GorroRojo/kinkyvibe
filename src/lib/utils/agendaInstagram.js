@@ -26,8 +26,10 @@ export const SLIDE_H = 1350;
 /** Cuántos eventos de KinkyVibe por placa se pueden elegir, y el de por defecto. */
 export const PER_SLIDE_CHOICES = Object.freeze([2, 3]);
 export const DEFAULT_PER_SLIDE = 3;
-/** Cuántos eventos amigos entran en la última placa (con un evento de KinkyVibe arriba). */
+/** Cuántos eventos amigos entran en la última placa con un evento de KinkyVibe arriba. */
 export const FRIENDS_WITH_EVENT = 4;
+/** Cuántos entran con dos eventos de KinkyVibe arriba. */
+export const FRIENDS_WITH_TWO = 2;
 /** Cuántos eventos amigos entran en una placa solo de amigos (con las filas grandes del .ai). */
 export const FRIENDS_PER_SLIDE = 4;
 /** Cuántos eventos de KinkyVibe entran en la placa con la lista de actividades. */
@@ -278,7 +280,7 @@ export const xml = (s) =>
  *   | { kind: 'events', rows: readonly SlideRow[], first: number, footer: string }
  *   | { kind: 'fondo', percent: number }
  *   | { kind: 'list', month: string, rows: readonly SlideRow[] }
- *   | { kind: 'friends', row: SlideRow | null, index: number, friends: readonly SlideRow[],
+ *   | { kind: 'friends', rows: readonly SlideRow[], index: number, friends: readonly SlideRow[],
  *     footer: string }} Slide
  */
 
@@ -438,6 +440,9 @@ p { margin: 0; }
 .stack { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 68px; display: flex; flex-direction: column; }
 .stack.only { top: 146.1px; bottom: 95.9px; }
 .stack .solo { flex: none; padding: 59.5px 0 30.7px; }
+.stack .solo .gap { height: 38px; }
+.stack .solo.two { padding: 40px 0 20px; }
+.stack .solo.two .gap { height: 20px; }
 .friends-wrap { flex: 1 1 auto; background: ${C.grey}; display: flex; flex-direction: column; }
 .friends-wrap h2 { flex: none; margin: 59.6px 0 0; height: 0; line-height: 0; text-align: center; color: ${C.purple}; font-size: 75.6px; font-weight: 400;
   }
@@ -736,10 +741,13 @@ ${BLOBS}${logo('fondo-logo')}
 			assets
 		).replace('<div class="pat" style="top:0;bottom:0"></div>', '')}
 <div class="list">${slide.rows.map((r) => listHtml(r, assets)).join('')}</div>`;
-	} else if (slide.row) {
-		// El evento arriba (con su alto) y el bloque gris de los amigos ocupa lo que queda hasta el
+	} else if (slide.rows.length) {
+		// Los eventos arriba (con su alto) y el bloque gris de los amigos ocupa lo que queda hasta el
 		// pie, con las filas desde arriba, como en el .ai.
-		inner = `${top(assets)}<div class="stack"><div class="solo">${eventHtml(slide.row, slide.index, assets)}</div>
+		const evs = slide.rows
+			.map((r, i) => eventHtml(r, slide.index + i, assets))
+			.join('<div class="gap"></div>');
+		inner = `${top(assets)}<div class="stack"><div class="solo${slide.rows.length > 1 ? ' two' : ''}">${evs}</div>
 <div class="friends-wrap"><h2 class="poster">Otros eventos amigos:</h2><div class="rule"></div><div class="rows">${slide.friends
 			.map((r) => friendHtml(r, assets))
 			.join('')}</div></div></div>
@@ -790,12 +798,14 @@ export function buildSlides(rows, { month, monthKey, perSlide, coverText, footer
 			friends: days(friends)
 		}
 	];
-	// Con amigos, el evento de KinkyVibe que quedaría solo en su placa va arriba de ellos (como los
-	// posts): solo cuando sobra uno al llenar las placas; si no, las de eventos van llenas y los
-	// amigos en su placa propia.
+	// Con amigos, las placas de eventos van llenas y el que sobra va arriba de los amigos (como los
+	// posts). Si sobran dos, van con los amigos solo si entran todos en el espacio que queda; si
+	// no, quedan en su placa y los amigos van solos.
 	const per = Math.max(1, Math.floor(perSlide) || 1);
-	const last = friends.length && ours.length % per === 1 ? ours.at(-1) : undefined;
-	const body = last ? ours.slice(0, -1) : ours;
+	const rest = friends.length ? ours.length % per : 0;
+	const fits = rest === 1 || (rest === 2 && friends.length <= FRIENDS_WITH_TWO);
+	const above = fits ? ours.slice(-rest) : [];
+	const body = above.length ? ours.slice(0, -above.length) : ours;
 	let index = 0;
 	for (const chunk of chunkSlides(body, perSlide)) {
 		slides.push({ kind: 'events', rows: chunk, first: index, footer });
@@ -807,12 +817,12 @@ export function buildSlides(rows, { month, monthKey, perSlide, coverText, footer
 			slides.push({ kind: 'list', month, rows: ours.slice(i, i + LIST_PER_SLIDE) });
 	}
 	if (friends.length) {
-		const firstBatch = last ? FRIENDS_WITH_EVENT : FRIENDS_PER_SLIDE;
+		const firstBatch = [FRIENDS_PER_SLIDE, FRIENDS_WITH_EVENT, FRIENDS_WITH_TWO][above.length];
 		const batch = (/** @type {number} */ from, /** @type {number} */ n) =>
 			friends.slice(from, from + n);
 		slides.push({
 			kind: 'friends',
-			row: last ?? null,
+			rows: above,
 			index,
 			friends: batch(0, firstBatch),
 			footer
@@ -820,7 +830,7 @@ export function buildSlides(rows, { month, monthKey, perSlide, coverText, footer
 		for (let i = firstBatch; i < friends.length; i += FRIENDS_PER_SLIDE) {
 			slides.push({
 				kind: 'friends',
-				row: null,
+				rows: [],
 				index,
 				friends: batch(i, FRIENDS_PER_SLIDE),
 				footer

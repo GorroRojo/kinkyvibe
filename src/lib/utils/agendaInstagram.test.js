@@ -31,16 +31,20 @@ function shape(/** @type {number} */ n, /** @type {number} */ f, perSlide = 3) {
 	const slides = /** @type {any[]} */ (buildSlides(rows(n, f), { ...opts, perSlide }));
 	return {
 		events: slides.filter((s) => s.kind === 'events').map((s) => s.rows.length),
-		withFriends: slides.filter((s) => s.kind === 'friends').map((s) => (s.row ? 1 : 0))
+		withFriends: slides.filter((s) => s.kind === 'friends').map((s) => s.rows.length)
 	};
 }
 
 describe('buildSlides: cómo se reparten los eventos', () => {
-	it('con amigos, las placas de eventos van llenas (8 de a 3: 3, 3, 2)', () => {
+	it('si sobran dos y los amigos entran abajo, van juntos (8 de a 3: 3, 3 + 2)', () => {
+		expect(shape(8, 2)).toEqual({ events: [3, 3], withFriends: [2] });
+	});
+
+	it('si sobran dos y los amigos no entran, cada uno en su placa (8 de a 3: 3, 3, 2)', () => {
 		expect(shape(8, 3)).toEqual({ events: [3, 3, 2], withFriends: [0] });
 	});
 
-	it('si sobra uno solo, va arriba de los amigos (7 de a 3: 3, 3 + 1)', () => {
+	it('si sobra uno, va arriba de los amigos (7 de a 3: 3, 3 + 1)', () => {
 		expect(shape(7, 3)).toEqual({ events: [3, 3], withFriends: [1] });
 	});
 
@@ -65,6 +69,13 @@ describe('buildSlides: cómo se reparten los eventos', () => {
 		const slides = /** @type {any[]} */ (buildSlides(rows(7, 6), opts));
 		const friends = slides.filter((s) => s.kind === 'friends');
 		expect(friends.map((s) => s.friends.length)).toEqual([4, 2]);
-		expect(friends.map((s) => Boolean(s.row))).toEqual([true, false]);
+		expect(friends.map((s) => s.rows.length)).toEqual([1, 0]);
+	});
+
+	it('con dos arriba, la imagen sigue alternando (son el 7.º y el 8.º)', () => {
+		const slides = /** @type {any[]} */ (buildSlides(rows(8, 2), opts));
+		const friends = slides.filter((s) => s.kind === 'friends');
+		expect(friends.map((s) => [s.rows.length, s.friends.length])).toEqual([[2, 2]]);
+		expect(friends[0].index).toBe(6);
 	});
 });
