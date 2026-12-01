@@ -452,19 +452,27 @@ p { margin: 0; }
 .cal-foot { background: ${C.mint}; border-top: 2.4px solid ${C.ink}; height: 80.9px; line-height: 78.5px; text-align: center;
   font-weight: 700; font-style: italic; font-size: 28.1px; white-space: nowrap; }
 .events { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 68px; display: flex; flex-direction: column; }
-/* Arriba, como en el .ai (la primera imagen a 59,5 px de la banda), y lo que sobra queda abajo. */
-.events .edge { flex: 0 1 59.5px; min-height: 16px; }
+/* Arriba, como en los posts de la agenda (la primera imagen a unos 70 px de la banda y unos 50 px
+   entre una y otra), y lo que sobra queda abajo. */
+.events .edge { flex: 0 1 70px; min-height: 16px; }
 .events .edge.end { flex: 1 1 0; }
-.events .gap { flex: 0 1 38px; min-height: 8px; }
-.ev { display: flex; align-items: center; gap: 18px; padding: 0 76px; justify-content: flex-end; }
+.events .gap { flex: 0 1 50px; min-height: 8px; }
+/* El texto arranca a la altura de la imagen (la fecha arriba), como en los posts de la agenda. */
+.ev { display: flex; align-items: flex-start; gap: 30px; padding: 0 76px; justify-content: flex-end; }
 .ev.left { flex-direction: row-reverse; }
-.ev .txt { width: 592px; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.ev .txt { width: 580px; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.ev .head { display: flex; flex-direction: column; align-items: inherit; }
 .ev.left .txt { text-align: left; align-items: flex-start; }
 .ev .date { color: ${C.pink}; font-size: 70px; line-height: 70px; white-space: nowrap; }
 .ev .price { color: ${C.purple}; font-size: 50px; line-height: 50px; margin-top: -4px; text-transform: uppercase; }
 .ev .price.long { font-size: 44px; line-height: 50px; }
-.ev .desc { font-size: 30px; line-height: 30px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.ev .where { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: ${C.purple}; font-size: 34px; line-height: 33px; }
+.ev .desc { font-size: 30px; line-height: 30px; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+  overflow: hidden; }
+/* Con poco texto, las letras un poco más grandes, como en los posts (76,5 / 54,6 / 32,8 en vez de 70 / 50 / 30). */
+.ev.big .date { font-size: 76.5px; line-height: 76.5px; }
+.ev.big .price { font-size: 54.6px; line-height: 54.6px; }
+.ev.big .desc { font-size: 32.8px; line-height: 32.8px; }
+.ev .where { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: ${C.purple}; font-size: 34px; line-height: 33px; }
 .ev.left .where { flex-direction: row-reverse; }
 .pin { width: 46px; height: 70px; flex: none; }
 .pic { position: relative; flex: none; width: 309px; height: 309px; }
@@ -640,9 +648,10 @@ function eventHtml(r, i, a) {
 		: `<div class="noimg poster" style="font-size:${noimgSize(r.title)}px">${xml(r.title)}</div>`;
 	const burst = r.nuevo ? `<div class="burst">${BURST}<span class="poster">Nuevo</span></div>` : '';
 	const date = slideDateLine(r.start);
-	return `<div class="ev ${side}"><div class="txt">
+	const big = (r.summary?.length ?? 0) <= SUMMARY_SHORT && (r.price?.length ?? 0) <= PRICE_SHORT;
+	return `<div class="ev ${side}${big ? ' big' : ''}"><div class="txt"><div class="head">
 ${date ? `<p class="date poster">${xml(date)}</p>` : ''}
-${r.price ? `<p class="price medium${r.price.length > PRICE_LONG ? ' long' : ''}">${xml(r.price)}</p>` : ''}
+${r.price ? `<p class="price medium${r.price.length > PRICE_LONG ? ' long' : ''}">${xml(r.price)}</p>` : ''}</div>
 ${r.summary ? `<p class="desc signage">${xml(r.summary)}</p>` : ''}
 ${p1 ? `<div class="where medium"><p>${xml(p1)}${p2 ? `<br/>${xml(p2)}` : ''}</p>${PIN}</div>` : ''}
 </div><div class="pic">${pic}${burst}</div></div>`;
@@ -728,6 +737,9 @@ const noimgSize = (title) => {
 
 /** Un precio más largo que esto va más chico, para que no ocupe dos renglones. */
 const PRICE_LONG = 36;
+/** Hasta cuántas letras el resumen y el precio cuentan como «poco texto» (letras más grandes). */
+const SUMMARY_SHORT = 110;
+const PRICE_SHORT = 24;
 
 /**
  * Los eventos de una placa, desde arriba como en el .ai, con 38 px entre uno y otro (que se

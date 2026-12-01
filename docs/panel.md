@@ -704,7 +704,10 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
     volantes, el resumen del evento y el lugar en dos líneas (la primera es el lugar de los
     volantes, **como lo ve cualquiera**; la segunda, «Dirección x privado» o el nombre del lugar
     solo si es público). Sin imagen, un recuadro violeta con el título. Estrella «Nuevo» a mano.
-    La primera imagen va a la izquierda, como en el .ai;
+    La primera imagen va a la izquierda, como en el .ai. Como en los posts de la agenda de 2026
+    (febrero, junio, noviembre y diciembre): el texto arranca a la altura de la imagen, unos 30 px
+    al costado, y las filas van cada unos 360 px; si el resumen y el precio son cortos, las letras
+    van un poco más grandes (76,5 / 54,6 / 32,8 en vez de 70 / 50 / 30);
   - **el Fondo**: «este mes el N % del precio de las entradas… está cubierto por el Fondo», con la
     barra; N arranca con el porcentaje de este mes (`resolveFondoPercent`, el mismo que descuentan
     las entradas) y se cambia a mano (o se saca la placa);
