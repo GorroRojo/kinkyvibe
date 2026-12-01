@@ -762,8 +762,9 @@ export const svgDataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURI
 /**
  * Las placas del carrusel: la portada con la grilla del mes, las de los eventos de KinkyVibe (de a
  * `perSlide`), la del Fondo (si `fondo` no es null), la lista de actividades (si `list`; de a
- * {@link LIST_PER_SLIDE}) y, si hay eventos amigos, la última con el último evento de KinkyVibe
- * arriba y los amigos abajo (los que no entran, en placas propias).
+ * {@link LIST_PER_SLIDE}) y, si hay eventos amigos, la última con los amigos (los que no entran,
+ * en placas propias). Si al llenar las placas de eventos sobra uno solo, ese va arriba de los
+ * amigos en vez de quedar solo o de partir las placas anteriores.
  * @param {readonly SlideRow[]} rows
  * @param {{ month: string, monthKey: string, perSlide: number, coverText: string, footer: string,
  *   fondo: number | null, list?: boolean }} opts `monthKey`: AAAA-MM de la grilla
@@ -789,8 +790,11 @@ export function buildSlides(rows, { month, monthKey, perSlide, coverText, footer
 			friends: days(friends)
 		}
 	];
-	// Con amigos, el último evento de KinkyVibe va arriba de ellos (como los posts).
-	const last = friends.length && ours.length ? ours.at(-1) : undefined;
+	// Con amigos, el evento de KinkyVibe que quedaría solo en su placa va arriba de ellos (como los
+	// posts): solo cuando sobra uno al llenar las placas; si no, las de eventos van llenas y los
+	// amigos en su placa propia.
+	const per = Math.max(1, Math.floor(perSlide) || 1);
+	const last = friends.length && ours.length % per === 1 ? ours.at(-1) : undefined;
 	const body = last ? ours.slice(0, -1) : ours;
 	let index = 0;
 	for (const chunk of chunkSlides(body, perSlide)) {

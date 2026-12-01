@@ -710,8 +710,10 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
   - **la lista de actividades** (se puede sacar): «Actividades de <mes>» en la banda ancha y los
     eventos de KinkyVibe de a 8, con la imagen chica, el título y «jueves 8 de octubre I 19:00 hs I
     lugar»;
-  - **otros eventos amigos** (los que no tienen la etiqueta KinkyVibe): en la última placa, debajo
-    del último evento de KinkyVibe (4 entran ahí; los demás, de a 4 en placas propias con el título
+  - **otros eventos amigos** (los que no tienen la etiqueta KinkyVibe): en la última placa; si al
+    llenar las placas de eventos sobra uno solo, ese va arriba de los amigos (con 8 eventos de a 3:
+    3, 3 y 2, y los amigos solos; con 7: 3, 3 y el último con los amigos). 4 amigos entran ahí; los
+    demás, de a 4 en placas propias con el título
     en la banda ancha y sin pie, como en el .ai), con quién organiza (los autores menos KinkyVibe),
     la imagen chica, el título y «SÁB 10 DE OCTUBRE I ALMAGRO» (la 1797 no dibuja la barra «|»: los
     posts usan una «I»).
