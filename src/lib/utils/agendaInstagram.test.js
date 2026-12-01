@@ -79,3 +79,22 @@ describe('buildSlides: cómo se reparten los eventos', () => {
 		expect(friends[0].index).toBe(6);
 	});
 });
+
+describe('buildSlides: el orden de los posts', () => {
+	it('portada, Fondo, eventos, amigos e inscripciones', () => {
+		const slides = buildSlides(rows(6, 2), { ...opts, fondo: 20, inscripciones: 'Anotate.' });
+		expect(slides.map((s) => s.kind)).toEqual([
+			'cover',
+			'fondo',
+			'events',
+			'events',
+			'friends',
+			'inscripciones'
+		]);
+	});
+
+	it('sin texto de inscripciones, no va esa placa', () => {
+		const slides = buildSlides(rows(3, 0), { ...opts, inscripciones: '  ' });
+		expect(slides.map((s) => s.kind)).toEqual(['cover', 'events']);
+	});
+});

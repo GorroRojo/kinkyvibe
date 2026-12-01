@@ -1,7 +1,7 @@
 /**
  * Agenda impresa › Instagram (docs/panel.md#instagram): el carrusel mensual «agenda kinky» para
  * Instagram, como los que publica KinkyVibe (portada con la grilla del mes, placas de eventos con
- * su imagen, la placa del Fondo y «Otros eventos amigos»). Funciones puras: el rango por
+ * su imagen, la placa del Fondo y los eventos amigos). Funciones puras: el rango por
  * defecto, cómo se reparten los eventos, el texto del posteo y el SVG de cada placa (1080 × 1350,
  * 4:5) que la página dibuja en un canvas para bajarla como PNG. Nada se guarda.
  *
@@ -41,9 +41,14 @@ export const LIST_PER_SLIDE = 8;
 export const NEXT_MONTH_FROM_DAY = 20;
 /** La bajada de la portada. */
 export const DEFAULT_COVER_TEXT = 'grilla de próximos eventos';
-/** El pie de las placas de eventos. */
-export const DEFAULT_SLIDE_FOOTER =
-	'inscripciones en kinkyvibe.ar/calendario y linktr.ee/kinkyvibe';
+/** El título del bloque de los eventos amigos (el de los posts de diciembre de 2026). */
+export const FRIENDS_TITLE = 'Eventos de amigues este mes:';
+/**
+ * El texto de la placa de inscripciones, la última del carrusel (el de los posts). Un renglón en
+ * blanco separa párrafos; las direcciones (kinkyvibe.ar/calendario) van en cursiva.
+ */
+export const DEFAULT_INSCRIPCIONES_TEXT =
+	'Para participar de cualquiera de estos eventos, podés anotarte en sus respectivos formularios de inscripción disponibles en kinkyvibe.ar/calendario y linktr.ee/kinkyvibe\n\nSi la fecha de alguno de estos eventos se llegara a modificar, primero será informado a quienes se hayan anotado por mail a la dirección de correo electrónico que hayan usado en la inscripción.';
 /** Adónde lleva la placa del Fondo. */
 export const FONDO_HOST = 'fondo.kinkyvibe.ar';
 
@@ -245,7 +250,7 @@ export function instagramCaption(rows, { month, intro, url = CALENDAR_URL }) {
 		if (r.price) lines.push(`🎟️ ${r.price}`);
 	}
 	if (friends.length) {
-		lines.push('', 'Otros eventos amigos:');
+		lines.push('', FRIENDS_TITLE);
 		for (const r of friends) {
 			const where = friendPlace(r.place);
 			const who = r.organizer ? ` (${r.organizer})` : '';
@@ -281,7 +286,8 @@ export const xml = (s) =>
  *   | { kind: 'fondo', percent: number }
  *   | { kind: 'list', month: string, rows: readonly SlideRow[] }
  *   | { kind: 'friends', rows: readonly SlideRow[], index: number, friends: readonly SlideRow[],
- *     footer: string }} Slide
+ *     footer: string }
+ *   | { kind: 'inscripciones', text: string }} Slide
  */
 
 // Las medidas salen del .ai original de los posts (mesas de 1080 × 1350 pt = px): posiciones,
@@ -446,7 +452,6 @@ p { margin: 0; }
   background: ${C.button}; border: 2.4px solid ${C.ink}; color: #fff; font-size: 72.15px; line-height: 0; white-space: nowrap;
   padding-top: ${(1219.3 - 1148.6 - 2.4 - BASE.poster * 72.15).toFixed(2)}px; }
 .stack { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 68px; display: flex; flex-direction: column; }
-.stack.only { top: 146.1px; bottom: 95.9px; }
 .stack .solo { flex: none; padding: 59.5px 0 30.7px; }
 .stack .solo .gap { height: 38px; }
 .stack .solo.two { padding: 40px 0 20px; }
@@ -466,13 +471,24 @@ p { margin: 0; }
 .fr .t1 { color: ${C.pink}; font-size: 40px; line-height: 36.5px; padding-top: 8px; margin-top: -8px;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .fr .t2 { color: ${C.purple}; font-size: 30px; line-height: 30px; margin-top: 1.5px; text-transform: uppercase; }
-.only .friends-wrap .rows { gap: 74px; padding: 96.3px 0 0; }
-.only .fr { padding-left: 105px; }
-.only .fr .who { width: 140px; margin-right: 12px; text-align: center; font-size: 30.2px; line-height: 26.7px; }
-.only .fr .thumb { width: 177px; height: 177px; }
-.only .fr .txt { width: 540px; margin-left: 25.6px; }
-.only .fr .t1 { font-size: 42.9px; line-height: 37.4px; }
-.only .fr .t2 { font-size: 34.6px; line-height: 34.6px; margin-top: 5.9px; }
+.fonly { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+.fonly .friends-wrap { flex: none; padding-bottom: 66px; }
+.fonly .friends-wrap h2 { font-size: 81.3px; margin-top: 66px; }
+.fonly .friends-wrap .rule { margin-top: ${(BASE.poster * 81.3 + 16.2 - 0.5).toFixed(1)}px; }
+.fonly .friends-wrap .rows { flex: none; gap: 40px; padding: 50px 0 0; }
+.fonly .fr { padding-left: 110px; }
+.fonly .fr .who { width: 170px; margin-right: 24px; font-size: 39px; line-height: 35px; }
+.fonly .fr .thumb { width: 150px; height: 150px; }
+.fonly .fr .txt { width: 560px; margin-left: 26px; }
+.fonly .fr .t1 { font-size: 43.2px; line-height: 39px; }
+.fonly .fr .t2 { font-size: 33px; line-height: 33px; margin-top: 4px; }
+/* La placa de inscripciones: el recuadro con la banda rosa, como el de la grilla de la portada. */
+.insc { position: absolute; left: 229.8px; top: 414px; width: 606px; border: 2.4px solid ${C.ink}; border-radius: 42px 42px 0 0;
+  overflow: hidden; background: #f4f4f4; }
+.insc-head { background: ${C.pink}; color: #fff; text-align: center; font-weight: 700; font-style: italic; font-size: 60px; height: 95px;
+  line-height: 95px; text-transform: uppercase; border-bottom: 2.4px solid ${C.ink}; letter-spacing: -1px; -webkit-text-stroke: 1.6px ${C.ink}; }
+.insc-body { height: 724px; display: flex; flex-direction: column; justify-content: center; gap: 40px; padding: 0 75px; text-align: center;
+  font-size: 35px; line-height: 40px; color: ${C.ink}; }
 .white { position: absolute; left: 0; right: 0; top: 73.4px; height: 1188.6px; background: #fff; }
 .list { position: absolute; left: 0; right: 0; top: 205px; display: flex; flex-direction: column; gap: 14.2px; }
 .li { display: flex; align-items: center; gap: 21px; padding-left: 80.6px; }
@@ -753,6 +769,9 @@ ${BLOBS}${logo('fondo-logo')}
 			assets
 		).replace('<div class="pat" style="top:0;bottom:0"></div>', '')}
 <div class="list">${slide.rows.map((r) => listHtml(r, assets)).join('')}</div>`;
+	} else if (slide.kind === 'inscripciones') {
+		inner = `<div class="pat" style="top:0;bottom:0"></div>${tagHtml(356.4, 119.5, 355.2 / 188.9, assets.wordmark)}
+<div class="insc"><div class="insc-head arial">Inscripciones</div><div class="insc-body signage">${paragraphsHtml(slide.text)}</div></div>`;
 	} else if (slide.rows.length) {
 		// Los eventos arriba (con su alto) y el bloque gris de los amigos ocupa lo que queda hasta el
 		// pie, con las filas desde arriba, como en el .ai.
@@ -760,15 +779,16 @@ ${BLOBS}${logo('fondo-logo')}
 			.map((r, i) => eventHtml(r, slide.index + i, assets))
 			.join('<div class="gap"></div>');
 		inner = `${top(assets)}<div class="stack"><div class="solo${slide.rows.length > 1 ? ' two' : ''}">${evs}</div>
-<div class="friends-wrap"><h2 class="poster">Otros eventos amigos:</h2><div class="rule"></div><div class="rows">${slide.friends
+<div class="friends-wrap"><h2 class="poster">${xml(FRIENDS_TITLE)}</h2><div class="rule"></div><div class="rows">${slide.friends
 			.map((r) => friendHtml(r, assets))
 			.join('')}</div></div></div>
 ${slide.footer ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 	} else {
-		// Solo amigos: el título va en la banda ancha, sin pie (como en el .ai).
-		inner = `${titledTop('Otros eventos amigos', assets)}<div class="stack only"><div class="friends-wrap"><div class="rows">${slide.friends
-			.map((r) => friendHtml(r, assets))
-			.join('')}</div></div></div>`;
+		// Solo amigos: el dibujo de fondo en toda la placa y el bloque gris con el título, centrado
+		// en el alto, sin pie (como en los posts).
+		inner = `<div class="pat" style="top:0;bottom:0"></div>${top(assets)}<div class="fonly"><div class="friends-wrap"><h2 class="poster">${xml(
+			FRIENDS_TITLE
+		)}</h2><div class="rule"></div><div class="rows">${slide.friends.map((r) => friendHtml(r, assets)).join('')}</div></div></div>`;
 	}
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_W}" height="${SLIDE_H}" viewBox="0 0 ${SLIDE_W} ${SLIDE_H}">
 <foreignObject x="0" y="0" width="${SLIDE_W}" height="${SLIDE_H}">
@@ -776,21 +796,41 @@ ${slide.footer ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 </foreignObject></svg>`;
 }
 
+/**
+ * Párrafos (separados por un renglón en blanco) con las direcciones en cursiva.
+ * @param {string} text
+ */
+function paragraphsHtml(text) {
+	return String(text ?? '')
+		.split(/\n\s*\n/)
+		.map((p) => p.trim())
+		.filter(Boolean)
+		.map(
+			(p) =>
+				`<p>${xml(p).replace(/\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:\/[\w/-]*)?/gi, '<i>$&</i>')}</p>`
+		)
+		.join('');
+}
+
 /** @param {string} svg */
 export const svgDataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
 /**
- * Las placas del carrusel: la portada con la grilla del mes, las de los eventos de KinkyVibe (de a
- * `perSlide`), la del Fondo (si `fondo` no es null), la lista de actividades (si `list`; de a
- * {@link LIST_PER_SLIDE}) y, si hay eventos amigos, la última con los amigos (los que no entran,
- * en placas propias). Si al llenar las placas de eventos sobra uno solo, ese va arriba de los
- * amigos en vez de quedar solo o de partir las placas anteriores.
+ * Las placas del carrusel, en el orden de los posts: la portada con la grilla del mes, la del Fondo
+ * (si `fondo` no es null), las de los eventos de KinkyVibe (de a `perSlide`), la lista de
+ * actividades (si `list`; de a {@link LIST_PER_SLIDE}), la de los amigos (los que no entran, en
+ * placas propias) y la de inscripciones (si hay texto). Lo que sobra al llenar las placas de
+ * eventos va arriba de los amigos cuando entra.
  * @param {readonly SlideRow[]} rows
  * @param {{ month: string, monthKey: string, perSlide: number, coverText: string, footer: string,
- *   fondo: number | null, list?: boolean }} opts `monthKey`: AAAA-MM de la grilla
+ *   fondo: number | null, list?: boolean, inscripciones?: string | null }} opts `monthKey`: AAAA-MM
+ *   de la grilla; `inscripciones`: el texto de la última placa (sin texto, no va)
  * @returns {Slide[]}
  */
-export function buildSlides(rows, { month, monthKey, perSlide, coverText, footer, fondo, list }) {
+export function buildSlides(
+	rows,
+	{ month, monthKey, perSlide, coverText, footer, fondo, list, inscripciones }
+) {
 	const ours = rows.filter((r) => r.kinkyvibe);
 	const friends = rows.filter((r) => !r.kinkyvibe);
 	/** @param {readonly SlideRow[]} list */
@@ -818,12 +858,13 @@ export function buildSlides(rows, { month, monthKey, perSlide, coverText, footer
 	const fits = rest === 1 || (rest === 2 && friends.length <= FRIENDS_WITH_TWO);
 	const above = fits ? ours.slice(-rest) : [];
 	const body = above.length ? ours.slice(0, -above.length) : ours;
+	// Como en los posts: la portada, el Fondo, los eventos, los amigos y las inscripciones.
+	if (fondo !== null && Number.isFinite(fondo)) slides.push({ kind: 'fondo', percent: fondo });
 	let index = 0;
 	for (const chunk of chunkSlides(body, perSlide)) {
 		slides.push({ kind: 'events', rows: chunk, first: index, footer });
 		index += chunk.length;
 	}
-	if (fondo !== null && Number.isFinite(fondo)) slides.push({ kind: 'fondo', percent: fondo });
 	if (list) {
 		for (let i = 0; i < ours.length; i += LIST_PER_SLIDE)
 			slides.push({ kind: 'list', month, rows: ours.slice(i, i + LIST_PER_SLIDE) });
@@ -849,6 +890,7 @@ export function buildSlides(rows, { month, monthKey, perSlide, coverText, footer
 			});
 		}
 	}
+	if (inscripciones?.trim()) slides.push({ kind: 'inscripciones', text: inscripciones });
 	return slides;
 }
 

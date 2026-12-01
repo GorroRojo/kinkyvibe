@@ -695,7 +695,8 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
 - **Qué rango**: sin `?desde=&hasta=`, la agenda del mes: si hoy es antes del día 20, de hoy al
   fin de este mes; desde el 20, el mes que viene entero (`instagramRange`). Los eventos nuevos del
   rango entran todos tildados.
-- **Las placas** (1080 × 1350, 4:5; `src/lib/utils/agendaInstagram.js`, puro):
+- **Las placas** (1080 × 1350, 4:5; `src/lib/utils/agendaInstagram.js`, puro), en el orden de
+  los posts de 2026 (portada, Fondo, eventos, amigos e inscripciones):
   - **portada**: «agenda kinky», la bajada y la grilla del mes (semana desde el domingo): círculo
     amarillo los días con eventos de KinkyVibe, aro violeta los de eventos amigos;
   - **eventos de KinkyVibe** (los que tienen la etiqueta KinkyVibe), de a 3 (o 2), con la imagen
@@ -710,7 +711,7 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
   - **el Fondo**: «este mes el N % del precio de las entradas… está cubierto por el Fondo», con la
     barra; N arranca con el porcentaje de este mes (`resolveFondoPercent`, el mismo que descuentan
     las entradas) y se cambia a mano (o se saca la placa);
-  - **la lista de actividades** (se puede sacar): «Actividades de <mes>» en la banda ancha y los
+  - **la lista de actividades** (los posts no la usan: va apagada y se puede prender): «Actividades de <mes>» en la banda ancha y los
     eventos de KinkyVibe de a 8, con la imagen chica, el título y «jueves 8 de octubre I 19:00 hs I
     lugar»;
   - **otros eventos amigos** (los que no tienen la etiqueta KinkyVibe): en la última placa; las
@@ -718,13 +719,18 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
     y el último con los amigos; entran 4 amigos abajo). Si sobran dos, van arriba de los amigos solo
     si entran todos en el espacio de abajo (2 como mucho; con 8 eventos y 2 amigos: 3, 3 y los dos
     últimos con los amigos); si no, quedan en su placa (3, 3, 2) y los amigos van solos. Los
-    demás, de a 4 en placas propias con el título
-    en la banda ancha y sin pie, como en el .ai), con quién organiza (los autores menos KinkyVibe),
+    demás, de a 4 en placas propias (el dibujo de fondo en toda la placa y el bloque gris con el
+    título centrado en el alto, sin pie, como en los posts). El título es «Eventos de amigues este
+    mes:» (`FRIENDS_TITLE`). Cada amigo, con quién organiza (los autores menos KinkyVibe),
     la imagen chica, el título y «SÁB 10 DE OCTUBRE I ALMAGRO» (la 1797 no dibuja la barra «|»: los
-    posts usan una «I»).
+    posts usan una «I»);
+  - **inscripciones** (se puede sacar): «agenda kinky» grande y el recuadro con la banda rosa
+    «Inscripciones» y el texto de los posts (`DEFAULT_INSCRIPCIONES_TEXT`), que se cambia en la
+    página; un renglón en blanco separa párrafos y las direcciones van en cursiva.
 - **Qué se cambia a mano**, además de lo de los volantes: el texto (el resumen), la segunda línea
   del lugar, la estrella «Nuevo» y, en los amigos, quién organiza; de las placas, el mes, la
-  bajada, el pie, cuántos eventos por placa, el Fondo y si va la lista de actividades.
+  bajada, el pie (vacío por defecto, como los posts), cuántos eventos por placa, el Fondo, si va
+  la lista de actividades y la placa de inscripciones con su texto.
 - **Cómo se baja**: cada placa es un SVG con el diseño en HTML adentro (`foreignObject`) y todo
   embebido como `data:` (letras, dibujo de fondo, logo e imágenes): la vista previa es esa misma
   imagen y «Descargar» la dibuja en un canvas y la guarda como PNG; «Descargar todas» baja una por

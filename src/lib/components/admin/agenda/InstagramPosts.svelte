@@ -12,7 +12,7 @@
 	import {
 		DEFAULT_COVER_TEXT,
 		DEFAULT_PER_SLIDE,
-		DEFAULT_SLIDE_FOOTER,
+		DEFAULT_INSCRIPCIONES_TEXT,
 		PER_SLIDE_CHOICES,
 		SLIDE_H,
 		SLIDE_W,
@@ -41,10 +41,13 @@
 	}
 	$: monthKey = range.from.slice(0, 7);
 	let coverText = DEFAULT_COVER_TEXT;
-	let footer = DEFAULT_SLIDE_FOOTER;
+	// Sin pie por defecto, como los posts: las inscripciones van en su propia placa al final.
+	let footer = '';
 	let perSlide = DEFAULT_PER_SLIDE;
 	let showFondo = true;
-	let showList = true;
+	let showList = false;
+	let showInscripciones = true;
+	let inscripcionesText = DEFAULT_INSCRIPCIONES_TEXT;
 	let percent = fondoPercent ?? 0;
 
 	/** @type {Omit<import('$lib/utils/agendaInstagram.js').SlideAssets, 'images'> | null} */
@@ -223,7 +226,8 @@
 		coverText,
 		footer,
 		fondo: showFondo ? Number(percent) || 0 : null,
-		list: showList
+		list: showList,
+		inscripciones: showInscripciones ? inscripcionesText : null
 	});
 	$: sources = base
 		? slides.map((s) =>
@@ -236,6 +240,7 @@
 		if (s.kind === 'cover') return 'portada';
 		if (s.kind === 'fondo') return 'placa del Fondo';
 		if (s.kind === 'list') return 'lista de actividades';
+		if (s.kind === 'inscripciones') return 'placa de inscripciones';
 		return `placa ${i + 1}`;
 	}
 
@@ -336,6 +341,15 @@
 		<label class="check"
 			><input type="checkbox" bind:checked={showList} /> Placa con la lista de actividades</label
 		>
+		<label class="check"
+			><input type="checkbox" bind:checked={showInscripciones} /> Placa de inscripciones</label
+		>
+		{#if showInscripciones}
+			<label class="wide"
+				>Texto de inscripciones <textarea class="kv-input" rows="5" bind:value={inscripcionesText}
+				></textarea></label
+			>
+		{/if}
 		{#if showFondo}
 			<label
 				>Porcentaje del Fondo <input
@@ -452,6 +466,9 @@
 		display: grid;
 		gap: 0.2em;
 		font-weight: 700;
+	}
+	.options label.wide {
+		grid-column: 1 / -1;
 	}
 	.options label.check {
 		display: flex;
