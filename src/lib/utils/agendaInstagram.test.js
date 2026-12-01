@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSlides, closedDays, vacationNotice } from './agendaInstagram.js';
+import { buildSlides, closedDays, vacationDates } from './agendaInstagram.js';
 
 /** Filas inventadas: `n` de KinkyVibe y `f` amigas. */
 const rows = (/** @type {number} */ n, /** @type {number} */ f) =>
@@ -142,11 +142,24 @@ describe('buildSlides: anuncios y vacaciones', () => {
 		expect(slides[0].closed).toEqual([30, 31]);
 	});
 
-	it('el anuncio de vacaciones', () => {
-		expect(vacationNotice('2026-12-24', '2027-01-05')).toEqual({
-			small: 'del 24/12 al 05/01 inclusive',
-			big: '¡Nos tomamos vacaciones!',
-			text: ''
-		});
+	it('las fechas de las vacaciones, como en los posts', () => {
+		expect(vacationDates('2027-03-28', '2027-04-03')).toBe('del 28 de marzo al 3 de abril');
+		expect(vacationDates('2026-12-24', '2026-12-31')).toBe('del 24 al 31 de diciembre');
+	});
+
+	it('la banda de vacaciones va abajo de los últimos eventos si hay lugar', () => {
+		const vacation = {
+			small: 'y luego',
+			dates: 'del 28 de marzo al 3 de abril',
+			title: 'Vacaciones'
+		};
+		const with4 = /** @type {any[]} */ (buildSlides(rows(4, 0), { ...opts, vacation }));
+		expect(with4.map((s) => (s.vacation ? `${s.kind}+vac` : s.kind))).toEqual([
+			'cover',
+			'events',
+			'events+vac'
+		]);
+		const with3 = /** @type {any[]} */ (buildSlides(rows(3, 0), { ...opts, vacation }));
+		expect(with3.map((s) => s.kind)).toEqual(['cover', 'events', 'vacation']);
 	});
 });

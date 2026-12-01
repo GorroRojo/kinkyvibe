@@ -60,16 +60,23 @@ export const NOTICES_WHERE = /** @type {const} */ ({
 export const noticesTitle = (n) =>
 	n === 1 ? 'Un anuncio' : n === 2 ? 'Un par de anuncios' : 'Anuncios';
 /**
- * El anuncio de vacaciones, para sumar con las fechas (AAAA-MM-DD): «del 24/12 al 05/01 inclusive».
- * @param {string} from @param {string} to @returns {Notice}
+ * La banda de vacaciones, como en los posts: rosa, con una línea chica («y luego»), las fechas en
+ * blanco y el título en cursiva, con el zigzag amarillo abajo.
+ * @typedef {{ small: string, dates: string, title: string }} Vacation
  */
-export function vacationNotice(from, to) {
-	const dm = (/** @type {string} */ d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-	return {
-		small: `del ${dm(from)} al ${dm(to)} inclusive`,
-		big: '¡Nos tomamos vacaciones!',
-		text: ''
-	};
+export const VACATION_SMALL = 'y luego';
+export const VACATION_TITLE = 'Nos tomamos vacaciones';
+/**
+ * Las fechas de las vacaciones como en los posts: «del 28 de marzo al 3 de abril» (o «del 24 al 31
+ * de diciembre» si es el mismo mes). `from` y `to` en AAAA-MM-DD.
+ * @param {string} from @param {string} to
+ */
+export function vacationDates(from, to) {
+	const day = (/** @type {string} */ d) => Number(d.slice(8, 10));
+	const month = (/** @type {string} */ d) => MONTHS_ES[Number(d.slice(5, 7)) - 1];
+	return from.slice(0, 7) === to.slice(0, 7)
+		? `del ${day(from)} al ${day(to)} de ${month(to)}`
+		: `del ${day(from)} de ${month(from)} al ${day(to)} de ${month(to)}`;
 }
 /** Los días de `monthKey` (AAAA-MM) entre `from` y `to` (inclusive, AAAA-MM-DD). */
 export function closedDays(
@@ -321,7 +328,7 @@ export const xml = (s) =>
 
 /**
  * @typedef {{ poster: string, medium: string, signage: string, arimo: string, arimoBold: string,
- *   arimoBoldItalic: string, fredoka: string, pattern: string, logo: string,
+ *   arimoBoldItalic: string, fredoka: string, pattern: string, logo: string, italic?: string,
  *   wordmark?: string, images: Record<string, string> }} SlideAssets
  *   las letras, el dibujo de fondo, el logo (ya en violeta) y las imágenes de los eventos (por
  *   slug) como `data:` URLs: una imagen SVG dibujada en un canvas no puede cargar nada de afuera.
@@ -330,7 +337,8 @@ export const xml = (s) =>
  * @typedef {{ kind: 'cover', month: string, text: string, weeks: (number | null)[][],
  *     ours: number[], friends: number[], closed?: number[] }
  *   | { kind: 'events', rows: readonly SlideRow[], first: number, footer: string,
- *     notes?: readonly Notice[] }
+ *     notes?: readonly Notice[], vacation?: Vacation }
+ *   | { kind: 'vacation', vacation: Vacation }
  *   | { kind: 'notices', title: string, items: readonly Notice[] }
  *   | { kind: 'fondo', percent: number }
  *   | { kind: 'list', month: string, rows: readonly SlideRow[] }
@@ -406,6 +414,7 @@ const slideCss = (a) => `
 @font-face { font-family: 'IG Arial'; font-weight: 400; src: url(${a.arimo}) format('woff2'); }
 @font-face { font-family: 'IG Arial'; font-weight: 700; src: url(${a.arimoBold}) format('woff2'); }
 @font-face { font-family: 'IG Arial'; font-weight: 700; font-style: italic; src: url(${a.arimoBoldItalic}) format('woff2'); }
+${a.italic ? `@font-face { font-family: 'IG Italic'; src: url(${a.italic}) format('woff2'); }` : ''}
 @font-face { font-family: 'IG Fredoka'; font-weight: 300 700; src: url(${a.fredoka}) format('woff2'); }
 .poster { font-family: 'IG Poster', sans-serif; font-weight: 400; text-transform: uppercase; }
 .medium { font-family: 'IG Medium', sans-serif; font-weight: 400; }
@@ -548,6 +557,17 @@ p { margin: 0; }
   border-radius: 18px; color: #fff; text-align: center; font-size: 88px; line-height: 113px; text-transform: uppercase; }
 .nslide { position: absolute; left: 110px; right: 110px; top: 360px; bottom: 90px; display: flex; flex-direction: column;
   justify-content: center; gap: 60px; }
+/* La banda de vacaciones (medida de los posts): 330 px de alto, las dos líneas grandes del mismo
+   ancho (unos 767 px) y el zigzag amarillo abajo. */
+.vac-wrap { flex: 1 1 auto; display: flex; align-items: center; }
+.vac { flex: 1 1 auto; height: 330px; background: ${C.pink}; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; }
+.vac p { white-space: nowrap; text-align: center; }
+.vac .v1 { color: ${C.ink}; font-size: 46.8px; line-height: 44px; }
+.vac .v2 { color: #fff; line-height: 0.88; }
+.vac .v3 { color: ${C.ink}; font-family: 'IG Italic', 'IG Poster', sans-serif; text-transform: uppercase; line-height: 0.92; }
+.vac svg { display: block; margin-top: 2px; }
+.vslide { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 0; display: flex; align-items: center; }
 /* La placa de inscripciones: el recuadro con la banda rosa, como el de la grilla de la portada. */
 .insc { position: absolute; left: 229.8px; top: 414px; width: 606px; border: 2.4px solid ${C.ink}; border-radius: 42px 42px 0 0;
   overflow: hidden; background: #f4f4f4; }
@@ -794,12 +814,17 @@ ${slide.text ? `<p class="sub arial">${xml(slide.text)}</p>` : ''}
 <div class="cal-foot">Deslizá para ver los eventos que se vienen &gt; &gt; &gt;</div></div>`;
 	} else if (slide.kind === 'events') {
 		const evs = slide.rows.map((r, i) => eventHtml(r, slide.first + i, assets));
-		const column = slide.notes?.length
+		const column = slide.vacation
 			? eventsColumn(evs).replace(
 					'<div class="edge end"></div>',
-					`<div class="notes">${slide.notes.map(noteHtml).join('')}</div>`
+					`<div class="vac-wrap">${vacationHtml(slide.vacation)}</div>`
 				)
-			: eventsColumn(evs);
+			: slide.notes?.length
+				? eventsColumn(evs).replace(
+						'<div class="edge end"></div>',
+						`<div class="notes">${slide.notes.map(noteHtml).join('')}</div>`
+					)
+				: eventsColumn(evs);
 		inner = `${top(assets)}${column}
 ${slide.footer ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 	} else if (slide.kind === 'fondo') {
@@ -844,6 +869,8 @@ ${BLOBS}${logo('fondo-logo')}
 			assets
 		).replace('<div class="pat" style="top:0;bottom:0"></div>', '')}
 <div class="list">${slide.rows.map((r) => listHtml(r, assets)).join('')}</div>`;
+	} else if (slide.kind === 'vacation') {
+		inner = `${top(assets)}<div class="vslide">${vacationHtml(slide.vacation)}</div>`;
 	} else if (slide.kind === 'notices') {
 		inner = `<div class="pat" style="top:0;bottom:0"></div><div class="white" style="top:101.9px;height:1190px"></div>${top(assets)}
 <p class="ntitle medium">${xml(slide.title)}</p><div class="nslide">${slide.items.map(noteHtml).join('')}</div>`;
@@ -872,6 +899,54 @@ ${slide.footer ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 <foreignObject x="0" y="0" width="${SLIDE_W}" height="${SLIDE_H}">
 <div xmlns="http://www.w3.org/1999/xhtml" class="slide"><style>${slideCss(assets)}</style>${inner}</div>
 </foreignObject></svg>`;
+}
+
+/** El ancho de la banda de vacaciones para las dos líneas grandes, en px. */
+const VAC_W = 767;
+/**
+ * El ancho de un texto en 1797 POSTER (o ITALIC, un 8 % más ancha), en em: medido de los posts.
+ * @param {string} text @param {boolean} italic
+ */
+const bandEm = (text, italic) =>
+	[
+		...text
+			.toUpperCase()
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+	].reduce((t, ch) => {
+		const i = POSTER_CHARS.indexOf(ch);
+		if (i >= 0) return t + (POSTER_W[i] / 1000) * (italic ? 1.08 : 1);
+		if (ch === ' ') return t + (italic ? 0.2 : 0.15);
+		return t + (/[.,:;'¡!/]/.test(ch) ? 0.2 : 0.4);
+	}, 0);
+/**
+ * La banda de vacaciones: cada línea grande con el tamaño que la deja del ancho de la banda (como
+ * en los posts), sin pasarse de un poco más que el original.
+ * @param {Vacation} v
+ */
+function vacationHtml(v) {
+	const fit = (/** @type {string} */ t, /** @type {number} */ base, /** @type {boolean} */ it) => {
+		const em = bandEm(t, it);
+		return em ? +Math.min(base * 1.25, VAC_W / em).toFixed(1) : base;
+	};
+	const s2 = fit(v.dates, 89, false);
+	const s3 = fit(v.title, 93.4, true);
+	const w = Math.round(
+		Math.min(
+			VAC_W,
+			Math.max(v.dates ? bandEm(v.dates, false) * s2 : 0, v.title ? bandEm(v.title, true) * s3 : 0)
+		)
+	);
+	const pts = Array.from(
+		{ length: 17 },
+		(_, i) => `${((w * i) / 16).toFixed(1)},${i % 2 ? 24 : 4}`
+	).join(' ');
+	const zig = w
+		? `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="28" viewBox="0 0 ${w} 28"><polyline points="${pts}" fill="none" stroke="${C.yellow}" stroke-width="7"/></svg>`
+		: '';
+	return `<div class="vac">${v.small ? `<p class="v1 medium">${xml(v.small)}</p>` : ''}${
+		v.dates ? `<p class="v2 poster" style="font-size:${s2}px">${xml(v.dates)}</p>` : ''
+	}${v.title ? `<p class="v3" style="font-size:${s3}px">${xml(v.title)}</p>` : ''}${zig}</div>`;
 }
 
 /** Un anuncio. @param {Notice} n */
@@ -909,14 +984,27 @@ export const svgDataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURI
  * @param {{ month: string, monthKey: string, perSlide: number, coverText: string, footer: string,
  *   fondo: number | null, list?: boolean, inscripciones?: string | null,
  *   notices?: { items: readonly Notice[], title?: string, where: NoticesWhere } | null,
- *   closed?: { from: string, to: string } | null }} opts `monthKey`: AAAA-MM de la grilla;
+ *   closed?: { from: string, to: string } | null, vacation?: Vacation | null }} opts `monthKey`: AAAA-MM de la grilla;
  *   `inscripciones`: el texto de la última placa (sin texto, no va); `notices`: los anuncios
- *   (los vacíos no cuentan); `closed`: las vacaciones, marcadas en la grilla
+ *   (los vacíos no cuentan); `closed`: las vacaciones, marcadas en la grilla; `vacation`: la
+ *   banda de vacaciones, abajo de los últimos eventos si hay lugar o en su placa
  * @returns {Slide[]}
  */
 export function buildSlides(
 	rows,
-	{ month, monthKey, perSlide, coverText, footer, fondo, list, inscripciones, notices, closed }
+	{
+		month,
+		monthKey,
+		perSlide,
+		coverText,
+		footer,
+		fondo,
+		list,
+		inscripciones,
+		notices,
+		closed,
+		vacation
+	}
 ) {
 	const ours = rows.filter((r) => r.kinkyvibe);
 	const friends = rows.filter((r) => !r.kinkyvibe);
@@ -961,6 +1049,14 @@ export function buildSlides(
 		slides.push({ kind: 'events', rows: chunk, first: index, footer });
 		index += chunk.length;
 	}
+	// La banda de vacaciones, como en los posts: abajo de los últimos eventos si queda lugar; si
+	// no, en su placa.
+	if (vacation && (vacation.small?.trim() || vacation.dates?.trim() || vacation.title?.trim())) {
+		const last = slides.at(-1);
+		if (last?.kind === 'events' && last.rows.length < per)
+			slides[slides.length - 1] = { ...last, vacation };
+		else slides.push({ kind: 'vacation', vacation });
+	}
 	// Abajo de los últimos eventos, un anuncio por cada lugar libre de esa placa; si no entran (o
 	// la placa va llena), en su placa después de los eventos.
 	if (noticesSlide && notices?.where !== 'antes') {
@@ -968,6 +1064,7 @@ export function buildSlides(
 		if (
 			notices?.where === 'abajo' &&
 			last?.kind === 'events' &&
+			!last.vacation &&
 			items.length <= per - last.rows.length
 		)
 			slides[slides.length - 1] = { ...last, notes: items };

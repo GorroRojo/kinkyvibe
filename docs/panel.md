@@ -729,9 +729,12 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
     queda (uno por cada lugar libre de esa placa; si no entran, en su placa), o en su placa
     («Un anuncio», «Un par de anuncios» o «Anuncios», o el título que se escriba) después o antes
     de los eventos;
-  - **vacaciones**: con las fechas, los días cerrados van en rosa en la grilla de la portada, y
-    «Sumar el anuncio de vacaciones» suma «del 24/12 al 05/01 inclusive / ¡Nos tomamos
-    vacaciones!» a los anuncios, para cambiarlo como cualquier otro;
+  - **vacaciones**: con las fechas, los días cerrados van en rosa en la grilla de la portada y
+    va la banda de vacaciones de los posts (rosa, 330 px: «y luego», las fechas en blanco y «Nos
+    tomamos vacaciones» en 1797 ITALIC, las dos líneas grandes del mismo ancho, con el zigzag
+    amarillo abajo). Las tres líneas se cambian en la página; las fechas se escriben solas
+    («del 28 de marzo al 3 de abril», `vacationDates`) salvo que se cambien a mano. Va abajo de
+    los últimos eventos si en esa placa queda lugar (como en los posts); si no, en su placa;
   - **inscripciones** (se puede sacar): «agenda kinky» grande y el recuadro con la banda rosa
     «Inscripciones» y el texto de los posts (`DEFAULT_INSCRIPCIONES_TEXT`), que se cambia en la
     página; un renglón en blanco separa párrafos y las direcciones van en cursiva.

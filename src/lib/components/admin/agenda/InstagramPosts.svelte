@@ -24,7 +24,9 @@
 		slideFileName,
 		slideSvg,
 		svgDataUrl,
-		vacationNotice
+		VACATION_SMALL,
+		VACATION_TITLE,
+		vacationDates
 	} from '$lib/utils/agendaInstagram.js';
 
 	/** Las filas tildadas, en orden y con lo cambiado a mano. @type {import('$lib/utils/agendaInstagram.js').SlideRow[]} */
@@ -60,6 +62,18 @@
 	let noticesTitleText = '';
 	let vacFrom = '';
 	let vacTo = '';
+	// La banda de vacaciones: las fechas se escriben solas con el rango, salvo que se cambien a mano.
+	let showVacation = true;
+	let vacSmall = VACATION_SMALL;
+	let vacDates = '';
+	let vacTitle = VACATION_TITLE;
+	let vacDatesAuto = '';
+	$: vacOk = Boolean(vacFrom && vacTo && vacTo >= vacFrom);
+	$: if (vacOk) {
+		const auto = vacationDates(vacFrom, vacTo);
+		if (!vacDates || vacDates === vacDatesAuto) vacDates = auto;
+		vacDatesAuto = auto;
+	}
 	/** @param {{ small: string, big: string, text: string }} [n] */
 	const addNotice = (n = { small: '', big: '', text: '' }) =>
 		(notices = [...notices, { id: ++noticeId, ...n }]);
@@ -188,7 +202,8 @@
 				fredoka,
 				pattern,
 				logo,
-				wordmark
+				wordmark,
+				italic
 			] = await Promise.all([
 				fontUrl('/fonts/1797/1797-poster.woff2'),
 				fontUrl('/fonts/1797/1797-medium.woff2'),
@@ -199,7 +214,8 @@
 				fontUrl('/fonts/share/fredoka-latin-variable.woff2'),
 				patternUrl('/agenda-impresa/fondo.svg'),
 				purpleLogo(),
-				WORDMARK_URL ? dataUrl(WORDMARK_URL) : Promise.resolve('')
+				WORDMARK_URL ? dataUrl(WORDMARK_URL) : Promise.resolve(''),
+				fontUrl('/fonts/1797/1797-italic.woff2')
 			]);
 			base = {
 				poster,
@@ -211,7 +227,8 @@
 				fredoka,
 				pattern,
 				logo,
-				wordmark: wordmark || undefined
+				wordmark: wordmark || undefined,
+				italic
 			};
 		} catch (e) {
 			loadError = e instanceof Error ? e.message : String(e);
@@ -247,7 +264,8 @@
 		list: showList,
 		inscripciones: showInscripciones ? inscripcionesText : null,
 		notices: { items: notices, title: noticesTitleText, where: noticesWhere },
-		closed: vacFrom && vacTo ? { from: vacFrom, to: vacTo } : null
+		closed: vacOk ? { from: vacFrom, to: vacTo } : null,
+		vacation: vacOk && showVacation ? { small: vacSmall, dates: vacDates, title: vacTitle } : null
 	});
 	$: sources = base
 		? slides.map((s) =>
@@ -262,6 +280,7 @@
 		if (s.kind === 'list') return 'lista de actividades';
 		if (s.kind === 'inscripciones') return 'placa de inscripciones';
 		if (s.kind === 'notices') return 'placa de anuncios';
+		if (s.kind === 'vacation') return 'placa de vacaciones';
 		return `placa ${i + 1}`;
 	}
 
@@ -388,16 +407,16 @@
 		<legend>Anuncios y vacaciones</legend>
 		<label>Vacaciones: desde <input class="kv-input" type="date" bind:value={vacFrom} /></label>
 		<label>hasta <input class="kv-input" type="date" bind:value={vacTo} /></label>
-		{#if vacFrom && vacTo && vacTo >= vacFrom}
-			<p class="wide hint">
-				Los días van marcados en la grilla.
-				<button
-					class="kv-btn ghost small"
-					type="button"
-					on:click={() => addNotice(vacationNotice(vacFrom, vacTo))}
-					>Sumar el anuncio de vacaciones</button
-				>
-			</p>
+		{#if vacOk}
+			<label class="check wide"
+				><input type="checkbox" bind:checked={showVacation} /> Banda de vacaciones (los días van marcados
+				en la grilla)</label
+			>
+			{#if showVacation}
+				<label>Arriba <input class="kv-input" bind:value={vacSmall} /></label>
+				<label>Fechas <input class="kv-input" bind:value={vacDates} /></label>
+				<label>Título <input class="kv-input" bind:value={vacTitle} /></label>
+			{/if}
 		{/if}
 		{#each notices as n (n.id)}
 			<div class="wide notice-edit">
