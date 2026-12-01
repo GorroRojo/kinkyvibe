@@ -721,13 +721,21 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
     mes:» (`FRIENDS_TITLE`). Cada amigo, con quién organiza (los autores menos KinkyVibe),
     la imagen chica, el título y «SÁB 10 DE OCTUBRE I ALMAGRO» (la 1797 no dibuja la barra «|»: los
     posts usan una «I»);
+  - **anuncios** (opcionales, como en los posts): cada uno con una línea chica violeta, el título
+    grande rosa y un texto. Van abajo de los últimos eventos, en el bloque gris del espacio que
+    queda (uno por cada lugar libre de esa placa; si no entran, en su placa), o en su placa
+    («Un anuncio», «Un par de anuncios» o «Anuncios», o el título que se escriba) después o antes
+    de los eventos;
+  - **vacaciones**: con las fechas, los días cerrados van en rosa en la grilla de la portada, y
+    «Sumar el anuncio de vacaciones» suma «del 24/12 al 05/01 inclusive / ¡Nos tomamos
+    vacaciones!» a los anuncios, para cambiarlo como cualquier otro;
   - **inscripciones** (se puede sacar): «agenda kinky» grande y el recuadro con la banda rosa
     «Inscripciones» y el texto de los posts (`DEFAULT_INSCRIPCIONES_TEXT`), que se cambia en la
     página; un renglón en blanco separa párrafos y las direcciones van en cursiva.
 - **Qué se cambia a mano**, además de lo de los volantes: el texto (el resumen), la segunda línea
   del lugar, la estrella «Nuevo» y, en los amigos, quién organiza; de las placas, el mes, la
   bajada, el pie (vacío por defecto, como los posts), cuántos eventos por placa, el Fondo, si va
-  la lista de actividades y la placa de inscripciones con su texto.
+  la lista de actividades, la placa de inscripciones con su texto, los anuncios y las vacaciones.
 - **Cómo se baja**: cada placa es un SVG con el diseño en HTML adentro (`foreignObject`) y todo
   embebido como `data:` (letras, dibujo de fondo, logo e imágenes): la vista previa es esa misma
   imagen y «Descargar» la dibuja en un canvas y la guarda como PNG; «Descargar todas» baja una por

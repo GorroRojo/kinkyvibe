@@ -13,15 +13,18 @@
 		DEFAULT_COVER_TEXT,
 		DEFAULT_PER_SLIDE,
 		DEFAULT_INSCRIPCIONES_TEXT,
+		NOTICES_WHERE,
 		PER_SLIDE_CHOICES,
 		SLIDE_H,
 		SLIDE_W,
 		buildSlides,
 		instagramCaption,
+		noticesTitle,
 		rangeMonthName,
 		slideFileName,
 		slideSvg,
-		svgDataUrl
+		svgDataUrl,
+		vacationNotice
 	} from '$lib/utils/agendaInstagram.js';
 
 	/** Las filas tildadas, en orden y con lo cambiado a mano. @type {import('$lib/utils/agendaInstagram.js').SlideRow[]} */
@@ -48,6 +51,21 @@
 	let showList = false;
 	let showInscripciones = true;
 	let inscripcionesText = DEFAULT_INSCRIPCIONES_TEXT;
+	// Anuncios (como en los posts: la línea chica, el título y el texto) y vacaciones.
+	/** @type {{ id: number, small: string, big: string, text: string }[]} */
+	let notices = [];
+	let noticeId = 0;
+	/** @type {import('$lib/utils/agendaInstagram.js').NoticesWhere} */
+	let noticesWhere = 'abajo';
+	let noticesTitleText = '';
+	let vacFrom = '';
+	let vacTo = '';
+	/** @param {{ small: string, big: string, text: string }} [n] */
+	const addNotice = (n = { small: '', big: '', text: '' }) =>
+		(notices = [...notices, { id: ++noticeId, ...n }]);
+	/** @param {number} id */
+	const removeNotice = (id) => (notices = notices.filter((n) => n.id !== id));
+	$: filledNotices = notices.filter((n) => n.small.trim() || n.big.trim() || n.text.trim());
 	let percent = fondoPercent ?? 0;
 
 	/** @type {Omit<import('$lib/utils/agendaInstagram.js').SlideAssets, 'images'> | null} */
@@ -227,7 +245,9 @@
 		footer,
 		fondo: showFondo ? Number(percent) || 0 : null,
 		list: showList,
-		inscripciones: showInscripciones ? inscripcionesText : null
+		inscripciones: showInscripciones ? inscripcionesText : null,
+		notices: { items: notices, title: noticesTitleText, where: noticesWhere },
+		closed: vacFrom && vacTo ? { from: vacFrom, to: vacTo } : null
 	});
 	$: sources = base
 		? slides.map((s) =>
@@ -241,6 +261,7 @@
 		if (s.kind === 'fondo') return 'placa del Fondo';
 		if (s.kind === 'list') return 'lista de actividades';
 		if (s.kind === 'inscripciones') return 'placa de inscripciones';
+		if (s.kind === 'notices') return 'placa de anuncios';
 		return `placa ${i + 1}`;
 	}
 
@@ -363,6 +384,56 @@
 			>
 		{/if}
 	</fieldset>
+	<fieldset class="options">
+		<legend>Anuncios y vacaciones</legend>
+		<label>Vacaciones: desde <input class="kv-input" type="date" bind:value={vacFrom} /></label>
+		<label>hasta <input class="kv-input" type="date" bind:value={vacTo} /></label>
+		{#if vacFrom && vacTo && vacTo >= vacFrom}
+			<p class="wide hint">
+				Los días van marcados en la grilla.
+				<button
+					class="kv-btn ghost small"
+					type="button"
+					on:click={() => addNotice(vacationNotice(vacFrom, vacTo))}
+					>Sumar el anuncio de vacaciones</button
+				>
+			</p>
+		{/if}
+		{#each notices as n (n.id)}
+			<div class="wide notice-edit">
+				<label>Arriba, en chico <input class="kv-input" bind:value={n.small} /></label>
+				<label>Título <input class="kv-input" bind:value={n.big} /></label>
+				<label class="wide"
+					>Texto <textarea class="kv-input" rows="3" bind:value={n.text}></textarea></label
+				>
+				<button class="kv-btn ghost small" type="button" on:click={() => removeNotice(n.id)}
+					>Sacar</button
+				>
+			</div>
+		{/each}
+		<p class="wide">
+			<button class="kv-btn ghost small" type="button" on:click={() => addNotice()}
+				>Sumar un anuncio</button
+			>
+		</p>
+		{#if notices.length}
+			<label
+				>Dónde van
+				<select class="kv-input" bind:value={noticesWhere}>
+					{#each Object.entries(NOTICES_WHERE) as [key, label] (key)}<option value={key}
+							>{label}</option
+						>{/each}
+				</select></label
+			>
+			<label
+				>Título de la placa <input
+					class="kv-input"
+					bind:value={noticesTitleText}
+					placeholder={noticesTitle(filledNotices.length || 1)}
+				/></label
+			>
+		{/if}
+	</fieldset>
 	{#if showFondo && fondoPercent === null}
 		<Notice tone="warn"
 			>No se pudo saber el porcentaje del Fondo de este mes: escribilo a mano.</Notice
@@ -467,8 +538,25 @@
 		gap: 0.2em;
 		font-weight: 700;
 	}
-	.options label.wide {
+	.options .wide {
 		grid-column: 1 / -1;
+	}
+	.options p {
+		margin: 0;
+	}
+	.options p.hint {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2xs);
+	}
+	.notice-edit {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+		gap: var(--space-2xs);
+		align-items: end;
+		border-top: 1px solid var(--line);
+		padding-top: var(--space-2xs);
 	}
 	.options label.check {
 		display: flex;

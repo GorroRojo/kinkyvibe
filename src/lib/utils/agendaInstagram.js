@@ -41,6 +41,53 @@ export const LIST_PER_SLIDE = 8;
 export const NEXT_MONTH_FROM_DAY = 20;
 /** La bajada de la portada. */
 export const DEFAULT_COVER_TEXT = 'grilla de próximos eventos';
+/**
+ * Un anuncio, como en los posts: una línea chica arriba (violeta), el título grande (rosa) y un
+ * texto opcional.
+ * @typedef {{ small: string, big: string, text: string }} Notice
+ */
+/**
+ * Dónde van los anuncios: abajo de los últimos eventos (en el espacio que queda; si no entran, en
+ * su placa), en su placa después de los eventos o antes de los eventos.
+ * @typedef {'abajo' | 'despues' | 'antes'} NoticesWhere
+ */
+export const NOTICES_WHERE = /** @type {const} */ ({
+	abajo: 'Abajo de los últimos eventos',
+	despues: 'En su placa, después de los eventos',
+	antes: 'En su placa, antes de los eventos'
+});
+/** El título de la placa de anuncios cuando no se escribe otro. @param {number} n */
+export const noticesTitle = (n) =>
+	n === 1 ? 'Un anuncio' : n === 2 ? 'Un par de anuncios' : 'Anuncios';
+/**
+ * El anuncio de vacaciones, para sumar con las fechas (AAAA-MM-DD): «del 24/12 al 05/01 inclusive».
+ * @param {string} from @param {string} to @returns {Notice}
+ */
+export function vacationNotice(from, to) {
+	const dm = (/** @type {string} */ d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+	return {
+		small: `del ${dm(from)} al ${dm(to)} inclusive`,
+		big: '¡Nos tomamos vacaciones!',
+		text: ''
+	};
+}
+/** Los días de `monthKey` (AAAA-MM) entre `from` y `to` (inclusive, AAAA-MM-DD). */
+export function closedDays(
+	/** @type {string} */ monthKey,
+	/** @type {{ from: string, to: string } | null | undefined} */ range
+) {
+	if (!range?.from || !range?.to || range.to < range.from) return [];
+	const days = new Date(
+		Date.UTC(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)), 0)
+	).getUTCDate();
+	const out = [];
+	for (let d = 1; d <= days; d++) {
+		const iso = `${monthKey}-${String(d).padStart(2, '0')}`;
+		if (iso >= range.from && iso <= range.to) out.push(d);
+	}
+	return out;
+}
+
 /** El título del bloque de los eventos amigos (el de los posts de diciembre de 2026). */
 export const FRIENDS_TITLE = 'Eventos de amigues este mes:';
 /**
@@ -281,8 +328,10 @@ export const xml = (s) =>
  *   `wordmark` (opcional) es el dibujo original de «agenda kinky» exportado del .ai: si está, va
  *   en lugar de las letras (ver `WORDMARK_BOX`).
  * @typedef {{ kind: 'cover', month: string, text: string, weeks: (number | null)[][],
- *     ours: number[], friends: number[] }
- *   | { kind: 'events', rows: readonly SlideRow[], first: number, footer: string }
+ *     ours: number[], friends: number[], closed?: number[] }
+ *   | { kind: 'events', rows: readonly SlideRow[], first: number, footer: string,
+ *     notes?: readonly Notice[] }
+ *   | { kind: 'notices', title: string, items: readonly Notice[] }
  *   | { kind: 'fondo', percent: number }
  *   | { kind: 'list', month: string, rows: readonly SlideRow[] }
  *   | { kind: 'friends', rows: readonly SlideRow[], index: number, friends: readonly SlideRow[],
@@ -397,6 +446,9 @@ p { margin: 0; }
 .cal td .ours { background: ${C.yellow}; font-weight: 700; }
 .cal td .ours .n { transform: none; }
 .cal td .friends { box-shadow: inset 0 0 0 3px ${C.purple}; }
+/* Los días de vacaciones: en rosa, como la banda. */
+.cal td .closed { background: ${C.pink}; color: #fff; font-weight: 700; box-shadow: none; }
+.cal td .closed .n { transform: none; }
 .cal-foot { background: ${C.mint}; border-top: 2.4px solid ${C.ink}; height: 80.9px; line-height: 78.5px; text-align: center;
   font-weight: 700; font-style: italic; font-size: 28.1px; white-space: nowrap; }
 .events { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 68px; display: flex; flex-direction: column; }
@@ -474,6 +526,20 @@ p { margin: 0; }
 .fonly .fr .txt { width: 560px; margin-left: 26px; }
 .fonly .fr .t1 { font-size: 43.2px; line-height: 39px; }
 .fonly .fr .t2 { font-size: 33px; line-height: 33px; margin-top: 4px; }
+/* Los anuncios (como en los posts): la línea chica violeta, el título rosa y el texto. */
+.note { text-align: center; }
+.note .ns { color: ${C.purple}; font-size: 55px; line-height: 58px; text-transform: none; }
+.note .nb { color: ${C.pink}; font-size: 75px; line-height: 72px; }
+.note .nt { font-size: 32.8px; line-height: 34px; margin-top: 14px; white-space: pre-line; }
+.events .notes { flex: 1 1 auto; margin: 40px 0 0; background: ${C.grey}; display: flex; flex-direction: column; justify-content: center;
+  gap: 40px; padding: 30px 70px; }
+.events .notes .ns { font-size: 66px; line-height: 70px; }
+.events .notes .nb { font-size: 96px; line-height: 92px; }
+.events .notes .nt { font-size: 40px; line-height: 44px; }
+.ntitle { position: absolute; left: 72.9px; top: 210.5px; width: 930px; height: 115px; background: ${C.pink}; border: 1.5px solid ${C.ink};
+  border-radius: 18px; color: #fff; text-align: center; font-size: 88px; line-height: 113px; text-transform: uppercase; }
+.nslide { position: absolute; left: 110px; right: 110px; top: 360px; bottom: 90px; display: flex; flex-direction: column;
+  justify-content: center; gap: 60px; }
 /* La placa de inscripciones: el recuadro con la banda rosa, como el de la grilla de la portada. */
 .insc { position: absolute; left: 229.8px; top: 414px; width: 606px; border: 2.4px solid ${C.ink}; border-radius: 42px 42px 0 0;
   overflow: hidden; background: #f4f4f4; }
@@ -699,9 +765,12 @@ export function slideSvg(slide, assets) {
 	if (slide.kind === 'cover') {
 		const ours = new Set(slide.ours);
 		const friends = new Set(slide.friends);
+		const closed = new Set(slide.closed ?? []);
 		const cell = (/** @type {number | null} */ d) => {
 			if (d === null) return '<td></td>';
-			const cls = [ours.has(d) && 'ours', friends.has(d) && 'friends'].filter(Boolean).join(' ');
+			const cls = [ours.has(d) && 'ours', friends.has(d) && 'friends', closed.has(d) && 'closed']
+				.filter(Boolean)
+				.join(' ');
 			return `<td><span class="${cls}"><span class="n">${String(d).padStart(2, '0')}</span></span></td>`;
 		};
 		const rows = slide.weeks.map((w) => `<tr>${w.map(cell).join('')}</tr>`).join('');
@@ -713,7 +782,13 @@ ${slide.text ? `<p class="sub arial">${xml(slide.text)}</p>` : ''}
 <div class="cal-foot">Deslizá para ver los eventos que se vienen &gt; &gt; &gt;</div></div>`;
 	} else if (slide.kind === 'events') {
 		const evs = slide.rows.map((r, i) => eventHtml(r, slide.first + i, assets));
-		inner = `${top(assets)}${eventsColumn(evs)}
+		const column = slide.notes?.length
+			? eventsColumn(evs).replace(
+					'<div class="edge end"></div>',
+					`<div class="notes">${slide.notes.map(noteHtml).join('')}</div>`
+				)
+			: eventsColumn(evs);
+		inner = `${top(assets)}${column}
 ${slide.footer ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 	} else if (slide.kind === 'fondo') {
 		const p = Math.max(0, Math.min(100, Math.round(slide.percent)));
@@ -757,6 +832,9 @@ ${BLOBS}${logo('fondo-logo')}
 			assets
 		).replace('<div class="pat" style="top:0;bottom:0"></div>', '')}
 <div class="list">${slide.rows.map((r) => listHtml(r, assets)).join('')}</div>`;
+	} else if (slide.kind === 'notices') {
+		inner = `<div class="pat" style="top:0;bottom:0"></div><div class="white" style="top:101.9px;height:1190px"></div>${top(assets)}
+<p class="ntitle medium">${xml(slide.title)}</p><div class="nslide">${slide.items.map(noteHtml).join('')}</div>`;
 	} else if (slide.kind === 'inscripciones') {
 		inner = `<div class="pat" style="top:0;bottom:0"></div>${tagHtml(356.4, 119.5, 355.2 / 188.9, assets.wordmark)}
 <div class="insc"><div class="insc-head arial">Inscripciones</div><div class="insc-body signage">${paragraphsHtml(slide.text)}</div></div>`;
@@ -783,6 +861,12 @@ ${slide.footer ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 <div xmlns="http://www.w3.org/1999/xhtml" class="slide"><style>${slideCss(assets)}</style>${inner}</div>
 </foreignObject></svg>`;
 }
+
+/** Un anuncio. @param {Notice} n */
+const noteHtml = (n) =>
+	`<div class="note">${n.small ? `<p class="ns poster">${xml(n.small)}</p>` : ''}${
+		n.big ? `<p class="nb poster">${xml(n.big)}</p>` : ''
+	}${n.text ? `<p class="nt signage">${xml(n.text)}</p>` : ''}</div>`;
 
 /**
  * Párrafos (separados por un renglón en blanco) con las direcciones en cursiva.
@@ -811,13 +895,16 @@ export const svgDataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURI
  * eventos va arriba de los amigos cuando entra.
  * @param {readonly SlideRow[]} rows
  * @param {{ month: string, monthKey: string, perSlide: number, coverText: string, footer: string,
- *   fondo: number | null, list?: boolean, inscripciones?: string | null }} opts `monthKey`: AAAA-MM
- *   de la grilla; `inscripciones`: el texto de la última placa (sin texto, no va)
+ *   fondo: number | null, list?: boolean, inscripciones?: string | null,
+ *   notices?: { items: readonly Notice[], title?: string, where: NoticesWhere } | null,
+ *   closed?: { from: string, to: string } | null }} opts `monthKey`: AAAA-MM de la grilla;
+ *   `inscripciones`: el texto de la última placa (sin texto, no va); `notices`: los anuncios
+ *   (los vacíos no cuentan); `closed`: las vacaciones, marcadas en la grilla
  * @returns {Slide[]}
  */
 export function buildSlides(
 	rows,
-	{ month, monthKey, perSlide, coverText, footer, fondo, list, inscripciones }
+	{ month, monthKey, perSlide, coverText, footer, fondo, list, inscripciones, notices, closed }
 ) {
 	const ours = rows.filter((r) => r.kinkyvibe);
 	const friends = rows.filter((r) => !r.kinkyvibe);
@@ -835,9 +922,17 @@ export function buildSlides(
 			text: coverText,
 			weeks: monthWeeks(monthKey),
 			ours: days(ours),
-			friends: days(friends)
+			friends: days(friends),
+			closed: closedDays(monthKey, closed)
 		}
 	];
+	const items = (notices?.items ?? []).filter(
+		(n) => n.small?.trim() || n.big?.trim() || n.text?.trim()
+	);
+	/** @type {Slide | null} */
+	const noticesSlide = items.length
+		? { kind: 'notices', title: notices?.title?.trim() || noticesTitle(items.length), items }
+		: null;
 	// Con amigos, las placas de eventos van llenas y el que sobra va arriba de los amigos (como los
 	// posts). Si sobran dos, van con los amigos solo si entran todos en el espacio que queda; si
 	// no, quedan en su placa y los amigos van solos.
@@ -848,10 +943,23 @@ export function buildSlides(
 	const body = above.length ? ours.slice(0, -above.length) : ours;
 	// Como en los posts: la portada, el Fondo, los eventos, los amigos y las inscripciones.
 	if (fondo !== null && Number.isFinite(fondo)) slides.push({ kind: 'fondo', percent: fondo });
+	if (noticesSlide && notices?.where === 'antes') slides.push(noticesSlide);
 	let index = 0;
 	for (const chunk of chunkSlides(body, perSlide)) {
 		slides.push({ kind: 'events', rows: chunk, first: index, footer });
 		index += chunk.length;
+	}
+	// Abajo de los últimos eventos, un anuncio por cada lugar libre de esa placa; si no entran (o
+	// la placa va llena), en su placa después de los eventos.
+	if (noticesSlide && notices?.where !== 'antes') {
+		const last = slides.at(-1);
+		if (
+			notices?.where === 'abajo' &&
+			last?.kind === 'events' &&
+			items.length <= per - last.rows.length
+		)
+			slides[slides.length - 1] = { ...last, notes: items };
+		else slides.push(noticesSlide);
 	}
 	if (list) {
 		for (let i = 0; i < ours.length; i += LIST_PER_SLIDE)
