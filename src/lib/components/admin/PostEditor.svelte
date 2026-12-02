@@ -49,7 +49,14 @@
 		scheduleSummary,
 		scheduleToInputs
 	} from '$lib/admin/schedule.js';
-	import { checkMapLink } from '$lib/utils/eventPlace.js';
+	import {
+		RECORDED_KEY,
+		checkMapLink,
+		isOnlineEvent,
+		modalidadOf,
+		recordedChoice,
+		recordedFromChoice
+	} from '$lib/utils/eventPlace.js';
 	import { eventLinkProblem } from '$lib/utils/eventLink.js';
 	import {
 		applyTicketsToMarkdown,
@@ -196,6 +203,24 @@
 			{ hasVenue: venue.venueId != null }
 		);
 
+	/* ---------- ¿queda grabado? (eventos online): `grabado:` del archivo ---------- */
+	const initialRecorded = recordedChoice(meta);
+	/** @type {string} */
+	let recorded = initialRecorded;
+	// La regla de la página (`isOnlineEvent`). La modalidad es la de Entradas si la venta está
+	// prendida; si no, la del archivo (con la venta apagada no se toca).
+	$: online =
+		isEvent &&
+		isOnlineEvent(
+			{
+				tags,
+				location: values.location,
+				location_name: values.location_name,
+				modalidad: tickets.enabled ? tickets.modalidad : modalidadOf(meta)
+			},
+			{ hasVenue: venue.venueId != null }
+		);
+
 	const hasAuthors = category !== 'amigues';
 
 	/* ---------- personas: quienes organizan o escriben y el resto, en una sola lista ---------- */
@@ -292,7 +317,7 @@
 
 	$: content = parseError
 		? rawText
-		: build(allValues, tags, people, body, imageTouched, tickets, venue.venueId != null);
+		: build(allValues, tags, people, body, imageTouched, tickets, venue.venueId != null, recorded);
 	/**
 	 * @param {Record<string, any>} v
 	 * @param {string[]} t
@@ -302,8 +327,18 @@
 	 *   repo (`featured`) se saca (la imagen pasa a ser el edge `portada`)
 	 * @param {typeof tickets} [tk] ticket sales form (events only)
 	 * @param {boolean} [hasVenue] con un lugar elegido, la venta es presencial (escribe `puerta`)
+	 * @param {string} [rec] «¿Queda grabado?» ('' | 'si' | 'no'; '' borra `grabado:`)
 	 */
-	function build(v, t, ps, b, dropFeatured = false, tk = initialTickets, hasVenue = false) {
+	function build(
+		v,
+		t,
+		ps,
+		b,
+		dropFeatured = false,
+		tk = initialTickets,
+		hasVenue = false,
+		rec = initialRecorded
+	) {
 		/** @type {Record<string, any>} */
 		const changes = {};
 		for (const f of fields) {
@@ -320,6 +355,8 @@
 				})
 			);
 		if (dropFeatured) changes.featured = REMOVE;
+		if (isEvent && rec !== initialRecorded)
+			changes[RECORDED_KEY] = recordedFromChoice(rec) ?? REMOVE;
 		try {
 			const md = joinMarkdown(applyFrontmatterChanges(frontmatter, changes), b);
 			return isEvent ? applyTicketsToMarkdown(md, tk, initialTickets, { hasVenue }) : md;
@@ -338,7 +375,8 @@
 				body,
 				false,
 				initialTickets,
-				savedVenue.venueId != null
+				savedVenue.venueId != null,
+				initialRecorded
 			);
 	// Cambiar solo el «Lugar» también se guarda, por el mismo camino que cualquier cambio: el
 	// archivo va con la fecha de «Actualizado» de hoy (decisión de gorrite), y nada más.
@@ -346,7 +384,18 @@
 
 	/* ---------- unsaved changes (local draft + warning before leaving) ---------- */
 	// La imagen elegida no entra en el borrador: el resto sí.
-	$: draft = { schedule, values, tagRules, freeTags, people, tickets, body, rawText, venue };
+	$: draft = {
+		schedule,
+		values,
+		tagRules,
+		freeTags,
+		people,
+		tickets,
+		body,
+		rawText,
+		venue,
+		recorded
+	};
 	/** @param {any} d */
 	function restoreDraft(d) {
 		if (!d || typeof d !== 'object') return;
@@ -366,6 +415,7 @@
 		if (typeof d.rawText === 'string') rawText = d.rawText;
 		if (venuePicker && d.venue && typeof d.venue === 'object')
 			venue = venueChoice(d.venue.venueId, d.venue.privacy);
+		if (['', 'si', 'no'].includes(d.recorded)) recorded = d.recorded;
 	}
 
 	/* ---------- guardar ---------- */
@@ -504,6 +554,8 @@
 					idFor={datosFieldId('editar')}
 					errors={mapError ? { location_map: mapError } : {}}
 					bind:values
+					{online}
+					bind:recorded
 					idPrefix="edit"
 				/>
 			{/if}

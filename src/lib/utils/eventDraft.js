@@ -7,6 +7,7 @@
 import { parseDocument, isScalar, isSeq, Scalar } from 'yaml';
 import { escapeRegExp } from './text.js';
 import { personasFromMd, personasToMd } from './personasList.js';
+import { RECORDED_KEY, recordedChoice, recordedFromChoice } from './eventPlace.js';
 
 export { slugify } from './text.js';
 
@@ -128,6 +129,8 @@ export function readEventFields(frontmatter) {
 		link_text: str(data.link_text),
 		featured: str(data.featured),
 		force_unlisted: data.force_unlisted === true,
+		/** «¿Queda grabado?» (`grabado:`, ./eventPlace.js): 'si', 'no' o '' (no lo dice). */
+		grabado: recordedChoice(data),
 		category: str(data.category),
 		tags: list(data.tags),
 		authors: list(data.authors),
@@ -619,6 +622,8 @@ export function isNumericFeatured(featured) {
  *   ./eventPlace.js); '' = none
  * @prop {string} link
  * @prop {string} link_text
+ * @prop {string} [grabado] «¿Queda grabado?» (online events, ./eventPlace.js): 'si', 'no' or ''
+ *   (not said: deletes `grabado:`); undefined = leave the source's as it is
  * @prop {string|string[]} tags a list, or comma separated
  * @prop {string|string[]} authors a list, or comma separated
  * @prop {import('./personasList.js').MdPersona[]} [personas] `personas:` (with a
@@ -683,6 +688,8 @@ export function buildEventMarkdown(sourceRaw, form) {
 	}
 	if (form.featuredMode === 'upload') changes.featured = form.uploadFeatured || 1;
 	else if (form.featuredMode === 'none') changes.featured = null;
+	if (form.grabado !== undefined && form.grabado !== source.grabado)
+		changes[RECORDED_KEY] = recordedFromChoice(form.grabado) ?? REMOVE;
 
 	const fm = applyFrontmatterChanges(frontmatter, changes);
 	let body = String(form.body ?? '').replace(/\r\n?/g, '\n');
@@ -719,6 +726,8 @@ export function formFromSource(sourceRaw, { today, fromTemplate = false }) {
 		location_map: fromTemplate ? '' : f.location_map,
 		link: fromTemplate ? '' : f.link,
 		link_text: f.link_text || (fromTemplate ? 'Inscribirme' : ''),
+		// Al duplicar, se copia (como la modalidad, que queda en el archivo).
+		grabado: fromTemplate ? '' : f.grabado,
 		tags: f.tags.join(', '),
 		authors: f.authors.join(', '),
 		featuredMode: f.featured ? 'keep' : 'none',

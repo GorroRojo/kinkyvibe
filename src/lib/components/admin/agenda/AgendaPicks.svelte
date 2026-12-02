@@ -8,6 +8,7 @@
 	import { ArrowDown, ArrowUp, RotateCcw } from '@lucide/svelte';
 	import { ICON_CHOICES } from '$lib/utils/agendaImpresa.js';
 	import { argDateList } from '$lib/utils/dates.js';
+	import { ONLINE_PLACE_TEXT } from '$lib/utils/eventPlace.js';
 
 	/**
 	 * @typedef {{ icon: string, subtitle: string, place: string, price: string, summary: string,
@@ -135,7 +136,9 @@
 									>Lugar, segunda línea <input
 										class="kv-input"
 										bind:value={edits[slug].place2}
-										placeholder="Nombre del lugar (si es público)"
+										placeholder={edits[slug].place.trim() === ONLINE_PLACE_TEXT
+											? 'Queda grabado / No queda grabado'
+											: 'Nombre del lugar (si es público)'}
 									/></label
 								>
 								<label

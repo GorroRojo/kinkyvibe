@@ -5,7 +5,8 @@
  * tipos de entrada (`getEventTicketsMany`) y su serie (ícono y descripción de la etiqueta). Lo
  * que se arma con eso está en $lib/utils/agendaImpresa.js (puro, con pruebas). Para los posts
  * de Instagram (docs/panel.md#instagram) cada fila trae además el resumen, la imagen, si es de
- * KinkyVibe, quién organiza y el nombre del lugar cuando es público.
+ * KinkyVibe, quién organiza y la segunda línea del lugar (`placeName`): el nombre del lugar cuando
+ * es público, o, en un evento online, si queda grabado.
  */
 import { sitePosts } from '$lib/server/contenido/posts.js';
 import { feedVenues } from '$lib/server/amigues/venues.js';
@@ -17,6 +18,7 @@ import { flyerRow, inRange } from '$lib/utils/agendaImpresa.js';
 import { seriesOfTags, seriesTagIds } from '$lib/utils/series.js';
 import { KINKYVIBE_TAG, isKinkyVibePost } from '$lib/utils/propinas.js';
 import { isPublicMediaUrl } from '$lib/utils/media.js';
+import { ONLINE_PLACE_TEXT, recordedLine } from '$lib/utils/eventPlace.js';
 
 /**
  * Lo que suman los posts de Instagram a cada fila.
@@ -104,7 +106,10 @@ export async function agendaImpresaRows(platform, range, { now = Date.now() } = 
 			image: featured.startsWith('/') || isPublicMediaUrl(featured) ? featured : '',
 			kinkyvibe: isKinkyVibePost({ tags: eventTags }),
 			organizer: organizers.join(' y '),
-			placeName: publicPlaceName(p.meta, linked)
+			// Online («Actividad online sincrónica»): la segunda línea dice si queda grabado, como
+			// en los posts. Se cambia a mano en la página; los volantes siguen con «Online».
+			placeName:
+				row.place === ONLINE_PLACE_TEXT ? recordedLine(p.meta) : publicPlaceName(p.meta, linked)
 		};
 	});
 }

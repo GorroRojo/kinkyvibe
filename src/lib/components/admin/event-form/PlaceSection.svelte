@@ -20,6 +20,10 @@
 	 * - `editAction`: la de «Editar» el lugar elegido (nombre, dirección, barrio y ciudad; sin
 	 *   pasarla, `?/editarLugar`). Va por su cuenta (fetch): no manda el formulario del evento ni
 	 *   pierde lo que no se guardó.
+	 * - `online`: si el evento es online con la regla de la página (`isOnlineEvent`: «Dónde»,
+	 *   etiquetas, modalidad y lugar elegido). Solo entonces va «¿Queda grabado?».
+	 * - `recorded` (bind): lo elegido en «¿Queda grabado?» ('' | 'si' | 'no', `RECORDED_OPTIONS` de
+	 *   $lib/utils/eventPlace.js); la página lo escribe en `grabado:`.
 	 */
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import SectionHeading from './SectionHeading.svelte';
@@ -34,6 +38,7 @@
 		showsAddress
 	} from '$lib/utils/venues.js';
 	import { DEFAULT_VENUE_LISTING, VENUE_LISTING_LABELS } from '$lib/utils/venueImport.js';
+	import { RECORDED_OPTIONS } from '$lib/utils/eventPlace.js';
 	import {
 		NO_VENUE,
 		searchVenues,
@@ -59,6 +64,9 @@
 	export let idPrefix = 'ev';
 	export let createAction = '?/crearLugar';
 	export let editAction = '?/editarLugar';
+	export let online = false;
+	/** @type {string | undefined} */
+	export let recorded = '';
 
 	/**
 	 * Los lugares (más los que se crean acá; con bind, la página los ve para el resumen).
@@ -442,6 +450,18 @@
 			</p>{/if}
 		<FieldGrid {fields} {idFor} {errors} bind:values />
 	{/if}
+
+	{#if online}
+		<label class="field recorded">
+			<span>¿Queda grabado?</span>
+			<select id="{idPrefix}-grabado" bind:value={recorded}>
+				{#each RECORDED_OPTIONS as o (o.value)}
+					<option value={o.value}>{o.label}</option>
+				{/each}
+			</select>
+			<small>Sale en la página del evento, abajo de «Online», y en los posts de Instagram.</small>
+		</label>
+	{/if}
 </fieldset>
 
 <style>
@@ -543,5 +563,8 @@
 	}
 	.or {
 		margin-top: 0.3em;
+	}
+	.recorded {
+		max-width: 20em;
 	}
 </style>
