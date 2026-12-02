@@ -420,63 +420,32 @@
 		{/if}
 	</fieldset>
 	<fieldset class="options">
-		<legend>Anuncios y vacaciones</legend>
-		<label>Vacaciones: desde <input class="kv-input" type="date" bind:value={vacFrom} /></label>
-		<label>hasta <input class="kv-input" type="date" bind:value={vacTo} /></label>
+		<legend>Vacaciones</legend>
+		<label>Desde <input class="kv-input" type="date" bind:value={vacFrom} /></label>
+		<label>Hasta <input class="kv-input" type="date" bind:value={vacTo} /></label>
 		{#if vacOk}
-			<label class="check wide"
-				><input type="checkbox" bind:checked={showVacation} /> Banda de vacaciones</label
-			>
 			<label
-				>Días de vacaciones en la grilla
+				>Días en la grilla
 				<select class="kv-input" bind:value={closedStyle}>
 					{#each Object.entries(CLOSED_STYLES) as [key, label] (key)}<option value={key}
 							>{label}</option
 						>{/each}
 				</select></label
 			>
+			<label class="check wide"
+				><input type="checkbox" bind:checked={showVacation} /> Banda de vacaciones</label
+			>
 			{#if showVacation}
-				<label>Arriba <input class="kv-input" bind:value={vacSmall} /></label>
-				<label>Fechas <input class="kv-input" bind:value={vacDates} /></label>
-				<label>Título <input class="kv-input" bind:value={vacTitle} /></label>
+				<div class="wide row3">
+					<label>Arriba <input class="kv-input" bind:value={vacSmall} /></label>
+					<label>Fechas <input class="kv-input" bind:value={vacDates} /></label>
+					<label>Título <input class="kv-input" bind:value={vacTitle} /></label>
+				</div>
 			{/if}
 		{/if}
-		{#each notices as n (n.id)}
-			<div class="wide notice-edit">
-				<label>Arriba, en chico <input class="kv-input" bind:value={n.small} /></label>
-				<label>Título <input class="kv-input" bind:value={n.big} /></label>
-				<label class="wide"
-					>Texto <textarea class="kv-input" rows="3" bind:value={n.text}></textarea></label
-				>
-				<label class="check"
-					><input type="checkbox" bind:checked={n.tickets} /> Con dibujos de entradas</label
-				>
-				<label class="check"
-					><input type="checkbox" checked={Boolean(n.promo)} on:change={() => togglePromo(n)} /> Con código
-					de descuento</label
-				>
-				{#if n.promo}
-					<label
-						>Texto del código <textarea class="kv-input" rows="2" bind:value={n.promo.text}
-						></textarea></label
-					>
-					<label>Código <input class="kv-input" bind:value={n.promo.code} /></label>
-					<label>Descuento <input class="kv-input" bind:value={n.promo.discount} /></label>
-					<label class="wide"
-						>Nota al pie <textarea class="kv-input" rows="2" bind:value={n.promo.note}
-						></textarea></label
-					>
-				{/if}
-				<button class="kv-btn ghost small" type="button" on:click={() => removeNotice(n.id)}
-					>Sacar</button
-				>
-			</div>
-		{/each}
-		<p class="wide">
-			<button class="kv-btn ghost small" type="button" on:click={() => addNotice()}
-				>Sumar un anuncio</button
-			>
-		</p>
+	</fieldset>
+	<fieldset class="options">
+		<legend>Anuncios</legend>
 		{#if notices.length}
 			<label
 				>Dónde van
@@ -494,6 +463,49 @@
 				/></label
 			>
 		{/if}
+		{#each notices as n, i (n.id)}
+			<div class="wide notice-edit">
+				<div class="notice-head">
+					<strong>Anuncio {i + 1}</strong>
+					<button class="kv-btn ghost small" type="button" on:click={() => removeNotice(n.id)}
+						>Sacar</button
+					>
+				</div>
+				<div class="row-title">
+					<label>Arriba <input class="kv-input" bind:value={n.small} /></label>
+					<label>Título <input class="kv-input" bind:value={n.big} /></label>
+				</div>
+				<label>Texto <textarea class="kv-input" rows="3" bind:value={n.text}></textarea></label>
+				<div class="checks">
+					<label class="check"
+						><input type="checkbox" bind:checked={n.tickets} /> Con dibujos de entradas</label
+					>
+					<label class="check"
+						><input type="checkbox" checked={Boolean(n.promo)} on:change={() => togglePromo(n)} /> Con
+						código de descuento</label
+					>
+				</div>
+				{#if n.promo}
+					<div class="row3">
+						<label
+							>Texto del código <textarea class="kv-input" rows="2" bind:value={n.promo.text}
+							></textarea></label
+						>
+						<label>Código <input class="kv-input" bind:value={n.promo.code} /></label>
+						<label>Descuento <input class="kv-input" bind:value={n.promo.discount} /></label>
+					</div>
+					<label
+						>Nota al pie <textarea class="kv-input" rows="2" bind:value={n.promo.note}
+						></textarea></label
+					>
+				{/if}
+			</div>
+		{/each}
+		<p class="wide">
+			<button class="kv-btn ghost small" type="button" on:click={() => addNotice()}
+				>Sumar un anuncio</button
+			>
+		</p>
 	</fieldset>
 	{#if showFondo && fondoPercent === null}
 		<Notice tone="warn"
@@ -613,11 +625,49 @@
 	}
 	.notice-edit {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
 		gap: var(--space-2xs);
-		align-items: end;
-		border-top: 1px solid var(--line);
-		padding-top: var(--space-2xs);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-m);
+		padding: var(--space-xs);
+	}
+	.notice-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2xs);
+	}
+	.row3 {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+		gap: var(--space-2xs);
+	}
+	.row-title {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+		gap: var(--space-2xs);
+	}
+	@media (max-width: 40rem) {
+		.row-title {
+			grid-template-columns: 1fr;
+		}
+	}
+	.notice-edit label,
+	.row3 label {
+		display: grid;
+		gap: 0.2em;
+		font-weight: 700;
+	}
+	.checks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-xs);
+	}
+	.checks label.check {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2xs);
+		font-weight: 400;
+		min-height: var(--tap);
 	}
 	.options label.check {
 		display: flex;
