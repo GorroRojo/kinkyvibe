@@ -814,40 +814,40 @@
 										{#if !(b.type === 'friends' && b.part > 0)}
 											<span class="tools">
 												<button
-													class="kv-btn ghost icon small"
+													class="kv-btn ghost small"
 													type="button"
 													title="Subir"
 													aria-label="Subir {label}"
 													disabled={!can.up}
 													on:click={() => move(b.id, 'up')}
-													><ArrowUp size={16} aria-hidden="true" /></button
+													><ArrowUp size={14} aria-hidden="true" /> Subir</button
 												>
 												<button
-													class="kv-btn ghost icon small"
+													class="kv-btn ghost small"
 													type="button"
 													title="Bajar"
 													aria-label="Bajar {label}"
 													disabled={!can.down}
 													on:click={() => move(b.id, 'down')}
-													><ArrowDown size={16} aria-hidden="true" /></button
+													><ArrowDown size={14} aria-hidden="true" /> Bajar</button
 												>
 												<button
-													class="kv-btn ghost icon small"
+													class="kv-btn ghost small"
 													type="button"
 													title="A la placa anterior"
 													aria-label="{label} a la placa anterior"
 													disabled={!can.prev}
 													on:click={() => move(b.id, 'prev')}
-													><ArrowLeftToLine size={16} aria-hidden="true" /></button
+													><ArrowLeftToLine size={14} aria-hidden="true" /> Placa anterior</button
 												>
 												<button
-													class="kv-btn ghost icon small"
+													class="kv-btn ghost small"
 													type="button"
 													title="A la placa siguiente"
 													aria-label="{label} a la placa siguiente"
 													disabled={!can.next}
 													on:click={() => move(b.id, 'next')}
-													><ArrowRightToLine size={16} aria-hidden="true" /></button
+													><ArrowRightToLine size={14} aria-hidden="true" /> Placa siguiente</button
 												>
 												{#if can.break}
 													<button
@@ -1217,6 +1217,7 @@
 		.bar {
 			flex-wrap: nowrap;
 			gap: var(--space-2xs);
+			padding-inline: var(--space-xs);
 		}
 		.status .muted {
 			display: none;
