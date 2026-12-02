@@ -145,6 +145,23 @@ describe('flyerPriceText', () => {
 			'Entrada: $ 12.000'
 		);
 	});
+	it('con el Fondo: el precio con el descuento, el que paga la gente', () => {
+		expect(flyerPriceText([{ price: 18000 }], [], NOW, 10)).toBe('Entrada: $ 16.200');
+		expect(flyerPriceText([{ price: 20000 }, { price: 12000 }], [], NOW, 20)).toBe('Desde $ 9.600');
+		const tiers = [
+			{ price: 14000, until: NOW + 1000 },
+			{ price: 18000, until: null }
+		];
+		expect(flyerPriceText([{ price: 18000, tiers }], [], NOW, 20)).toBe('Desde $ 11.200');
+		expect(
+			flyerPriceText([{ price: 5000 }, { price: 0, gorra: { min: 0, suggested: 1 } }], [], NOW, 20)
+		).toBe('Entrada: $ 4.000 o a la gorra');
+		expect(flyerPriceText([{ price: 0 }], [], NOW, 20)).toBe('Gratis');
+	});
+	it('Fondo en 0 o sin porcentaje: el precio de lista', () => {
+		expect(flyerPriceText([{ price: 18000 }], [], NOW, 0)).toBe('Entrada: $ 18.000');
+		expect(flyerPriceText([{ price: 18000 }], [], NOW, null)).toBe('Entrada: $ 18.000');
+	});
 	it('sin entradas por el sitio: lo que dicen las etiquetas, o nada', () => {
 		expect(flyerPriceText(null, ['Gratis'], NOW)).toBe('Gratis');
 		expect(flyerPriceText([], ['a la gorra'], NOW)).toBe('A la gorra');
