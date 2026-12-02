@@ -735,7 +735,8 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
     entradas** a los costados del título (los del post de junio, `static/instagram/entrada.png`,
     sacado del .ai) y **el código de descuento** del post de diciembre (el recuadro violeta y
     menta con el texto, el código en cursiva amarilla y el descuento, y la nota al pie con el
-    asterisco), que arranca con los textos de ese post (`DEFAULT_PROMO`);
+    asterisco), que arranca con el texto de ese post y el código, el descuento y la nota vacíos
+    (`DEFAULT_PROMO`), para no publicar los de otro mes por error;
   - **vacaciones**: con las fechas, los días cerrados se marcan en la grilla de la portada como se
     elija (en rosa, con un aro rosa, tachados o sin marcar: los posts no lo hacen) y
     va la banda de vacaciones de los posts (rosa, 330 px: «y luego», las fechas en blanco y «Nos
@@ -750,6 +751,9 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
   del lugar, la estrella «Nuevo» y, en los amigos, quién organiza; de las placas, el mes, la
   bajada, el pie (vacío por defecto, como los posts), cuántos eventos por placa, el Fondo, si va
   la lista de actividades, la placa de inscripciones con su texto, los anuncios y las vacaciones.
+- **No se guarda**: si hay algo armado (anuncios, vacaciones o textos cambiados), recargar,
+  cerrar o pasar a Volantes pregunta antes («Si salís, se pierde lo que armaste acá. ¿Salir
+  igual?»). Las pestañas Volantes / Instagram conservan el rango (`desde`/`hasta`) elegido.
 - **Cómo se baja**: cada placa es un SVG con el diseño en HTML adentro (`foreignObject`) y todo
   embebido como `data:` (letras, dibujo de fondo, logo e imágenes): la vista previa es esa misma
   imagen y «Descargar» la dibuja en un canvas y la guarda como PNG; «Descargar todas» baja una por

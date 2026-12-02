@@ -53,12 +53,16 @@ export const DEFAULT_COVER_TEXT = 'grilla de próximos eventos';
  * cursiva amarilla, el descuento en el recuadro menta y la nota al pie con el asterisco.
  * @typedef {{ text: string, code: string, discount: string, note: string }} Promo
  */
-/** El código de descuento del post de diciembre, para arrancar. @type {Promo} */
+/**
+ * Cómo arranca el código de descuento: el texto genérico del post de diciembre y lo que cambia
+ * cada vez (código, descuento y nota) vacío, para no publicar el de otro mes por error.
+ * @type {Promo}
+ */
 export const DEFAULT_PROMO = {
 	text: 'Aprovechá este código\nen toda la tienda:',
-	code: 'Diciembre',
-	discount: '-10%',
-	note: 'Una vez que entremos en vacaciones, el envío de los pedidos (sean productos físicos o digitales) se hará a partir del 06/01.\nTenganlo en cuenta al realizar sus compras :)'
+	code: '',
+	discount: '',
+	note: ''
 };
 /**
  * Cómo se marcan los días de vacaciones en la grilla (los posts no lo hacen: lo elige quien arma).

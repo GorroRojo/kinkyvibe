@@ -172,13 +172,13 @@ describe('buildSlides: anuncios y vacaciones', () => {
 
 describe('slideSvg: lo opcional de los anuncios', () => {
 	const assets = /** @type {any} */ ({ images: {}, ticket: 'data:image/png;base64,AA==' });
-	const item = {
-		small: 'Y aprovechá el',
-		big: 'Pase completo',
-		text: '',
-		tickets: true,
-		promo: DEFAULT_PROMO
+	const promo = {
+		...DEFAULT_PROMO,
+		code: 'Verano',
+		discount: '-10%',
+		note: 'Envíos desde el lunes.'
 	};
+	const item = { small: 'Y aprovechá el', big: 'Pase completo', text: '', tickets: true, promo };
 
 	it('los dibujos de entradas y el código de descuento van si se piden', () => {
 		const svg = slideSvg({ kind: 'notices', title: 'Un anuncio', items: [item] }, assets);
