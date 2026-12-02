@@ -1,21 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_PROMO,
+	blockMoves,
 	buildSlides,
 	closedDays,
+	flowShape,
+	hideSlide,
+	moveBlock,
+	orderBlocks,
+	resetSlide,
+	slideFileName,
 	slideSvg,
 	vacationDates
 } from './agendaInstagram.js';
 
-/** Filas inventadas: `n` de KinkyVibe y `f` amigas. */
+/** Filas inventadas: `n` de KinkyVibe (`e1`, `e2`…) y `f` amigas (`a1`, `a2`…). */
 const rows = (/** @type {number} */ n, /** @type {number} */ f) =>
 	/** @type {any[]} */ ([
 		...Array.from({ length: n }, (_, i) => ({
+			slug: `e${i + 1}`,
 			title: `Evento ${i + 1}`,
 			start: `2026-12-${String(i + 1).padStart(2, '0')}T22:00:00Z`,
 			kinkyvibe: true
 		})),
 		...Array.from({ length: f }, (_, i) => ({
+			slug: `a${i + 1}`,
 			title: `Amigo ${i + 1}`,
 			start: `2026-12-${String(i + 20).padStart(2, '0')}T22:00:00Z`,
 			kinkyvibe: false
@@ -25,118 +34,199 @@ const rows = (/** @type {number} */ n, /** @type {number} */ f) =>
 const opts = {
 	month: 'diciembre',
 	monthKey: '2026-12',
-	perSlide: 3,
 	coverText: '',
 	footer: '',
 	fondo: null,
 	list: false
 };
+const note = { id: 1, small: 'hasta nuevo aviso', big: 'Cierra el showroom', text: '' };
+const vacation = { small: 'y luego', dates: 'del 24 al 31 de diciembre', title: 'Vacaciones' };
 
-/** Cuántos eventos de KinkyVibe hay en cada placa de eventos, y cuántos arriba de los amigos. */
-function shape(/** @type {number} */ n, /** @type {number} */ f, perSlide = 3) {
-	const slides = /** @type {any[]} */ (buildSlides(rows(n, f), { ...opts, perSlide }));
-	return {
-		events: slides.filter((s) => s.kind === 'events').map((s) => s.rows.length),
-		withFriends: slides.filter((s) => s.kind === 'friends').map((s) => s.rows.length)
-	};
-}
+/** Las placas del medio. @param {any[]} slides */
+const flow = (slides) => slides.filter((s) => s.kind === 'flow');
+/**
+ * Cada placa del medio en corto: `e` evento, `v` banda, `n` anuncio, `f2` dos amigos.
+ * @param {any[]} slides
+ */
+const sig = (slides) =>
+	flow(slides).map((s) =>
+		s.blocks
+			.map((/** @type {any} */ b) => (b.type === 'friends' ? `f${b.rows.length}` : b.type[0]))
+			.join(' ')
+	);
 
-describe('buildSlides: cómo se reparten los eventos', () => {
-	it('si sobran dos y los amigos entran abajo, van juntos (8 de a 3: 3, 3 + 2)', () => {
-		expect(shape(8, 2)).toEqual({ events: [3, 3], withFriends: [2] });
+describe('buildSlides: cómo se acomodan los bloques', () => {
+	it('las placas de eventos van de a 3 y lo que sobra va arriba de los amigos si entra', () => {
+		expect(sig(buildSlides(rows(8, 2), opts))).toEqual(['e e e', 'e e e', 'e e f2']);
+		expect(sig(buildSlides(rows(7, 3), opts))).toEqual(['e e e', 'e e e', 'e f3']);
+		expect(sig(buildSlides(rows(1, 2), opts))).toEqual(['e f2']);
 	});
 
-	it('si sobran dos y los amigos no entran, cada uno en su placa (8 de a 3: 3, 3, 2)', () => {
-		expect(shape(8, 3)).toEqual({ events: [3, 3, 2], withFriends: [0] });
+	it('si los amigos no entran enteros abajo pero sí en una placa, van solos', () => {
+		expect(sig(buildSlides(rows(8, 3), opts))).toEqual(['e e e', 'e e e', 'e e', 'f3']);
+		expect(sig(buildSlides(rows(6, 3), opts))).toEqual(['e e e', 'e e e', 'f3']);
 	});
 
-	it('si sobra uno, va arriba de los amigos (7 de a 3: 3, 3 + 1)', () => {
-		expect(shape(7, 3)).toEqual({ events: [3, 3], withFriends: [1] });
+	it('los amigos que no entran en una placa se parten de a 4', () => {
+		expect(sig(buildSlides(rows(7, 6), opts))).toEqual(['e e e', 'e e e', 'e f4', 'f2']);
 	});
 
-	it('si se llenan justo, los amigos van solos (6 de a 3)', () => {
-		expect(shape(6, 3)).toEqual({ events: [3, 3], withFriends: [0] });
+	it('sin nada más, nunca queda una placa con un evento solo (7: 3, 2, 2)', () => {
+		expect(sig(buildSlides(rows(7, 0), opts))).toEqual(['e e e', 'e e', 'e e']);
 	});
 
-	it('un solo evento con amigos va arriba de ellos', () => {
-		expect(shape(1, 2)).toEqual({ events: [], withFriends: [1] });
+	it('la imagen sigue alternando de lado entre placas', () => {
+		const slides = flow(buildSlides(rows(8, 2), opts));
+		expect(slides[2].blocks.map((/** @type {any} */ b) => b.index)).toEqual([6, 7, undefined]);
+		expect(flowShape(slides[2])).toMatchObject({ kind: 'friends', index: 6 });
 	});
 
-	it('de a 2: si sobra uno, va con los amigos', () => {
-		expect(shape(5, 2, 2)).toEqual({ events: [2, 2], withFriends: [1] });
-		expect(shape(4, 2, 2)).toEqual({ events: [2, 2], withFriends: [0] });
+	it('la banda va abajo de los últimos eventos si entra; si no, en su placa', () => {
+		expect(sig(buildSlides(rows(4, 0), { ...opts, vacation }))).toEqual(['e e e', 'e v']);
+		expect(sig(buildSlides(rows(3, 0), { ...opts, vacation }))).toEqual(['e e e', 'v']);
 	});
 
-	it('sin amigos, nunca queda una placa con uno solo (7 de a 3: 3, 2, 2)', () => {
-		expect(shape(7, 0)).toEqual({ events: [3, 2, 2], withFriends: [] });
+	it('los anuncios van abajo de los eventos si entran, y los vacíos no cuentan', () => {
+		const notices = { items: [note, { small: ' ', big: '', text: '' }] };
+		expect(sig(buildSlides(rows(5, 0), { ...opts, notices }))).toEqual(['e e e', 'e e n']);
+		expect(sig(buildSlides(rows(6, 0), { ...opts, notices }))).toEqual(['e e e', 'e e e', 'n']);
 	});
 
-	it('los amigos que no entran van en placas propias', () => {
-		const slides = /** @type {any[]} */ (buildSlides(rows(7, 6), opts));
-		const friends = slides.filter((s) => s.kind === 'friends');
-		expect(friends.map((s) => s.friends.length)).toEqual([4, 2]);
-		expect(friends.map((s) => s.rows.length)).toEqual([1, 0]);
+	it('8 eventos, banda, un anuncio y 2 amigos: la banda con eventos, el anuncio con los amigos', () => {
+		const slides = buildSlides(rows(8, 2), { ...opts, vacation, notices: { items: [note] } });
+		expect(sig(slides)).toEqual(['e e e', 'e e e', 'e e v', 'n f2']);
+		const last = flow(slides).at(-1);
+		expect(last.over).toBe(false);
+		expect(flowShape(last).kind).toBe('mixed');
+		expect(flowShape(flow(slides)[2])).toMatchObject({ kind: 'events', vacation });
 	});
 
-	it('con dos arriba, la imagen sigue alternando (son el 7.º y el 8.º)', () => {
-		const slides = /** @type {any[]} */ (buildSlides(rows(8, 2), opts));
-		const friends = slides.filter((s) => s.kind === 'friends');
-		expect(friends.map((s) => [s.rows.length, s.friends.length])).toEqual([[2, 2]]);
-		expect(friends[0].index).toBe(6);
-	});
-});
-
-describe('buildSlides: el orden de los posts', () => {
-	it('portada, Fondo, eventos, amigos e inscripciones', () => {
+	it('portada, Fondo, las del medio e inscripciones, en ese orden', () => {
 		const slides = buildSlides(rows(6, 2), { ...opts, fondo: 20, inscripciones: 'Anotate.' });
 		expect(slides.map((s) => s.kind)).toEqual([
 			'cover',
 			'fondo',
-			'events',
-			'events',
-			'friends',
+			'flow',
+			'flow',
+			'flow',
 			'inscripciones'
+		]);
+		expect(buildSlides(rows(3, 0), { ...opts, inscripciones: '  ' }).map((s) => s.kind)).toEqual([
+			'cover',
+			'flow'
 		]);
 	});
 
-	it('sin texto de inscripciones, no va esa placa', () => {
-		const slides = buildSlides(rows(3, 0), { ...opts, inscripciones: '  ' });
-		expect(slides.map((s) => s.kind)).toEqual(['cover', 'events']);
+	it('los PNG se llaman por mes, número y placa', () => {
+		const slides = buildSlides(rows(3, 0), { ...opts, fondo: 20 });
+		expect(slides.map((s, i) => slideFileName('2026-12', i, s))).toEqual([
+			'2026-12-agenda-01-portada.png',
+			'2026-12-agenda-02-fondo.png',
+			'2026-12-agenda-03-eventos.png'
+		]);
 	});
 });
 
-describe('buildSlides: anuncios y vacaciones', () => {
-	const note = { small: 'hasta nuevo aviso', big: 'Cierra el showroom', text: '' };
-	const kinds = (/** @type {any[]} */ slides) =>
-		slides.map((s) => (s.notes?.length ? `events+${s.notes.length}` : s.kind));
+describe('lo cambiado a mano', () => {
+	const base = { ...opts, vacation, notices: { items: [note] } };
+	/** Las placas del medio. */
+	const layout = (/** @type {any[]} */ list, /** @type {any} */ placements = {}) =>
+		flow(buildSlides(list, { ...base, placements }));
 
-	it('abajo de los últimos eventos, si hay lugar', () => {
-		const slides = buildSlides(rows(5, 0), { ...opts, notices: { items: [note], where: 'abajo' } });
-		expect(kinds(slides)).toEqual(['cover', 'events', 'events+1']);
+	it('pasar un bloque a la placa anterior: se queda aunque no entre, con el aviso', () => {
+		const moved = moveBlock({}, layout(rows(8, 2)), 'notice:1', 'prev');
+		expect(moved?.events).toBeUndefined();
+		const slides = layout(rows(8, 2), moved?.placements);
+		expect(sig(slides)).toEqual(['e e e', 'e e e', 'e e v n', 'f2']);
+		expect(slides.map((/** @type {any} */ s) => s.over)).toEqual([false, false, true, false]);
 	});
 
-	it('si no entran abajo, van en su placa después de los eventos', () => {
-		const slides = buildSlides(rows(6, 0), { ...opts, notices: { items: [note], where: 'abajo' } });
-		expect(kinds(slides)).toEqual(['cover', 'events', 'events', 'notices']);
+	it('pasar un evento a la placa anterior cambia el orden de la lista', () => {
+		const moved = moveBlock({}, layout(rows(8, 2)), 'ev:e8', 'prev');
+		expect(moved?.events).toEqual(['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e8', 'e7']);
+		const list = rows(8, 2);
+		[list[6], list[7]] = [list[7], list[6]];
+		const slides = layout(list, moved?.placements);
+		expect(sig(slides)).toEqual(['e e e', 'e e e e', 'e v n', 'f2']);
+		expect(slides[1].over).toBe(true);
+		expect(slides[1].blocks.at(-1).row.slug).toBe('e8');
 	});
 
-	it('antes de los eventos, con el título según cuántos son', () => {
-		const slides = /** @type {any[]} */ (
-			buildSlides(rows(3, 0), { ...opts, notices: { items: [note, note], where: 'antes' } })
+	it('pasar un bloque a la placa siguiente', () => {
+		const moved = moveBlock({}, layout(rows(8, 2)), 'vac', 'next');
+		expect(sig(layout(rows(8, 2), moved?.placements))).toEqual(['e e e', 'e e e', 'e e', 'v n f2']);
+	});
+
+	it('subir y bajar dentro de la placa', () => {
+		const up = moveBlock({}, layout(rows(8, 2)), 'vac', 'up');
+		expect(sig(layout(rows(8, 2), up?.placements))).toEqual(['e e e', 'e e e', 'e v e', 'n f2']);
+		expect(up?.events).toBeUndefined();
+		const down = moveBlock({}, layout(rows(8, 2)), 'notice:1', 'down');
+		expect(sig(layout(rows(8, 2), down?.placements))).toEqual(['e e e', 'e e e', 'e e v', 'f2 n']);
+	});
+
+	it('«placa nueva desde acá» corta la placa en ese bloque', () => {
+		const slides = layout(rows(8, 2));
+		expect(blockMoves(slides, 'ev:e1').break).toBe(false);
+		const moved = moveBlock({}, slides, 'ev:e2', 'break');
+		const after = layout(rows(8, 2), moved?.placements);
+		expect(sig(after)).toEqual(['e', 'e e e', 'e e e', 'e v n', 'f2']);
+		// Y se vuelve a juntar.
+		const joined = moveBlock(/** @type {any} */ (moved?.placements), after, 'ev:e2', 'join');
+		expect(sig(layout(rows(8, 2), joined?.placements))).toEqual(sig(slides));
+	});
+
+	it('sacar una placa saca sus bloques (de los amigos, solo esas filas) y la portada se entera', () => {
+		const slides = layout(rows(8, 2));
+		const hidden = hideSlide({}, slides[3]);
+		expect(hidden.hidden).toEqual(['notice:1', 'fr:a1', 'fr:a2']);
+		const all = buildSlides(rows(8, 2), { ...base, placements: hidden });
+		expect(sig(all)).toEqual(['e e e', 'e e e', 'e e v']);
+		expect(all[0]).toMatchObject({ kind: 'cover', friends: [] });
+	});
+
+	it('lo movido sigue cuando se suma un evento', () => {
+		const moved = moveBlock({}, layout(rows(8, 2)), 'notice:1', 'prev');
+		// Con un evento más, la banda ya no entra con los eventos: el anuncio la sigue igual, y los
+		// amigos siguen empezando su placa.
+		const slides = layout(rows(9, 2), moved?.placements);
+		expect(sig(slides)).toEqual(['e e e', 'e e e', 'e e e', 'v n', 'f2']);
+		expect(moved?.placements.breaks?.['notice:1']).toBe('keep');
+		// Y vuelve a lo automático.
+		const reset = resetSlide(
+			resetSlide(/** @type {any} */ (moved?.placements), slides[3]),
+			slides[4]
 		);
-		expect(kinds(slides)).toEqual(['cover', 'notices', 'events']);
-		expect(slides[1].title).toBe('Un par de anuncios');
+		expect(reset.breaks).toEqual({});
+		expect(sig(layout(rows(9, 2), reset))).toEqual(['e e e', 'e e e', 'e e e', 'v n f2']);
 	});
 
-	it('los anuncios vacíos no cuentan', () => {
-		const empty = { small: ' ', big: '', text: '' };
-		const slides = buildSlides(rows(3, 0), {
-			...opts,
-			notices: { items: [empty], where: 'despues' }
-		});
-		expect(kinds(slides)).toEqual(['cover', 'events']);
+	it('un pedazo de los amigos que sigue de la placa anterior no se mueve', () => {
+		const slides = layout(rows(7, 6));
+		const cont = slides.find((/** @type {any} */ s) => s.blocks[0].part === 1);
+		expect(cont).toBeTruthy();
+		expect(Object.values(blockMoves([cont], 'friends')).some(Boolean)).toBe(false);
+		expect(Object.values(blockMoves(slides, 'friends')).some(Boolean)).toBe(true);
+		expect(moveBlock({}, slides, 'nada', 'up')).toBeNull();
 	});
 
+	it('los bloques nuevos van atrás del que tienen antes; los eventos, en el orden de la lista', () => {
+		const blocks = /** @type {any[]} */ ([
+			{ id: 'ev:a', type: 'event' },
+			{ id: 'ev:b', type: 'event' },
+			{ id: 'vac', type: 'vacation' },
+			{ id: 'notice:2', type: 'notice' }
+		]);
+		expect(orderBlocks(blocks, ['vac', 'ev:b', 'ev:a']).map((b) => b.id)).toEqual([
+			'vac',
+			'notice:2',
+			'ev:a',
+			'ev:b'
+		]);
+	});
+});
+
+describe('buildSlides: vacaciones en la grilla', () => {
 	it('las vacaciones se marcan en la grilla del mes', () => {
 		expect(closedDays('2026-12', { from: '2026-12-24', to: '2027-01-05' })).toEqual([
 			24, 25, 26, 27, 28, 29, 30, 31
@@ -151,22 +241,6 @@ describe('buildSlides: anuncios y vacaciones', () => {
 	it('las fechas de las vacaciones, como en los posts', () => {
 		expect(vacationDates('2027-03-28', '2027-04-03')).toBe('del 28 de marzo al 3 de abril');
 		expect(vacationDates('2026-12-24', '2026-12-31')).toBe('del 24 al 31 de diciembre');
-	});
-
-	it('la banda de vacaciones va abajo de los últimos eventos si hay lugar', () => {
-		const vacation = {
-			small: 'y luego',
-			dates: 'del 28 de marzo al 3 de abril',
-			title: 'Vacaciones'
-		};
-		const with4 = /** @type {any[]} */ (buildSlides(rows(4, 0), { ...opts, vacation }));
-		expect(with4.map((s) => (s.vacation ? `${s.kind}+vac` : s.kind))).toEqual([
-			'cover',
-			'events',
-			'events+vac'
-		]);
-		const with3 = /** @type {any[]} */ (buildSlides(rows(3, 0), { ...opts, vacation }));
-		expect(with3.map((s) => s.kind)).toEqual(['cover', 'events', 'vacation']);
 	});
 });
 
