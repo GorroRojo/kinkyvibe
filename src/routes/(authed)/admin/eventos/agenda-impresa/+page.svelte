@@ -18,6 +18,7 @@
 		DEFAULT_HEADER,
 		LAYOUTS,
 		MAX_PER_FLYER,
+		flyerPriceText,
 		withOverrides
 	} from '$lib/utils/agendaImpresa.js';
 	import {
@@ -189,6 +190,23 @@
 	$: if (picksKey && instagram)
 		writeDraft(picksKey, 'picks', { order, checked: [...checked], edits });
 
+	/**
+	 * Cambió el porcentaje del Fondo y se pidió pasar los precios: el de cada evento con el Fondo
+	 * se rehace con el porcentaje nuevo (también los que se escribieron a mano).
+	 * @param {number} percent
+	 */
+	function fondoPricesTo(percent) {
+		const now = Date.now();
+		/** @type {Record<string, Edit>} */
+		const next = { ...edits };
+		for (const e of data.events) {
+			if (!e.fondoPrices || !next[e.slug]) continue;
+			const price = flyerPriceText(e.fondoPrices.types, e.fondoPrices.tags, now, percent);
+			next[e.slug] = { ...next[e.slug], price };
+		}
+		edits = next;
+	}
+
 	/** «Empezar de cero» en Instagram: los eventos como vienen, todos tildados y sin cambios. */
 	function resetPicks() {
 		order = data.events.map((e) => e.slug);
@@ -281,6 +299,7 @@
 			fondoPercent={data.fondoPercent}
 			on:events={(e) => (order = reorderSubset(order, e.detail))}
 			on:reset={resetPicks}
+			on:fondoprices={(e) => fondoPricesTo(e.detail)}
 		>
 			<form slot="mes" class="range" method="GET">
 				<input type="hidden" name="modo" value="instagram" />

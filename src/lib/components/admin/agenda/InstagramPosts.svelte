@@ -58,7 +58,11 @@
 	import { clearDraft, draftKey, readDraft, writeDraft } from '$lib/utils/agendaInstagramDraft.js';
 	import { zipStore } from '$lib/utils/zip.js';
 
-	/** Las filas tildadas, en orden y con lo cambiado a mano. @type {import('$lib/utils/agendaInstagram.js').SlideRow[]} */
+	/**
+	 * Las filas tildadas, en orden y con lo cambiado a mano (`fondoPrices`: los precios de los
+	 * eventos con el Fondo, para rehacerlos con otro porcentaje).
+	 * @type {(import('$lib/utils/agendaInstagram.js').SlideRow & { fondoPrices?: unknown })[]}
+	 */
 	export let rows = [];
 	/** @type {{ from: string, to: string }} */
 	export let range;
@@ -83,6 +87,11 @@
 		showCover: true,
 		showFondo: true,
 		percent: fondoPercent ?? 0,
+		// El porcentaje con el que están los precios de los eventos (el del servidor, o al que se
+		// pasaron) y el último porcentaje para el que se dijo «Dejarlos así».
+		pricesPercent: fondoPercent ?? 0,
+		/** @type {number | null} */
+		pricesKept: null,
 		showList: false,
 		showInscripciones: true,
 		inscripcionesText: DEFAULT_INSCRIPCIONES_TEXT,
@@ -152,6 +161,23 @@
 		cur = 0;
 		confirmReset = false;
 		dispatch('reset');
+	}
+
+	// ---- Los precios con el Fondo ----
+	// Si se cambia el porcentaje, se ofrece pasar los precios de los eventos con el Fondo.
+	$: fondoCount = rows.filter((r) => r.fondoPrices).length;
+	$: newPercent = Number(d.percent) || 0;
+	$: askPrices =
+		fondoCount > 0 &&
+		Number.isInteger(newPercent) &&
+		newPercent >= 0 &&
+		newPercent <= 100 &&
+		newPercent !== d.pricesPercent &&
+		newPercent !== d.pricesKept;
+	function pricesToPercent() {
+		dispatch('fondoprices', newPercent);
+		d.pricesPercent = newPercent;
+		d.pricesKept = null;
 	}
 
 	$: monthKey = range.from.slice(0, 7);
@@ -625,6 +651,23 @@
 							bind:value={d.percent}
 						/></label
 					>
+					{#if askPrices}
+						<Notice compact
+							>{fondoCount === 1
+								? 'El precio del evento con el Fondo está'
+								: `Los precios de los ${fondoCount} eventos con el Fondo están`} con el {d.pricesPercent}
+							% de descuento. ¿Los pasás al {newPercent} %? (También cambia los que escribiste a mano.)
+							<span class="prices-ask"
+								><button class="kv-btn small" type="button" on:click={pricesToPercent}
+									>Pasar al {newPercent} %</button
+								><button
+									class="kv-btn ghost small"
+									type="button"
+									on:click={() => (d.pricesKept = newPercent)}>Dejarlos así</button
+								></span
+							></Notice
+						>
+					{/if}
 					{#if fondoPercent === null}
 						<Notice tone="warn"
 							>No se pudo saber el porcentaje del Fondo de este mes: escribilo a mano.</Notice
@@ -798,6 +841,23 @@
 									bind:value={d.percent}
 								/></label
 							>
+							{#if askPrices}
+								<Notice compact
+									>{fondoCount === 1
+										? 'El precio del evento con el Fondo está'
+										: `Los precios de los ${fondoCount} eventos con el Fondo están`} con el {d.pricesPercent}
+									% de descuento. ¿Los pasás al {newPercent} %? (También cambia los que escribiste a mano.)
+									<span class="prices-ask"
+										><button class="kv-btn small" type="button" on:click={pricesToPercent}
+											>Pasar al {newPercent} %</button
+										><button
+											class="kv-btn ghost small"
+											type="button"
+											on:click={() => (d.pricesKept = newPercent)}>Dejarlos así</button
+										></span
+									></Notice
+								>
+							{/if}
 						{:else if slide.kind === 'inscripciones'}
 							<label
 								>Texto <textarea class="kv-input" rows="7" bind:value={d.inscripcionesText}
@@ -1236,5 +1296,11 @@
 		.actions:has(.lbl) .kv-btn {
 			padding-inline: 0.7em;
 		}
+	}
+	.prices-ask {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-xs);
+		margin-top: var(--space-xs);
 	}
 </style>

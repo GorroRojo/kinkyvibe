@@ -714,7 +714,9 @@ mismos cambios a mano (cambiar de pestaña no los pierde). Lo armado se guarda *
     del evento alternando derecha e izquierda: día y hora («SÁBADO 24. 20:00HS»), el precio de los
     volantes **con el descuento del Fondo** (lo que paga la gente, como en los posts: el
     porcentaje de este mes, `resolveFondoPercent`, en los eventos con el Fondo; si no se supo, el
-    de lista; cambiar el porcentaje de la placa del Fondo no cambia los precios), el resumen del evento y el lugar en dos líneas (la primera es el lugar de los
+    de lista). Si se cambia el porcentaje (en «3 · Fondo» o en la placa), un aviso ofrece pasar los
+    precios de los eventos con el Fondo al porcentaje nuevo («Pasar al N %», también los escritos a
+    mano) o «Dejarlos así»; el porcentaje de los precios queda en el borrador. Después, el resumen del evento y el lugar en dos líneas (la primera es el lugar de los
     volantes, **como lo ve cualquiera**; la segunda, «Dirección x privado» o el nombre del lugar
     solo si es público). Sin imagen, un recuadro violeta con el título. Estrella «Nuevo» a mano.
     La primera imagen va a la izquierda, como en el .ai. Como en los posts de la agenda de 2026

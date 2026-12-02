@@ -19,10 +19,16 @@ import { KINKYVIBE_TAG, isKinkyVibePost } from '$lib/utils/propinas.js';
 import { isPublicMediaUrl } from '$lib/utils/media.js';
 
 /**
- * Lo que suman los posts de Instagram a cada fila.
+ * Lo que suman los posts de Instagram a cada fila. `fondoPrices`: en los eventos con el Fondo, sus
+ * precios y etiquetas, para que la página rehaga el precio si se cambia el porcentaje
+ * (`flyerPriceText`); `null` en los demás.
  * @typedef {{ summary: string, image: string, kinkyvibe: boolean, organizer: string,
- *   placeName: string }} InstagramExtras
+ *   placeName: string, fondoPrices: { types: import('$lib/utils/agendaImpresa.js').FlyerTicketType[],
+ *   tags: string[] } | null }} InstagramExtras
  */
+
+/** @typedef {import('$lib/server/tickets/config.js').TicketType} TicketType */
+/** @typedef {import('$lib/utils/ticketTiers.js').Tier} Tier */
 
 /** @param {unknown} v */
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -111,7 +117,22 @@ export async function agendaImpresaRows(
 			image: featured.startsWith('/') || isPublicMediaUrl(featured) ? featured : '',
 			kinkyvibe: isKinkyVibePost({ tags: eventTags }),
 			organizer: organizers.join(' y '),
-			placeName: publicPlaceName(p.meta, linked)
+			placeName: publicPlaceName(p.meta, linked),
+			fondoPrices:
+				config?.fondoEnabled && config.types.some((/** @type {TicketType} */ t) => !t.gorra)
+					? {
+							types: config.types.map((/** @type {TicketType} */ t) => ({
+								price: t.price,
+								gorra: Boolean(t.gorra),
+								tiers:
+									t.tiers?.map((/** @type {Tier} */ x) => ({
+										price: x.price,
+										until: x.until ?? null
+									})) ?? null
+							})),
+							tags: eventTags
+						}
+					: null
 		};
 	});
 }
