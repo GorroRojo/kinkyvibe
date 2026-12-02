@@ -688,18 +688,29 @@ guarda en ningún lado.
 ### Instagram
 
 **Instagram** (pestaña de la misma página, `/admin/eventos/agenda-impresa?modo=instagram`) arma el
-carrusel mensual «agenda kinky» para Instagram, copiando los posts que publica KinkyVibe (primera
-versión, para ir ajustando con gorrite). Como los volantes, **solo lee**: usa los mismos eventos,
-el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pestaña no los pierde).
+carrusel mensual «agenda kinky» para Instagram, copiando los posts que publica KinkyVibe. Como los
+volantes, **solo lee** el sitio: usa los mismos eventos, el mismo orden, las mismas tildes y los
+mismos cambios a mano (cambiar de pestaña no los pierde). Lo armado se guarda **en el navegador**
+(ver «Borrador», abajo).
 
+- **La pantalla** (`InstagramPosts.svelte`): arriba, fija, una barra con cuántas placas hay,
+  «Empezar de cero», «Copiar texto del posteo» y «Descargar todo (ZIP)». A la izquierda se arma el
+  post **en el orden del carrusel**: 1 · el mes (desde/hasta), 2 · los eventos (la lista de
+  siempre, `AgendaPicks.svelte`, que la página le pasa por slots), 3 · el Fondo, 4 · las
+  vacaciones, 5 · los anuncios y 6 · las inscripciones; lo que se toca poco va en «Más opciones»
+  (el pie y la lista de actividades; el estilo de los días en la grilla y las líneas de la banda).
+  A la derecha, la placa elegida en grande (‹ ›, o las flechas del teclado), la tira con todas y
+  **«Ajustar esta placa»**. En pantallas anchas esa columna queda a la vista mientras se baja por
+  la izquierda; en el celu va todo en una columna y la barra lleva «Armar» y «Placas» para saltar.
 - **Qué rango**: sin `?desde=&hasta=`, la agenda del mes: si hoy es antes del día 20, de hoy al
   fin de este mes; desde el 20, el mes que viene entero (`instagramRange`). Los eventos nuevos del
   rango entran todos tildados.
 - **Las placas** (1080 × 1350, 4:5; `src/lib/utils/agendaInstagram.js`, puro), en el orden de
-  los posts de 2026 (portada, Fondo, eventos, amigos e inscripciones):
+  los posts de 2026: la portada, el Fondo, **las del medio** (eventos, banda de vacaciones,
+  anuncios y amigos, ver «Cómo se acomodan»), la lista de actividades si va, y las inscripciones:
   - **portada**: «agenda kinky», la bajada y la grilla del mes (semana desde el domingo): círculo
     amarillo los días con eventos de KinkyVibe, aro violeta los de eventos amigos;
-  - **eventos de KinkyVibe** (los que tienen la etiqueta KinkyVibe), de a 3 (o 2), con la imagen
+  - **eventos de KinkyVibe** (los que tienen la etiqueta KinkyVibe), de a 3 como mucho, con la imagen
     del evento alternando derecha e izquierda: día y hora («SÁBADO 24. 20:00HS»), el precio de los
     volantes, el resumen del evento y el lugar en dos líneas (la primera es el lugar de los
     volantes, **como lo ve cualquiera**; la segunda, «Dirección x privado» o el nombre del lugar
@@ -714,22 +725,21 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
   - **la lista de actividades** (los posts no la usan: va apagada y se puede prender): «Actividades de <mes>» en la banda ancha y los
     eventos de KinkyVibe de a 8, con la imagen chica, el título y «jueves 8 de octubre I 19:00 hs I
     lugar»;
-  - **otros eventos amigos** (los que no tienen la etiqueta KinkyVibe): en la última placa; las
-    placas de eventos van llenas y, si sobra uno, va arriba de los amigos (con 7 eventos de a 3: 3, 3
-    y el último con los amigos; entran 4 amigos abajo). Si sobran dos, van arriba de los amigos solo
-    si entran todos en el espacio de abajo (2 como mucho; con 8 eventos y 2 amigos: 3, 3 y los dos
-    últimos con los amigos); si no, quedan en su placa (3, 3, 2) y los amigos van solos. Los
-    demás, de a 4 en placas propias (el dibujo de fondo en toda la placa y el bloque gris con el
-    título centrado en el alto, sin pie, como en los posts). El título es «Eventos de amigues este
-    mes:» (`FRIENDS_TITLE`). Cada amigo, con quién organiza (los autores menos KinkyVibe),
+  - **otros eventos amigos** (los que no tienen la etiqueta KinkyVibe): un solo bloque, con el
+    título «Eventos de amigues este mes:» (`FRIENDS_TITLE`), al final de las placas del medio.
+    Va arriba de lo que sobra de la última placa de eventos si entra entero (con 7 eventos y 3
+    amigos: 3, 3 y el último con los amigos; con 8 eventos y 2 amigos, los dos últimos con los
+    amigos); si no, en su placa. Si no entra en una placa, se parte por filas, de a 4 como mucho.
+    Solos en una placa van como en los posts: el dibujo de fondo en toda la placa y el bloque gris
+    con el título centrado en el alto, sin pie. Cada amigo, con quién organiza (los autores menos KinkyVibe),
     la imagen chica, el título y «SÁB 10 DE OCTUBRE I ALMAGRO» (la 1797 no dibuja la barra «|»: los
     posts usan una «I»);
   - **anuncios** (opcionales, como en los posts): cada uno con una línea chica, el título y un
-    texto. **En su placa** (después o antes de los eventos) van como el post de diciembre: el
+    texto. **Solos en una placa** van como el post de diciembre: el
     recuadro rosa con el título («Un anuncio», «Un par de anuncios» o «Anuncios», o el que se
     escriba), y cada anuncio con la línea chica violeta, el título rosa con el zigzag amarillo y
-    el texto a la izquierda. **Abajo de los últimos eventos** (uno por cada lugar libre de esa
-    placa; si no entran, en su placa) van como el post de junio: el bloque gris con las líneas en
+    el texto a la izquierda. **Con otros bloques** (abajo de los eventos, con la banda o con los
+    amigos) van como el post de junio: el bloque gris con las líneas en
     1797 POSTER (el título en violeta), un renglón por línea del texto, y lo que va entre
     paréntesis en violeta y 1797 MEDIUM. Cada anuncio puede llevar, además, **los dibujos de
     entradas** a los costados del título (los del post de junio, `static/instagram/entrada.png`,
@@ -747,17 +757,45 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
   - **inscripciones** (se puede sacar): «agenda kinky» grande y el recuadro con la banda rosa
     «Inscripciones» y el texto de los posts (`DEFAULT_INSCRIPCIONES_TEXT`), que se cambia en la
     página; un renglón en blanco separa párrafos y las direcciones van en cursiva.
+- **Cómo se acomodan las placas del medio** (`flowBlocks`, puro y con pruebas): el contenido es
+  una lista de bloques en este orden: los eventos de KinkyVibe, la banda de vacaciones, los
+  anuncios y los amigos. Se acomodan como un texto: cada bloque va en la placa de ahora si entra en
+  el alto que queda (y un evento, si hay menos de 3); si no, empieza la que sigue. Como los eventos
+  van primero, las placas de eventos se llenan antes de que vaya otra cosa, y si la última quedaría
+  con un evento solo (y nada más), van 2 y 2. Cualquier bloque puede compartir placa: eventos y la
+  banda, eventos y amigos, un anuncio y los amigos, la banda y un anuncio. Los altos salen del CSS
+  de las placas (`BLOCK_H`, `noticeHeight`; el alto útil es `FLOW_H`). Las combinaciones que están
+  en los posts se dibujan como en los posts (`flowShape`); las otras, un bloque abajo del otro.
+- **Ajustar esta placa** (a la derecha, para la placa elegida): en la portada, el mes y la bajada;
+  en el Fondo, el porcentaje; en inscripciones, el texto; en las del medio, cada bloque con
+  **subir / bajar** en la placa, **a la placa anterior / siguiente** y **«Placa nueva desde
+  acá»** (corta la placa ahí; «Juntar con la anterior» lo deshace), y, en una placa solo de
+  anuncios, su título. «Sacar esta placa» la saca (las del medio sacan sus bloques; «Volver a
+  poner lo que sacaste» las trae). Lo movido queda guardado en `Placements` (`moveBlock`): el
+  orden de los bloques (de los eventos manda la lista de eventos: pasar un evento a otra placa
+  cambia su orden en la lista) y, por bloque, si empieza placa nueva o se queda en la de antes
+  aunque no entre. Encima de eso todo se sigue acomodando solo, así que sumar o sacar un evento no
+  pierde lo movido. Si algo puesto a mano no entra, la placa avisa «No entra: se corta» (y la tira
+  la marca) en vez de moverlo; «Volver a lo automático» le saca a esa placa lo movido. Para poner
+  anuncios antes de los eventos: subirlos en la primera placa de eventos y, si hace falta, «Placa
+  nueva desde acá» en el primer evento.
 - **Qué se cambia a mano**, además de lo de los volantes: el texto (el resumen), la segunda línea
   del lugar, la estrella «Nuevo» y, en los amigos, quién organiza; de las placas, el mes, la
-  bajada, el pie (vacío por defecto, como los posts), cuántos eventos por placa, el Fondo, si va
+  bajada, el pie (vacío por defecto, como los posts), el Fondo, si va
   la lista de actividades, la placa de inscripciones con su texto, los anuncios y las vacaciones.
-- **No se guarda**: si hay algo armado (anuncios, vacaciones o textos cambiados), recargar,
-  cerrar o pasar a Volantes pregunta antes («Si salís, se pierde lo que armaste acá. ¿Salir
-  igual?»). Las pestañas Volantes / Instagram conservan el rango (`desde`/`hasta`) elegido.
+- **Borrador**: todo lo armado (las placas, lo movido, el texto del posteo y los eventos elegidos
+  con sus cambios) se guarda solo en `localStorage`, uno por rango de fechas
+  (`agendaInstagramDraft.js`), y vuelve al entrar con ese rango. Nada va al sitio ni a otros
+  navegadores. «Empezar de cero» (con confirmación en la página) lo borra y vuelve los eventos a
+  como vienen. Si el navegador no deja guardar (modo privado, sin lugar), recargar, cerrar o
+  pasar a Volantes pregunta antes («Si salís, se pierde lo que armaste acá. ¿Salir igual?»); si
+  guardó, no pregunta. Las pestañas Volantes / Instagram conservan el rango (`desde`/`hasta`).
 - **Cómo se baja**: cada placa es un SVG con el diseño en HTML adentro (`foreignObject`) y todo
   embebido como `data:` (letras, dibujo de fondo, logo e imágenes): la vista previa es esa misma
-  imagen y «Descargar» la dibuja en un canvas y la guarda como PNG; «Descargar todas» baja una por
-  una. Las imágenes de los eventos se piden al propio sitio (`/media/img/…`; las de kinkyvibe.ar
+  imagen, y «PNG» (abajo de la placa grande) la dibuja en un canvas y la guarda como PNG.
+  «Descargar todo (ZIP)» las junta en un ZIP sin comprimir (`zip.js`, sin dependencias: los PNG ya
+  vienen comprimidos), con nombres en el orden del carrusel: `2026-12-agenda.zip` con
+  `2026-12-agenda-01-portada.png`, `2026-12-agenda-03-eventos.png`… Las imágenes de los eventos se piden al propio sitio (`/media/img/…`; las de kinkyvibe.ar
   con la dirección entera, las del modo demo, primero acá) y se recortan al cuadrado, así el canvas
   no queda bloqueado; si una no carga, va el recuadro violeta. Anda en Chrome y Firefox (Safari
   puede negarse a guardar el PNG).
