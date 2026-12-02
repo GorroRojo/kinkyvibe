@@ -7,20 +7,26 @@
 	 * Con `?modo=instagram`, en vez de la hoja arma el carrusel de la agenda del mes para Instagram
 	 * con los mismos eventos y cambios (InstagramPosts, docs/panel.md#instagram).
 	 */
-	import { ArrowDown, ArrowLeft, ArrowUp, Printer, RotateCcw } from '@lucide/svelte';
+	import { ArrowLeft, Printer } from '@lucide/svelte';
 	import { afterUpdate, onMount } from 'svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';
+	import AgendaPicks from '$lib/components/admin/agenda/AgendaPicks.svelte';
 	import InstagramPosts from '$lib/components/admin/agenda/InstagramPosts.svelte';
 	import { page } from '$app/stores';
 	import {
 		DEFAULT_FOOTER,
 		DEFAULT_HEADER,
-		ICON_CHOICES,
 		LAYOUTS,
 		MAX_PER_FLYER,
 		withOverrides
 	} from '$lib/utils/agendaImpresa.js';
-	import { argDateList } from '$lib/utils/dates.js';
+	import {
+		draftKey,
+		mergePicks,
+		readDraft,
+		reorderSubset,
+		writeDraft
+	} from '$lib/utils/agendaInstagramDraft.js';
 	import logo from '../../../../logo.png';
 
 	/** @type {import('./$types').PageData} */
@@ -146,38 +152,49 @@
 
 	$: pageCss = `<style>@page { size: A4 ${perSheet === '2' ? 'landscape' : 'portrait'}; margin: 0; }</style>`;
 
-	/** @param {string} slug */
-	function toggle(slug) {
-		const next = new Set(checked);
-		if (next.has(slug)) next.delete(slug);
-		else next.add(slug);
-		checked = next;
-	}
-
-	/** @param {number} i @param {number} delta */
-	function move(i, delta) {
-		const j = i + delta;
-		if (j < 0 || j >= order.length) return;
-		const next = [...order];
-		[next[i], next[j]] = [next[j], next[i]];
-		order = next;
-	}
-
-	/** @param {string} slug */
-	function reset(slug) {
+	/** Lo de los datos de un evento (para «Volver a lo de los datos»). @param {string} slug */
+	const original = (slug) => {
 		const e = bySlug.get(slug);
-		if (e) edits = { ...edits, [slug]: fromData(e) };
-	}
-
-	/** @param {string} slug */
-	const changed = (slug) => {
-		const e = bySlug.get(slug);
-		const x = edits[slug];
-		return (
-			Boolean(e && x) &&
-			JSON.stringify(fromData(/** @type {AgendaEvent} */ (e))) !== JSON.stringify(x)
-		);
+		return e ? fromData(e) : null;
 	};
+
+	// En Instagram, lo elegido (orden, tildes y cambios) se guarda en el navegador con el resto del
+	// borrador del rango (agendaInstagramDraft.js); se recupera al entrar, después de hidratar.
+	let mounted = false;
+	let picksKey = '';
+	onMount(() => (mounted = true));
+	/** @param {AgendaEvent[]} events @param {string} mode @param {boolean} ready */
+	function restorePicks(events, mode, ready) {
+		if (!ready || mode !== 'instagram') return;
+		const key = draftKey(data.range);
+		if (key === picksKey) return;
+		picksKey = key;
+		const saved = readDraft(key)?.picks;
+		if (!saved) return;
+		const merged = mergePicks(
+			saved,
+			events.map((e) => e.slug)
+		);
+		order = merged.order;
+		checked = new Set(merged.checked);
+		const kept = saved.edits && typeof saved.edits === 'object' ? saved.edits : {};
+		edits = Object.fromEntries(
+			events.map((e) => [
+				e.slug,
+				kept[e.slug] ? { ...fromData(e), ...kept[e.slug] } : edits[e.slug]
+			])
+		);
+	}
+	$: restorePicks(data.events, data.mode, mounted);
+	$: if (picksKey && instagram)
+		writeDraft(picksKey, 'picks', { order, checked: [...checked], edits });
+
+	/** «Empezar de cero» en Instagram: los eventos como vienen, todos tildados y sin cambios. */
+	function resetPicks() {
+		order = data.events.map((e) => e.slug);
+		checked = new Set(order);
+		edits = Object.fromEntries(data.events.map((e) => [e.slug, fromData(e)]));
+	}
 </script>
 
 <svelte:head>
@@ -186,8 +203,8 @@
 	{@html pageCss}
 </svelte:head>
 
-<div class="agenda-impresa">
-	<section class="controls" aria-label="Qué va en el volante">
+<div class="agenda-impresa" class:ig={instagram}>
+	<section class="controls" aria-label={instagram ? 'Agenda impresa' : 'Qué va en el volante'}>
 		<a class="back" href="/admin/eventos/agenda"
 			><ArrowLeft size={16} aria-hidden="true" /> Agenda</a
 		>
@@ -196,170 +213,38 @@
 			<a href={modeHref('')} aria-current={instagram ? undefined : 'page'}>Volantes</a>
 			<a href={modeHref('instagram')} aria-current={instagram ? 'page' : undefined}>Instagram</a>
 		</nav>
-		{#if instagram}
-			<p class="help">
-				El carrusel «agenda kinky» del mes para Instagram: la portada con la grilla, el Fondo, los
-				eventos de KinkyVibe con su imagen, los eventos amigos, las vacaciones, los anuncios y las
-				inscripciones. Elegí cuáles van y en qué orden, cambiá lo que haga falta (no se guarda en
-				ningún lado), bajá las placas como PNG y copiá el texto del posteo.
-			</p>
-		{:else}
+		{#if !instagram}
 			<p class="help">
 				Volantes en blanco y negro para repartir, con los próximos eventos. Elegí cuáles van y en
 				qué orden, cambiá lo que haga falta (no se guarda en ningún lado) y tocá «Imprimir». Para un
 				PDF, elegí «Guardar como PDF»; en las opciones, márgenes «Ninguno» y «Gráficos de fondo»
 				prendido.
 			</p>
-		{/if}
 
-		<form class="range" method="GET">
-			{#if instagram}<input type="hidden" name="modo" value="instagram" />{/if}
-			<label
-				>Desde <input class="kv-input" type="date" name="desde" value={data.range.from} /></label
-			>
-			<label>Hasta <input class="kv-input" type="date" name="hasta" value={data.range.to} /></label>
-			<button class="kv-btn ghost" type="submit">Ver eventos</button>
-		</form>
-
-		{#if !order.length}
-			<Notice tone="warn">No hay eventos publicados en esas fechas.</Notice>
-		{:else}
-			<ol class="events">
-				{#each order as slug, i (slug)}
-					{@const e = bySlug.get(slug)}
-					{#if e && edits[slug]}
-						<li class:off={!checked.has(slug)}>
-							<div class="row">
-								<label class="pick">
-									<input
-										type="checkbox"
-										checked={checked.has(slug)}
-										on:change={() => toggle(slug)}
-									/>
-									<span class="emoji" aria-hidden="true">{edits[slug].icon}</span>
-									<span>
-										<strong>{e.title}</strong>
-										<small
-											>{argDateList(e.start)}{e.series ? ` · ${e.series}` : ''}{instagram &&
-											!e.kinkyvibe
-												? ' · evento amigo'
-												: ''}</small
-										>
-									</span>
-								</label>
-								<span class="moves">
-									<button
-										class="kv-btn ghost icon small"
-										type="button"
-										aria-label="Subir {e.title}"
-										disabled={i === 0}
-										on:click={() => move(i, -1)}><ArrowUp size={16} aria-hidden="true" /></button
-									>
-									<button
-										class="kv-btn ghost icon small"
-										type="button"
-										aria-label="Bajar {e.title}"
-										disabled={i === order.length - 1}
-										on:click={() => move(i, 1)}><ArrowDown size={16} aria-hidden="true" /></button
-									>
-								</span>
-							</div>
-							<details>
-								<summary>Cambiar lo que dice{changed(slug) ? ' (cambiado)' : ''}</summary>
-								<div class="fields">
-									<label
-										>Ícono <input
-											class="kv-input icon-input"
-											list="agenda-iconos"
-											bind:value={edits[slug].icon}
-										/></label
-									>
-									{#if !instagram}
-										<label
-											>Subtítulo <input
-												class="kv-input"
-												bind:value={edits[slug].subtitle}
-												placeholder="Sin subtítulo"
-											/></label
-										>
-									{/if}
-									<label
-										>Lugar <input
-											class="kv-input"
-											bind:value={edits[slug].place}
-											placeholder="Sin lugar"
-										/></label
-									>
-									<label
-										>Precio <input
-											class="kv-input"
-											bind:value={edits[slug].price}
-											placeholder="Sin precio"
-										/></label
-									>
-									{#if instagram}
-										{#if e.kinkyvibe}
-											<label
-												>Lugar, segunda línea <input
-													class="kv-input"
-													bind:value={edits[slug].place2}
-													placeholder="Nombre del lugar (si es público)"
-												/></label
-											>
-											<label
-												>Texto <textarea
-													class="kv-input"
-													rows="3"
-													bind:value={edits[slug].summary}
-													placeholder="Sin texto"></textarea></label
-											>
-											<label class="check"
-												><input type="checkbox" bind:checked={edits[slug].nuevo} /> Estrella «Nuevo»</label
-											>
-										{:else}
-											<label
-												>Quién organiza <input
-													class="kv-input"
-													bind:value={edits[slug].organizer}
-													placeholder="Sin nombre"
-												/></label
-											>
-										{/if}
-									{/if}
-									<button class="kv-btn ghost small" type="button" on:click={() => reset(slug)}
-										><RotateCcw size={14} aria-hidden="true" /> Volver a lo de los datos</button
-									>
-								</div>
-							</details>
-						</li>
-					{/if}
-				{/each}
-			</ol>
-			<datalist id="agenda-iconos">
-				{#each ICON_CHOICES as icon (icon)}<option value={icon}></option>{/each}
-			</datalist>
-			{#if instagram}
-				<p class="bulk">
-					<button
-						class="kv-btn ghost small"
-						type="button"
-						on:click={() => (checked = new Set(order))}>Tildar todos</button
-					>
-					<button class="kv-btn ghost small" type="button" on:click={() => (checked = new Set())}
-						>Destildar todos</button
-					>
-				</p>
-			{:else if picked.length > MAX_PER_FLYER}
-				<Notice tone="warn"
-					>Elegiste {picked.length}: en un volante entran {MAX_PER_FLYER}. Van los primeros {MAX_PER_FLYER}
-					de la lista.</Notice
+			<form class="range" method="GET">
+				<label
+					>Desde <input class="kv-input" type="date" name="desde" value={data.range.from} /></label
 				>
-			{:else if !picked.length}
-				<Notice tone="warn">Tildá al menos un evento.</Notice>
-			{/if}
-		{/if}
+				<label
+					>Hasta <input class="kv-input" type="date" name="hasta" value={data.range.to} /></label
+				>
+				<button class="kv-btn ghost" type="submit">Ver eventos</button>
+			</form>
 
-		{#if !instagram}
+			{#if !order.length}
+				<Notice tone="warn">No hay eventos publicados en esas fechas.</Notice>
+			{:else}
+				<AgendaPicks bind:order bind:checked bind:edits {bySlug} {original} />
+				{#if picked.length > MAX_PER_FLYER}
+					<Notice tone="warn"
+						>Elegiste {picked.length}: en un volante entran {MAX_PER_FLYER}. Van los primeros {MAX_PER_FLYER}
+						de la lista.</Notice
+					>
+				{:else if !picked.length}
+					<Notice tone="warn">Tildá al menos un evento.</Notice>
+				{/if}
+			{/if}
+
 			<fieldset class="sheet-options">
 				<legend>La hoja</legend>
 				<label>Encabezado <textarea class="kv-input" rows="2" bind:value={header}></textarea></label
@@ -389,14 +274,32 @@
 	</section>
 
 	{#if instagram}
-		<section class="preview" aria-label="Posts de Instagram">
-			<InstagramPosts
-				rows={igRows}
-				range={data.range}
-				logoUrl={logo}
-				fondoPercent={data.fondoPercent}
-			/>
-		</section>
+		<InstagramPosts
+			rows={igRows}
+			range={data.range}
+			logoUrl={logo}
+			fondoPercent={data.fondoPercent}
+			on:events={(e) => (order = reorderSubset(order, e.detail))}
+			on:reset={resetPicks}
+		>
+			<form slot="mes" class="range" method="GET">
+				<input type="hidden" name="modo" value="instagram" />
+				<label
+					>Desde <input class="kv-input" type="date" name="desde" value={data.range.from} /></label
+				>
+				<label
+					>Hasta <input class="kv-input" type="date" name="hasta" value={data.range.to} /></label
+				>
+				<button class="kv-btn ghost" type="submit">Ver eventos</button>
+			</form>
+			<svelte:fragment slot="eventos">
+				{#if !order.length}
+					<Notice tone="warn">No hay eventos publicados en esas fechas.</Notice>
+				{:else}
+					<AgendaPicks bind:order bind:checked bind:edits {bySlug} {original} instagram />
+				{/if}
+			</svelte:fragment>
+		</InstagramPosts>
 	{:else}
 		<section class="preview" aria-label="Vista previa de la hoja">
 			<div
@@ -498,6 +401,14 @@
 			padding: var(--space-s);
 		}
 	}
+	/* Instagram: arriba la cabecera y abajo, a lo ancho, el armado del post (InstagramPosts). */
+	.agenda-impresa.ig {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-s);
+	}
+	.ig .controls {
+		gap: var(--space-2xs);
+	}
 
 	/* ---- Controles ---- */
 	.controls {
@@ -542,11 +453,6 @@
 		color: inherit;
 		border-bottom-color: currentColor;
 	}
-	.bulk {
-		display: flex;
-		gap: var(--space-2xs);
-		margin: 0;
-	}
 	.range {
 		display: flex;
 		flex-wrap: wrap;
@@ -554,76 +460,10 @@
 		align-items: end;
 	}
 	.range label,
-	.fields label,
 	.sheet-options label {
 		display: grid;
 		gap: 0.2em;
 		font-weight: 700;
-	}
-	.events {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: var(--space-2xs);
-	}
-	.events li {
-		background: var(--surface);
-		border-radius: var(--radius-m);
-		box-shadow: var(--shadow-1);
-		padding: var(--space-2xs) var(--space-xs);
-	}
-	.events li.off {
-		opacity: 0.65;
-	}
-	.row {
-		display: flex;
-		gap: var(--space-2xs);
-		align-items: center;
-		justify-content: space-between;
-	}
-	.pick {
-		display: flex;
-		gap: var(--space-2xs);
-		align-items: center;
-		min-height: var(--tap);
-		cursor: pointer;
-	}
-	.pick small {
-		display: block;
-		color: var(--muted);
-	}
-	.pick .emoji {
-		font-size: 1.4em;
-	}
-	.moves {
-		display: flex;
-		gap: var(--space-3xs);
-		flex: none;
-	}
-	details summary {
-		cursor: pointer;
-		color: var(--link);
-		min-height: 2rem;
-		display: flex;
-		align-items: center;
-	}
-	.fields {
-		display: grid;
-		gap: var(--space-2xs);
-		padding-block: var(--space-2xs);
-	}
-	.icon-input {
-		max-width: 6rem;
-	}
-	.fields label.check {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2xs);
-		font-weight: 400;
-	}
-	.fields .kv-btn {
-		justify-self: start;
 	}
 	.sheet-options {
 		display: grid;

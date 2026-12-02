@@ -3,7 +3,8 @@
  * Instagram, como los que publica KinkyVibe (portada con la grilla del mes, placas de eventos con
  * su imagen, la placa del Fondo y los eventos amigos). Funciones puras: el rango por
  * defecto, cómo se reparten los eventos, el texto del posteo y el SVG de cada placa (1080 × 1350,
- * 4:5) que la página dibuja en un canvas para bajarla como PNG. Nada se guarda.
+ * 4:5) que la página dibuja en un canvas para bajarla como PNG. Lo armado lo guarda la página en
+ * el navegador (agendaInstagramDraft.js).
  *
  * Las filas son las de los volantes (`flyerRow` + `withOverrides`) con lo que suma Instagram
  * (resumen, imagen, si es de KinkyVibe, quién organiza, la segunda línea del lugar): el lugar ya
@@ -23,14 +24,9 @@ import { ONLINE_PLACE_TEXT } from './eventPlace.js';
 /** Medidas de cada placa (el formato vertical del feed de Instagram, 4:5). */
 export const SLIDE_W = 1080;
 export const SLIDE_H = 1350;
-/** Cuántos eventos de KinkyVibe por placa se pueden elegir, y el de por defecto. */
-export const PER_SLIDE_CHOICES = Object.freeze([2, 3]);
-export const DEFAULT_PER_SLIDE = 3;
-/** Cuántos eventos amigos entran en la última placa con un evento de KinkyVibe arriba. */
-export const FRIENDS_WITH_EVENT = 4;
-/** Cuántos entran con dos eventos de KinkyVibe arriba. */
-export const FRIENDS_WITH_TWO = 2;
-/** Cuántos eventos amigos entran en una placa solo de amigos (con las filas grandes del .ai). */
+/** Como mucho, cuántos eventos de KinkyVibe van en una placa (como en los posts). */
+export const EVENTS_PER_SLIDE = 3;
+/** Como mucho, cuántos eventos amigos van en una placa (los de las placas solo de amigos). */
 export const FRIENDS_PER_SLIDE = 4;
 /** Cuántos eventos de KinkyVibe entran en la placa con la lista de actividades. */
 export const LIST_PER_SLIDE = 8;
@@ -46,7 +42,8 @@ export const DEFAULT_COVER_TEXT = 'grilla de próximos eventos';
  * texto opcional.
  * Opcionales, como en los posts: `tickets`, los dibujos de entradas a los costados del título (junio);
  * `promo`, el recuadro del código de descuento con su nota al pie (diciembre).
- * @typedef {{ small: string, big: string, text: string, tickets?: boolean, promo?: Promo | null }} Notice
+ * @typedef {{ small: string, big: string, text: string, tickets?: boolean, promo?: Promo | null,
+ *   id?: number | string }} Notice `id`: para reconocerlo entre placas (sin `id`, su lugar)
  */
 /**
  * El recuadro del código de descuento: `text` a la izquierda (un renglón por línea), el código en
@@ -73,18 +70,6 @@ export const CLOSED_STYLES = /** @type {const} */ ({
 	aro: 'Con un aro rosa',
 	tachado: 'Tachados',
 	nada: 'Sin marcar'
-});
-/**
- */
-/**
- * Dónde van los anuncios: abajo de los últimos eventos (en el espacio que queda; si no entran, en
- * su placa), en su placa después de los eventos o antes de los eventos.
- * @typedef {'abajo' | 'despues' | 'antes'} NoticesWhere
- */
-export const NOTICES_WHERE = /** @type {const} */ ({
-	abajo: 'Abajo de los últimos eventos',
-	despues: 'En su placa, después de los eventos',
-	antes: 'En su placa, antes de los eventos'
 });
 /** El título de la placa de anuncios cuando no se escribe otro. @param {number} n */
 export const noticesTitle = (n) =>
@@ -191,25 +176,6 @@ export function rangeMonthName({ from, to }) {
 	if (!(span > 0)) return MONTHS_ES[a] ?? '';
 	if (span === 1) return `${MONTHS_ES[a]} y ${MONTHS_ES[b]}`;
 	return `${MONTHS_ES[a]} a ${MONTHS_ES[b]}`;
-}
-
-/**
- * Reparte las filas en placas de `perSlide`. Si la última quedaría con una sola y la anterior
- * tiene lugar para mandarle otra, las equilibra (3 + 1 → 2 + 2).
- * @template T
- * @param {readonly T[]} rows
- * @param {number} perSlide
- * @returns {T[][]}
- */
-export function chunkSlides(rows, perSlide) {
-	const n = Math.max(1, Math.floor(perSlide) || 1);
-	/** @type {T[][]} */
-	const out = [];
-	for (let i = 0; i < rows.length; i += n) out.push(rows.slice(i, i + n));
-	const last = out.at(-1);
-	const prev = out.at(-2);
-	if (n > 2 && last && prev && last.length === 1) last.unshift(/** @type {T} */ (prev.pop()));
-	return out;
 }
 
 /** @param {string} s */
@@ -375,7 +341,13 @@ export const xml = (s) =>
  *   | { kind: 'list', month: string, rows: readonly SlideRow[] }
  *   | { kind: 'friends', rows: readonly SlideRow[], index: number, friends: readonly SlideRow[],
  *     footer: string }
- *   | { kind: 'inscripciones', text: string }} Slide
+ *   | { kind: 'inscripciones', text: string }
+ *   | FlowSlide
+ *   | { kind: 'mixed', blocks: readonly FlowBlock[], footer: string }} Slide
+ *   Las placas del medio del carrusel salen de `buildSlides` como `flow` (los bloques que les tocaron);
+ *   `slideSvg` las dibuja con el armado de los posts que corresponda (`events`, `vacation`,
+ *   `notices`, `friends`) o, si la combinación no está en los posts, como `mixed`: los bloques uno
+ *   abajo del otro.
  */
 
 // Las medidas salen del .ai original de los posts (mesas de 1080 × 1350 pt = px): posiciones,
@@ -630,6 +602,10 @@ p { margin: 0; }
 .vac .v2 { color: #fff; line-height: 0.88; }
 .vac .v3 { color: ${C.ink}; font-family: 'IG Italic', 'IG Poster', sans-serif; text-transform: uppercase; line-height: 0.92; }
 .vac svg { display: block; margin-top: 2px; }
+/* Las combinaciones que no están en los posts (\`mixedHtml\`): los bloques uno abajo del otro. */
+.mix > :first-child:not(.edge) { margin-top: 40px; }
+.mix > * + .friends-wrap, .mix > * + .vac-wrap { margin-top: 20px; }
+.mix > .notes { flex: 1 1 auto; }
 .vslide { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 0; display: flex; align-items: center; }
 /* La placa de inscripciones: el recuadro con la banda rosa, como el de la grilla de la portada. */
 .insc { position: absolute; left: 229.8px; top: 414px; width: 606px; border: 2.4px solid ${C.ink}; border-radius: 42px 42px 0 0;
@@ -854,6 +830,7 @@ const titledTop = (title, a) =>
  * @param {SlideAssets} assets
  */
 export function slideSvg(slide, assets) {
+	if (slide.kind === 'flow') return slideSvg(flowShape(slide), assets);
 	currentTicket = assets.ticket ?? '';
 	const logo = (/** @type {string} */ cls) =>
 		`<img class="logo ${cls}" src="${xml(assets.logo)}" alt=""/>`;
@@ -941,6 +918,9 @@ ${BLOBS}${logo('fondo-logo')}
 	} else if (slide.kind === 'inscripciones') {
 		inner = `<div class="pat" style="top:0;bottom:0"></div>${tagHtml(356.4, 119.5, 355.2 / 188.9, assets.wordmark)}
 <div class="insc"><div class="insc-head arial">Inscripciones</div><div class="insc-body signage">${paragraphsHtml(slide.text)}</div></div>`;
+	} else if (slide.kind === 'mixed') {
+		inner = `${top(assets)}${mixedHtml(slide.blocks, assets)}
+${slide.footer && slide.blocks.some((b) => b.type === 'event') ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 	} else if (slide.rows.length) {
 		// Los eventos arriba (con su alto) y el bloque gris de los amigos ocupa lo que queda hasta el
 		// pie, con las filas desde arriba, como en el .ai.
@@ -963,6 +943,48 @@ ${slide.footer ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 <foreignObject x="0" y="0" width="${SLIDE_W}" height="${SLIDE_H}">
 <div xmlns="http://www.w3.org/1999/xhtml" class="slide"><style>${slideCss(assets)}</style>${inner}</div>
 </foreignObject></svg>`;
+}
+
+/**
+ * Una placa del medio con una combinación que no está en los posts: los bloques uno abajo del
+ * otro, cada uno como se ve en los posts (los eventos como en su placa, la banda, los anuncios en
+ * el bloque gris y los amigos con su título), y lo que sobra repartido entre los que se estiran.
+ * @param {readonly FlowBlock[]} blocks
+ * @param {SlideAssets} a
+ */
+function mixedHtml(blocks, a) {
+	const small = blocks.filter((b) => b.type === 'event').length > 1;
+	/** @type {string[]} */
+	const out = [];
+	/** @type {Notice[]} */
+	let notes = [];
+	const flush = () => {
+		if (notes.length)
+			out.push(
+				`<div class="notes${small ? ' small' : ''}">${notes.map(blockNoteHtml).join('')}</div>`
+			);
+		notes = [];
+	};
+	blocks.forEach((b, i) => {
+		if (b.type !== 'notice') flush();
+		if (b.type === 'event')
+			out.push(
+				`${blocks[i - 1]?.type === 'event' ? '<div class="gap"></div>' : ''}${eventHtml(b.row, b.index, a)}`
+			);
+		else if (b.type === 'vacation')
+			out.push(`<div class="vac-wrap">${vacationHtml(b.vacation)}</div>`);
+		else if (b.type === 'notice') notes.push(b.notice);
+		else
+			out.push(
+				`<div class="friends-wrap"><h2 class="poster">${xml(FRIENDS_TITLE)}</h2><div class="rule"></div><div class="rows">${b.rows
+					.map((r) => friendHtml(r, a))
+					.join('')}</div></div>`
+			);
+	});
+	flush();
+	const start = blocks[0]?.type === 'event' ? '<div class="edge"></div>' : '';
+	const end = blocks.at(-1)?.type === 'event' ? '<div class="edge end"></div>' : '';
+	return `<div class="events mix">${start}${out.join('')}${end}</div>`;
 }
 
 /** El ancho de la banda de vacaciones para las dos líneas grandes, en px. */
@@ -1109,21 +1131,429 @@ function paragraphsHtml(text) {
 /** @param {string} svg */
 export const svgDataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
+// ---- Las placas del medio: bloques que se acomodan como texto ----
+
+/**
+ * Un bloque de las placas del medio: un evento de KinkyVibe (`index`: su número entre ellos, la
+ * imagen alterna de lado), la banda de vacaciones, un anuncio o los eventos amigos (un solo bloque
+ * que se parte por filas entre placas; `part` dice qué pedazo es).
+ * @typedef {{ id: string, type: 'event', row: SlideRow, index: number }
+ *   | { id: string, type: 'vacation', vacation: Vacation }
+ *   | { id: string, type: 'notice', notice: Notice }
+ *   | { id: string, type: 'friends', rows: readonly SlideRow[], part: number }} FlowBlock
+ */
+/**
+ * Una placa del medio: sus bloques, el pie (va si tiene eventos), el título por si es una placa de
+ * anuncios y `over` si lo que tiene no entra (se corta).
+ * @typedef {{ kind: 'flow', blocks: readonly FlowBlock[], footer: string, title: string,
+ *   over: boolean }} FlowSlide
+ */
+/**
+ * Lo que cambió a mano quien arma el post, encima del armado automático. `order`: el orden de los
+ * bloques (de los eventos cuenta dónde van entre los demás: entre ellos, el de la lista). `breaks`:
+ * si un bloque empieza placa nueva (`'new'`) o se queda en la placa del anterior aunque no entre
+ * (`'keep'`). `hidden`: lo que se sacó (bloques, o `fr:<slug>` para un evento amigo).
+ * @typedef {{ order?: string[], breaks?: Record<string, 'new' | 'keep'>, hidden?: string[] }} Placements
+ */
+
+/**
+ * El alto para los bloques: de abajo de la banda de arriba (153,5 px) hasta el lugar del pie
+ * (68 px), que las placas de los posts dejan libre aunque no lleven pie.
+ */
+export const FLOW_H = SLIDE_H - 153.5 - 68;
+/**
+ * Los altos con los que se calcula qué entra, sacados del CSS de las placas: arriba del primer
+ * bloque (`.stack .solo.two`; el `.edge` de `.events` se achica), entre bloques, un evento (`.pic`),
+ * la banda (`.vac`) y los amigos (`.friends-wrap`: el título y la línea, 153,4; cada fila, `.fr
+ * .thumb` y el espacio entre filas).
+ */
+export const BLOCK_H = Object.freeze({
+	top: 40,
+	gap: 20,
+	event: 309,
+	vacation: 330,
+	friendsHead: 153.4,
+	friendRow: 122,
+	friendGap: 25.5
+});
+
+/** Los renglones de `text` en 1797 POSTER de `size` px en `width` px. */
+const wrapLines = (
+	/** @type {string} */ text,
+	/** @type {number} */ size,
+	/** @type {number} */ width
+) => Math.max(1, Math.ceil((bandEm(text, false) * size) / width));
+
+/**
+ * El alto de un anuncio en el bloque gris (`.notes`, el del post de junio): 30 px arriba y abajo,
+ * la línea chica, el título, cada renglón del texto (cortado al ancho, 960 px) y el código de
+ * descuento con su nota. Con más de un evento en la placa va más chico (`.notes.small`, un 70 %).
+ * @param {Notice} n
+ * @param {boolean} [small]
+ */
+export function noticeHeight(n, small = false) {
+	const k = small ? 0.7 : 1;
+	let h = 60;
+	if (n.small?.trim()) h += 74 * k * wrapLines(n.small, 78 * k, 960);
+	if (n.big?.trim()) h += 100 * k * wrapLines(n.big, 102.8 * k, 960);
+	for (const line of String(n.text ?? '').split('\n')) {
+		if (line.trim()) h += 74 * k * wrapLines(line.trim(), 78 * k, 960);
+	}
+	const p = n.promo;
+	if (p && (p.text?.trim() || p.code?.trim() || p.discount?.trim())) {
+		h += 24 + 228;
+		if (p.note?.trim()) h += 22 + Math.max(62, 33 * Math.ceil(p.note.length / 40));
+	}
+	return Math.round(h);
+}
+
+/** El alto de `n` filas de amigos con su título. @param {number} n */
+const friendsHeight = (n) =>
+	BLOCK_H.friendsHead + n * BLOCK_H.friendRow + Math.max(0, n - 1) * BLOCK_H.friendGap;
+
+/** @param {FlowBlock} b @param {number} events los eventos de la placa */
+const blockHeight = (b, events) =>
+	b.type === 'event'
+		? BLOCK_H.event
+		: b.type === 'vacation'
+			? BLOCK_H.vacation
+			: b.type === 'notice'
+				? noticeHeight(b.notice, events > 1)
+				: friendsHeight(b.rows.length);
+
+/** Si un anuncio tiene algo escrito (los vacíos no van). @param {Notice} n */
+const filledNotice = (n) => Boolean(n.small?.trim() || n.big?.trim() || n.text?.trim());
+
+/**
+ * Las filas que van (sin las sacadas a mano: `ev:<slug>` o `fr:<slug>` en `hidden`).
+ * @template {{ slug: string, kinkyvibe: boolean }} R
+ * @param {readonly R[]} rows
+ * @param {Placements} [placements]
+ * @returns {R[]}
+ */
+export function visibleRows(rows, placements) {
+	const hidden = new Set(placements?.hidden ?? []);
+	return rows.filter((r) => !hidden.has(`${r.kinkyvibe ? 'ev' : 'fr'}:${r.slug}`));
+}
+
+/**
+ * Los bloques de las placas del medio en el orden de siempre: los eventos de KinkyVibe, la banda
+ * de vacaciones, los anuncios y los eventos amigos.
+ * @param {readonly SlideRow[]} ours
+ * @param {readonly SlideRow[]} friends
+ * @param {{ vacation?: Vacation | null, notices?: readonly Notice[] }} extra
+ * @returns {FlowBlock[]}
+ */
+export function contentBlocks(ours, friends, { vacation, notices = [] }) {
+	/** @type {FlowBlock[]} */
+	const out = ours.map((row, index) => ({ id: `ev:${row.slug}`, type: 'event', row, index }));
+	if (vacation) out.push({ id: 'vac', type: 'vacation', vacation });
+	notices.forEach((notice, i) =>
+		out.push({ id: `notice:${notice.id ?? i}`, type: 'notice', notice })
+	);
+	if (friends.length) out.push({ id: 'friends', type: 'friends', rows: friends, part: 0 });
+	return out;
+}
+
+/**
+ * Los bloques en el orden de `order` (lo movido a mano). Los que no están ahí (un evento o un
+ * anuncio nuevo) van atrás del que tienen antes en el orden de siempre. Los eventos quedan
+ * siempre en el orden de la lista de eventos: de ellos, `order` solo dice dónde van los demás.
+ * @param {readonly FlowBlock[]} blocks en el orden de siempre
+ * @param {readonly string[]} [order]
+ * @returns {FlowBlock[]}
+ */
+export function orderBlocks(blocks, order = []) {
+	const byId = new Map(blocks.map((b) => [b.id, b]));
+	const ids = order.filter((id, i) => byId.has(id) && order.indexOf(id) === i);
+	blocks.forEach((b, i) => {
+		if (ids.includes(b.id)) return;
+		let at = 0;
+		for (let j = i - 1; j >= 0; j--) {
+			const k = ids.indexOf(blocks[j].id);
+			if (k >= 0) {
+				at = k + 1;
+				break;
+			}
+		}
+		ids.splice(at, 0, b.id);
+	});
+	const events = blocks.filter((b) => b.type === 'event');
+	let e = 0;
+	return ids.map((id) => {
+		const b = /** @type {FlowBlock} */ (byId.get(id));
+		return b.type === 'event' ? events[e++] : b;
+	});
+}
+
+/**
+ * Reparte los bloques en placas como un texto: cada uno va en la placa de ahora si entra en lo
+ * que queda (un evento, además, si hay menos de {@link EVENTS_PER_SLIDE}); si no, empieza la que
+ * sigue. Como los eventos van primero, las placas de eventos se llenan antes de que vaya otra cosa.
+ * Los amigos se parten por filas ({@link FRIENDS_PER_SLIDE} como mucho por placa), salvo que entren
+ * todos en una placa nueva. Encima va lo cambiado a mano (`placements`): el orden, las placas
+ * nuevas (`'new'`) y lo que se queda aunque no entre (`'keep'`; esa placa sale con `over`). Si la
+ * última placa de eventos quedaría con uno solo y la anterior con 3 (y nada se movió a mano), van
+ * 2 y 2.
+ * @param {readonly FlowBlock[]} blocks en el orden de siempre (`contentBlocks`), sin los sacados
+ * @param {Placements} [placements]
+ * @returns {{ blocks: FlowBlock[], over: boolean }[]}
+ */
+export function flowBlocks(blocks, placements = {}) {
+	const breaks = placements.breaks ?? {};
+	/** @typedef {{ blocks: FlowBlock[], used: number, events: number }} Box */
+	/** @type {Box[]} */
+	const slides = [];
+	const open = () => {
+		/** @type {Box} */
+		const box = { blocks: [], used: 0, events: 0 };
+		slides.push(box);
+		return box;
+	};
+	const room = (/** @type {Box} */ s) =>
+		FLOW_H - s.used - (s.blocks.length ? BLOCK_H.gap : BLOCK_H.top);
+	const put = (/** @type {Box} */ s, /** @type {FlowBlock} */ b) => {
+		if (b.type === 'event') s.events += 1;
+		s.used += (s.blocks.length ? BLOCK_H.gap : BLOCK_H.top) + blockHeight(b, s.events);
+		s.blocks.push(b);
+	};
+	/** Cuántas filas de amigos entran en `s` (de `left`). */
+	const friendsRoom = (/** @type {Box} */ s, /** @type {number} */ left) => {
+		const r = room(s) - BLOCK_H.friendsHead + BLOCK_H.friendGap;
+		const n = Math.floor(r / (BLOCK_H.friendRow + BLOCK_H.friendGap));
+		return Math.max(0, Math.min(left, FRIENDS_PER_SLIDE, n));
+	};
+	/** @type {Box | null} */
+	let cur = null;
+	let index = 0;
+	for (const block of orderBlocks(blocks, placements.order)) {
+		const mode = breaks[block.id];
+		if (block.type === 'friends') {
+			const rows = block.rows;
+			for (let from = 0, part = 0; from < rows.length; part++) {
+				const left = rows.length - from;
+				/** @type {Box} */
+				let s = cur && !(part === 0 && mode === 'new') ? cur : open();
+				let n = friendsRoom(s, left);
+				if (part === 0 && mode === 'keep') n = Math.max(1, n);
+				else if (n < left && s.blocks.length && (n === 0 || left <= FRIENDS_PER_SLIDE)) {
+					s = open();
+					n = friendsRoom(s, left);
+				}
+				n = Math.max(1, n);
+				put(s, { ...block, rows: rows.slice(from, from + n), part });
+				from += n;
+				cur = from < rows.length ? null : s;
+			}
+			continue;
+		}
+		const b = block.type === 'event' ? { ...block, index: index++ } : block;
+		let s = cur;
+		if (!s || mode === 'new') s = open();
+		else if (mode !== 'keep') {
+			const event = b.type === 'event';
+			const fits =
+				(!event || s.events < EVENTS_PER_SLIDE) &&
+				blockHeight(b, s.events + (event ? 1 : 0)) <= room(s);
+			if (!fits) s = open();
+		}
+		put(s, b);
+		cur = s;
+	}
+	// 3 + 1 → 2 + 2, como en los posts.
+	const plain = (/** @type {Box | undefined} */ s, /** @type {number} */ n) =>
+		Boolean(s && s.events === n && s.blocks.length === n && s.blocks.every((b) => !breaks[b.id]));
+	for (let i = slides.length - 1; i > 0; i--) {
+		if (!slides[i].events) continue;
+		if (plain(slides[i], 1) && plain(slides[i - 1], EVENTS_PER_SLIDE)) {
+			slides[i].blocks.unshift(/** @type {FlowBlock} */ (slides[i - 1].blocks.pop()));
+			slides[i].events += 1;
+			slides[i - 1].events -= 1;
+		}
+		break;
+	}
+	return slides.map((s) => {
+		let h = 0;
+		s.blocks.forEach((b, i) => (h += (i ? BLOCK_H.gap : BLOCK_H.top) + blockHeight(b, s.events)));
+		return { blocks: s.blocks, over: h > FLOW_H || s.events > EVENTS_PER_SLIDE };
+	});
+}
+
+/**
+ * Lo que se puede hacer con un bloque desde «Ajustar esta placa»: subirlo o bajarlo en su placa,
+ * pasarlo a la placa anterior o a la siguiente, empezar una placa nueva desde él (`break`) o, si
+ * empieza una placa a mano, volver a juntarlo con la anterior (`join`).
+ * @typedef {'up' | 'down' | 'prev' | 'next' | 'break' | 'join'} BlockMove
+ */
+
+/**
+ * Dónde está un bloque en las placas (el primer pedazo, si se parte) y qué se le puede hacer. Un
+ * pedazo de los amigos que sigue de la placa anterior no se mueve.
+ * @param {readonly { blocks: readonly FlowBlock[] }[]} slides lo de `flowBlocks`
+ * @param {string} id
+ * @param {Placements} [placements]
+ * @returns {Record<BlockMove, boolean>}
+ */
+export function blockMoves(slides, id, placements = {}) {
+	const s = slides.findIndex((x) => x.blocks.some((b) => b.id === id));
+	const none = { up: false, down: false, prev: false, next: false, break: false, join: false };
+	if (s < 0) return none;
+	const blocks = slides[s].blocks;
+	const p = blocks.findIndex((b) => b.id === id);
+	const cont = (/** @type {FlowBlock | undefined} */ b) => b?.type === 'friends' && b.part > 0;
+	if (cont(blocks[p])) return none;
+	const last = s === slides.length - 1;
+	return {
+		up: p > 0 && !cont(blocks[p - 1]),
+		down: p < blocks.length - 1,
+		prev: s > 0 && !cont(blocks[0]),
+		next: !(last && blocks.length === 1) && !cont(slides[s + 1]?.blocks[0]),
+		break: p > 0,
+		join: p === 0 && s > 0 && placements.breaks?.[id] === 'new'
+	};
+}
+
+/**
+ * Mueve un bloque sobre las placas como se ven ahora y devuelve lo cambiado a mano nuevo; y
+ * `events` (los slugs) si cambió el orden de los eventos, para la lista de eventos. Para que lo
+ * movido no se vuelva solo, la placa de la que sale y la que lo recibe quedan marcadas donde
+ * empiezan (`'new'`), y lo que pasa a la anterior se queda ahí aunque no entre (`'keep'`).
+ * @param {Placements} placements
+ * @param {readonly { blocks: readonly FlowBlock[] }[]} slides lo de `flowBlocks`
+ * @param {string} id
+ * @param {BlockMove} move
+ * @returns {{ placements: Placements, events?: string[] } | null} null si no se puede
+ */
+export function moveBlock(placements, slides, id, move) {
+	if (!blockMoves(slides, id, placements)[move]) return null;
+	const s = slides.findIndex((x) => x.blocks.some((b) => b.id === id));
+	const ids = slides[s].blocks.map((b) => b.id);
+	const p = ids.indexOf(id);
+	/** @type {string[]} */
+	const seq = [];
+	for (const x of slides) for (const b of x.blocks) if (!seq.includes(b.id)) seq.push(b.id);
+	const before = seq.filter((x) => x.startsWith('ev:'));
+	/** @type {Record<string, 'new' | 'keep'>} */
+	const breaks = { ...placements.breaks };
+	/** @param {string} key @param {'new' | 'keep' | undefined} v */
+	const set = (key, v) => {
+		if (v) breaks[key] = v;
+		else delete breaks[key];
+	};
+	/** Saca `id` del orden y lo pone antes de `at` (o al final). @param {string | undefined} at */
+	const place = (at) => {
+		seq.splice(seq.indexOf(id), 1);
+		seq.splice(at === undefined ? seq.length : seq.indexOf(at), 0, id);
+	};
+	if (move === 'up' || move === 'down') {
+		const other = ids[move === 'up' ? p - 1 : p + 1];
+		const [a, b] = [seq.indexOf(id), seq.indexOf(other)];
+		[seq[a], seq[b]] = [seq[b], seq[a]];
+		const [fa, fb] = [breaks[id], breaks[other]];
+		set(id, fb);
+		set(other, fa);
+		const first = move === 'up' ? (p === 1 ? id : '') : p === 0 ? other : '';
+		if (first && s > 0 && !breaks[first]) breaks[first] = 'new';
+	} else if (move === 'prev') {
+		if (p > 0) place(ids[0]);
+		const rest = ids[p === 0 ? 1 : 0];
+		if (rest) breaks[rest] = 'new';
+		breaks[id] = 'keep';
+	} else if (move === 'next') {
+		const next = slides[s + 1]?.blocks[0]?.id;
+		if (p < ids.length - 1) {
+			place(next);
+			if (p === 0 && s > 0) breaks[ids[1]] = 'new';
+			else if (p === 0) delete breaks[ids[1]];
+		}
+		breaks[id] = 'new';
+		if (next && breaks[next] === 'new') delete breaks[next];
+	} else if (move === 'break') breaks[id] = 'new';
+	else delete breaks[id];
+	const after = seq.filter((x) => x.startsWith('ev:'));
+	return {
+		placements: { ...placements, order: seq, breaks },
+		...(after.join() !== before.join() ? { events: after.map((x) => x.slice(3)) } : {})
+	};
+}
+
+/**
+ * Saca una placa del medio: sus bloques (de los amigos, solo las filas de esa placa).
+ * @param {Placements} placements
+ * @param {{ blocks: readonly FlowBlock[] }} slide
+ * @returns {Placements}
+ */
+export function hideSlide(placements, slide) {
+	const ids = slide.blocks.flatMap((b) =>
+		b.type === 'friends' ? b.rows.map((r) => `fr:${r.slug}`) : [b.id]
+	);
+	return { ...placements, hidden: [...new Set([...(placements.hidden ?? []), ...ids])] };
+}
+
+/**
+ * Vuelve una placa del medio al armado automático: sus bloques pierden lo cambiado a mano.
+ * @param {Placements} placements
+ * @param {{ blocks: readonly FlowBlock[] }} slide
+ * @returns {Placements}
+ */
+export function resetSlide(placements, slide) {
+	const ids = new Set(slide.blocks.map((b) => b.id));
+	const breaks = { ...placements.breaks };
+	for (const id of ids) delete breaks[id];
+	return { ...placements, order: (placements.order ?? []).filter((id) => !ids.has(id)), breaks };
+}
+
+/**
+ * Si algún bloque de la placa tiene algo cambiado a mano.
+ * @param {Placements} placements
+ * @param {{ blocks: readonly FlowBlock[] }} slide
+ */
+export const slideMoved = (placements, slide) =>
+	slide.blocks.some((b) => placements.breaks?.[b.id] || placements.order?.includes(b.id));
+
+/**
+ * Cómo se dibuja una placa del medio: con el armado de los posts si la combinación está en ellos
+ * (solo eventos; eventos y la banda; eventos y anuncios abajo; la banda sola; anuncios solos; los
+ * amigos solos o con eventos arriba) o, si no, los bloques uno abajo del otro (`mixed`).
+ * @param {FlowSlide} slide
+ * @returns {Slide}
+ */
+export function flowShape(slide) {
+	const b = slide.blocks;
+	const sig = b.map((x) => x.type[0]).join('');
+	const evs = b.flatMap((x) => (x.type === 'event' ? [x] : []));
+	const rows = evs.map((x) => x.row);
+	const first = evs[0]?.index ?? 0;
+	const notes = b.flatMap((x) => (x.type === 'notice' ? [x.notice] : []));
+	const { footer } = slide;
+	const last = b.at(-1);
+	if (/^e+$/.test(sig)) return { kind: 'events', rows, first, footer };
+	if (/^e+v$/.test(sig) && last?.type === 'vacation')
+		return { kind: 'events', rows, first, footer, vacation: last.vacation };
+	if (/^e+n+$/.test(sig)) return { kind: 'events', rows, first, footer, notes };
+	if (sig === 'v' && last?.type === 'vacation')
+		return { kind: 'vacation', vacation: last.vacation };
+	if (/^n+$/.test(sig)) return { kind: 'notices', title: slide.title, items: notes };
+	if (/^e{0,2}f$/.test(sig) && last?.type === 'friends')
+		return { kind: 'friends', rows, index: first, friends: last.rows, footer };
+	return { kind: 'mixed', blocks: b, footer };
+}
+
 /**
  * Las placas del carrusel, en el orden de los posts: la portada con la grilla del mes, la del Fondo
- * (si `fondo` no es null), las de los eventos de KinkyVibe (de a `perSlide`), la lista de
- * actividades (si `list`; de a {@link LIST_PER_SLIDE}), la de los amigos (los que no entran, en
- * placas propias) y la de inscripciones (si hay texto). Lo que sobra al llenar las placas de
- * eventos va arriba de los amigos cuando entra.
+ * (si `fondo` no es null), las del medio (los eventos de KinkyVibe, la banda de vacaciones, los
+ * anuncios y los amigos, acomodados por `flowBlocks` con lo cambiado a mano en `placements`), la
+ * lista de actividades (si `list`; de a {@link LIST_PER_SLIDE}) y la de inscripciones (si hay
+ * texto).
  * @param {readonly SlideRow[]} rows
- * @param {{ month: string, monthKey: string, perSlide: number, coverText: string, footer: string,
- *   fondo: number | null, list?: boolean, inscripciones?: string | null,
- *   notices?: { items: readonly Notice[], title?: string, where: NoticesWhere } | null,
+ * @param {{ month: string, monthKey: string, coverText: string, footer: string,
+ *   fondo: number | null, list?: boolean, inscripciones?: string | null, cover?: boolean,
+ *   notices?: { items: readonly Notice[], title?: string } | null,
  *   closed?: { from: string, to: string } | null, closedStyle?: ClosedStyle,
- *   vacation?: Vacation | null }} opts `monthKey`: AAAA-MM de la grilla;
- *   `inscripciones`: el texto de la última placa (sin texto, no va); `notices`: los anuncios
- *   (los vacíos no cuentan); `closed`: las vacaciones, marcadas en la grilla; `vacation`: la
- *   banda de vacaciones, abajo de los últimos eventos si hay lugar o en su placa
+ *   vacation?: Vacation | null, placements?: Placements }} opts `monthKey`: AAAA-MM de la
+ *   grilla; `cover`: false si se sacó la portada; `inscripciones`: el texto de la última placa
+ *   (sin texto, no va); `notices`: los anuncios (los vacíos no cuentan); `closed`: las
+ *   vacaciones, marcadas en la grilla; `vacation`: la banda de vacaciones
  * @returns {Slide[]}
  */
 export function buildSlides(
@@ -1131,20 +1561,22 @@ export function buildSlides(
 	{
 		month,
 		monthKey,
-		perSlide,
 		coverText,
 		footer,
 		fondo,
 		list,
 		inscripciones,
+		cover = true,
 		notices,
 		closed,
 		closedStyle,
-		vacation
+		vacation,
+		placements = {}
 	}
 ) {
-	const ours = rows.filter((r) => r.kinkyvibe);
-	const friends = rows.filter((r) => !r.kinkyvibe);
+	const shown = visibleRows(rows, placements);
+	const ours = shown.filter((r) => r.kinkyvibe);
+	const friends = shown.filter((r) => !r.kinkyvibe);
 	/** @param {readonly SlideRow[]} list */
 	const days = (list) =>
 		list
@@ -1152,8 +1584,9 @@ export function buildSlides(
 			.filter((d) => d.startsWith(monthKey))
 			.map((d) => Number(d.slice(8)));
 	/** @type {Slide[]} */
-	const slides = [
-		{
+	const slides = [];
+	if (cover)
+		slides.push({
 			kind: 'cover',
 			month,
 			text: coverText,
@@ -1162,87 +1595,56 @@ export function buildSlides(
 			friends: days(friends),
 			closed: closedDays(monthKey, closed),
 			closedStyle: closedStyle ?? 'relleno'
-		}
-	];
-	const items = (notices?.items ?? []).filter(
-		(n) => n.small?.trim() || n.big?.trim() || n.text?.trim()
-	);
-	/** @type {Slide | null} */
-	const noticesSlide = items.length
-		? { kind: 'notices', title: notices?.title?.trim() || noticesTitle(items.length), items }
-		: null;
-	// Con amigos, las placas de eventos van llenas y el que sobra va arriba de los amigos (como los
-	// posts). Si sobran dos, van con los amigos solo si entran todos en el espacio que queda; si
-	// no, quedan en su placa y los amigos van solos.
-	const per = Math.max(1, Math.floor(perSlide) || 1);
-	const rest = friends.length ? ours.length % per : 0;
-	const fits = rest === 1 || (rest === 2 && friends.length <= FRIENDS_WITH_TWO);
-	const above = fits ? ours.slice(-rest) : [];
-	const body = above.length ? ours.slice(0, -above.length) : ours;
-	// Como en los posts: la portada, el Fondo, los eventos, los amigos y las inscripciones.
+		});
 	if (fondo !== null && Number.isFinite(fondo)) slides.push({ kind: 'fondo', percent: fondo });
-	if (noticesSlide && notices?.where === 'antes') slides.push(noticesSlide);
-	let index = 0;
-	for (const chunk of chunkSlides(body, perSlide)) {
-		slides.push({ kind: 'events', rows: chunk, first: index, footer });
-		index += chunk.length;
-	}
-	// La banda de vacaciones, como en los posts: abajo de los últimos eventos si queda lugar; si
-	// no, en su placa.
-	if (vacation && (vacation.small?.trim() || vacation.dates?.trim() || vacation.title?.trim())) {
-		const last = slides.at(-1);
-		if (last?.kind === 'events' && last.rows.length < per)
-			slides[slides.length - 1] = { ...last, vacation };
-		else slides.push({ kind: 'vacation', vacation });
-	}
-	// Abajo de los últimos eventos, un anuncio por cada lugar libre de esa placa; si no entran (o
-	// la placa va llena), en su placa después de los eventos.
-	if (noticesSlide && notices?.where !== 'antes') {
-		const last = slides.at(-1);
-		if (
-			notices?.where === 'abajo' &&
-			last?.kind === 'events' &&
-			!last.vacation &&
-			items.length <= per - last.rows.length
-		)
-			slides[slides.length - 1] = { ...last, notes: items };
-		else slides.push(noticesSlide);
+	const items = (notices?.items ?? []).filter(filledNotice);
+	const band =
+		vacation && (vacation.small?.trim() || vacation.dates?.trim() || vacation.title?.trim())
+			? vacation
+			: null;
+	const hidden = new Set(placements.hidden ?? []);
+	const blocks = contentBlocks(ours, friends, { vacation: band, notices: items }).filter(
+		(b) => !hidden.has(b.id)
+	);
+	for (const s of flowBlocks(blocks, placements)) {
+		const n = s.blocks.filter((b) => b.type === 'notice').length;
+		const title = notices?.title?.trim() || noticesTitle(n || 1);
+		slides.push({ kind: 'flow', blocks: s.blocks, footer, title, over: s.over });
 	}
 	if (list) {
 		for (let i = 0; i < ours.length; i += LIST_PER_SLIDE)
 			slides.push({ kind: 'list', month, rows: ours.slice(i, i + LIST_PER_SLIDE) });
 	}
-	if (friends.length) {
-		const firstBatch = [FRIENDS_PER_SLIDE, FRIENDS_WITH_EVENT, FRIENDS_WITH_TWO][above.length];
-		const batch = (/** @type {number} */ from, /** @type {number} */ n) =>
-			friends.slice(from, from + n);
-		slides.push({
-			kind: 'friends',
-			rows: above,
-			index,
-			friends: batch(0, firstBatch),
-			footer
-		});
-		for (let i = firstBatch; i < friends.length; i += FRIENDS_PER_SLIDE) {
-			slides.push({
-				kind: 'friends',
-				rows: [],
-				index,
-				friends: batch(i, FRIENDS_PER_SLIDE),
-				footer
-			});
-		}
-	}
 	if (inscripciones?.trim()) slides.push({ kind: 'inscripciones', text: inscripciones });
 	return slides;
 }
 
-/** Para nombrar los PNG: «agenda-noviembre-1.png». @param {string} month @param {number} i */
-export const slideFileName = (month, i) =>
-	`agenda-${
-		month
-			.normalize('NFD')
-			.replace(/[̀-ͯ]/g, '')
-			.replace(/[^a-z0-9]+/gi, '-')
-			.toLowerCase() || 'kinkyvibe'
-	}-${i + 1}.png`;
+/**
+ * El nombre de una placa para la página y el archivo: «Portada», «Fondo», «Eventos»,
+ * «Vacaciones», «Anuncios», «Amigues», «Lista» o «Inscripciones».
+ * @param {Slide} slide
+ */
+export function slideName(slide) {
+	if (slide.kind === 'cover') return 'Portada';
+	if (slide.kind === 'fondo') return 'Fondo';
+	if (slide.kind === 'list') return 'Lista';
+	if (slide.kind === 'inscripciones') return 'Inscripciones';
+	if (slide.kind === 'notices') return 'Anuncios';
+	if (slide.kind === 'vacation') return 'Vacaciones';
+	if (slide.kind === 'friends') return slide.rows.length ? 'Eventos' : 'Amigues';
+	if (slide.kind === 'events') return 'Eventos';
+	const types = slide.blocks.map((b) => b.type);
+	if (types.includes('event')) return 'Eventos';
+	/** @type {Record<string, string>} */
+	const names = { vacation: 'Vacaciones', notice: 'Anuncios', friends: 'Amigues' };
+	return names[types[0]] ?? 'Placa';
+}
+
+/**
+ * Para nombrar los PNG, en el orden del carrusel: «2026-12-agenda-03-eventos.png».
+ * @param {string} monthKey AAAA-MM
+ * @param {number} i
+ * @param {Slide} slide
+ */
+export const slideFileName = (monthKey, i, slide) =>
+	`${monthKey}-agenda-${String(i + 1).padStart(2, '0')}-${slideName(slide).toLowerCase()}.png`;
