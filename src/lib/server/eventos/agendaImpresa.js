@@ -21,10 +21,16 @@ import { isPublicMediaUrl } from '$lib/utils/media.js';
 import { ONLINE_PLACE_TEXT, recordedLine } from '$lib/utils/eventPlace.js';
 
 /**
- * Lo que suman los posts de Instagram a cada fila.
+ * Lo que suman los posts de Instagram a cada fila. `fondoPrices`: en los eventos con el Fondo, sus
+ * precios y etiquetas, para que la página rehaga el precio si se cambia el porcentaje
+ * (`flyerPriceText`); `null` en los demás.
  * @typedef {{ summary: string, image: string, kinkyvibe: boolean, organizer: string,
- *   placeName: string }} InstagramExtras
+ *   placeName: string, fondoPrices: { types: import('$lib/utils/agendaImpresa.js').FlyerTicketType[],
+ *   tags: string[] } | null }} InstagramExtras
  */
+
+/** @typedef {import('$lib/server/tickets/config.js').TicketType} TicketType */
+/** @typedef {import('$lib/utils/ticketTiers.js').Tier} Tier */
 
 /** @param {unknown} v */
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -43,10 +49,16 @@ function publicPlaceName(meta, venue) {
 /**
  * @param {App.Platform | undefined} platform
  * @param {{ from: string, to: string }} range días en hora de Argentina (`parseRange`)
- * @param {{ now?: number }} [opts]
+ * @param {{ now?: number, fondoPercent?: number | null }} [opts] `fondoPercent` (los posts de
+ *   Instagram): el precio de los eventos con el Fondo prendido va con su descuento, el que paga la
+ *   gente
  * @returns {Promise<(import('$lib/utils/agendaImpresa.js').FlyerRow & InstagramExtras & { start: string, series: string })[]>}
  */
-export async function agendaImpresaRows(platform, range, { now = Date.now() } = {}) {
+export async function agendaImpresaRows(
+	platform,
+	range,
+	{ now = Date.now(), fondoPercent = null } = {}
+) {
 	const posts = (await sitePosts(platform))
 		.filter((p) => p.meta?.layout === 'calendario' && p.meta.status !== 'cancelado')
 		.filter((p) => inRange(p.meta.start, range))
@@ -75,6 +87,7 @@ export async function agendaImpresaRows(platform, range, { now = Date.now() } = 
 		const id = ids.find((x) => tags.get(x)?.icon) ?? ids[0];
 		const tag = id ? tags.get(id) : undefined;
 		const linked = venues === null ? { level: /** @type {const} */ ('hidden') } : venues.get(slug);
+		const config = tickets.get(slug);
 		const row = flyerRow(
 			{
 				slug,
@@ -83,7 +96,7 @@ export async function agendaImpresaRows(platform, range, { now = Date.now() } = 
 				tags: eventTags,
 				meta: p.meta,
 				venue: linked ?? null,
-				types: tickets.get(slug)?.types ?? null,
+				types: config?.types ?? null,
 				series: tag
 					? {
 							name: tag.visible_name ?? id,
@@ -92,7 +105,7 @@ export async function agendaImpresaRows(platform, range, { now = Date.now() } = 
 						}
 					: null
 			},
-			{ now }
+			{ now, fondoPercent: config?.fondoEnabled ? fondoPercent : null }
 		);
 		const featured = text(p.meta.featured);
 		const authors = Array.isArray(p.meta.authors) ? p.meta.authors.map(text) : [];
@@ -109,7 +122,22 @@ export async function agendaImpresaRows(platform, range, { now = Date.now() } = 
 			// Online («Actividad online sincrónica»): la segunda línea dice si queda grabado, como
 			// en los posts. Se cambia a mano en la página; los volantes siguen con «Online».
 			placeName:
-				row.place === ONLINE_PLACE_TEXT ? recordedLine(p.meta) : publicPlaceName(p.meta, linked)
+				row.place === ONLINE_PLACE_TEXT ? recordedLine(p.meta) : publicPlaceName(p.meta, linked),
+			fondoPrices:
+				config?.fondoEnabled && config.types.some((/** @type {TicketType} */ t) => !t.gorra)
+					? {
+							types: config.types.map((/** @type {TicketType} */ t) => ({
+								price: t.price,
+								gorra: Boolean(t.gorra),
+								tiers:
+									t.tiers?.map((/** @type {Tier} */ x) => ({
+										price: x.price,
+										until: x.until ?? null
+									})) ?? null
+							})),
+							tags: eventTags
+						}
+					: null
 		};
 	});
 }
