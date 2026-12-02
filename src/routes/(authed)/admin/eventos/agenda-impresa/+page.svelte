@@ -11,6 +11,7 @@
 	import { afterUpdate, onMount } from 'svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import InstagramPosts from '$lib/components/admin/agenda/InstagramPosts.svelte';
+	import { page } from '$app/stores';
 	import {
 		DEFAULT_FOOTER,
 		DEFAULT_HEADER,
@@ -24,6 +25,22 @@
 
 	/** @type {import('./$types').PageData} */
 	export let data;
+
+	/**
+	 * El link a cada modo, con las fechas que se eligieron (si se eligieron): cambiar de pestaña no
+	 * vuelve al rango de siempre.
+	 * @param {string} modo
+	 */
+	function modeHref(modo) {
+		const q = new URLSearchParams();
+		if (modo) q.set('modo', modo);
+		for (const k of ['desde', 'hasta']) {
+			const v = $page.url.searchParams.get(k);
+			if (v) q.set(k, v);
+		}
+		const qs = q.toString();
+		return `/admin/eventos/agenda-impresa${qs ? `?${qs}` : ''}`;
+	}
 
 	/** @typedef {(typeof data.events)[number]} AgendaEvent */
 	/**
@@ -176,20 +193,15 @@
 		>
 		<h1>Agenda impresa</h1>
 		<nav class="modes" aria-label="Qué armar">
-			<a href="/admin/eventos/agenda-impresa" aria-current={instagram ? undefined : 'page'}
-				>Volantes</a
-			>
-			<a
-				href="/admin/eventos/agenda-impresa?modo=instagram"
-				aria-current={instagram ? 'page' : undefined}>Instagram</a
-			>
+			<a href={modeHref('')} aria-current={instagram ? undefined : 'page'}>Volantes</a>
+			<a href={modeHref('instagram')} aria-current={instagram ? 'page' : undefined}>Instagram</a>
 		</nav>
 		{#if instagram}
 			<p class="help">
-				El carrusel «agenda kinky» del mes para Instagram (primera versión): la portada con la
-				grilla, los eventos de KinkyVibe con su imagen, el Fondo y los eventos amigos. Elegí cuáles
-				van y en qué orden, cambiá lo que haga falta (no se guarda en ningún lado), bajá las placas
-				como PNG y copiá el texto del posteo.
+				El carrusel «agenda kinky» del mes para Instagram: la portada con la grilla, el Fondo, los
+				eventos de KinkyVibe con su imagen, los eventos amigos, las vacaciones, los anuncios y las
+				inscripciones. Elegí cuáles van y en qué orden, cambiá lo que haga falta (no se guarda en
+				ningún lado), bajá las placas como PNG y copiá el texto del posteo.
 			</p>
 		{:else}
 			<p class="help">

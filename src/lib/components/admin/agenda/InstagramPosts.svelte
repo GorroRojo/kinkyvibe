@@ -8,6 +8,7 @@
 	 */
 	import { Copy, Download, RotateCcw } from '@lucide/svelte';
 	import { onMount } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import {
 		DEFAULT_COVER_TEXT,
@@ -92,6 +93,21 @@
 	/** @param {number} id */
 	const removeNotice = (id) => (notices = notices.filter((n) => n.id !== id));
 	$: filledNotices = notices.filter((n) => n.small.trim() || n.big.trim() || n.text.trim());
+	// Nada se guarda: si hay algo armado, avisar antes de irse (recargar, cerrar o pasar a Volantes).
+	$: dirty =
+		filledNotices.length > 0 ||
+		Boolean(vacFrom || vacTo) ||
+		coverText !== DEFAULT_COVER_TEXT ||
+		footer !== '' ||
+		inscripcionesText !== DEFAULT_INSCRIPCIONES_TEXT;
+	const LEAVE_TEXT = 'Si salís, se pierde lo que armaste acá. ¿Salir igual?';
+	beforeNavigate(({ cancel, type }) => {
+		if (dirty && type !== 'leave' && !confirm(LEAVE_TEXT)) cancel();
+	});
+	/** @param {BeforeUnloadEvent} e */
+	function beforeUnload(e) {
+		if (dirty) e.preventDefault();
+	}
 	let percent = fondoPercent ?? 0;
 
 	/** @type {Omit<import('$lib/utils/agendaInstagram.js').SlideAssets, 'images'> | null} */
@@ -381,6 +397,8 @@
 	}
 </script>
 
+<svelte:window on:beforeunload={beforeUnload} />
+
 <div class="instagram">
 	<fieldset class="options">
 		<legend>Las placas</legend>
@@ -491,8 +509,20 @@
 							>Texto del código <textarea class="kv-input" rows="2" bind:value={n.promo.text}
 							></textarea></label
 						>
-						<label>Código <input class="kv-input" bind:value={n.promo.code} /></label>
-						<label>Descuento <input class="kv-input" bind:value={n.promo.discount} /></label>
+						<label
+							>Código <input
+								class="kv-input"
+								bind:value={n.promo.code}
+								placeholder="VERANO"
+							/></label
+						>
+						<label
+							>Descuento <input
+								class="kv-input"
+								bind:value={n.promo.discount}
+								placeholder="-10%"
+							/></label
+						>
 					</div>
 					<label
 						>Nota al pie <textarea class="kv-input" rows="2" bind:value={n.promo.note}
