@@ -327,7 +327,7 @@
 	 *   repo (`featured`) se saca (la imagen pasa a ser el edge `portada`)
 	 * @param {typeof tickets} [tk] ticket sales form (events only)
 	 * @param {boolean} [hasVenue] con un lugar elegido, la venta es presencial (escribe `puerta`)
-	 * @param {string} [rec] «¿Queda grabado?» ('' | 'si' | 'no'; '' borra `grabado:`)
+	 * @param {string} [rec] lo elegido en «¿Queda grabado?» ('' | 'si' | 'no'; '' borra `grabado:`)
 	 */
 	function build(
 		v,

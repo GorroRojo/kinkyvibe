@@ -622,8 +622,9 @@ export function isNumericFeatured(featured) {
  *   ./eventPlace.js); '' = none
  * @prop {string} link
  * @prop {string} link_text
- * @prop {string} [grabado] «¿Queda grabado?» (online events, ./eventPlace.js): 'si', 'no' or ''
- *   (not said: deletes `grabado:`); undefined = leave the source's as it is
+ * @prop {string} [grabado] whether an online event is recorded (the «¿Queda grabado?» select,
+ *   ./eventPlace.js): 'si', 'no' or '' (not said: deletes `grabado:`); undefined = leave the
+ *   source's as it is
  * @prop {string|string[]} tags a list, or comma separated
  * @prop {string|string[]} authors a list, or comma separated
  * @prop {import('./personasList.js').MdPersona[]} [personas] `personas:` (with a
