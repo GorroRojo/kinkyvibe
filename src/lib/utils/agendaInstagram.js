@@ -221,8 +221,15 @@ export function listDateLine(start) {
 const PRIVATE_RE = new RegExp(`^(.*?)\\s*\\(${PRIVATE_ADDRESS_NOTE}\\)$`, 'i');
 
 /**
+ * La primera línea del lugar de un evento online, como la escribe quien arma los posts. La
+ * segunda dice si queda grabado (`recordedLine`, la pone el servidor en `placeName`).
+ */
+export const ONLINE_LINE = 'Actividad online sincrónica';
+
+/**
  * Las dos líneas del lugar, como los posts: «Villa Crespo, CABA» / «Dirección x privado»; la
- * dirección y el nombre del lugar (si es público); «Actividad online». La primera sale del lugar
+ * dirección y el nombre del lugar (si es público); «Actividad online sincrónica» / «Queda
+ * grabado» (o «No queda grabado», o nada si el evento no lo dice). La primera sale del lugar
  * de la fila (ya con su privacidad y con lo cambiado a mano); la segunda, si no es la nota de
  * privado, es `second` (el nombre público del lugar o lo que se escribió a mano).
  * @param {string} place la `place` de la fila
@@ -233,7 +240,7 @@ export function placeLines(place, second = '') {
 	const p = String(place ?? '').trim();
 	const two = String(second ?? '').trim();
 	if (!p) return ['', ''];
-	if (p === ONLINE_PLACE_TEXT) return ['Actividad online', two];
+	if (p === ONLINE_PLACE_TEXT) return [ONLINE_LINE, two];
 	const m = p.match(PRIVATE_RE);
 	if (m)
 		return [m[1] || capitalize(PRIVATE_ADDRESS_NOTE), m[1] ? capitalize(PRIVATE_ADDRESS_NOTE) : ''];
@@ -247,7 +254,7 @@ export function placeLines(place, second = '') {
  */
 export function friendPlace(place) {
 	const [first] = placeLines(place);
-	if (first === 'Actividad online') return ONLINE_PLACE_TEXT;
+	if (first === ONLINE_LINE) return ONLINE_PLACE_TEXT;
 	const parts = first
 		.split(',')
 		.map((s) => s.trim())
@@ -733,7 +740,7 @@ function listHtml(r, a) {
 		? `<img class="thumb" src="${xml(img)}" alt=""/>`
 		: `<div class="thumb">${r.nuevo ? '<span class="poster">Nuevo</span>' : ''}</div>`;
 	const [p1] = placeLines(r.place, r.place2);
-	const where = p1 === 'Actividad online' ? 'online' : p1;
+	const where = p1 === ONLINE_LINE ? 'online' : p1;
 	const line = [listDateLine(r.start), where].filter(Boolean).join(SEP);
 	return `<div class="li">${thumb}<div class="txt"><p class="t1 poster">${xml(r.title)}</p><p class="t2 medium">${xml(
 		line

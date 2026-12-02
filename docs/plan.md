@@ -198,6 +198,7 @@ CI) va en la fase 0.
 - `vistas-previas-sin-imagen` · fase 0 · hecho · sitio · Vista previa propia para lo que no tiene imagen (eventos y material sin portada, perfiles sin foto, entradas de la Kinkipedia): diseño «Ficha» con el día o el símbolo de la sección, dibujada con el mismo dibujante de las tarjetas y con el hash de lo que se ve en la dirección (gorrite, 3/11) (depende de: vistas-previas-links) · [compartir.md](compartir.md#objetos-sin-imagen-su-tarjeta)
 - `hora-con-zona` · fase 0 · algún día · sitio · Mostrar la zona horaria (ART / UTC−3) al lado de las horas, en todo el sitio y no solo en las vistas previas (gorrite, 3/11: «quizás es algo más general»)
 - `calendario-carrusel` · fase 0 · hecho · sitio · Vuelve la fila de próximos eventos del calendario · #227
+- `evento-queda-grabado` · fase 0 · hecho · sitio · «¿Queda grabado?» en los eventos online (`grabado:`, en `extra`): select en «Lugar» del formulario de eventos (crear, duplicar y editar, solo si el evento es online), la línea abajo de «Online» en la página del evento y, en los posts de Instagram, «Actividad online sincrónica» con «Queda grabado» o «No queda grabado» abajo, como los escribe quien arma los posts; los mails, el .ics y los volantes no lo dicen · [amigues.md](amigues.md), [panel.md](panel.md#instagram)
 
 ### Estándares web y SEO
 

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_PROMO,
+	ONLINE_LINE,
 	blockMoves,
 	buildSlides,
 	closedDays,
 	flowShape,
+	friendPlace,
 	hideSlide,
+	instagramCaption,
 	moveBlock,
 	orderBlocks,
+	placeLines,
 	resetSlide,
 	slideFileName,
 	slideSvg,
@@ -277,5 +281,41 @@ describe('slideSvg: lo opcional de los anuncios', () => {
 			})
 		);
 		expect(slideSvg(slides[0], assets)).toContain('closed-tachado');
+	});
+});
+
+describe('el lugar en dos líneas', () => {
+	it('online: «Actividad online sincrónica» y la segunda línea (si queda grabado)', () => {
+		expect(ONLINE_LINE).toBe('Actividad online sincrónica');
+		expect(placeLines('Online', 'Queda grabado')).toEqual([ONLINE_LINE, 'Queda grabado']);
+		expect(placeLines('Online', 'No queda grabado')).toEqual([ONLINE_LINE, 'No queda grabado']);
+		expect(placeLines('Online')).toEqual([ONLINE_LINE, '']);
+	});
+
+	it('presencial: la dirección y el nombre del lugar; privado, con la nota', () => {
+		expect(placeLines('Calle Falsa 123, Almagro', 'Sala Inventada')).toEqual([
+			'Calle Falsa 123, Almagro',
+			'Sala Inventada'
+		]);
+		expect(placeLines('Sala Inventada', 'Sala Inventada')).toEqual(['Sala Inventada', '']);
+		expect(placeLines('')).toEqual(['', '']);
+	});
+
+	it('los eventos amigos siguen diciendo «Online» (y el barrio si es presencial)', () => {
+		expect(friendPlace('Online')).toBe('Online');
+		expect(friendPlace('Calle Falsa 123, Almagro, CABA')).toBe('Almagro');
+	});
+
+	it('el texto del posteo lleva las dos líneas', () => {
+		const [ev, friend] = rows(1, 1);
+		const caption = instagramCaption(
+			[
+				{ ...ev, place: 'Online', place2: 'Queda grabado' },
+				{ ...friend, place: 'Online', place2: '' }
+			],
+			{ month: 'diciembre' }
+		);
+		expect(caption).toContain('📍 Actividad online sincrónica · Queda grabado');
+		expect(caption).toMatch(/💜 Amigo 1: .* \| Online$/m);
 	});
 });

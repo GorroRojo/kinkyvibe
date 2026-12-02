@@ -283,6 +283,16 @@ presencial (QR y puerta) y un «Dónde» «Online» sin etiqueta ni `modalidad` 
 la página de compra y la de cada entrada dicen «Online» cuando la venta lo dice (`salePlaceText`),
 para que coincida con el link en vez del QR.
 
+**¿Queda grabado?** (eventos online): la clave `grabado` del texto del evento (`true` = «Queda
+grabado», `false` = «No queda grabado», sin la clave = no se dice; va en `extra`, como `modalidad`).
+`recordedLine` (en `eventPlace.js`) también acepta lo escrito a mano («sí», «no», «true»…). En el
+formulario de eventos (crear, duplicar y editar) es el select «¿Queda grabado?» de «📍 Lugar», que
+sale solo si el evento es online con la regla de arriba (con la modalidad de Entradas si la venta
+está prendida); «Sin decir» borra la clave y duplicar la copia. La página del evento lo muestra
+abajo de «Online» en «Cuándo y dónde» y los posts de Instagram, como segunda línea del lugar
+([panel.md](panel.md#instagram)). El conector de Claude lo cambia con `propiedades`
+(`{ "grabado": true }`, `null` la borra). Los mails, el `.ics` y los volantes no lo dicen.
+
 **Elegir el lugar desde el evento** (pedido de gorrite): el formulario de eventos (crear, duplicar y
 editar) tiene la sección **«📍 Lugar»** (`PlaceSection.svelte` en
 `src/lib/components/admin/event-form/`): un buscador de lugares (también los ocultos, no listados y

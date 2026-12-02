@@ -12,6 +12,10 @@ import {
 	modalidadOf,
 	placeLine,
 	placeShort,
+	recordedChoice,
+	recordedFromChoice,
+	recordedLine,
+	recordedOf,
 	regionAddress,
 	salePlaceText,
 	stripMdPlace,
@@ -475,5 +479,33 @@ describe('datos estructurados del evento con lugar, nivel por nivel (privacidad)
 		expect(out('hidden', { ...META, tags: ['fiesta'] })).toEqual({
 			eventAttendanceMode: OFFLINE
 		});
+	});
+});
+
+describe('¿Queda grabado? (`grabado`)', () => {
+	it('true / false / sin la clave', () => {
+		expect(recordedLine({ grabado: true })).toBe('Queda grabado');
+		expect(recordedLine({ grabado: false })).toBe('No queda grabado');
+		expect(recordedLine({})).toBe('');
+		expect(recordedLine(null)).toBe('');
+		expect(recordedLine(undefined)).toBe('');
+	});
+
+	it('acepta lo que se escribe a mano en el frontmatter', () => {
+		for (const v of ['true', 'sí', 'Si', ' SÍ ', 'yes', '1', 1])
+			expect(recordedOf({ grabado: v }), String(v)).toBe(true);
+		for (const v of ['false', 'no', 'NO', '0', 0])
+			expect(recordedOf({ grabado: v }), String(v)).toBe(false);
+		for (const v of ['', 'quizás', null, [], {}]) expect(recordedOf({ grabado: v })).toBeNull();
+	});
+
+	it('las opciones del select van y vuelven', () => {
+		expect(recordedChoice({ grabado: true })).toBe('si');
+		expect(recordedChoice({ grabado: 'no' })).toBe('no');
+		expect(recordedChoice({})).toBe('');
+		expect(recordedFromChoice('si')).toBe(true);
+		expect(recordedFromChoice('no')).toBe(false);
+		expect(recordedFromChoice('')).toBeNull();
+		expect(recordedFromChoice(undefined)).toBeNull();
 	});
 });

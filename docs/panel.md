@@ -718,7 +718,10 @@ mismos cambios a mano (cambiar de pestaña no los pierde). Lo armado se guarda *
     precios de los eventos con el Fondo al porcentaje nuevo («Pasar al N %», también los escritos a
     mano) o «Dejarlos así»; el porcentaje de los precios queda en el borrador. Después, el resumen del evento y el lugar en dos líneas (la primera es el lugar de los
     volantes, **como lo ve cualquiera**; la segunda, «Dirección x privado» o el nombre del lugar
-    solo si es público). Sin imagen, un recuadro violeta con el título. Estrella «Nuevo» a mano.
+    solo si es público). Online, como los escribe quien arma los posts: «Actividad online
+    sincrónica» y abajo «Queda grabado» o «No queda grabado» (lo que dice el evento en «¿Queda
+    grabado?», `recordedLine`; vacío si no lo dice), que se cambia a mano como la segunda línea de
+    cualquier evento. Los volantes siguen diciendo «Online». Sin imagen, un recuadro violeta con el título. Estrella «Nuevo» a mano.
     La primera imagen va a la izquierda, como en el .ai. Como en los posts de la agenda de 2026
     (febrero, junio, noviembre y diciembre): el texto arranca a la altura de la imagen, unos 30 px
     al costado, y las filas van cada unos 360 px; si el resumen y el precio son cortos, las letras
