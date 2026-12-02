@@ -454,7 +454,7 @@
 	{#if online}
 		<label class="field recorded">
 			<span>¿Queda grabado?</span>
-			<select id="{idPrefix}-grabado" bind:value={recorded}>
+			<select id="{idPrefix}-grabado" class="kv-input" bind:value={recorded}>
 				{#each RECORDED_OPTIONS as o (o.value)}
 					<option value={o.value}>{o.label}</option>
 				{/each}
