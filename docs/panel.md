@@ -731,8 +731,13 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
     el texto a la izquierda. **Abajo de los últimos eventos** (uno por cada lugar libre de esa
     placa; si no entran, en su placa) van como el post de junio: el bloque gris con las líneas en
     1797 POSTER (el título en violeta), un renglón por línea del texto, y lo que va entre
-    paréntesis en violeta y 1797 MEDIUM;
-  - **vacaciones**: con las fechas, los días cerrados van en rosa en la grilla de la portada y
+    paréntesis en violeta y 1797 MEDIUM. Cada anuncio puede llevar, además, **los dibujos de
+    entradas** a los costados del título (los del post de junio, `static/instagram/entrada.png`,
+    sacado del .ai) y **el código de descuento** del post de diciembre (el recuadro violeta y
+    menta con el texto, el código en cursiva amarilla y el descuento, y la nota al pie con el
+    asterisco), que arranca con los textos de ese post (`DEFAULT_PROMO`);
+  - **vacaciones**: con las fechas, los días cerrados se marcan en la grilla de la portada como se
+    elija (en rosa, con un aro rosa, tachados o sin marcar: los posts no lo hacen) y
     va la banda de vacaciones de los posts (rosa, 330 px: «y luego», las fechas en blanco y «Nos
     tomamos vacaciones» en 1797 ITALIC, las dos líneas grandes del mismo ancho, con el zigzag
     amarillo abajo). Las tres líneas se cambian en la página; las fechas se escriben solas

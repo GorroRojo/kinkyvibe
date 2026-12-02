@@ -44,7 +44,33 @@ export const DEFAULT_COVER_TEXT = 'grilla de próximos eventos';
 /**
  * Un anuncio, como en los posts: una línea chica arriba (violeta), el título grande (rosa) y un
  * texto opcional.
- * @typedef {{ small: string, big: string, text: string }} Notice
+ * Opcionales, como en los posts: `tickets`, los dibujos de entradas a los costados del título (junio);
+ * `promo`, el recuadro del código de descuento con su nota al pie (diciembre).
+ * @typedef {{ small: string, big: string, text: string, tickets?: boolean, promo?: Promo | null }} Notice
+ */
+/**
+ * El recuadro del código de descuento: `text` a la izquierda (un renglón por línea), el código en
+ * cursiva amarilla, el descuento en el recuadro menta y la nota al pie con el asterisco.
+ * @typedef {{ text: string, code: string, discount: string, note: string }} Promo
+ */
+/** El código de descuento del post de diciembre, para arrancar. @type {Promo} */
+export const DEFAULT_PROMO = {
+	text: 'Aprovechá este código\nen toda la tienda:',
+	code: 'Diciembre',
+	discount: '-10%',
+	note: 'Una vez que entremos en vacaciones, el envío de los pedidos (sean productos físicos o digitales) se hará a partir del 06/01.\nTenganlo en cuenta al realizar sus compras :)'
+};
+/**
+ * Cómo se marcan los días de vacaciones en la grilla (los posts no lo hacen: lo elige quien arma).
+ * @typedef {'relleno' | 'aro' | 'tachado' | 'nada'} ClosedStyle
+ */
+export const CLOSED_STYLES = /** @type {const} */ ({
+	relleno: 'En rosa',
+	aro: 'Con un aro rosa',
+	tachado: 'Tachados',
+	nada: 'Sin marcar'
+});
+/**
  */
 /**
  * Dónde van los anuncios: abajo de los últimos eventos (en el espacio que queda; si no entran, en
@@ -329,13 +355,14 @@ export const xml = (s) =>
 /**
  * @typedef {{ poster: string, medium: string, signage: string, arimo: string, arimoBold: string,
  *   arimoBoldItalic: string, fredoka: string, pattern: string, logo: string, italic?: string,
+ *   ticket?: string,
  *   wordmark?: string, images: Record<string, string> }} SlideAssets
  *   las letras, el dibujo de fondo, el logo (ya en violeta) y las imágenes de los eventos (por
  *   slug) como `data:` URLs: una imagen SVG dibujada en un canvas no puede cargar nada de afuera.
  *   `wordmark` (opcional) es el dibujo original de «agenda kinky» exportado del .ai: si está, va
  *   en lugar de las letras (ver `WORDMARK_BOX`).
  * @typedef {{ kind: 'cover', month: string, text: string, weeks: (number | null)[][],
- *     ours: number[], friends: number[], closed?: number[] }
+ *     ours: number[], friends: number[], closed?: number[], closedStyle?: ClosedStyle }
  *   | { kind: 'events', rows: readonly SlideRow[], first: number, footer: string,
  *     notes?: readonly Notice[], vacation?: Vacation }
  *   | { kind: 'vacation', vacation: Vacation }
@@ -455,9 +482,11 @@ p { margin: 0; }
 .cal td .ours { background: ${C.yellow}; font-weight: 700; }
 .cal td .ours .n { transform: none; }
 .cal td .friends { box-shadow: inset 0 0 0 3px ${C.purple}; }
-/* Los días de vacaciones: en rosa, como la banda. */
-.cal td .closed { background: ${C.pink}; color: #fff; font-weight: 700; box-shadow: none; }
-.cal td .closed .n { transform: none; }
+/* Los días de vacaciones, como se elija: en rosa, con aro rosa, tachados o sin marcar. */
+.closed-relleno td .closed { background: ${C.pink}; color: #fff; font-weight: 700; box-shadow: none; }
+.closed-relleno td .closed .n, .closed-aro td .closed .n { transform: none; }
+.closed-aro td .closed { box-shadow: inset 0 0 0 4px ${C.pink}; color: ${C.pink}; font-weight: 700; }
+.closed-tachado td .closed { color: #b7a9c9; background: linear-gradient(135deg, transparent 46%, ${C.pink} 46%, ${C.pink} 56%, transparent 56%); }
 .cal-foot { background: ${C.mint}; border-top: 2.4px solid ${C.ink}; height: 80.9px; line-height: 78.5px; text-align: center;
   font-weight: 700; font-style: italic; font-size: 28.1px; white-space: nowrap; }
 .events { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 68px; display: flex; flex-direction: column; }
@@ -555,6 +584,27 @@ p { margin: 0; }
 .nslide .nt { align-self: stretch; text-align: left; font-size: 32.8px; line-height: 32.8px; margin-top: 16px; white-space: pre-line; }
 .ntitle { position: absolute; left: 72.9px; top: 210.5px; width: 930px; height: 115px; background: ${C.pink}; border: 3px solid ${C.ink};
   border-radius: 40px 40px 0 0; color: #fff; text-align: center; font-size: 88px; line-height: 109px; text-transform: uppercase; }
+/* Los dibujos de entradas a los costados del título (post de junio). */
+.ntrow { display: flex; align-items: center; justify-content: center; gap: 24px; }
+.tk { width: 121px; height: 142px; flex: none; margin-top: -40px; }
+.tk.r { transform: scaleX(-1); }
+/* El código de descuento (post de diciembre): violeta a la izquierda, menta con el descuento a la
+   derecha, y la nota al pie con el asterisco. */
+.promo { align-self: center; display: flex; width: 828px; height: 228px; margin-top: 24px; border: 1.5px solid ${C.ink}; border-radius: 40px;
+  overflow: hidden; }
+.promo .pl { flex: 0 0 503px; background: ${C.purple}; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
+  padding-right: 27px; text-align: right; }
+.promo .pl .pt { color: #fff; font-size: 60.7px; line-height: 52px; text-transform: uppercase; white-space: nowrap; }
+.promo .pl .pc { color: ${C.yellow}; font-family: 'IG Italic', 'IG Poster', sans-serif; font-size: 84.1px; line-height: 80px;
+  text-transform: uppercase; white-space: nowrap; }
+.promo .pl .pc span { color: #fff; font-size: 68px; }
+.promo .pr { flex: 1 1 auto; background: ${C.mint}; border-left: 1.5px solid ${C.ink}; display: flex; align-items: center; justify-content: center; }
+.promo .pbox { width: 276px; height: 183px; border: 5px solid #fff; border-radius: 26px; display: flex; align-items: center;
+  justify-content: center; color: #fff; line-height: 1; white-space: nowrap; }
+.pnote { align-self: center; width: 700px; display: flex; align-items: center; gap: 22px; margin-top: 22px; }
+.pnote .ps { flex: none; width: 62px; height: 62px; border: 4px solid ${C.ink}; border-radius: 50%; color: ${C.purple}; font-size: 86px;
+  line-height: 1; display: flex; justify-content: center; padding-top: 6px; overflow: hidden; }
+.pnote p { color: ${C.ink}; font-size: 30px; line-height: 33px; white-space: pre-line; text-align: left; }
 /* Abajo de los últimos eventos (medido del post de junio): el bloque gris con las líneas grandes en
    1797 POSTER, el título en violeta y lo que va entre paréntesis en violeta y 1797 MEDIUM. Con dos
    eventos arriba queda menos lugar: todo más chico. */
@@ -800,6 +850,7 @@ const titledTop = (title, a) =>
  * @param {SlideAssets} assets
  */
 export function slideSvg(slide, assets) {
+	currentTicket = assets.ticket ?? '';
 	const logo = (/** @type {string} */ cls) =>
 		`<img class="logo ${cls}" src="${xml(assets.logo)}" alt=""/>`;
 	let inner = '';
@@ -819,7 +870,7 @@ export function slideSvg(slide, assets) {
 		inner = `<div class="pat" style="top:0;bottom:0"></div><div class="band"></div>${logo('cover-logo')}
 ${tagHtml(288.2, 240, 502.4 / 188.9, assets.wordmark)}
 ${slide.text ? `<p class="sub arial">${xml(slide.text)}</p>` : ''}
-<div class="cal arial${slide.weeks.length > 5 ? ' six' : ''}"><div class="cal-head">${xml(slide.month)}</div><div class="cal-body"><table><tr>${head}</tr>${rows}</table></div>
+<div class="cal arial${slide.weeks.length > 5 ? ' six' : ''} closed-${slide.closedStyle ?? 'relleno'}"><div class="cal-head">${xml(slide.month)}</div><div class="cal-body"><table><tr>${head}</tr>${rows}</table></div>
 <div class="cal-foot">Deslizá para ver los eventos que se vienen &gt; &gt; &gt;</div></div>`;
 	} else if (slide.kind === 'events') {
 		const evs = slide.rows.map((r, i) => eventHtml(r, slide.first + i, assets));
@@ -971,10 +1022,47 @@ const noteHtml = (n) => {
 	const size = n.big ? +Math.min(75, 813 / (bandEm(n.big, false) || 1)).toFixed(1) : 0;
 	return `<div class="note">${n.small ? `<p class="ns poster">${xml(n.small)}</p>` : ''}${
 		n.big
-			? `<p class="nb poster" style="font-size:${size}px">${xml(n.big)}</p>${zigzag(Math.round(bandEm(n.big, false) * size))}`
+			? `${withTickets(n, `<p class="nb poster" style="font-size:${size}px">${xml(n.big)}</p>`)}${zigzag(Math.round(bandEm(n.big, false) * size))}`
 			: ''
-	}${n.text ? `<p class="nt signage">${xml(n.text)}</p>` : ''}</div>`;
+	}${n.text ? `<p class="nt signage">${xml(n.text)}</p>` : ''}${promoHtml(n.promo)}</div>`;
 };
+
+/** El título con los dibujos de entradas a los costados (si van). @param {Notice} n @param {string} title */
+const withTickets = (n, title) =>
+	n.tickets && currentTicket
+		? `<div class="ntrow"><img class="tk" src="${xml(currentTicket)}" alt=""/>${title}<img class="tk r" src="${xml(currentTicket)}" alt=""/></div>`
+		: title;
+/** El dibujo de entradas de esta placa (lo pone `slideSvg`). */
+let currentTicket = '';
+
+/**
+ * El recuadro del código de descuento y su nota al pie, como en el post de diciembre.
+ * @param {Promo | null | undefined} p
+ */
+function promoHtml(p) {
+	if (!p || !(p.text?.trim() || p.code?.trim() || p.discount?.trim())) return '';
+	const lines = p.text
+		.split('\n')
+		.map((l) => l.trim())
+		.filter(Boolean)
+		.map((l) => `<p class="pt medium">${xml(l)}</p>`)
+		.join('');
+	const star = p.note?.trim() ? '<span>*</span>' : '';
+	const dsize = p.discount
+		? +Math.min(167.5, 250 / (bandEm(p.discount, false) || 1)).toFixed(1)
+		: 0;
+	return `<div class="promo"><div class="pl">${lines}${
+		p.code ? `<p class="pc">${xml(p.code)}${star}</p>` : ''
+	}</div><div class="pr">${
+		p.discount
+			? `<div class="pbox medium" style="font-size:${dsize}px">${xml(p.discount)}</div>`
+			: ''
+	}</div></div>${
+		p.note?.trim()
+			? `<div class="pnote"><span class="ps poster">*</span><p class="medium">${xml(p.note)}</p></div>`
+			: ''
+	}`;
+}
 
 /**
  * Un anuncio en el bloque gris abajo de los eventos, como en el post de junio: cada renglón del
@@ -994,8 +1082,8 @@ const blockNoteHtml = (n) => {
 			return inParen ? `<p class="np medium">${xml(l)}</p>` : `<p class="nl poster">${xml(l)}</p>`;
 		});
 	return `<div class="note">${n.small ? `<p class="ns poster">${xml(n.small)}</p>` : ''}${
-		n.big ? `<p class="nb poster">${xml(n.big)}</p>` : ''
-	}${lines.join('')}</div>`;
+		n.big ? withTickets(n, `<p class="nb poster">${xml(n.big)}</p>`) : ''
+	}${lines.join('')}${promoHtml(n.promo)}</div>`;
 };
 
 /**
@@ -1027,7 +1115,8 @@ export const svgDataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURI
  * @param {{ month: string, monthKey: string, perSlide: number, coverText: string, footer: string,
  *   fondo: number | null, list?: boolean, inscripciones?: string | null,
  *   notices?: { items: readonly Notice[], title?: string, where: NoticesWhere } | null,
- *   closed?: { from: string, to: string } | null, vacation?: Vacation | null }} opts `monthKey`: AAAA-MM de la grilla;
+ *   closed?: { from: string, to: string } | null, closedStyle?: ClosedStyle,
+ *   vacation?: Vacation | null }} opts `monthKey`: AAAA-MM de la grilla;
  *   `inscripciones`: el texto de la última placa (sin texto, no va); `notices`: los anuncios
  *   (los vacíos no cuentan); `closed`: las vacaciones, marcadas en la grilla; `vacation`: la
  *   banda de vacaciones, abajo de los últimos eventos si hay lugar o en su placa
@@ -1046,6 +1135,7 @@ export function buildSlides(
 		inscripciones,
 		notices,
 		closed,
+		closedStyle,
 		vacation
 	}
 ) {
@@ -1066,7 +1156,8 @@ export function buildSlides(
 			weeks: monthWeeks(monthKey),
 			ours: days(ours),
 			friends: days(friends),
-			closed: closedDays(monthKey, closed)
+			closed: closedDays(monthKey, closed),
+			closedStyle: closedStyle ?? 'relleno'
 		}
 	];
 	const items = (notices?.items ?? []).filter(

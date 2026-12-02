@@ -12,7 +12,9 @@
 	import {
 		DEFAULT_COVER_TEXT,
 		DEFAULT_PER_SLIDE,
+		CLOSED_STYLES,
 		DEFAULT_INSCRIPCIONES_TEXT,
+		DEFAULT_PROMO,
 		NOTICES_WHERE,
 		PER_SLIDE_CHOICES,
 		SLIDE_H,
@@ -54,8 +56,11 @@
 	let showInscripciones = true;
 	let inscripcionesText = DEFAULT_INSCRIPCIONES_TEXT;
 	// Anuncios (como en los posts: la línea chica, el título y el texto) y vacaciones.
-	/** @type {{ id: number, small: string, big: string, text: string }[]} */
+	/** @typedef {import('$lib/utils/agendaInstagram.js').Notice & { id: number }} EditNotice */
+	/** @type {EditNotice[]} */
 	let notices = [];
+	/** @type {import('$lib/utils/agendaInstagram.js').ClosedStyle} */
+	let closedStyle = 'relleno';
 	let noticeId = 0;
 	/** @type {import('$lib/utils/agendaInstagram.js').NoticesWhere} */
 	let noticesWhere = 'abajo';
@@ -74,9 +79,16 @@
 		if (!vacDates || vacDates === vacDatesAuto) vacDates = auto;
 		vacDatesAuto = auto;
 	}
-	/** @param {{ small: string, big: string, text: string }} [n] */
-	const addNotice = (n = { small: '', big: '', text: '' }) =>
-		(notices = [...notices, { id: ++noticeId, ...n }]);
+	const addNotice = () =>
+		(notices = [
+			...notices,
+			{ id: ++noticeId, small: '', big: '', text: '', tickets: false, promo: null }
+		]);
+	/** El código de descuento: prenderlo arranca con el del post de diciembre. @param {EditNotice} n */
+	const togglePromo = (n) => {
+		n.promo = n.promo ? null : { ...DEFAULT_PROMO };
+		notices = notices;
+	};
 	/** @param {number} id */
 	const removeNotice = (id) => (notices = notices.filter((n) => n.id !== id));
 	$: filledNotices = notices.filter((n) => n.small.trim() || n.big.trim() || n.text.trim());
@@ -203,7 +215,8 @@
 				pattern,
 				logo,
 				wordmark,
-				italic
+				italic,
+				ticket
 			] = await Promise.all([
 				fontUrl('/fonts/1797/1797-poster.woff2'),
 				fontUrl('/fonts/1797/1797-medium.woff2'),
@@ -215,7 +228,8 @@
 				patternUrl('/agenda-impresa/fondo.svg'),
 				purpleLogo(),
 				WORDMARK_URL ? dataUrl(WORDMARK_URL) : Promise.resolve(''),
-				fontUrl('/fonts/1797/1797-italic.woff2')
+				fontUrl('/fonts/1797/1797-italic.woff2'),
+				dataUrl('/instagram/entrada.png')
 			]);
 			base = {
 				poster,
@@ -228,7 +242,8 @@
 				pattern,
 				logo,
 				wordmark: wordmark || undefined,
-				italic
+				italic,
+				ticket
 			};
 		} catch (e) {
 			loadError = e instanceof Error ? e.message : String(e);
@@ -265,6 +280,7 @@
 		inscripciones: showInscripciones ? inscripcionesText : null,
 		notices: { items: notices, title: noticesTitleText, where: noticesWhere },
 		closed: vacOk ? { from: vacFrom, to: vacTo } : null,
+		closedStyle,
 		vacation: vacOk && showVacation ? { small: vacSmall, dates: vacDates, title: vacTitle } : null
 	});
 	$: sources = base
@@ -409,8 +425,15 @@
 		<label>hasta <input class="kv-input" type="date" bind:value={vacTo} /></label>
 		{#if vacOk}
 			<label class="check wide"
-				><input type="checkbox" bind:checked={showVacation} /> Banda de vacaciones (los días van marcados
-				en la grilla)</label
+				><input type="checkbox" bind:checked={showVacation} /> Banda de vacaciones</label
+			>
+			<label
+				>Días de vacaciones en la grilla
+				<select class="kv-input" bind:value={closedStyle}>
+					{#each Object.entries(CLOSED_STYLES) as [key, label] (key)}<option value={key}
+							>{label}</option
+						>{/each}
+				</select></label
 			>
 			{#if showVacation}
 				<label>Arriba <input class="kv-input" bind:value={vacSmall} /></label>
@@ -425,6 +448,25 @@
 				<label class="wide"
 					>Texto <textarea class="kv-input" rows="3" bind:value={n.text}></textarea></label
 				>
+				<label class="check"
+					><input type="checkbox" bind:checked={n.tickets} /> Con dibujos de entradas</label
+				>
+				<label class="check"
+					><input type="checkbox" checked={Boolean(n.promo)} on:change={() => togglePromo(n)} /> Con código
+					de descuento</label
+				>
+				{#if n.promo}
+					<label
+						>Texto del código <textarea class="kv-input" rows="2" bind:value={n.promo.text}
+						></textarea></label
+					>
+					<label>Código <input class="kv-input" bind:value={n.promo.code} /></label>
+					<label>Descuento <input class="kv-input" bind:value={n.promo.discount} /></label>
+					<label class="wide"
+						>Nota al pie <textarea class="kv-input" rows="2" bind:value={n.promo.note}
+						></textarea></label
+					>
+				{/if}
 				<button class="kv-btn ghost small" type="button" on:click={() => removeNotice(n.id)}
 					>Sacar</button
 				>

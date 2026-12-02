@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildSlides, closedDays, vacationDates } from './agendaInstagram.js';
+import {
+	DEFAULT_PROMO,
+	buildSlides,
+	closedDays,
+	slideSvg,
+	vacationDates
+} from './agendaInstagram.js';
 
 /** Filas inventadas: `n` de KinkyVibe y `f` amigas. */
 const rows = (/** @type {number} */ n, /** @type {number} */ f) =>
@@ -161,5 +167,41 @@ describe('buildSlides: anuncios y vacaciones', () => {
 		]);
 		const with3 = /** @type {any[]} */ (buildSlides(rows(3, 0), { ...opts, vacation }));
 		expect(with3.map((s) => s.kind)).toEqual(['cover', 'events', 'vacation']);
+	});
+});
+
+describe('slideSvg: lo opcional de los anuncios', () => {
+	const assets = /** @type {any} */ ({ images: {}, ticket: 'data:image/png;base64,AA==' });
+	const item = {
+		small: 'Y aprovechá el',
+		big: 'Pase completo',
+		text: '',
+		tickets: true,
+		promo: DEFAULT_PROMO
+	};
+
+	it('los dibujos de entradas y el código de descuento van si se piden', () => {
+		const svg = slideSvg({ kind: 'notices', title: 'Un anuncio', items: [item] }, assets);
+		expect(svg.match(/class="tk/g)).toHaveLength(2);
+		expect(svg).toContain('class="promo"');
+		expect(svg).toContain('class="pnote"');
+	});
+
+	it('sin pedirlos, no van', () => {
+		const plain = { ...item, tickets: false, promo: null };
+		const svg = slideSvg({ kind: 'notices', title: 'Un anuncio', items: [plain] }, assets);
+		expect(svg).not.toContain('class="tk');
+		expect(svg).not.toContain('class="promo"');
+	});
+
+	it('la grilla marca las vacaciones como se elija', () => {
+		const slides = /** @type {any[]} */ (
+			buildSlides(rows(1, 0), {
+				...opts,
+				closed: { from: '2026-12-24', to: '2026-12-31' },
+				closedStyle: 'tachado'
+			})
+		);
+		expect(slideSvg(slides[0], assets)).toContain('closed-tachado');
 	});
 });
