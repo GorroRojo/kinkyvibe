@@ -724,13 +724,32 @@ el mismo orden, las mismas tildes y los mismos cambios a mano (cambiar de pesta�
     mes:» (`FRIENDS_TITLE`). Cada amigo, con quién organiza (los autores menos KinkyVibe),
     la imagen chica, el título y «SÁB 10 DE OCTUBRE I ALMAGRO» (la 1797 no dibuja la barra «|»: los
     posts usan una «I»);
+  - **anuncios** (opcionales, como en los posts): cada uno con una línea chica, el título y un
+    texto. **En su placa** (después o antes de los eventos) van como el post de diciembre: el
+    recuadro rosa con el título («Un anuncio», «Un par de anuncios» o «Anuncios», o el que se
+    escriba), y cada anuncio con la línea chica violeta, el título rosa con el zigzag amarillo y
+    el texto a la izquierda. **Abajo de los últimos eventos** (uno por cada lugar libre de esa
+    placa; si no entran, en su placa) van como el post de junio: el bloque gris con las líneas en
+    1797 POSTER (el título en violeta), un renglón por línea del texto, y lo que va entre
+    paréntesis en violeta y 1797 MEDIUM. Cada anuncio puede llevar, además, **los dibujos de
+    entradas** a los costados del título (los del post de junio, `static/instagram/entrada.png`,
+    sacado del .ai) y **el código de descuento** del post de diciembre (el recuadro violeta y
+    menta con el texto, el código en cursiva amarilla y el descuento, y la nota al pie con el
+    asterisco), que arranca con los textos de ese post (`DEFAULT_PROMO`);
+  - **vacaciones**: con las fechas, los días cerrados se marcan en la grilla de la portada como se
+    elija (en rosa, con un aro rosa, tachados o sin marcar: los posts no lo hacen) y
+    va la banda de vacaciones de los posts (rosa, 330 px: «y luego», las fechas en blanco y «Nos
+    tomamos vacaciones» en 1797 ITALIC, las dos líneas grandes del mismo ancho, con el zigzag
+    amarillo abajo). Las tres líneas se cambian en la página; las fechas se escriben solas
+    («del 28 de marzo al 3 de abril», `vacationDates`) salvo que se cambien a mano. Va abajo de
+    los últimos eventos si en esa placa queda lugar (como en los posts); si no, en su placa;
   - **inscripciones** (se puede sacar): «agenda kinky» grande y el recuadro con la banda rosa
     «Inscripciones» y el texto de los posts (`DEFAULT_INSCRIPCIONES_TEXT`), que se cambia en la
     página; un renglón en blanco separa párrafos y las direcciones van en cursiva.
 - **Qué se cambia a mano**, además de lo de los volantes: el texto (el resumen), la segunda línea
   del lugar, la estrella «Nuevo» y, en los amigos, quién organiza; de las placas, el mes, la
   bajada, el pie (vacío por defecto, como los posts), cuántos eventos por placa, el Fondo, si va
-  la lista de actividades y la placa de inscripciones con su texto.
+  la lista de actividades, la placa de inscripciones con su texto, los anuncios y las vacaciones.
 - **Cómo se baja**: cada placa es un SVG con el diseño en HTML adentro (`foreignObject`) y todo
   embebido como `data:` (letras, dibujo de fondo, logo e imágenes): la vista previa es esa misma
   imagen y «Descargar» la dibuja en un canvas y la guarda como PNG; «Descargar todas» baja una por

@@ -12,16 +12,23 @@
 	import {
 		DEFAULT_COVER_TEXT,
 		DEFAULT_PER_SLIDE,
+		CLOSED_STYLES,
 		DEFAULT_INSCRIPCIONES_TEXT,
+		DEFAULT_PROMO,
+		NOTICES_WHERE,
 		PER_SLIDE_CHOICES,
 		SLIDE_H,
 		SLIDE_W,
 		buildSlides,
 		instagramCaption,
+		noticesTitle,
 		rangeMonthName,
 		slideFileName,
 		slideSvg,
-		svgDataUrl
+		svgDataUrl,
+		VACATION_SMALL,
+		VACATION_TITLE,
+		vacationDates
 	} from '$lib/utils/agendaInstagram.js';
 
 	/** Las filas tildadas, en orden y con lo cambiado a mano. @type {import('$lib/utils/agendaInstagram.js').SlideRow[]} */
@@ -48,6 +55,43 @@
 	let showList = false;
 	let showInscripciones = true;
 	let inscripcionesText = DEFAULT_INSCRIPCIONES_TEXT;
+	// Anuncios (como en los posts: la línea chica, el título y el texto) y vacaciones.
+	/** @typedef {import('$lib/utils/agendaInstagram.js').Notice & { id: number }} EditNotice */
+	/** @type {EditNotice[]} */
+	let notices = [];
+	/** @type {import('$lib/utils/agendaInstagram.js').ClosedStyle} */
+	let closedStyle = 'relleno';
+	let noticeId = 0;
+	/** @type {import('$lib/utils/agendaInstagram.js').NoticesWhere} */
+	let noticesWhere = 'abajo';
+	let noticesTitleText = '';
+	let vacFrom = '';
+	let vacTo = '';
+	// La banda de vacaciones: las fechas se escriben solas con el rango, salvo que se cambien a mano.
+	let showVacation = true;
+	let vacSmall = VACATION_SMALL;
+	let vacDates = '';
+	let vacTitle = VACATION_TITLE;
+	let vacDatesAuto = '';
+	$: vacOk = Boolean(vacFrom && vacTo && vacTo >= vacFrom);
+	$: if (vacOk) {
+		const auto = vacationDates(vacFrom, vacTo);
+		if (!vacDates || vacDates === vacDatesAuto) vacDates = auto;
+		vacDatesAuto = auto;
+	}
+	const addNotice = () =>
+		(notices = [
+			...notices,
+			{ id: ++noticeId, small: '', big: '', text: '', tickets: false, promo: null }
+		]);
+	/** El código de descuento: prenderlo arranca con el del post de diciembre. @param {EditNotice} n */
+	const togglePromo = (n) => {
+		n.promo = n.promo ? null : { ...DEFAULT_PROMO };
+		notices = notices;
+	};
+	/** @param {number} id */
+	const removeNotice = (id) => (notices = notices.filter((n) => n.id !== id));
+	$: filledNotices = notices.filter((n) => n.small.trim() || n.big.trim() || n.text.trim());
 	let percent = fondoPercent ?? 0;
 
 	/** @type {Omit<import('$lib/utils/agendaInstagram.js').SlideAssets, 'images'> | null} */
@@ -170,7 +214,9 @@
 				fredoka,
 				pattern,
 				logo,
-				wordmark
+				wordmark,
+				italic,
+				ticket
 			] = await Promise.all([
 				fontUrl('/fonts/1797/1797-poster.woff2'),
 				fontUrl('/fonts/1797/1797-medium.woff2'),
@@ -181,7 +227,9 @@
 				fontUrl('/fonts/share/fredoka-latin-variable.woff2'),
 				patternUrl('/agenda-impresa/fondo.svg'),
 				purpleLogo(),
-				WORDMARK_URL ? dataUrl(WORDMARK_URL) : Promise.resolve('')
+				WORDMARK_URL ? dataUrl(WORDMARK_URL) : Promise.resolve(''),
+				fontUrl('/fonts/1797/1797-italic.woff2'),
+				dataUrl('/instagram/entrada.png')
 			]);
 			base = {
 				poster,
@@ -193,7 +241,9 @@
 				fredoka,
 				pattern,
 				logo,
-				wordmark: wordmark || undefined
+				wordmark: wordmark || undefined,
+				italic,
+				ticket
 			};
 		} catch (e) {
 			loadError = e instanceof Error ? e.message : String(e);
@@ -227,7 +277,11 @@
 		footer,
 		fondo: showFondo ? Number(percent) || 0 : null,
 		list: showList,
-		inscripciones: showInscripciones ? inscripcionesText : null
+		inscripciones: showInscripciones ? inscripcionesText : null,
+		notices: { items: notices, title: noticesTitleText, where: noticesWhere },
+		closed: vacOk ? { from: vacFrom, to: vacTo } : null,
+		closedStyle,
+		vacation: vacOk && showVacation ? { small: vacSmall, dates: vacDates, title: vacTitle } : null
 	});
 	$: sources = base
 		? slides.map((s) =>
@@ -241,6 +295,8 @@
 		if (s.kind === 'fondo') return 'placa del Fondo';
 		if (s.kind === 'list') return 'lista de actividades';
 		if (s.kind === 'inscripciones') return 'placa de inscripciones';
+		if (s.kind === 'notices') return 'placa de anuncios';
+		if (s.kind === 'vacation') return 'placa de vacaciones';
 		return `placa ${i + 1}`;
 	}
 
@@ -363,6 +419,94 @@
 			>
 		{/if}
 	</fieldset>
+	<fieldset class="options">
+		<legend>Vacaciones</legend>
+		<label>Desde <input class="kv-input" type="date" bind:value={vacFrom} /></label>
+		<label>Hasta <input class="kv-input" type="date" bind:value={vacTo} /></label>
+		{#if vacOk}
+			<label
+				>Días en la grilla
+				<select class="kv-input" bind:value={closedStyle}>
+					{#each Object.entries(CLOSED_STYLES) as [key, label] (key)}<option value={key}
+							>{label}</option
+						>{/each}
+				</select></label
+			>
+			<label class="check wide"
+				><input type="checkbox" bind:checked={showVacation} /> Banda de vacaciones</label
+			>
+			{#if showVacation}
+				<div class="wide row3">
+					<label>Arriba <input class="kv-input" bind:value={vacSmall} /></label>
+					<label>Fechas <input class="kv-input" bind:value={vacDates} /></label>
+					<label>Título <input class="kv-input" bind:value={vacTitle} /></label>
+				</div>
+			{/if}
+		{/if}
+	</fieldset>
+	<fieldset class="options">
+		<legend>Anuncios</legend>
+		{#if notices.length}
+			<label
+				>Dónde van
+				<select class="kv-input" bind:value={noticesWhere}>
+					{#each Object.entries(NOTICES_WHERE) as [key, label] (key)}<option value={key}
+							>{label}</option
+						>{/each}
+				</select></label
+			>
+			<label
+				>Título de la placa <input
+					class="kv-input"
+					bind:value={noticesTitleText}
+					placeholder={noticesTitle(filledNotices.length || 1)}
+				/></label
+			>
+		{/if}
+		{#each notices as n, i (n.id)}
+			<div class="wide notice-edit">
+				<div class="notice-head">
+					<strong>Anuncio {i + 1}</strong>
+					<button class="kv-btn ghost small" type="button" on:click={() => removeNotice(n.id)}
+						>Sacar</button
+					>
+				</div>
+				<div class="row-title">
+					<label>Arriba <input class="kv-input" bind:value={n.small} /></label>
+					<label>Título <input class="kv-input" bind:value={n.big} /></label>
+				</div>
+				<label>Texto <textarea class="kv-input" rows="3" bind:value={n.text}></textarea></label>
+				<div class="checks">
+					<label class="check"
+						><input type="checkbox" bind:checked={n.tickets} /> Con dibujos de entradas</label
+					>
+					<label class="check"
+						><input type="checkbox" checked={Boolean(n.promo)} on:change={() => togglePromo(n)} /> Con
+						código de descuento</label
+					>
+				</div>
+				{#if n.promo}
+					<div class="row3">
+						<label
+							>Texto del código <textarea class="kv-input" rows="2" bind:value={n.promo.text}
+							></textarea></label
+						>
+						<label>Código <input class="kv-input" bind:value={n.promo.code} /></label>
+						<label>Descuento <input class="kv-input" bind:value={n.promo.discount} /></label>
+					</div>
+					<label
+						>Nota al pie <textarea class="kv-input" rows="2" bind:value={n.promo.note}
+						></textarea></label
+					>
+				{/if}
+			</div>
+		{/each}
+		<p class="wide">
+			<button class="kv-btn ghost small" type="button" on:click={() => addNotice()}
+				>Sumar un anuncio</button
+			>
+		</p>
+	</fieldset>
 	{#if showFondo && fondoPercent === null}
 		<Notice tone="warn"
 			>No se pudo saber el porcentaje del Fondo de este mes: escribilo a mano.</Notice
@@ -467,8 +611,63 @@
 		gap: 0.2em;
 		font-weight: 700;
 	}
-	.options label.wide {
+	.options .wide {
 		grid-column: 1 / -1;
+	}
+	.options p {
+		margin: 0;
+	}
+	.options p.hint {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2xs);
+	}
+	.notice-edit {
+		display: grid;
+		gap: var(--space-2xs);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-m);
+		padding: var(--space-xs);
+	}
+	.notice-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2xs);
+	}
+	.row3 {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+		gap: var(--space-2xs);
+	}
+	.row-title {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+		gap: var(--space-2xs);
+	}
+	@media (max-width: 40rem) {
+		.row-title {
+			grid-template-columns: 1fr;
+		}
+	}
+	.notice-edit label,
+	.row3 label {
+		display: grid;
+		gap: 0.2em;
+		font-weight: 700;
+	}
+	.checks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-xs);
+	}
+	.checks label.check {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2xs);
+		font-weight: 400;
+		min-height: var(--tap);
 	}
 	.options label.check {
 		display: flex;

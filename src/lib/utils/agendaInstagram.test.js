@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildSlides } from './agendaInstagram.js';
+import {
+	DEFAULT_PROMO,
+	buildSlides,
+	closedDays,
+	slideSvg,
+	vacationDates
+} from './agendaInstagram.js';
 
 /** Filas inventadas: `n` de KinkyVibe y `f` amigas. */
 const rows = (/** @type {number} */ n, /** @type {number} */ f) =>
@@ -96,5 +102,106 @@ describe('buildSlides: el orden de los posts', () => {
 	it('sin texto de inscripciones, no va esa placa', () => {
 		const slides = buildSlides(rows(3, 0), { ...opts, inscripciones: '  ' });
 		expect(slides.map((s) => s.kind)).toEqual(['cover', 'events']);
+	});
+});
+
+describe('buildSlides: anuncios y vacaciones', () => {
+	const note = { small: 'hasta nuevo aviso', big: 'Cierra el showroom', text: '' };
+	const kinds = (/** @type {any[]} */ slides) =>
+		slides.map((s) => (s.notes?.length ? `events+${s.notes.length}` : s.kind));
+
+	it('abajo de los últimos eventos, si hay lugar', () => {
+		const slides = buildSlides(rows(5, 0), { ...opts, notices: { items: [note], where: 'abajo' } });
+		expect(kinds(slides)).toEqual(['cover', 'events', 'events+1']);
+	});
+
+	it('si no entran abajo, van en su placa después de los eventos', () => {
+		const slides = buildSlides(rows(6, 0), { ...opts, notices: { items: [note], where: 'abajo' } });
+		expect(kinds(slides)).toEqual(['cover', 'events', 'events', 'notices']);
+	});
+
+	it('antes de los eventos, con el título según cuántos son', () => {
+		const slides = /** @type {any[]} */ (
+			buildSlides(rows(3, 0), { ...opts, notices: { items: [note, note], where: 'antes' } })
+		);
+		expect(kinds(slides)).toEqual(['cover', 'notices', 'events']);
+		expect(slides[1].title).toBe('Un par de anuncios');
+	});
+
+	it('los anuncios vacíos no cuentan', () => {
+		const empty = { small: ' ', big: '', text: '' };
+		const slides = buildSlides(rows(3, 0), {
+			...opts,
+			notices: { items: [empty], where: 'despues' }
+		});
+		expect(kinds(slides)).toEqual(['cover', 'events']);
+	});
+
+	it('las vacaciones se marcan en la grilla del mes', () => {
+		expect(closedDays('2026-12', { from: '2026-12-24', to: '2027-01-05' })).toEqual([
+			24, 25, 26, 27, 28, 29, 30, 31
+		]);
+		expect(closedDays('2026-12', { from: '2026-12-10', to: '2026-12-01' })).toEqual([]);
+		const slides = /** @type {any[]} */ (
+			buildSlides(rows(1, 0), { ...opts, closed: { from: '2026-12-30', to: '2027-01-02' } })
+		);
+		expect(slides[0].closed).toEqual([30, 31]);
+	});
+
+	it('las fechas de las vacaciones, como en los posts', () => {
+		expect(vacationDates('2027-03-28', '2027-04-03')).toBe('del 28 de marzo al 3 de abril');
+		expect(vacationDates('2026-12-24', '2026-12-31')).toBe('del 24 al 31 de diciembre');
+	});
+
+	it('la banda de vacaciones va abajo de los últimos eventos si hay lugar', () => {
+		const vacation = {
+			small: 'y luego',
+			dates: 'del 28 de marzo al 3 de abril',
+			title: 'Vacaciones'
+		};
+		const with4 = /** @type {any[]} */ (buildSlides(rows(4, 0), { ...opts, vacation }));
+		expect(with4.map((s) => (s.vacation ? `${s.kind}+vac` : s.kind))).toEqual([
+			'cover',
+			'events',
+			'events+vac'
+		]);
+		const with3 = /** @type {any[]} */ (buildSlides(rows(3, 0), { ...opts, vacation }));
+		expect(with3.map((s) => s.kind)).toEqual(['cover', 'events', 'vacation']);
+	});
+});
+
+describe('slideSvg: lo opcional de los anuncios', () => {
+	const assets = /** @type {any} */ ({ images: {}, ticket: 'data:image/png;base64,AA==' });
+	const item = {
+		small: 'Y aprovechá el',
+		big: 'Pase completo',
+		text: '',
+		tickets: true,
+		promo: DEFAULT_PROMO
+	};
+
+	it('los dibujos de entradas y el código de descuento van si se piden', () => {
+		const svg = slideSvg({ kind: 'notices', title: 'Un anuncio', items: [item] }, assets);
+		expect(svg.match(/class="tk/g)).toHaveLength(2);
+		expect(svg).toContain('class="promo"');
+		expect(svg).toContain('class="pnote"');
+	});
+
+	it('sin pedirlos, no van', () => {
+		const plain = { ...item, tickets: false, promo: null };
+		const svg = slideSvg({ kind: 'notices', title: 'Un anuncio', items: [plain] }, assets);
+		expect(svg).not.toContain('class="tk');
+		expect(svg).not.toContain('class="promo"');
+	});
+
+	it('la grilla marca las vacaciones como se elija', () => {
+		const slides = /** @type {any[]} */ (
+			buildSlides(rows(1, 0), {
+				...opts,
+				closed: { from: '2026-12-24', to: '2026-12-31' },
+				closedStyle: 'tachado'
+			})
+		);
+		expect(slideSvg(slides[0], assets)).toContain('closed-tachado');
 	});
 });
