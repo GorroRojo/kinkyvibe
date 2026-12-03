@@ -404,6 +404,46 @@ describe('PayStep: la transferencia dice hasta cuándo se guarda el lugar (decis
 	});
 });
 
+describe('PayStep: hasta cuándo se puede pedir la devolución', () => {
+	/** @param {Record<string, unknown>} props */
+	const payBody = async (props) => {
+		const { default: PayStep } = await import('./PayStep.svelte');
+		return render(PayStep, { props: { tickets, ...props } }).body;
+	};
+	/** @param {Record<string, unknown>} props */
+	const payText = async (props) => textOf(await payBody(props)).replace(/\s+/g, ' ');
+	const day = 'sábado 28 de noviembre';
+
+	it('antes del vencimiento: la fecha, fuera de las condiciones y antes de la casilla', async () => {
+		const refund = { until: Date.now() + 24 * 3600_000, day };
+		expect(await payText({ tickets: { ...tickets, refund } })).toContain(
+			`Podés pedir la devolución hasta el ${day}.`
+		);
+		const body = await payBody({ tickets: { ...tickets, refund } });
+		const at = body.indexOf('Podés pedir la devolución');
+		expect(at).toBeGreaterThan(body.indexOf('</details>'));
+		expect(at).toBeLessThan(body.indexOf('name="accept"'));
+	});
+
+	it('después: ya no tiene devolución', async () => {
+		const refund = { until: Date.now() - 1000, day };
+		const text = await payText({ tickets: { ...tickets, refund } });
+		expect(text).toContain('Esta compra ya no tiene devolución.');
+		expect(text).not.toContain('Podés pedir la devolución');
+	});
+
+	it('gratis, o sin fecha del evento: nada', async () => {
+		const refund = { until: Date.now() + 24 * 3600_000, day };
+		for (const text of [
+			await payText({ tickets: { ...tickets, refund }, free: true }),
+			await payText({ tickets: { ...tickets, refund: null } })
+		]) {
+			expect(text).not.toContain('devolución hasta');
+			expect(text).not.toContain('ya no tiene devolución');
+		}
+	});
+});
+
 describe('+18 y nombre elegido (gorrite, 26/10)', () => {
 	/** La casilla `accept` (con su texto) del formulario entero. */
 	const acceptBox = (/** @type {string} */ body) => {

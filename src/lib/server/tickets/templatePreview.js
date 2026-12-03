@@ -138,7 +138,7 @@ function buildPreview(
 		location_name: real ? (real.location_name ?? '') : 'Lugar de ejemplo',
 		parts: real?.parts ?? null
 	};
-	const common = { order, typeName: 'General', contactEmail, template };
+	const common = { order, typeName: 'General', contactEmail, template, now };
 	// Lista de espera: sin compra ni nombre (la lista guarda solo el mail); links de ejemplo.
 	const waitlist = {
 		event,
