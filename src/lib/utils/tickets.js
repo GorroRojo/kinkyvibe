@@ -5,6 +5,7 @@
 import { paypalSurcharge } from './paypal.js';
 import { argDateParts, argDayMonth, argDeadline, argTime } from './dates.js';
 import { transferRuleText } from './transferDeadline.js';
+import { REFUND_WORKING_DAYS } from './refundDeadline.js';
 import { formatARS } from './money.js';
 import { doorPrice } from './ticketTiers.js';
 
@@ -493,7 +494,8 @@ export const DEFAULT_CONTACT_EMAIL = 'kinkyvibe.talleres@gmail.com';
 /**
  * Política de devoluciones y cambios de titular de la organización, en párrafos (va en el
  * formulario, como parte de las condiciones, y al pie de los mails). Reescrita para que se lea
- * más clara, con el mismo sentido que el texto original de la organización.
+ * más clara, con el mismo sentido que el texto original de la organización. Hasta qué día exacto
+ * se puede pedir la devolución lo cuenta `refundDeadline` (refundDeadline.js).
  *
  * @param {string} contactEmail
  */
@@ -501,7 +503,7 @@ export function refundPolicy(contactEmail) {
 	return {
 		title: 'Devoluciones y cambios',
 		paragraphs: [
-			'Si no podés venir, avisanos hasta 5 días hábiles antes del evento y te devolvemos lo que pagaste. Si preferís, en lugar de la devolución te ofrecemos un taller grabado de los que haya en la tienda en ese momento.',
+			`Si no podés venir, escribinos a ${contactEmail} hasta ${REFUND_WORKING_DAYS} días hábiles antes del evento y te devolvemos lo que pagaste. Si preferís, en lugar de la devolución te ofrecemos un taller grabado de los que haya en la tienda en ese momento.`,
 			`Si le pasás tu entrada a otra persona, escribinos a ${contactEmail} con su nombre, sus pronombres y su email.`
 		]
 	};

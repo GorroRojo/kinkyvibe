@@ -91,7 +91,8 @@ const CONTACT = 'contacto@example.com';
 export function emailCases() {
 	const order = fixtureOrder();
 	const tickets = fixtureTickets();
-	return [
+	/** @type {[string, string, any][]} */
+	const cases = [
 		[
 			'tickets-presencial',
 			'buildTicketEmail',
@@ -281,6 +282,13 @@ export function emailCases() {
 			}
 		]
 	];
+	// Las entradas y los recordatorios llevan la línea de la devolución (refundDeadline.js), que
+	// depende de cuándo sale el mail: un `now` fijo, antes del vencimiento (sábado 3/10).
+	return cases.map(([name, fn, input]) =>
+		fn === 'buildTicketEmail' || fn === 'buildReminderEmail'
+			? [name, fn, { ...input, now: NOW }]
+			: [name, fn, input]
+	);
 }
 
 /** El lugar guardado de los mails de la lista: viernes 2/10 a las 21:00. */
