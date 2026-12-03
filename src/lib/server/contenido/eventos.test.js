@@ -84,6 +84,23 @@ describe('mdToEvent', () => {
 		expect(mdToEvent('x', { ...FAKE, force_unpublished: true }, '').visibility).toBe('hidden');
 	});
 
+	it('`grabado` (true o false) va en `extra` y vuelve igual, también por el .md del editor', () => {
+		for (const grabado of [true, false]) {
+			const meta = { ...FAKE, modalidad: 'online', grabado };
+			const m = mdToEvent('x', meta, '');
+			expect(m.data.extra).toMatchObject({ modalidad: 'online', grabado });
+			const v = validateData(evento, m.data);
+			if (!v.ok) throw new Error(JSON.stringify(v.errors));
+			const back = eventToMeta({ title: m.title, data: v.data, visibility: m.visibility });
+			expect(back.grabado).toBe(grabado);
+			const again = markdownToEvent(
+				'x',
+				eventToMarkdown({ title: m.title, data: v.data, visibility: m.visibility })
+			);
+			expect(/** @type {any} */ (again.data.extra).grabado).toBe(grabado);
+		}
+	});
+
 	it('vuelve a dar la misma metadata', () => {
 		const m = mdToEvent('x', FAKE, '');
 		const v = validateData(evento, m.data);

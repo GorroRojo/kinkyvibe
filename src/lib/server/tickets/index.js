@@ -1206,7 +1206,10 @@ export async function sendReminderEmails({ db, origin, fetch: fetchFn, now = Dat
 				typeName: config.types.find((t) => t.id === order.ticket_type)?.name ?? order.ticket_type,
 				origin,
 				contactEmail: contactEmail(),
-				template: templates.get(e.slug)
+				template: templates.get(e.slug),
+				// La devolución se cuenta desde el evento comprado (en una parte, el taller).
+				purchaseStart: config.start,
+				now
 			});
 			const result = await deliver({
 				db,

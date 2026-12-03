@@ -45,6 +45,7 @@ import {
 } from '$lib/server/formularios/surveyReplacement.js';
 import { getEventTickets } from '$lib/server/tickets/events.js';
 import {
+	FORM_SCHEDULE_MAX_MS,
 	cancelScheduledSend,
 	deleteForm,
 	getForm,
@@ -169,9 +170,6 @@ async function mailFor(event, save) {
 	const eventTitle = events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
 	return mailAction(form, event, { admin, db, eventTitle, defaults, save });
 }
-
-/** Hasta cuándo se puede programar un envío: 60 días. */
-const SCHEDULE_MAX_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** @type {import('./$types').Actions} */
 export const actions = {
@@ -399,7 +397,7 @@ export const actions = {
 				schedule: { ok: false, message: 'Elegí un momento que todavía no pasó (o mandalo ya).' }
 			});
 		}
-		if (at > now + SCHEDULE_MAX_MS) {
+		if (at > now + FORM_SCHEDULE_MAX_MS) {
 			return fail(400, {
 				schedule: { ok: false, message: 'Se puede programar hasta 60 días para adelante.' }
 			});
