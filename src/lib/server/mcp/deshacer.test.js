@@ -644,6 +644,44 @@ describe('editar todo lo que edita el panel', () => {
 		expect(none.isError).toBe(true);
 		expect(none.content[0].text).toMatch(/es la primera/);
 	});
+
+	it('borrador de evento con `copia_de` y `copiar`: «También copiar» como en la agenda', async () => {
+		const s = await setup();
+		const { createField, listOwnFields } = await import('$lib/server/tickets/signupFields.js');
+		const { ensureEventSurvey, getEventSurvey } = await import('$lib/server/formularios/store.js');
+		await createField(
+			t.db,
+			EVENT,
+			{
+				label: 'Talle',
+				kind: 'text',
+				required: false,
+				options: [],
+				perTicket: false,
+				ticketTypes: []
+			},
+			{ by: 'prueba' }
+		);
+		await ensureEventSurvey(t.db, EVENT, { by: 'prueba' });
+		const ev = await s.change({
+			operacion: 'crear_borrador',
+			tipo: 'evento',
+			cambios: { copia_de: EVENT, inicio: '2031-04-05T19:00', copiar: ['encuesta'] }
+		});
+		expect(ev.applied.isError, ev.applied.content[0].text).toBe(false);
+		expect(ev.preview.content[0].text).toMatch(/también copiar: encuesta/);
+		const slug = ev.applied.structuredContent.creado;
+		expect(await getEventSurvey(t.db, slug)).not.toBeNull();
+		expect(await listOwnFields(t.db, slug)).toEqual([]);
+
+		const bad = await s.call('vista_previa', {
+			operacion: 'crear_borrador',
+			tipo: 'evento',
+			cambios: { copia_de: EVENT, inicio: '2031-04-06T19:00', copiar: ['respuestas'] }
+		});
+		expect(bad.isError).toBe(true);
+		expect(bad.content[0].text).toMatch(/`copiar` es una lista/);
+	});
 });
 
 describe('nada que mande mails o mueva plata', () => {

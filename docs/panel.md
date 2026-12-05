@@ -289,10 +289,12 @@ Planilla:
   existe (buscador, con series y ediciones recientes primero) o «Empezar de cero» con el título.
   Crea un **borrador** en ese día sin salir de la agenda: no listado, con la marca `borrador: true`
   en su `.md` (`DRAFT_KEY` en `src/lib/utils/sheetImport.js`), por el mismo camino que Importar
-  planilla (`src/lib/server/eventos/drafts.js`). Al duplicar copia también, como Duplicar, las
-  preguntas de inscripción y la encuesta del original (`copyQuickDraftExtras`, ver
-  [formularios.md](formularios.md#duplicar-un-evento)); si no se pueden copiar, el borrador queda
-  igual y el aviso sale en el mensaje.
+  planilla (`src/lib/server/eventos/drafts.js`). Al elegir el evento a duplicar, la hoja muestra
+  **«También copiar»** con las mismas casillas que Duplicar (solo lo que tiene el original; action
+  `queCopiar`) y «Crear borrador». Copia lo mismo que Duplicar, por el mismo código
+  (`eventos/duplicar.js`): la imagen y el lugar del original, y lo tildado (ver
+  [formularios.md](formularios.md#duplicar-un-evento)); si algo no se puede copiar, el borrador
+  queda igual y el aviso sale en el mensaje.
 - **«Qué falta»** (`eventMissing.js`): imagen, resumen, dónde, región, precio, link o entradas, y
   quién organiza. Se ve en los borradores del calendario y en la planilla.
 - **«Confirmar»** un borrador (en la agenda y en la ficha del evento): le saca la marca y lo lista;

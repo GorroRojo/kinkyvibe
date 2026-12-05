@@ -11,7 +11,6 @@ import {
 	takenSlugsInBundle
 } from '$lib/server/eventos';
 import { FileChangedError, PathExistsError } from '$lib/server/contenido/cliente.js';
-import { legacyNumberedURL } from '$lib/utils/legacyMedia.js';
 import { findImage } from '$lib/server/media/library.js';
 import { readImageChoice } from '$lib/utils/imageChoice.js';
 import { libraryCoverOf } from '$lib/server/contenido/posts.js';
@@ -43,16 +42,18 @@ import {
 } from '$lib/server/amigues/eventFormVenue.js';
 import { readVenueChoice } from '$lib/utils/venueChoice.js';
 import { duplicableEvents } from '$lib/server/eventos/drafts.js';
-import { copyEventSurvey } from '$lib/server/formularios/store.js';
-import { copyEventSignupFields } from '$lib/server/tickets/signupFields.js';
-import { logDBError } from '$lib/server/db';
+import {
+	copyFromSource,
+	copyOptionsOrNone,
+	readCopyChoice,
+	sourceLinks
+} from '$lib/server/eventos/duplicar.js';
 import { inOrder } from '$lib/utils/inOrder.js';
 // The owner's own starting point for new events; NEW_EVENT_TEMPLATE is only a fallback.
 import eventTemplate from '$lib/admin/plantillas/evento.md?raw';
 import {
 	NEW_EVENT_TEMPLATE,
 	applyFrontmatterChanges,
-	isNumericFeatured,
 	joinMarkdown,
 	readEventFields,
 	splitMarkdown,
@@ -64,50 +65,6 @@ const NO_PERMISSION = 'No tenés permiso para cargar eventos. Probá salir y vol
 
 /** @param {string} slug */
 const eventPath = (slug) => `${POSTS_DIR}/${slug}.md`;
-
-/**
- * Al duplicar: copia las preguntas de inscripción y la encuesta del original (lo demás va en el
- * archivo del evento: entradas, recordatorios, personas). Devuelve los avisos de lo que no se pudo.
- *
- * @param {import('@cloudflare/workers-types').D1Database | null} db
- * @param {App.Locals} locals
- * @param {{ source: string, slug: string, by: string }} input
- * @returns {Promise<string[]>}
- */
-async function copyFromSource(db, locals, { source, slug, by }) {
-	if (!db) return [];
-	/** @type {string[]} */
-	const warnings = [];
-	let fields = 0;
-	/** @type {number | null} */
-	let survey = null;
-	try {
-		fields = await copyEventSignupFields(db, source, slug, { by });
-	} catch (e) {
-		logDBError('copiar preguntas al duplicar', e);
-		warnings.push(
-			'El evento se guardó, pero no se pudieron copiar sus preguntas de inscripción: cargalas en su pestaña Preguntas.'
-		);
-	}
-	try {
-		survey = await copyEventSurvey(db, source, slug, { by });
-	} catch (e) {
-		logDBError('copiar encuesta al duplicar', e);
-		warnings.push(
-			'El evento se guardó, pero no se pudo copiar su encuesta: revisala en Mails › Encuesta.'
-		);
-	}
-	if (fields || survey) {
-		await logAdminAction(db, locals, {
-			action: 'event.duplicate_extras',
-			targetType: 'event',
-			targetId: slug,
-			summary: `Copió de ${source}${fields ? ` ${fields === 1 ? '1 pregunta' : `${fields} preguntas`}` : ''}${fields && survey ? ' y' : ''}${survey ? ' la encuesta' : ''}`,
-			detail: { source, fields, survey }
-		});
-	}
-	return warnings;
-}
 
 /** @param {unknown} e */
 function describeError(e) {
@@ -141,6 +98,8 @@ export async function load({ locals, url, platform, fetch }) {
 	// `desde`, al llegar abajo el original existe (si no, ya salió el error): su lugar, su imagen y
 	// sin «¿Es otra edición…?».
 	const imageP = desde ? sourceImage(db, locals, desde) : null;
+	// «También copiar»: lo atado al original en la base (sin base o si falla, nada que elegir).
+	const copyP = desde ? copyOptionsOrNone(db, desde) : null;
 	const rest = inOrder([
 		// Tag usage, amigues profiles and past organizers for the pickers.
 		editorData('calendario'),
@@ -198,6 +157,7 @@ export async function load({ locals, url, platform, fetch }) {
 		profitGoal: await isFlagOn(getDB(platform), 'gastos_reparto'),
 		source,
 		seriesPrompt,
+		copyOptions: (await copyP) ?? [],
 		...editor,
 		personas,
 		template: usableTemplate(eventTemplate) ?? NEW_EVENT_TEMPLATE,
@@ -242,23 +202,6 @@ function sourceImage(db, locals, slug) {
 async function slugIsFree(client, token, slug) {
 	if (takenSlugsInBundle().includes(slug)) return false;
 	return !(await client.pathExists(token, eventPath(slug)));
-}
-
-/**
- * El id del objeto `imagen` (vivo) de una dirección de la biblioteca (`…/media/img/<sha>.<ext>`), o
- * null.
- * @param {import('@cloudflare/workers-types').D1Database | null | undefined} db
- * @param {string | undefined} url
- * @returns {Promise<number | null>}
- */
-async function legacyLibraryImage(db, url) {
-	const sha = url ? /\/media\/img\/([0-9a-f]{64})\.[a-z]+$/.exec(url)?.[1] : undefined;
-	if (!db || !sha) return null;
-	const row = await db
-		.prepare("SELECT id FROM objects WHERE type = 'imagen' AND slug = ?1 AND deleted_at IS NULL")
-		.bind(sha)
-		.first();
-	return row ? Number(row.id) : null;
 }
 
 /**
@@ -320,6 +263,8 @@ export const actions = {
 		   ninguna. */
 		/** @type {number[] | undefined} */
 		let portada;
+		/** @type {string[]} */
+		const warnings = [];
 		if (featuredMode === 'library') {
 			const choice = readImageChoice(data.get('imageId'));
 			const db = getDB(platform);
@@ -328,9 +273,6 @@ export const actions = {
 			if (!image)
 				return fail(400, { error: 'La imagen elegida ya no está en la biblioteca. Elegí otra.' });
 			portada = [image.id];
-		} else if (featuredMode === 'keep' && source) {
-			const image = await sourceImage(getDB(platform), locals, source);
-			if (image) portada = [image.id];
 		}
 
 		// Validate the generated file and apply the listed/unlisted choice.
@@ -365,6 +307,17 @@ export const actions = {
 			const changes = {
 				force_unlisted: mode === 'borrador' ? true : fields.force_unlisted ? null : undefined
 			};
+			// La del original, por el mismo camino que la carga rápida y la importación
+			// (eventos/duplicar.js): su imagen de la biblioteca, o la copia de su imagen vieja.
+			if (featuredMode === 'keep' && source) {
+				const links = await sourceLinks(getDB(platform), source, {
+					featured: fields.featured,
+					viewer: adminViewer(locals)
+				});
+				if (links.image) portada = [links.image];
+				if (links.dropFeatured) changes.featured = null;
+				warnings.push(...links.notes);
+			}
 			// Con una imagen de la biblioteca, la vieja del repo no hace falta.
 			if (featuredMode !== 'keep' || portada) changes.featured = null;
 			content = joinMarkdown(applyFrontmatterChanges(frontmatter, changes), body);
@@ -404,8 +357,6 @@ export const actions = {
 		/** @type {import('$lib/server/contenido/cliente.js').CommitFile[]} */
 		const files = [{ path: eventPath(slug), content }];
 		/** @type {string[]} */
-		const warnings = [];
-		/** @type {string[]} */
 		const mustNotExist = [eventPath(slug)];
 		/** @type {string[]} */
 		const deleted = [];
@@ -439,26 +390,6 @@ export const actions = {
 		}
 
 		try {
-			if (!portada && featuredMode === 'keep' && source && isNumericFeatured(fields.featured)) {
-				// La imagen vieja numerada del original (de su carpeta del repo, que ya no existe): su
-				// copia en la biblioteca ($lib/utils/legacyMedia.js) pasa a ser la portada del nuevo.
-				const copy = await legacyLibraryImage(
-					getDB(platform),
-					legacyNumberedURL('calendario', source, String(fields.featured).trim())
-				);
-				if (copy) {
-					portada = [copy];
-					content = joinMarkdown(
-						applyFrontmatterChanges(splitMarkdown(content).frontmatter, { featured: null }),
-						splitMarkdown(content).body
-					);
-					files[0] = { path: eventPath(slug), content };
-				} else
-					warnings.push(
-						'No encontramos la imagen del evento original, así que el evento quedó sin imagen.'
-					);
-			}
-
 			const what = mode === 'borrador' ? 'cargó (no listado)' : 'publicó';
 			const message =
 				`[admin] ${admin.name} ${what} calendario/${slug}` +
@@ -511,15 +442,16 @@ export const actions = {
 				by: admin.login
 			});
 			if (!venueSaved.ok) warnings.push(venueNotSavedWarning(venueSaved.message));
-			// Al duplicar, lo que vive en la base y no en el archivo del evento: las preguntas de
-			// inscripción (con su orden) y la encuesta de después del evento (docs/formularios.md).
+			// Al duplicar, lo que vive en la base y no en el archivo del evento y se eligió en
+			// «También copiar» (preguntas, encuesta, formularios, mails; eventos/duplicar.js).
 			if (source) {
 				const copied = await copyFromSource(getDB(platform), locals, {
 					source,
 					slug,
-					by: admin.login
+					by: admin.login,
+					kinds: readCopyChoice(data)
 				});
-				warnings.push(...copied);
+				warnings.push(...copied.warnings);
 			}
 			return {
 				success: true,

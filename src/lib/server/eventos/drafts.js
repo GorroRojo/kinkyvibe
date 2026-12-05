@@ -6,12 +6,11 @@
  *
  * - `takenSlugsOnRepo`: las direcciones ocupadas en el repo ahora (dos listados);
  * - `commitDraftEvents`: arma los archivos de varios borradores (copiados de un evento anterior o
- *   de la plantilla, con la imagen del original) y los guarda en un commit. Lo usan la importación
- *   y la carga rápida de la agenda;
+ *   de la plantilla) y los guarda en un commit, con la imagen y el lugar del original
+ *   (`sourceLinks` de ./duplicar.js, lo mismo que Duplicar). Lo usa la carga rápida de la agenda;
  * - `createQuickDraft`: la carga rápida de la agenda (un borrador en un día, duplicando un evento
- *   o de cero);
- * - `copyQuickDraftExtras`: al duplicar desde la agenda, lo que vive en la base y no en el archivo
- *   (las preguntas de inscripción y la encuesta), como Duplicar;
+ *   o de cero). Lo demás del original («También copiar»: preguntas, encuesta, formularios, mails)
+ *   lo copia la action después de guardar, con `copyFromSource` de ./duplicar.js, como Duplicar;
  * - `confirmDraft`: «Confirmar» un borrador: pasa a publicado (listado) y pierde la marca
  *   `borrador: true`, con la misma detección de conflictos que una fila de la agenda
  *   (`applyAgendaChange`), y queda en Actividad. Solo los que tienen la marca: un evento no
@@ -24,9 +23,8 @@ import { gitBlobSha, publishNote } from './agenda.js';
 import { FileChangedError } from '../contenido/cliente.js';
 import { listPanelEvents } from './panel.js';
 import { logAdminAction } from '$lib/server/admin/audit.js';
-import { getDB, logDBError } from '$lib/server/db';
-import { copyEventSurvey } from '$lib/server/formularios/store.js';
-import { copyEventSignupFields } from '$lib/server/tickets/signupFields.js';
+import { getDB } from '$lib/server/db';
+import { linkEdges, sourceLinks } from './duplicar.js';
 import { siteTags } from '$lib/server/series/index.js';
 import {
 	agendaRowFromMeta,
@@ -40,7 +38,6 @@ import {
 	NEW_EVENT_TEMPLATE,
 	REMOVE,
 	applyFrontmatterChanges,
-	isNumericFeatured,
 	joinMarkdown,
 	readEventFields,
 	splitMarkdown,
@@ -48,7 +45,7 @@ import {
 	validateSlug
 } from '$lib/utils/eventDraft.js';
 import { seriesTagIds } from '$lib/utils/series.js';
-import { DRAFT_KEY, buildImportedEvent, proposeSlug } from '$lib/utils/sheetImport.js';
+import { DRAFT_KEY, buildImportedEvent, placeFields, proposeSlug } from '$lib/utils/sheetImport.js';
 import { duplicateCandidates, quickDraftChoice } from '$lib/utils/quickDraft.js';
 
 const MEDIA_DIR = `${POSTS_DIR}/media`;
@@ -82,7 +79,10 @@ export async function takenSlugsOnRepo(client, token) {
 		client.listTree(token, MEDIA_DIR)
 	]);
 	return new Set([
-		...mdList.filter((e) => e.path.endsWith('.md')).map((e) => e.path.replace(/\.md$/, '')),
+		// Los de la base vienen con la carpeta (`…/calendario/<slug>.md`): solo el nombre.
+		...mdList
+			.filter((e) => e.path.endsWith('.md'))
+			.map((e) => e.path.replace(/^.*\//, '').replace(/\.md$/, '')),
 		...mediaList.map((e) => e.path)
 	]);
 }
@@ -103,12 +103,13 @@ export async function takenSlugsOnRepo(client, token) {
  */
 
 /**
- * Arma los borradores y los guarda en un commit. Cada evento a duplicar se lee una vez; las
- * imágenes numéricas del original se copian (el mismo blob, sin subirlas de nuevo). Los errores
- * del repo (sin permiso, `PathExistsError` si alguien usó la dirección recién) los maneja quien
- * llama.
+ * Arma los borradores y los guarda en un commit. Cada evento a duplicar se lee una vez, con su
+ * imagen y su lugar (`sourceLinks`, como Duplicar): van como edges en el mismo guardado; el lugar,
+ * salvo que la fila diga otro. Los errores del repo (sin permiso, `PathExistsError` si alguien usó
+ * la dirección recién) los maneja quien llama.
  *
  * @param {{
+ *   db?: import('@cloudflare/workers-types').D1Database | null,
  *   client: RepoClient,
  *   admin: EventAdmin,
  *   rows: DraftRow[],
@@ -121,6 +122,7 @@ export async function takenSlugsOnRepo(client, token) {
  * >}
  */
 export async function commitDraftEvents({
+	db = null,
 	client,
 	admin,
 	rows,
@@ -135,6 +137,15 @@ export async function commitDraftEvents({
 		const raw = raws[i];
 		if (raw !== null) sourceRaw.set(s, raw);
 	});
+	/** La imagen y el lugar de cada original (eventos/duplicar.js), una vez. */
+	const links = new Map(
+		await Promise.all(
+			[...sourceRaw].map(async ([s, raw]) => {
+				const { featured } = readEventFields(splitMarkdown(raw).frontmatter);
+				return /** @type {const} */ ([s, await sourceLinks(db, s, { featured })]);
+			})
+		)
+	);
 
 	/** @type {Record<number, string>} */
 	const rowErrors = {};
@@ -142,8 +153,8 @@ export async function commitDraftEvents({
 	const files = [];
 	/** @type {CreatedDraft[]} */
 	const created = [];
-	/** @type {Array<{index: number, slug: string, source: string, featured: string}>} */
-	const images = [];
+	/** @type {Record<string, Record<string, import('$lib/server/objects/edges.js').EdgeInput[]>>} */
+	const edges = {};
 	rows.forEach((row, i) => {
 		const raw = row.source ? sourceRaw.get(row.source) : draftTemplate();
 		if (!raw) {
@@ -153,55 +164,42 @@ export async function commitDraftEvents({
 		}
 		try {
 			const built = buildImportedEvent(raw, row, { today, fromTemplate: !row.source });
-			files.push({ path: eventPath(row.slug), content: built.content });
-			created.push({
-				slug: row.slug,
-				title: row.title,
-				source: row.source,
-				notes: built.notes,
-				content: built.content
-			});
-			if (row.source && isNumericFeatured(built.featured))
-				images.push({
-					index: created.length - 1,
-					slug: row.slug,
-					source: row.source,
-					featured: built.featured
-				});
+			let content = built.content;
+			const notes = [...built.notes];
+			const link = row.source ? links.get(row.source) : null;
+			if (link) {
+				if (link.dropFeatured) {
+					const fm = splitMarkdown(content);
+					content = joinMarkdown(
+						applyFrontmatterChanges(fm.frontmatter, { featured: REMOVE }),
+						fm.body
+					);
+				}
+				notes.push(...link.notes);
+				// El lugar del original, salvo que la fila diga otro (como la importación).
+				const placeChanged = placeFields(
+					row.place ?? '',
+					readEventFields(splitMarkdown(raw).frontmatter)
+				).changed;
+				const e = linkEdges(link, { venue: !placeChanged });
+				if (Object.keys(e).length) edges[eventPath(row.slug)] = e;
+			}
+			files.push({ path: eventPath(row.slug), content });
+			created.push({ slug: row.slug, title: row.title, source: row.source, notes, content });
 		} catch (e) {
 			rowErrors[i] = e instanceof Error ? e.message : String(e);
 		}
 	});
 	if (Object.keys(rowErrors).length) return { ok: false, rowErrors };
 
-	// Numeric featured images live in the source's media folder: copy them (same blob).
-	if (images.length) {
-		const media = await client.listTree(admin.token, MEDIA_DIR, { recursive: true });
-		const bySource = new Map(media.map((e) => [e.path, e.sha]));
-		for (const img of images) {
-			const id = String(img.featured).trim();
-			const name = ['jpeg', 'jfif', 'jpg', 'png', 'webp']
-				.map((ext) => `${id}.${ext}`)
-				.find((n) => bySource.has(`${img.source}/${n}`));
-			if (name) {
-				files.push({
-					path: `${mediaPath(img.slug)}/${name}`,
-					sha: bySource.get(`${img.source}/${name}`)
-				});
-			} else {
-				created[img.index].notes.push(
-					'No encontramos la imagen del evento anterior: quedó sin imagen.'
-				);
-			}
-		}
-	}
-
 	const { message, pr } = describe(created);
 	const commit = await client.commitFiles(admin.token, {
 		files,
 		message,
 		mustNotExist: rows.flatMap((r) => [eventPath(r.slug), mediaPath(r.slug)]),
-		pr
+		pr,
+		// La imagen y el lugar del original, en el mismo guardado (como Duplicar).
+		...(Object.keys(edges).length ? { edges } : {})
 	});
 	return { ok: true, created, files: files.map((f) => f.path), commit };
 }
@@ -229,6 +227,7 @@ export function draftAgendaRow(slug, content) {
  * (solo el título). La dirección se elige sola (libre en el repo y en el deploy).
  *
  * @param {{
+ *   db?: import('@cloudflare/workers-types').D1Database | null,
  *   client: RepoClient,
  *   admin: EventAdmin,
  *   source: string,
@@ -242,7 +241,16 @@ export function draftAgendaRow(slug, content) {
  *   | { ok: true, slug: string, title: string, notes: string[], row: ReturnType<typeof draftAgendaRow>, commitUrl: string, publish: import('../contenido/cliente.js').PublishResult | null }
  * >}
  */
-export async function createQuickDraft({ client, admin, source, title, date, startTime, endTime }) {
+export async function createQuickDraft({
+	db = null,
+	client,
+	admin,
+	source,
+	title,
+	date,
+	startTime,
+	endTime
+}) {
 	/** @type {{ slug: string, title: string, start?: string, end?: string } | null} */
 	let src = null;
 	if (source) {
@@ -264,6 +272,7 @@ export async function createQuickDraft({ client, admin, source, title, date, sta
 		(s) => taken.has(s) || inBundle.has(s)
 	);
 	const r = await commitDraftEvents({
+		db,
 		client,
 		admin,
 		rows: [{ ...choice, slug, place: '', link: '', price: '' }],
@@ -289,52 +298,6 @@ export async function createQuickDraft({ client, admin, source, title, date, sta
 		commitUrl: r.commit.url,
 		publish: r.commit.pr ?? null
 	};
-}
-
-/**
- * Después de una carga rápida que duplica un evento (ya guardado): copia las preguntas de
- * inscripción (propias y generales elegidas, con su orden) y la encuesta del original, como
- * Duplicar en /admin/eventos/nuevo, y lo deja en Actividad (`event.duplicate_extras`). Si algo no
- * se puede copiar, el borrador queda igual: devuelve los avisos (los mismos que Duplicar).
- *
- * @param {import('@cloudflare/workers-types').D1Database | null} db
- * @param {App.Locals} locals
- * @param {{ source: string, slug: string, by: string }} input
- * @returns {Promise<string[]>}
- */
-export async function copyQuickDraftExtras(db, locals, { source, slug, by }) {
-	if (!db || !source) return [];
-	/** @type {string[]} */
-	const warnings = [];
-	let fields = 0;
-	/** @type {number | null} */
-	let survey = null;
-	try {
-		fields = await copyEventSignupFields(db, source, slug, { by });
-	} catch (e) {
-		logDBError('copiar preguntas al cargar un borrador desde la agenda', e);
-		warnings.push(
-			'El evento se guardó, pero no se pudieron copiar sus preguntas de inscripción: cargalas en su pestaña Preguntas.'
-		);
-	}
-	try {
-		survey = await copyEventSurvey(db, source, slug, { by });
-	} catch (e) {
-		logDBError('copiar encuesta al cargar un borrador desde la agenda', e);
-		warnings.push(
-			'El evento se guardó, pero no se pudo copiar su encuesta: revisala en Mails › Encuesta.'
-		);
-	}
-	if (fields || survey) {
-		await logAdminAction(db, locals, {
-			action: 'event.duplicate_extras',
-			targetType: 'event',
-			targetId: slug,
-			summary: `Copió de ${source}${fields ? ` ${fields === 1 ? '1 pregunta' : `${fields} preguntas`}` : ''}${fields && survey ? ' y' : ''}${survey ? ' la encuesta' : ''}`,
-			detail: { source, fields, survey }
-		});
-	}
-	return warnings;
 }
 
 /**

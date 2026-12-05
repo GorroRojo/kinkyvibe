@@ -32,7 +32,8 @@ gorrite: [0057](decisiones/0057-formularios.md).
   confirmada le llega un mail con un link personal que sirve una sola vez. Sale siempre, aunque
   sea tarde (gorrite, 5/11). Es anónima por defecto, con las 5 preguntas del prototipo (#566).
   Cada evento la prende o la apaga, cambia su mail o la borra en su ficha › Mails › Encuesta. Al
-  duplicar un evento, la copia lleva su encuesta como estaba. Un formulario propio del evento la
+  duplicar un evento, la copia lleva su encuesta como estaba (se puede destildar en «También
+  copiar»). Un formulario propio del evento la
   puede reemplazar ([ver abajo](#un-formulario-como-la-encuesta-del-evento)). Si el evento tiene
   la encuesta y además un formulario «quienes tenían entrada» propio, la ficha › Mails › Encuesta,
   la página del formulario y la vista previa del conector avisan que les van a llegar los dos
@@ -221,7 +222,8 @@ reciben dos mails.
 - **En la ficha** › Mails › Encuesta: en lugar del interruptor, «En este evento la encuesta es el
   formulario «…»: sale ese, …, y no esta.» con el link al formulario.
 - Si el formulario además se mandó con «Mandar el link», sale una sola vez (mismas reservas de
-  `form_sends`). Al duplicar el evento no se copia (como los otros formularios del evento).
+  `form_sends`). Al duplicar el evento, la copia del formulario es la encuesta de la copia solo si
+  en «También copiar» van la encuesta y los formularios ([ver abajo](#duplicar-un-evento)).
 - Código: `surveyReplacement.js`; lo prueban `surveyReplacement.test.js` y
   `formularios-panel.test.js`.
 
@@ -270,15 +272,60 @@ se prende desde la ficha). Las plantillas no se borran (se vuelven a crear solas
 
 ### Duplicar un evento
 
-Al duplicar (`/admin/eventos/nuevo?desde=…`, `copyFromSource`), además del archivo del evento
-(entradas, recordatorios, personas…), la imagen y el lugar, se copian las preguntas de inscripción
-(las propias, en su orden, y la elección de generales con sus tipos de entrada:
-`copyEventSignupFields`) y la encuesta como estaba (prendida o apagada, preguntas, privacidad,
-quién ve las respuestas y mail; sin respuestas: `copyEventSurvey`). Los otros formularios atados al
-evento no se copian (son de ese evento: sus links ya salieron a quienes tenían entrada para él).
-La carga rápida de la agenda que duplica un evento copia lo mismo (`copyQuickDraftExtras`, en
-`src/lib/server/eventos/drafts.js`), con los mismos avisos y la misma entrada en Actividad
-(`event.duplicate_extras`). La importación de la planilla no las copia.
+Hay cuatro maneras de armar un evento desde otro, y **copian lo mismo, por el mismo código**
+(`src/lib/server/eventos/duplicar.js`; gorrite: «we pretty much never use duplicar, we use quick
+draft first to plan. make sure they're either the same feature or they have feature-parity»):
+Duplicar (`/admin/eventos/nuevo?desde=…`), la carga rápida de la agenda
+([panel.md](panel.md)), el borrador del conector de Claude (`crear_borrador` con `copia_de`, por la
+misma action que la agenda) y la importación de la planilla. `paridad.test.js` falla si se
+separan.
+
+- **El archivo** (entradas, extras, meta de venta, recordatorios, personas, texto…) sale del
+  original con `formFromSource` y `buildEventMarkdown` en los cuatro.
+- **La imagen y el lugar**, antes de guardar, con `sourceLinks`: la imagen de la biblioteca del
+  original (o la copia en la biblioteca de su imagen vieja numerada; si no está, sin imagen y el
+  aviso «No encontramos la imagen del evento original, así que el evento quedó sin imagen.») y el
+  lugar vinculado (si todavía existe). Van como edges en el mismo guardado. En Duplicar el «Lugar»
+  y la imagen se pueden cambiar en el formulario (arrancan con los del original); en la planilla,
+  un lugar distinto no copia el del original.
+- **«También copiar»**, después de guardar, con `copyFromSource`: una casilla por cada cosa atada
+  al original en la base, solo las que tiene (`copyOptions`, el componente `CopyChoices.svelte`).
+  Duplicar la muestra en el paso «Revisar y publicar» (gorrite, Mesa 29/11: «ya hay tantas cosas
+  conectadas a eventos que quizás cuando ponemos duplicar un evento debería preguntar»); la carga
+  rápida, al elegir el evento a duplicar; el conector acepta `copiar` (una lista); la planilla
+  copia lo tildado de entrada.
+
+| Casilla                        | Tildada | Qué copia                                                                                                                                                                 |
+| ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| «Preguntas de inscripción (N)» | sí      | las propias, en su orden, y la elección de generales con sus tipos de entrada (`copyEventSignupFields`)                                                                   |
+| «Encuesta (prendida/apagada)»  | sí      | la encuesta como estaba: prendida o apagada, preguntas, privacidad, quién ve las respuestas y mail (`copyEventSurvey`)                                                    |
+| «Formularios (N)»              | no      | cada formulario propio del evento, atado al nuevo, **cerrado**, con el mismo título, preguntas, quién responde, privacidad, quién ve las respuestas y mail; sin programar |
+| «Mails con texto propio (N)»   | no      | lo que cambia en los mails de ese evento (`event_email_templates`, `copyEventTemplateOverrides`)                                                                          |
+
+Lo que antes se copiaba siempre sigue tildado; lo nuevo, no (los formularios son de ese evento y
+los textos de los mails pueden nombrar su fecha o su lugar). Un pedido sin la elección (sin el
+campo `copiarElegido`: el conector sin `copiar`, la planilla, un pedido de antes) copia lo de
+siempre: preguntas y encuesta.
+
+**A propósito distinto:** el borrador (agenda, conector, planilla) queda no listado, «anunciado»
+(o «abierto» si la planilla trae un link) y con la marca `borrador: true`; Duplicar publica o
+carga no listado según el botón. La serie («¿Es parte de una serie?») es solo de Duplicar: el
+original no está en ninguna serie todavía y hay que nombrarla o elegirla, y eso es parte del
+formulario completo; la carga rápida es para planear rápido (la serie se agrega después en el
+evento).
+
+**El formulario que es la encuesta** ([ver arriba](#un-formulario-como-la-encuesta-del-evento)):
+la casilla dice «Encuesta (el formulario «…»)» y su copia es la encuesta del evento nuevo solo si
+se tildan la encuesta y los formularios. La encuesta es cómo sale la encuesta de ese evento, así
+que el reemplazo va con esa casilla; sin el formulario copiado no hay a qué apuntar (y apuntar al
+del original no vale: es de otro evento). Con las dos, la copia queda abierta o cerrada como el
+del original (si quedara cerrada, no saldría ni ella ni la de siempre). Con una sola, la copia
+usa la encuesta de siempre.
+
+**Nunca** se copian respuestas, envíos (`form_sends`), compras, entradas, lista de espera,
+códigos de descuento (cada código es único y algunos son de una persona), combos (apuntan a otro
+evento puntual), el link de la transmisión, links de la puerta ni la cuenta de Gastos y reparto
+(es la plata de esa edición, con nombres; la regla de costo del lugar vale igual si es el mismo).
 
 ### Spam
 
@@ -463,7 +510,8 @@ Lo eligió la sesión que lo armó, para avanzar (gorrite no lo decidió):
   Envío).
 - A CONFIRMAR: con cuenta, el nombre y los pronombres son opcionales (el mail es el de la cuenta);
   con entrada, van los de la compra.
-- A CONFIRMAR: al duplicar un evento no se copian los otros formularios atados a él.
+- A CONFIRMAR (`duplicar-evento-que-copiar`): al duplicar, «Formularios» y «Mails con texto
+  propio» arrancan sin tildar.
 - A CONFIRMAR (`formulario-como-encuesta`): si el formulario que reemplaza la encuesta se borra,
   se cambia de evento o deja de ser «quienes tenían entrada», vuelve la encuesta de siempre (y
   sale, aunque sea tarde); una vez que salió como la encuesta, no se deshace.

@@ -18,6 +18,7 @@
 	import { tick } from 'svelte';
 	import PostListItem from '$lib/components/PostListItem.svelte';
 	import ImagePicker from '$lib/components/admin/ImagePicker.svelte';
+	import CopyChoices from '$lib/components/admin/CopyChoices.svelte';
 	import ScheduleSection from '$lib/components/admin/event-form/ScheduleSection.svelte';
 	import FilePreview from '$lib/components/admin/event-form/FilePreview.svelte';
 	import TicketsEditor from '$lib/components/admin/TicketsEditor.svelte';
@@ -933,6 +934,8 @@
 							{/if}
 						</dd>
 					</dl>
+					<!-- Lo atado al original en la base (eventos/duplicar.js); el mismo que la agenda. -->
+					<CopyChoices options={data.copyOptions ?? []} id="copiar" />
 					<FilePreview content={generated.md} savesToDb={data.savesToDb} />
 
 					<div class="bar publish">
