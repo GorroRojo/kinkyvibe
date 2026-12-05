@@ -11,7 +11,8 @@
  * Carga rápida y borradores (por el mismo camino que la importación de la planilla, ver
  * $lib/server/eventos/drafts.js):
  * - action `crearBorrador`: un borrador (no listado, «anunciado») en un día, duplicando un evento
- *   (`source`) o de cero (`title`), sin salir de la agenda;
+ *   (`source`, con sus preguntas de inscripción y su encuesta, como Duplicar) o de cero (`title`),
+ *   sin salir de la agenda;
  * - action `confirmar`: un borrador pasa a publicado (queda en Actividad).
  */
 import { fail } from '@sveltejs/kit';
@@ -27,7 +28,12 @@ import {
 import { getDB } from '$lib/server/db';
 import { getEventAdmin, getRepoClient, isMockMode } from '$lib/server/eventos';
 import { saveAgendaRow, saveAgendaRows } from '$lib/server/eventos/agenda.js';
-import { confirmDraft, createQuickDraft, duplicableEvents } from '$lib/server/eventos/drafts.js';
+import {
+	confirmDraft,
+	copyQuickDraftExtras,
+	createQuickDraft,
+	duplicableEvents
+} from '$lib/server/eventos/drafts.js';
 import { PathExistsError } from '$lib/server/contenido/cliente.js';
 import { agendaRows } from '$lib/server/eventos/panel.js';
 import { eventTagGroups } from '$lib/utils/adminTags.js';
@@ -185,7 +191,8 @@ export const actions = {
 			return fail(e instanceof PathExistsError ? 409 : 502, { draft: { ok: false, message } });
 		}
 		if (!r.ok) return fail(r.status, { draft: { ok: false, message: r.message } });
-		await logAdminAction(getDB(platform), locals, {
+		const db = getDB(platform);
+		await logAdminAction(db, locals, {
 			action: 'event.draft',
 			targetType: 'event',
 			targetId: r.slug,
@@ -194,7 +201,19 @@ export const actions = {
 			}`,
 			detail: { source: field('source') || null, commit: r.commitUrl }
 		});
-		return { draft: { ...r, message: `Borrador cargado: ${r.title}.` } };
+		// Como Duplicar: lo que vive en la base y no en el archivo (preguntas y encuesta).
+		const warnings = await copyQuickDraftExtras(db, locals, {
+			source: field('source'),
+			slug: r.slug,
+			by: admin.login
+		});
+		return {
+			draft: {
+				...r,
+				notes: [...r.notes, ...warnings],
+				message: [`Borrador cargado: ${r.title}.`, ...warnings].join(' ')
+			}
+		};
 	},
 
 	confirmar: async ({ locals, url, request, platform }) => {

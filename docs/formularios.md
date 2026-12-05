@@ -276,6 +276,9 @@ Al duplicar (`/admin/eventos/nuevo?desde=…`, `copyFromSource`), además del ar
 `copyEventSignupFields`) y la encuesta como estaba (prendida o apagada, preguntas, privacidad,
 quién ve las respuestas y mail; sin respuestas: `copyEventSurvey`). Los otros formularios atados al
 evento no se copian (son de ese evento: sus links ya salieron a quienes tenían entrada para él).
+La carga rápida de la agenda que duplica un evento copia lo mismo (`copyQuickDraftExtras`, en
+`src/lib/server/eventos/drafts.js`), con los mismos avisos y la misma entrada en Actividad
+(`event.duplicate_extras`). La importación de la planilla no las copia.
 
 ### Spam
 

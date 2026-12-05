@@ -10,6 +10,8 @@
  *   y la carga rápida de la agenda;
  * - `createQuickDraft`: la carga rápida de la agenda (un borrador en un día, duplicando un evento
  *   o de cero);
+ * - `copyQuickDraftExtras`: al duplicar desde la agenda, lo que vive en la base y no en el archivo
+ *   (las preguntas de inscripción y la encuesta), como Duplicar;
  * - `confirmDraft`: «Confirmar» un borrador: pasa a publicado (listado) y pierde la marca
  *   `borrador: true`, con la misma detección de conflictos que una fila de la agenda
  *   (`applyAgendaChange`), y queda en Actividad. Solo los que tienen la marca: un evento no
@@ -22,7 +24,9 @@ import { gitBlobSha, publishNote } from './agenda.js';
 import { FileChangedError } from '../contenido/cliente.js';
 import { listPanelEvents } from './panel.js';
 import { logAdminAction } from '$lib/server/admin/audit.js';
-import { getDB } from '$lib/server/db';
+import { getDB, logDBError } from '$lib/server/db';
+import { copyEventSurvey } from '$lib/server/formularios/store.js';
+import { copyEventSignupFields } from '$lib/server/tickets/signupFields.js';
 import { siteTags } from '$lib/server/series/index.js';
 import {
 	agendaRowFromMeta,
@@ -285,6 +289,52 @@ export async function createQuickDraft({ client, admin, source, title, date, sta
 		commitUrl: r.commit.url,
 		publish: r.commit.pr ?? null
 	};
+}
+
+/**
+ * Después de una carga rápida que duplica un evento (ya guardado): copia las preguntas de
+ * inscripción (propias y generales elegidas, con su orden) y la encuesta del original, como
+ * Duplicar en /admin/eventos/nuevo, y lo deja en Actividad (`event.duplicate_extras`). Si algo no
+ * se puede copiar, el borrador queda igual: devuelve los avisos (los mismos que Duplicar).
+ *
+ * @param {import('@cloudflare/workers-types').D1Database | null} db
+ * @param {App.Locals} locals
+ * @param {{ source: string, slug: string, by: string }} input
+ * @returns {Promise<string[]>}
+ */
+export async function copyQuickDraftExtras(db, locals, { source, slug, by }) {
+	if (!db || !source) return [];
+	/** @type {string[]} */
+	const warnings = [];
+	let fields = 0;
+	/** @type {number | null} */
+	let survey = null;
+	try {
+		fields = await copyEventSignupFields(db, source, slug, { by });
+	} catch (e) {
+		logDBError('copiar preguntas al cargar un borrador desde la agenda', e);
+		warnings.push(
+			'El evento se guardó, pero no se pudieron copiar sus preguntas de inscripción: cargalas en su pestaña Preguntas.'
+		);
+	}
+	try {
+		survey = await copyEventSurvey(db, source, slug, { by });
+	} catch (e) {
+		logDBError('copiar encuesta al cargar un borrador desde la agenda', e);
+		warnings.push(
+			'El evento se guardó, pero no se pudo copiar su encuesta: revisala en Mails › Encuesta.'
+		);
+	}
+	if (fields || survey) {
+		await logAdminAction(db, locals, {
+			action: 'event.duplicate_extras',
+			targetType: 'event',
+			targetId: slug,
+			summary: `Copió de ${source}${fields ? ` ${fields === 1 ? '1 pregunta' : `${fields} preguntas`}` : ''}${fields && survey ? ' y' : ''}${survey ? ' la encuesta' : ''}`,
+			detail: { source, fields, survey }
+		});
+	}
+	return warnings;
 }
 
 /**
