@@ -10,7 +10,8 @@
 	 *   en los niveles que muestran la dirección y si el lugar tiene coordenadas.
 	 * - Sin lugar vinculado, el «Dónde» del evento (`location`, con su link al mapa `location_map`)
 	 *   y su nombre (`location_name`), u «Online» si el evento es online (eventPlace.js, lo mismo
-	 *   que el .ics); sin nada de eso, sin renglón del lugar. Sin coordenadas no hay mapa chico:
+	 *   que el .ics); sin nada de eso, sin renglón del lugar. Online, abajo, si queda grabado
+	 *   («Queda grabado» / «No queda grabado», `grabado:` del evento, `recordedLine`). Sin coordenadas no hay mapa chico:
 	 *   nunca se geocodifica ni se inventa una ubicación.
 	 *
 	 * La hora va en 24 h a la argentina, con el día de la semana (`argDateTimeLong`).
@@ -18,11 +19,17 @@
 	 * Props: `meta` (la del evento), `venue` (VenueView o null), `mapa` (false: sin el mapa chico,
 	 * p. ej. un evento cancelado), `entradas` (true: se venden entradas en el sitio).
 	 */
-	import { CalendarDays, Clock, Globe, MapPin } from '@lucide/svelte';
+	import { CalendarDays, Clock, Globe, MapPin, Video, VideoOff } from '@lucide/svelte';
 	import VenueLocation from '$lib/components/amigues/VenueLocation.svelte';
 	import VenueMap from '$lib/components/amigues/VenueMap.svelte';
 	import { googleMapsLink, showsAddress } from '$lib/utils/venues.js';
-	import { MAP_LABEL, eventMode, eventPlace } from '$lib/utils/eventPlace.js';
+	import {
+		MAP_LABEL,
+		RECORDED_TEXT,
+		eventMode,
+		eventPlace,
+		recordedOf
+	} from '$lib/utils/eventPlace.js';
 	import { argDateTimeLong, argTime, eventEnd } from '$lib/utils/dates.js';
 
 	/** @type {Record<string, any>} */
@@ -47,6 +54,7 @@
 		argDateTimeLong(end, { time: false }) === argDateTimeLong(meta.start, { time: false });
 	$: place = eventPlace(meta, venue);
 	$: online = eventMode(meta, { hasVenue: Boolean(venue) }) === 'online';
+	$: recorded = online ? recordedOf(meta) : null;
 	$: gmaps = venue ? googleMapsLink(venue) : undefined;
 	$: map =
 		mapa &&
@@ -91,6 +99,12 @@
 			<svelte:component this={online ? Globe : MapPin} size="1.1em" aria-hidden="true" />
 			<span class="p-location">{place.text}</span>
 		</p>
+		{#if recorded !== null}
+			<p class="linea" id="evento-grabado">
+				<svelte:component this={recorded ? Video : VideoOff} size="1.1em" aria-hidden="true" />
+				<span>{recorded ? RECORDED_TEXT.yes : RECORDED_TEXT.no}</span>
+			</p>
+		{/if}
 	{/if}
 	{#if map}
 		<div class="mini-mapa">

@@ -10,6 +10,7 @@
  */
 import { MONTHS_ES, WEEKDAYS_ES, argDate, argTime, toArgentina } from './dates.js';
 import { ONLINE_PLACE_TEXT, eventMode } from './eventPlace.js';
+import { priceWithFondo } from './fondoPrices.js';
 import { formatARS } from './money.js';
 import { showsAddress } from './venues.js';
 
@@ -148,11 +149,17 @@ const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
  * gorra, «A la gorra» (o «Entrada: $ 5.000 o a la gorra»); un único precio 0, «Gratis». Un tipo
  * con tramos (preventas) cuenta con los tramos que todavía no vencieron por fecha. Sin entradas
  * por el sitio, lo que dicen las etiquetas («Gratis», «A la gorra»), o '' (la línea no va).
+ *
+ * Con `fondoPercent` (los posts de Instagram, en eventos de KinkyVibe), cada precio va con el
+ * descuento del Fondo (`priceWithFondo`, la misma cuenta de la compra): es lo que paga la gente.
  * @param {readonly FlyerTicketType[] | null | undefined} types
  * @param {readonly string[] | null | undefined} tags
  * @param {number} [now]
+ * @param {number | null} [fondoPercent]
  */
-export function flyerPriceText(types, tags, now = Date.now()) {
+export function flyerPriceText(types, tags, now = Date.now(), fondoPercent = null) {
+	/** @param {number} price */
+	const paid = (price) => priceWithFondo(price, fondoPercent) ?? price;
 	/** @type {readonly FlyerTicketType[]} */
 	const list = types ?? [];
 	if (list.length) {
@@ -161,8 +168,8 @@ export function flyerPriceText(types, tags, now = Date.now()) {
 		for (const t of list) {
 			if (t.gorra) continue;
 			const tiers = (t.tiers ?? []).filter((x) => x.until === null || x.until > now);
-			if (t.tiers?.length) for (const x of tiers) prices.add(x.price);
-			else prices.add(t.price);
+			if (t.tiers?.length) for (const x of tiers) prices.add(paid(x.price));
+			else prices.add(paid(t.price));
 		}
 		const gorra = list.some((t) => t.gorra);
 		const sorted = [...prices].sort((a, b) => a - b);
@@ -194,12 +201,13 @@ export function seriesSubtitle(description) {
 }
 
 /**
- * La fila de un evento con lo que sale de sus datos.
+ * La fila de un evento con lo que sale de sus datos. `fondoPercent`: el precio con el descuento
+ * del Fondo (ver `flyerPriceText`).
  * @param {FlyerEvent} event
- * @param {{ now?: number }} [opts]
+ * @param {{ now?: number, fondoPercent?: number | null }} [opts]
  * @returns {FlyerRow}
  */
-export function flyerRow(event, { now = Date.now() } = {}) {
+export function flyerRow(event, { now = Date.now(), fondoPercent = null } = {}) {
 	return {
 		slug: event.slug,
 		title: trimmed(event.title),
@@ -207,7 +215,7 @@ export function flyerRow(event, { now = Date.now() } = {}) {
 		icon: trimmed(event.series?.icon) || FALLBACK_ICON,
 		subtitle: seriesSubtitle(event.series?.description),
 		place: shortenCity(flyerPlaceText({ ...event.meta, tags: event.tags }, event.venue)),
-		price: flyerPriceText(event.types, event.tags, now)
+		price: flyerPriceText(event.types, event.tags, now, fondoPercent)
 	};
 }
 

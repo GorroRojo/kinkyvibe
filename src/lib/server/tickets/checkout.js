@@ -21,6 +21,7 @@ import {
 } from '$lib/utils/tickets.js';
 import { formatARS } from '$lib/utils/money.js';
 import { transferDeadline } from '$lib/utils/transferDeadline.js';
+import { refundInfo } from '$lib/utils/refundDeadline.js';
 import { emptyTaken, stockOf } from '$lib/utils/ticketTiers.js';
 import {
 	salesState,
@@ -132,6 +133,7 @@ export const CHECKOUT_RATE_LIMITS = {
  *   methods: import('./config.js').PaymentMethod[],
  *   paypal?: { base: number, adjustmentPct: number, rate: number, feeBasisPoints: number, fixedCents: number, mock: boolean } | null,
  *   transferUntil: number,
+ *   refund?: { until: number, day: string } | null,
  *   feeBasisPoints: number,
  *   contactEmail: string,
  *   online: boolean,
@@ -423,6 +425,8 @@ async function salesView(db, slug, config, now, reads, opts) {
 			: null,
 		// Hasta cuándo se guardaría el lugar comprando ahora por transferencia (decisión 0031).
 		transferUntil: transferDeadline(now, config.start ?? null),
+		// Hasta cuándo se puede pedir la devolución (refundDeadline.js): la línea del paso «Pagar».
+		refund: refundInfo(config.start),
 		feeBasisPoints,
 		contactEmail: contactEmail(),
 		online: config.online,

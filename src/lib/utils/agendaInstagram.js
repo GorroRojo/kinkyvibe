@@ -1,9 +1,10 @@
 /**
  * Agenda impresa › Instagram (docs/panel.md#instagram): el carrusel mensual «agenda kinky» para
  * Instagram, como los que publica KinkyVibe (portada con la grilla del mes, placas de eventos con
- * su imagen, la placa del Fondo y «Otros eventos amigos»). Funciones puras: el rango por
+ * su imagen, la placa del Fondo y los eventos amigos). Funciones puras: el rango por
  * defecto, cómo se reparten los eventos, el texto del posteo y el SVG de cada placa (1080 × 1350,
- * 4:5) que la página dibuja en un canvas para bajarla como PNG. Nada se guarda.
+ * 4:5) que la página dibuja en un canvas para bajarla como PNG. Lo armado lo guarda la página en
+ * el navegador (agendaInstagramDraft.js).
  *
  * Las filas son las de los volantes (`flyerRow` + `withOverrides`) con lo que suma Instagram
  * (resumen, imagen, si es de KinkyVibe, quién organiza, la segunda línea del lugar): el lugar ya
@@ -23,12 +24,9 @@ import { ONLINE_PLACE_TEXT } from './eventPlace.js';
 /** Medidas de cada placa (el formato vertical del feed de Instagram, 4:5). */
 export const SLIDE_W = 1080;
 export const SLIDE_H = 1350;
-/** Cuántos eventos de KinkyVibe por placa se pueden elegir, y el de por defecto. */
-export const PER_SLIDE_CHOICES = Object.freeze([2, 3]);
-export const DEFAULT_PER_SLIDE = 3;
-/** Cuántos eventos amigos entran en la última placa (con un evento de KinkyVibe arriba). */
-export const FRIENDS_WITH_EVENT = 4;
-/** Cuántos eventos amigos entran en una placa solo de amigos (con las filas grandes del .ai). */
+/** Como mucho, cuántos eventos de KinkyVibe van en una placa (como en los posts). */
+export const EVENTS_PER_SLIDE = 3;
+/** Como mucho, cuántos eventos amigos van en una placa (los de las placas solo de amigos). */
 export const FRIENDS_PER_SLIDE = 4;
 /** Cuántos eventos de KinkyVibe entran en la placa con la lista de actividades. */
 export const LIST_PER_SLIDE = 8;
@@ -39,9 +37,87 @@ export const LIST_PER_SLIDE = 8;
 export const NEXT_MONTH_FROM_DAY = 20;
 /** La bajada de la portada. */
 export const DEFAULT_COVER_TEXT = 'grilla de próximos eventos';
-/** El pie de las placas de eventos. */
-export const DEFAULT_SLIDE_FOOTER =
-	'inscripciones en kinkyvibe.ar/calendario y linktr.ee/kinkyvibe';
+/**
+ * Un anuncio, como en los posts: una línea chica arriba (violeta), el título grande (rosa) y un
+ * texto opcional.
+ * Opcionales, como en los posts: `tickets`, los dibujos de entradas a los costados del título (junio);
+ * `promo`, el recuadro del código de descuento con su nota al pie (diciembre).
+ * @typedef {{ small: string, big: string, text: string, tickets?: boolean, promo?: Promo | null,
+ *   id?: number | string }} Notice `id`: para reconocerlo entre placas (sin `id`, su lugar)
+ */
+/**
+ * El recuadro del código de descuento: `text` a la izquierda (un renglón por línea), el código en
+ * cursiva amarilla, el descuento en el recuadro menta y la nota al pie con el asterisco.
+ * @typedef {{ text: string, code: string, discount: string, note: string }} Promo
+ */
+/**
+ * Cómo arranca el código de descuento: el texto genérico del post de diciembre y lo que cambia
+ * cada vez (código, descuento y nota) vacío, para no publicar el de otro mes por error.
+ * @type {Promo}
+ */
+export const DEFAULT_PROMO = {
+	text: 'Aprovechá este código\nen toda la tienda:',
+	code: '',
+	discount: '',
+	note: ''
+};
+/**
+ * Cómo se marcan los días de vacaciones en la grilla (los posts no lo hacen: lo elige quien arma).
+ * @typedef {'relleno' | 'aro' | 'tachado' | 'nada'} ClosedStyle
+ */
+export const CLOSED_STYLES = /** @type {const} */ ({
+	relleno: 'En rosa',
+	aro: 'Con un aro rosa',
+	tachado: 'Tachados',
+	nada: 'Sin marcar'
+});
+/** El título de la placa de anuncios cuando no se escribe otro. @param {number} n */
+export const noticesTitle = (n) =>
+	n === 1 ? 'Un anuncio' : n === 2 ? 'Un par de anuncios' : 'Anuncios';
+/**
+ * La banda de vacaciones, como en los posts: rosa, con una línea chica («y luego»), las fechas en
+ * blanco y el título en cursiva, con el zigzag amarillo abajo.
+ * @typedef {{ small: string, dates: string, title: string }} Vacation
+ */
+export const VACATION_SMALL = 'y luego';
+export const VACATION_TITLE = 'Nos tomamos vacaciones';
+/**
+ * Las fechas de las vacaciones como en los posts: «del 28 de marzo al 3 de abril» (o «del 24 al 31
+ * de diciembre» si es el mismo mes). `from` y `to` en AAAA-MM-DD.
+ * @param {string} from @param {string} to
+ */
+export function vacationDates(from, to) {
+	const day = (/** @type {string} */ d) => Number(d.slice(8, 10));
+	const month = (/** @type {string} */ d) => MONTHS_ES[Number(d.slice(5, 7)) - 1];
+	return from.slice(0, 7) === to.slice(0, 7)
+		? `del ${day(from)} al ${day(to)} de ${month(to)}`
+		: `del ${day(from)} de ${month(from)} al ${day(to)} de ${month(to)}`;
+}
+/** Los días de `monthKey` (AAAA-MM) entre `from` y `to` (inclusive, AAAA-MM-DD). */
+export function closedDays(
+	/** @type {string} */ monthKey,
+	/** @type {{ from: string, to: string } | null | undefined} */ range
+) {
+	if (!range?.from || !range?.to || range.to < range.from) return [];
+	const days = new Date(
+		Date.UTC(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)), 0)
+	).getUTCDate();
+	const out = [];
+	for (let d = 1; d <= days; d++) {
+		const iso = `${monthKey}-${String(d).padStart(2, '0')}`;
+		if (iso >= range.from && iso <= range.to) out.push(d);
+	}
+	return out;
+}
+
+/** El título del bloque de los eventos amigos (el de los posts de diciembre de 2026). */
+export const FRIENDS_TITLE = 'Eventos de amigues este mes:';
+/**
+ * El texto de la placa de inscripciones, la última del carrusel (el de los posts). Un renglón en
+ * blanco separa párrafos; las direcciones (kinkyvibe.ar/calendario) van en cursiva.
+ */
+export const DEFAULT_INSCRIPCIONES_TEXT =
+	'Para participar de cualquiera de estos eventos, podés anotarte en sus respectivos formularios de inscripción disponibles en kinkyvibe.ar/calendario y linktr.ee/kinkyvibe\n\nSi la fecha de alguno de estos eventos se llegara a modificar, primero será informado a quienes se hayan anotado por mail a la dirección de correo electrónico que hayan usado en la inscripción.';
 /** Adónde lleva la placa del Fondo. */
 export const FONDO_HOST = 'fondo.kinkyvibe.ar';
 
@@ -102,25 +178,6 @@ export function rangeMonthName({ from, to }) {
 	return `${MONTHS_ES[a]} a ${MONTHS_ES[b]}`;
 }
 
-/**
- * Reparte las filas en placas de `perSlide`. Si la última quedaría con una sola y la anterior
- * tiene lugar para mandarle otra, las equilibra (3 + 1 → 2 + 2).
- * @template T
- * @param {readonly T[]} rows
- * @param {number} perSlide
- * @returns {T[][]}
- */
-export function chunkSlides(rows, perSlide) {
-	const n = Math.max(1, Math.floor(perSlide) || 1);
-	/** @type {T[][]} */
-	const out = [];
-	for (let i = 0; i < rows.length; i += n) out.push(rows.slice(i, i + n));
-	const last = out.at(-1);
-	const prev = out.at(-2);
-	if (n > 2 && last && prev && last.length === 1) last.unshift(/** @type {T} */ (prev.pop()));
-	return out;
-}
-
 /** @param {string} s */
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -164,8 +221,15 @@ export function listDateLine(start) {
 const PRIVATE_RE = new RegExp(`^(.*?)\\s*\\(${PRIVATE_ADDRESS_NOTE}\\)$`, 'i');
 
 /**
+ * La primera línea del lugar de un evento online, como la escribe quien arma los posts. La
+ * segunda dice si queda grabado (`recordedLine`, la pone el servidor en `placeName`).
+ */
+export const ONLINE_LINE = 'Actividad online sincrónica';
+
+/**
  * Las dos líneas del lugar, como los posts: «Villa Crespo, CABA» / «Dirección x privado»; la
- * dirección y el nombre del lugar (si es público); «Actividad online». La primera sale del lugar
+ * dirección y el nombre del lugar (si es público); «Actividad online sincrónica» / «Queda
+ * grabado» (o «No queda grabado», o nada si el evento no lo dice). La primera sale del lugar
  * de la fila (ya con su privacidad y con lo cambiado a mano); la segunda, si no es la nota de
  * privado, es `second` (el nombre público del lugar o lo que se escribió a mano).
  * @param {string} place la `place` de la fila
@@ -176,7 +240,7 @@ export function placeLines(place, second = '') {
 	const p = String(place ?? '').trim();
 	const two = String(second ?? '').trim();
 	if (!p) return ['', ''];
-	if (p === ONLINE_PLACE_TEXT) return ['Actividad online', two];
+	if (p === ONLINE_PLACE_TEXT) return [ONLINE_LINE, two];
 	const m = p.match(PRIVATE_RE);
 	if (m)
 		return [m[1] || capitalize(PRIVATE_ADDRESS_NOTE), m[1] ? capitalize(PRIVATE_ADDRESS_NOTE) : ''];
@@ -190,7 +254,7 @@ export function placeLines(place, second = '') {
  */
 export function friendPlace(place) {
 	const [first] = placeLines(place);
-	if (first === 'Actividad online') return ONLINE_PLACE_TEXT;
+	if (first === ONLINE_LINE) return ONLINE_PLACE_TEXT;
 	const parts = first
 		.split(',')
 		.map((s) => s.trim())
@@ -243,7 +307,7 @@ export function instagramCaption(rows, { month, intro, url = CALENDAR_URL }) {
 		if (r.price) lines.push(`🎟️ ${r.price}`);
 	}
 	if (friends.length) {
-		lines.push('', 'Otros eventos amigos:');
+		lines.push('', FRIENDS_TITLE);
 		for (const r of friends) {
 			const where = friendPlace(r.place);
 			const who = r.organizer ? ` (${r.organizer})` : '';
@@ -267,19 +331,30 @@ export const xml = (s) =>
 
 /**
  * @typedef {{ poster: string, medium: string, signage: string, arimo: string, arimoBold: string,
- *   arimoBoldItalic: string, fredoka: string, pattern: string, logo: string,
+ *   arimoBoldItalic: string, fredoka: string, pattern: string, logo: string, italic?: string,
+ *   ticket?: string,
  *   wordmark?: string, images: Record<string, string> }} SlideAssets
  *   las letras, el dibujo de fondo, el logo (ya en violeta) y las imágenes de los eventos (por
  *   slug) como `data:` URLs: una imagen SVG dibujada en un canvas no puede cargar nada de afuera.
  *   `wordmark` (opcional) es el dibujo original de «agenda kinky» exportado del .ai: si está, va
  *   en lugar de las letras (ver `WORDMARK_BOX`).
  * @typedef {{ kind: 'cover', month: string, text: string, weeks: (number | null)[][],
- *     ours: number[], friends: number[] }
- *   | { kind: 'events', rows: readonly SlideRow[], first: number, footer: string }
+ *     ours: number[], friends: number[], closed?: number[], closedStyle?: ClosedStyle }
+ *   | { kind: 'events', rows: readonly SlideRow[], first: number, footer: string,
+ *     notes?: readonly Notice[], vacation?: Vacation }
+ *   | { kind: 'vacation', vacation: Vacation }
+ *   | { kind: 'notices', title: string, items: readonly Notice[] }
  *   | { kind: 'fondo', percent: number }
  *   | { kind: 'list', month: string, rows: readonly SlideRow[] }
- *   | { kind: 'friends', row: SlideRow | null, index: number, friends: readonly SlideRow[],
- *     footer: string }} Slide
+ *   | { kind: 'friends', rows: readonly SlideRow[], index: number, friends: readonly SlideRow[],
+ *     footer: string }
+ *   | { kind: 'inscripciones', text: string }
+ *   | FlowSlide
+ *   | { kind: 'mixed', blocks: readonly FlowBlock[], footer: string }} Slide
+ *   Las placas del medio del carrusel salen de `buildSlides` como `flow` (los bloques que les tocaron);
+ *   `slideSvg` las dibuja con el armado de los posts que corresponda (`events`, `vacation`,
+ *   `notices`, `friends`) o, si la combinación no está en los posts, como `mixed`: los bloques uno
+ *   abajo del otro.
  */
 
 // Las medidas salen del .ai original de los posts (mesas de 1080 × 1350 pt = px): posiciones,
@@ -349,6 +424,7 @@ const slideCss = (a) => `
 @font-face { font-family: 'IG Arial'; font-weight: 400; src: url(${a.arimo}) format('woff2'); }
 @font-face { font-family: 'IG Arial'; font-weight: 700; src: url(${a.arimoBold}) format('woff2'); }
 @font-face { font-family: 'IG Arial'; font-weight: 700; font-style: italic; src: url(${a.arimoBoldItalic}) format('woff2'); }
+${a.italic ? `@font-face { font-family: 'IG Italic'; src: url(${a.italic}) format('woff2'); }` : ''}
 @font-face { font-family: 'IG Fredoka'; font-weight: 300 700; src: url(${a.fredoka}) format('woff2'); }
 .poster { font-family: 'IG Poster', sans-serif; font-weight: 400; text-transform: uppercase; }
 .medium { font-family: 'IG Medium', sans-serif; font-weight: 400; }
@@ -389,22 +465,35 @@ p { margin: 0; }
 .cal td .ours { background: ${C.yellow}; font-weight: 700; }
 .cal td .ours .n { transform: none; }
 .cal td .friends { box-shadow: inset 0 0 0 3px ${C.purple}; }
+/* Los días de vacaciones, como se elija: en rosa, con aro rosa, tachados o sin marcar. */
+.closed-relleno td .closed { background: ${C.pink}; color: #fff; font-weight: 700; box-shadow: none; }
+.closed-relleno td .closed .n, .closed-aro td .closed .n { transform: none; }
+.closed-aro td .closed { box-shadow: inset 0 0 0 4px ${C.pink}; color: ${C.pink}; font-weight: 700; }
+.closed-tachado td .closed { color: #b7a9c9; background: linear-gradient(135deg, transparent 46%, ${C.pink} 46%, ${C.pink} 56%, transparent 56%); }
 .cal-foot { background: ${C.mint}; border-top: 2.4px solid ${C.ink}; height: 80.9px; line-height: 78.5px; text-align: center;
   font-weight: 700; font-style: italic; font-size: 28.1px; white-space: nowrap; }
 .events { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 68px; display: flex; flex-direction: column; }
-/* Arriba, como en el .ai (la primera imagen a 59,5 px de la banda), y lo que sobra queda abajo. */
-.events .edge { flex: 0 1 59.5px; min-height: 16px; }
+/* Arriba, como en los posts de la agenda (la primera imagen a unos 70 px de la banda y unos 50 px
+   entre una y otra), y lo que sobra queda abajo. */
+.events .edge { flex: 0 1 70px; min-height: 16px; }
 .events .edge.end { flex: 1 1 0; }
-.events .gap { flex: 0 1 38px; min-height: 8px; }
-.ev { display: flex; align-items: center; gap: 18px; padding: 0 76px; justify-content: flex-end; }
+.events .gap { flex: 0 1 50px; min-height: 8px; }
+/* El texto arranca a la altura de la imagen (la fecha arriba), como en los posts de la agenda. */
+.ev { display: flex; align-items: flex-start; gap: 30px; padding: 0 76px; justify-content: flex-end; }
 .ev.left { flex-direction: row-reverse; }
-.ev .txt { width: 592px; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.ev .txt { width: 580px; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.ev .head { display: flex; flex-direction: column; align-items: inherit; }
 .ev.left .txt { text-align: left; align-items: flex-start; }
 .ev .date { color: ${C.pink}; font-size: 70px; line-height: 70px; white-space: nowrap; }
 .ev .price { color: ${C.purple}; font-size: 50px; line-height: 50px; margin-top: -4px; text-transform: uppercase; }
 .ev .price.long { font-size: 44px; line-height: 50px; }
-.ev .desc { font-size: 30px; line-height: 30px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.ev .where { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: ${C.purple}; font-size: 34px; line-height: 33px; }
+.ev .desc { font-size: 30px; line-height: 30px; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+  overflow: hidden; }
+/* Con poco texto, las letras un poco más grandes, como en los posts (76,5 / 54,6 / 32,8 en vez de 70 / 50 / 30). */
+.ev.big .date { font-size: 76.5px; line-height: 76.5px; }
+.ev.big .price { font-size: 54.6px; line-height: 54.6px; }
+.ev.big .desc { font-size: 32.8px; line-height: 32.8px; }
+.ev .where { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: ${C.purple}; font-size: 34px; line-height: 33px; }
 .ev.left .where { flex-direction: row-reverse; }
 .pin { width: 46px; height: 70px; flex: none; }
 .pic { position: relative; flex: none; width: 309px; height: 309px; }
@@ -436,8 +525,10 @@ p { margin: 0; }
   background: ${C.button}; border: 2.4px solid ${C.ink}; color: #fff; font-size: 72.15px; line-height: 0; white-space: nowrap;
   padding-top: ${(1219.3 - 1148.6 - 2.4 - BASE.poster * 72.15).toFixed(2)}px; }
 .stack { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 68px; display: flex; flex-direction: column; }
-.stack.only { top: 146.1px; bottom: 95.9px; }
 .stack .solo { flex: none; padding: 59.5px 0 30.7px; }
+.stack .solo .gap { height: 38px; }
+.stack .solo.two { padding: 40px 0 20px; }
+.stack .solo.two .gap { height: 20px; }
 .friends-wrap { flex: 1 1 auto; background: ${C.grey}; display: flex; flex-direction: column; }
 .friends-wrap h2 { flex: none; margin: 59.6px 0 0; height: 0; line-height: 0; text-align: center; color: ${C.purple}; font-size: 75.6px; font-weight: 400;
   }
@@ -453,13 +544,83 @@ p { margin: 0; }
 .fr .t1 { color: ${C.pink}; font-size: 40px; line-height: 36.5px; padding-top: 8px; margin-top: -8px;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .fr .t2 { color: ${C.purple}; font-size: 30px; line-height: 30px; margin-top: 1.5px; text-transform: uppercase; }
-.only .friends-wrap .rows { gap: 74px; padding: 96.3px 0 0; }
-.only .fr { padding-left: 105px; }
-.only .fr .who { width: 140px; margin-right: 12px; text-align: center; font-size: 30.2px; line-height: 26.7px; }
-.only .fr .thumb { width: 177px; height: 177px; }
-.only .fr .txt { width: 540px; margin-left: 25.6px; }
-.only .fr .t1 { font-size: 42.9px; line-height: 37.4px; }
-.only .fr .t2 { font-size: 34.6px; line-height: 34.6px; margin-top: 5.9px; }
+.fonly { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+.fonly .friends-wrap { flex: none; padding-bottom: 66px; }
+.fonly .friends-wrap h2 { font-size: 81.3px; margin-top: 66px; }
+.fonly .friends-wrap .rule { margin-top: ${(BASE.poster * 81.3 + 16.2 - 0.5).toFixed(1)}px; }
+.fonly .friends-wrap .rows { flex: none; gap: 40px; padding: 50px 0 0; }
+.fonly .fr { padding-left: 110px; }
+.fonly .fr .who { width: 170px; margin-right: 24px; font-size: 39px; line-height: 35px; }
+.fonly .fr .thumb { width: 150px; height: 150px; }
+.fonly .fr .txt { width: 560px; margin-left: 26px; }
+.fonly .fr .t1 { font-size: 43.2px; line-height: 39px; }
+.fonly .fr .t2 { font-size: 33px; line-height: 33px; margin-top: 4px; }
+/* Los anuncios (como en los posts): la línea chica violeta, el título rosa y el texto. */
+.note { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.note p { margin: 0; }
+/* La placa de anuncios (medida del post de diciembre): la línea chica violeta, el título rosa con
+   el zigzag amarillo del ancho del título y el texto a la izquierda. */
+.nslide { position: absolute; left: 133.6px; right: 133.6px; top: 346px; display: flex; flex-direction: column; gap: 43px; }
+.nslide .ns { color: ${C.purple}; font-size: 55px; line-height: 46px; text-transform: none; }
+.nslide .nb { color: ${C.pink}; white-space: nowrap; line-height: 0.95; }
+.nslide svg { display: block; margin-top: 4px; }
+.nslide .nt { align-self: stretch; text-align: left; font-size: 32.8px; line-height: 32.8px; margin-top: 16px; white-space: pre-line; }
+.ntitle { position: absolute; left: 72.9px; top: 210.5px; width: 930px; height: 115px; background: ${C.pink}; border: 3px solid ${C.ink};
+  border-radius: 40px 40px 0 0; color: #fff; text-align: center; font-size: 88px; line-height: 109px; text-transform: uppercase; }
+/* Los dibujos de entradas a los costados del título (post de junio). */
+.ntrow { display: flex; align-items: center; justify-content: center; gap: 24px; }
+.tk { width: 121px; height: 142px; flex: none; margin-top: -40px; }
+.tk.r { transform: scaleX(-1); }
+/* El código de descuento (post de diciembre): violeta a la izquierda, menta con el descuento a la
+   derecha, y la nota al pie con el asterisco. */
+.promo { align-self: center; display: flex; width: 828px; height: 228px; margin-top: 24px; border: 1.5px solid ${C.ink}; border-radius: 40px;
+  overflow: hidden; }
+.promo .pl { flex: 0 0 503px; background: ${C.purple}; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
+  padding-right: 27px; text-align: right; }
+.promo .pl .pt { color: #fff; font-size: 60.7px; line-height: 52px; text-transform: uppercase; white-space: nowrap; }
+.promo .pl .pc { color: ${C.yellow}; font-family: 'IG Italic', 'IG Poster', sans-serif; font-size: 84.1px; line-height: 80px;
+  text-transform: uppercase; white-space: nowrap; }
+.promo .pl .pc span { color: #fff; font-size: 68px; }
+.promo .pr { flex: 1 1 auto; background: ${C.mint}; border-left: 1.5px solid ${C.ink}; display: flex; align-items: center; justify-content: center; }
+.promo .pbox { width: 276px; height: 183px; border: 5px solid #fff; border-radius: 26px; display: flex; align-items: center;
+  justify-content: center; color: #fff; line-height: 1; white-space: nowrap; }
+.pnote { align-self: center; width: 700px; display: flex; align-items: center; gap: 22px; margin-top: 22px; }
+.pnote .ps { flex: none; width: 62px; height: 62px; border: 4px solid ${C.ink}; border-radius: 50%; color: ${C.purple}; font-size: 86px;
+  line-height: 1; display: flex; justify-content: center; padding-top: 6px; overflow: hidden; }
+.pnote p { color: ${C.ink}; font-size: 30px; line-height: 33px; white-space: pre-line; text-align: left; }
+/* Abajo de los últimos eventos (medido del post de junio): el bloque gris con las líneas grandes en
+   1797 POSTER, el título en violeta y lo que va entre paréntesis en violeta y 1797 MEDIUM. Con dos
+   eventos arriba queda menos lugar: todo más chico. */
+.events .notes { flex: 1 1 auto; margin: 40px 0 0; background: ${C.grey}; display: flex; flex-direction: column; justify-content: center;
+  gap: 36px; padding: 30px 60px; }
+.notes .ns, .notes .nl { color: ${C.ink}; font-size: 78px; line-height: 74px; text-transform: none; }
+.notes .nb { color: ${C.purple}; font-size: 102.8px; line-height: 100px; }
+.notes .np { color: ${C.purple}; font-size: 52.5px; line-height: 56px; }
+.notes.small .ns, .notes.small .nl { font-size: 54px; line-height: 52px; }
+.notes.small .nb { font-size: 70px; line-height: 68px; }
+.notes.small .np { font-size: 38px; line-height: 40px; }
+/* La banda de vacaciones (medida de los posts): 330 px de alto, las dos líneas grandes del mismo
+   ancho (unos 767 px) y el zigzag amarillo abajo. */
+.vac-wrap { flex: 1 1 auto; display: flex; align-items: center; }
+.vac { flex: 1 1 auto; height: 330px; background: ${C.pink}; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; }
+.vac p { white-space: nowrap; text-align: center; }
+.vac .v1 { color: ${C.ink}; font-size: 46.8px; line-height: 44px; }
+.vac .v2 { color: #fff; line-height: 0.88; }
+.vac .v3 { color: ${C.ink}; font-family: 'IG Italic', 'IG Poster', sans-serif; text-transform: uppercase; line-height: 0.92; }
+.vac svg { display: block; margin-top: 2px; }
+/* Las combinaciones que no están en los posts (\`mixedHtml\`): los bloques uno abajo del otro. */
+.mix > :first-child:not(.edge) { margin-top: 40px; }
+.mix > * + .friends-wrap, .mix > * + .vac-wrap { margin-top: 20px; }
+.mix > .notes { flex: 1 1 auto; }
+.vslide { position: absolute; left: 0; right: 0; top: 153.5px; bottom: 0; display: flex; align-items: center; }
+/* La placa de inscripciones: el recuadro con la banda rosa, como el de la grilla de la portada. */
+.insc { position: absolute; left: 229.8px; top: 414px; width: 606px; border: 2.4px solid ${C.ink}; border-radius: 42px 42px 0 0;
+  overflow: hidden; background: #f4f4f4; }
+.insc-head { background: ${C.pink}; color: #fff; text-align: center; font-weight: 700; font-style: italic; font-size: 60px; height: 95px;
+  line-height: 95px; text-transform: uppercase; border-bottom: 2.4px solid ${C.ink}; letter-spacing: -1px; -webkit-text-stroke: 1.6px ${C.ink}; }
+.insc-body { height: 724px; display: flex; flex-direction: column; justify-content: center; gap: 40px; padding: 0 75px; text-align: center;
+  font-size: 35px; line-height: 40px; color: ${C.ink}; }
 .white { position: absolute; left: 0; right: 0; top: 73.4px; height: 1188.6px; background: #fff; }
 .list { position: absolute; left: 0; right: 0; top: 205px; display: flex; flex-direction: column; gap: 14.2px; }
 .li { display: flex; align-items: center; gap: 21px; padding-left: 80.6px; }
@@ -553,9 +714,10 @@ function eventHtml(r, i, a) {
 		: `<div class="noimg poster" style="font-size:${noimgSize(r.title)}px">${xml(r.title)}</div>`;
 	const burst = r.nuevo ? `<div class="burst">${BURST}<span class="poster">Nuevo</span></div>` : '';
 	const date = slideDateLine(r.start);
-	return `<div class="ev ${side}"><div class="txt">
+	const big = (r.summary?.length ?? 0) <= SUMMARY_SHORT && (r.price?.length ?? 0) <= PRICE_SHORT;
+	return `<div class="ev ${side}${big ? ' big' : ''}"><div class="txt"><div class="head">
 ${date ? `<p class="date poster">${xml(date)}</p>` : ''}
-${r.price ? `<p class="price medium${r.price.length > PRICE_LONG ? ' long' : ''}">${xml(r.price)}</p>` : ''}
+${r.price ? `<p class="price medium${r.price.length > PRICE_LONG ? ' long' : ''}">${xml(r.price)}</p>` : ''}</div>
 ${r.summary ? `<p class="desc signage">${xml(r.summary)}</p>` : ''}
 ${p1 ? `<div class="where medium"><p>${xml(p1)}${p2 ? `<br/>${xml(p2)}` : ''}</p>${PIN}</div>` : ''}
 </div><div class="pic">${pic}${burst}</div></div>`;
@@ -578,7 +740,7 @@ function listHtml(r, a) {
 		? `<img class="thumb" src="${xml(img)}" alt=""/>`
 		: `<div class="thumb">${r.nuevo ? '<span class="poster">Nuevo</span>' : ''}</div>`;
 	const [p1] = placeLines(r.place, r.place2);
-	const where = p1 === 'Actividad online' ? 'online' : p1;
+	const where = p1 === ONLINE_LINE ? 'online' : p1;
 	const line = [listDateLine(r.start), where].filter(Boolean).join(SEP);
 	return `<div class="li">${thumb}<div class="txt"><p class="t1 poster">${xml(r.title)}</p><p class="t2 medium">${xml(
 		line
@@ -641,6 +803,9 @@ const noimgSize = (title) => {
 
 /** Un precio más largo que esto va más chico, para que no ocupe dos renglones. */
 const PRICE_LONG = 36;
+/** Hasta cuántas letras el resumen y el precio cuentan como «poco texto» (letras más grandes). */
+const SUMMARY_SHORT = 110;
+const PRICE_SHORT = 24;
 
 /**
  * Los eventos de una placa, desde arriba como en el .ai, con 38 px entre uno y otro (que se
@@ -672,15 +837,20 @@ const titledTop = (title, a) =>
  * @param {SlideAssets} assets
  */
 export function slideSvg(slide, assets) {
+	if (slide.kind === 'flow') return slideSvg(flowShape(slide), assets);
+	currentTicket = assets.ticket ?? '';
 	const logo = (/** @type {string} */ cls) =>
 		`<img class="logo ${cls}" src="${xml(assets.logo)}" alt=""/>`;
 	let inner = '';
 	if (slide.kind === 'cover') {
 		const ours = new Set(slide.ours);
 		const friends = new Set(slide.friends);
+		const closed = new Set(slide.closed ?? []);
 		const cell = (/** @type {number | null} */ d) => {
 			if (d === null) return '<td></td>';
-			const cls = [ours.has(d) && 'ours', friends.has(d) && 'friends'].filter(Boolean).join(' ');
+			const cls = [ours.has(d) && 'ours', friends.has(d) && 'friends', closed.has(d) && 'closed']
+				.filter(Boolean)
+				.join(' ');
 			return `<td><span class="${cls}"><span class="n">${String(d).padStart(2, '0')}</span></span></td>`;
 		};
 		const rows = slide.weeks.map((w) => `<tr>${w.map(cell).join('')}</tr>`).join('');
@@ -688,11 +858,22 @@ export function slideSvg(slide, assets) {
 		inner = `<div class="pat" style="top:0;bottom:0"></div><div class="band"></div>${logo('cover-logo')}
 ${tagHtml(288.2, 240, 502.4 / 188.9, assets.wordmark)}
 ${slide.text ? `<p class="sub arial">${xml(slide.text)}</p>` : ''}
-<div class="cal arial${slide.weeks.length > 5 ? ' six' : ''}"><div class="cal-head">${xml(slide.month)}</div><div class="cal-body"><table><tr>${head}</tr>${rows}</table></div>
+<div class="cal arial${slide.weeks.length > 5 ? ' six' : ''} closed-${slide.closedStyle ?? 'relleno'}"><div class="cal-head">${xml(slide.month)}</div><div class="cal-body"><table><tr>${head}</tr>${rows}</table></div>
 <div class="cal-foot">Deslizá para ver los eventos que se vienen &gt; &gt; &gt;</div></div>`;
 	} else if (slide.kind === 'events') {
 		const evs = slide.rows.map((r, i) => eventHtml(r, slide.first + i, assets));
-		inner = `${top(assets)}${eventsColumn(evs)}
+		const column = slide.vacation
+			? eventsColumn(evs).replace(
+					'<div class="edge end"></div>',
+					`<div class="vac-wrap">${vacationHtml(slide.vacation)}</div>`
+				)
+			: slide.notes?.length
+				? eventsColumn(evs).replace(
+						'<div class="edge end"></div>',
+						`<div class="notes${slide.rows.length > 1 ? ' small' : ''}">${slide.notes.map(blockNoteHtml).join('')}</div>`
+					)
+				: eventsColumn(evs);
+		inner = `${top(assets)}${column}
 ${slide.footer ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 	} else if (slide.kind === 'fondo') {
 		const p = Math.max(0, Math.min(100, Math.round(slide.percent)));
@@ -736,19 +917,34 @@ ${BLOBS}${logo('fondo-logo')}
 			assets
 		).replace('<div class="pat" style="top:0;bottom:0"></div>', '')}
 <div class="list">${slide.rows.map((r) => listHtml(r, assets)).join('')}</div>`;
-	} else if (slide.row) {
-		// El evento arriba (con su alto) y el bloque gris de los amigos ocupa lo que queda hasta el
+	} else if (slide.kind === 'vacation') {
+		inner = `${top(assets)}<div class="vslide">${vacationHtml(slide.vacation)}</div>`;
+	} else if (slide.kind === 'notices') {
+		inner = `<div class="pat" style="top:0;bottom:0"></div><div class="white" style="top:101.9px;height:1190px"></div>${top(assets)}
+<p class="ntitle medium">${xml(slide.title)}</p><div class="nslide">${slide.items.map(noteHtml).join('')}</div>`;
+	} else if (slide.kind === 'inscripciones') {
+		inner = `<div class="pat" style="top:0;bottom:0"></div>${tagHtml(356.4, 119.5, 355.2 / 188.9, assets.wordmark)}
+<div class="insc"><div class="insc-head arial">Inscripciones</div><div class="insc-body signage">${paragraphsHtml(slide.text)}</div></div>`;
+	} else if (slide.kind === 'mixed') {
+		inner = `${top(assets)}${mixedHtml(slide.blocks, assets)}
+${slide.footer && slide.blocks.some((b) => b.type === 'event') ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
+	} else if (slide.rows.length) {
+		// Los eventos arriba (con su alto) y el bloque gris de los amigos ocupa lo que queda hasta el
 		// pie, con las filas desde arriba, como en el .ai.
-		inner = `${top(assets)}<div class="stack"><div class="solo">${eventHtml(slide.row, slide.index, assets)}</div>
-<div class="friends-wrap"><h2 class="poster">Otros eventos amigos:</h2><div class="rule"></div><div class="rows">${slide.friends
+		const evs = slide.rows
+			.map((r, i) => eventHtml(r, slide.index + i, assets))
+			.join('<div class="gap"></div>');
+		inner = `${top(assets)}<div class="stack"><div class="solo${slide.rows.length > 1 ? ' two' : ''}">${evs}</div>
+<div class="friends-wrap"><h2 class="poster">${xml(FRIENDS_TITLE)}</h2><div class="rule"></div><div class="rows">${slide.friends
 			.map((r) => friendHtml(r, assets))
 			.join('')}</div></div></div>
 ${slide.footer ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 	} else {
-		// Solo amigos: el título va en la banda ancha, sin pie (como en el .ai).
-		inner = `${titledTop('Otros eventos amigos', assets)}<div class="stack only"><div class="friends-wrap"><div class="rows">${slide.friends
-			.map((r) => friendHtml(r, assets))
-			.join('')}</div></div></div>`;
+		// Solo amigos: el dibujo de fondo en toda la placa y el bloque gris con el título, centrado
+		// en el alto, sin pie (como en los posts).
+		inner = `<div class="pat" style="top:0;bottom:0"></div>${top(assets)}<div class="fonly"><div class="friends-wrap"><h2 class="poster">${xml(
+			FRIENDS_TITLE
+		)}</h2><div class="rule"></div><div class="rows">${slide.friends.map((r) => friendHtml(r, assets)).join('')}</div></div></div>`;
 	}
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_W}" height="${SLIDE_H}" viewBox="0 0 ${SLIDE_W} ${SLIDE_H}">
 <foreignObject x="0" y="0" width="${SLIDE_W}" height="${SLIDE_H}">
@@ -756,22 +952,638 @@ ${slide.footer ? `<div class="foot signage">${xml(slide.footer)}</div>` : ''}`;
 </foreignObject></svg>`;
 }
 
+/**
+ * Una placa del medio con una combinación que no está en los posts: los bloques uno abajo del
+ * otro, cada uno como se ve en los posts (los eventos como en su placa, la banda, los anuncios en
+ * el bloque gris y los amigos con su título), y lo que sobra repartido entre los que se estiran.
+ * @param {readonly FlowBlock[]} blocks
+ * @param {SlideAssets} a
+ */
+function mixedHtml(blocks, a) {
+	const small = blocks.filter((b) => b.type === 'event').length > 1;
+	/** @type {string[]} */
+	const out = [];
+	/** @type {Notice[]} */
+	let notes = [];
+	const flush = () => {
+		if (notes.length)
+			out.push(
+				`<div class="notes${small ? ' small' : ''}">${notes.map(blockNoteHtml).join('')}</div>`
+			);
+		notes = [];
+	};
+	blocks.forEach((b, i) => {
+		if (b.type !== 'notice') flush();
+		if (b.type === 'event')
+			out.push(
+				`${blocks[i - 1]?.type === 'event' ? '<div class="gap"></div>' : ''}${eventHtml(b.row, b.index, a)}`
+			);
+		else if (b.type === 'vacation')
+			out.push(`<div class="vac-wrap">${vacationHtml(b.vacation)}</div>`);
+		else if (b.type === 'notice') notes.push(b.notice);
+		else
+			out.push(
+				`<div class="friends-wrap"><h2 class="poster">${xml(FRIENDS_TITLE)}</h2><div class="rule"></div><div class="rows">${b.rows
+					.map((r) => friendHtml(r, a))
+					.join('')}</div></div>`
+			);
+	});
+	flush();
+	const start = blocks[0]?.type === 'event' ? '<div class="edge"></div>' : '';
+	const end = blocks.at(-1)?.type === 'event' ? '<div class="edge end"></div>' : '';
+	return `<div class="events mix">${start}${out.join('')}${end}</div>`;
+}
+
+/** El ancho de la banda de vacaciones para las dos líneas grandes, en px. */
+const VAC_W = 767;
+/**
+ * El ancho de un texto en 1797 POSTER (o ITALIC, un 8 % más ancha), en em: medido de los posts.
+ * @param {string} text @param {boolean} italic
+ */
+const bandEm = (text, italic) =>
+	[
+		...text
+			.toUpperCase()
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+	].reduce((t, ch) => {
+		const i = POSTER_CHARS.indexOf(ch);
+		if (i >= 0) return t + (POSTER_W[i] / 1000) * (italic ? 1.08 : 1);
+		if (ch === ' ') return t + (italic ? 0.2 : 0.15);
+		return t + (/[.,:;'¡!/]/.test(ch) ? 0.2 : 0.4);
+	}, 0);
+/**
+ * El zigzag amarillo de los posts, de `w` px de ancho (un pico cada unos 98 px).
+ * @param {number} w
+ */
+function zigzag(w) {
+	if (!w) return '';
+	const n = Math.max(4, Math.round(w / 49));
+	const pts = Array.from(
+		{ length: n + 1 },
+		(_, i) => `${((w * i) / n).toFixed(1)},${i % 2 ? 24 : 4}`
+	).join(' ');
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="28" viewBox="0 0 ${w} 28"><polyline points="${pts}" fill="none" stroke="${C.yellow}" stroke-width="7"/></svg>`;
+}
+
+/**
+ * La banda de vacaciones: cada línea grande con el tamaño que la deja del ancho de la banda (como
+ * en los posts), sin pasarse de un poco más que el original.
+ * @param {Vacation} v
+ */
+function vacationHtml(v) {
+	const fit = (/** @type {string} */ t, /** @type {number} */ base, /** @type {boolean} */ it) => {
+		const em = bandEm(t, it);
+		return em ? +Math.min(base * 1.25, VAC_W / em).toFixed(1) : base;
+	};
+	const s2 = fit(v.dates, 89, false);
+	const s3 = fit(v.title, 93.4, true);
+	const w = Math.round(
+		Math.min(
+			VAC_W,
+			Math.max(v.dates ? bandEm(v.dates, false) * s2 : 0, v.title ? bandEm(v.title, true) * s3 : 0)
+		)
+	);
+	const zig = zigzag(w);
+	return `<div class="vac">${v.small ? `<p class="v1 medium">${xml(v.small)}</p>` : ''}${
+		v.dates ? `<p class="v2 poster" style="font-size:${s2}px">${xml(v.dates)}</p>` : ''
+	}${v.title ? `<p class="v3" style="font-size:${s3}px">${xml(v.title)}</p>` : ''}${zig}</div>`;
+}
+
+/** Un anuncio. @param {Notice} n */
+const noteHtml = (n) => {
+	const size = n.big ? +Math.min(75, 813 / (bandEm(n.big, false) || 1)).toFixed(1) : 0;
+	return `<div class="note">${n.small ? `<p class="ns poster">${xml(n.small)}</p>` : ''}${
+		n.big
+			? `${withTickets(n, `<p class="nb poster" style="font-size:${size}px">${xml(n.big)}</p>`)}${zigzag(Math.round(bandEm(n.big, false) * size))}`
+			: ''
+	}${n.text ? `<p class="nt signage">${xml(n.text)}</p>` : ''}${promoHtml(n.promo)}</div>`;
+};
+
+/** El título con los dibujos de entradas a los costados (si van). @param {Notice} n @param {string} title */
+const withTickets = (n, title) =>
+	n.tickets && currentTicket
+		? `<div class="ntrow"><img class="tk" src="${xml(currentTicket)}" alt=""/>${title}<img class="tk r" src="${xml(currentTicket)}" alt=""/></div>`
+		: title;
+/** El dibujo de entradas de esta placa (lo pone `slideSvg`). */
+let currentTicket = '';
+
+/**
+ * El recuadro del código de descuento y su nota al pie, como en el post de diciembre.
+ * @param {Promo | null | undefined} p
+ */
+function promoHtml(p) {
+	if (!p || !(p.text?.trim() || p.code?.trim() || p.discount?.trim())) return '';
+	const lines = p.text
+		.split('\n')
+		.map((l) => l.trim())
+		.filter(Boolean)
+		.map((l) => `<p class="pt medium">${xml(l)}</p>`)
+		.join('');
+	const star = p.note?.trim() ? '<span>*</span>' : '';
+	const dsize = p.discount
+		? +Math.min(167.5, 250 / (bandEm(p.discount, false) || 1)).toFixed(1)
+		: 0;
+	return `<div class="promo"><div class="pl">${lines}${
+		p.code ? `<p class="pc">${xml(p.code)}${star}</p>` : ''
+	}</div><div class="pr">${
+		p.discount
+			? `<div class="pbox medium" style="font-size:${dsize}px">${xml(p.discount)}</div>`
+			: ''
+	}</div></div>${
+		p.note?.trim()
+			? `<div class="pnote"><span class="ps poster">*</span><p class="medium">${xml(p.note)}</p></div>`
+			: ''
+	}`;
+}
+
+/**
+ * Un anuncio en el bloque gris abajo de los eventos, como en el post de junio: cada renglón del
+ * texto en 1797 POSTER; los que van entre paréntesis, en violeta y 1797 MEDIUM.
+ * @param {Notice} n
+ */
+const blockNoteHtml = (n) => {
+	// Lo que está entre paréntesis (aunque siga en el renglón de abajo) va en violeta.
+	let paren = false;
+	const lines = n.text
+		.split('\n')
+		.map((l) => l.trim())
+		.filter(Boolean)
+		.map((l) => {
+			const inParen = paren || l.startsWith('(');
+			paren = inParen && !l.includes(')');
+			return inParen ? `<p class="np medium">${xml(l)}</p>` : `<p class="nl poster">${xml(l)}</p>`;
+		});
+	return `<div class="note">${n.small ? `<p class="ns poster">${xml(n.small)}</p>` : ''}${
+		n.big ? withTickets(n, `<p class="nb poster">${xml(n.big)}</p>`) : ''
+	}${lines.join('')}${promoHtml(n.promo)}</div>`;
+};
+
+/**
+ * Párrafos (separados por un renglón en blanco) con las direcciones en cursiva.
+ * @param {string} text
+ */
+function paragraphsHtml(text) {
+	return String(text ?? '')
+		.split(/\n\s*\n/)
+		.map((p) => p.trim())
+		.filter(Boolean)
+		.map(
+			(p) =>
+				`<p>${xml(p).replace(/\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:\/[\w/-]*)?/gi, '<i>$&</i>')}</p>`
+		)
+		.join('');
+}
+
 /** @param {string} svg */
 export const svgDataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
+// ---- Las placas del medio: bloques que se acomodan como texto ----
+
 /**
- * Las placas del carrusel: la portada con la grilla del mes, las de los eventos de KinkyVibe (de a
- * `perSlide`), la del Fondo (si `fondo` no es null), la lista de actividades (si `list`; de a
- * {@link LIST_PER_SLIDE}) y, si hay eventos amigos, la última con el último evento de KinkyVibe
- * arriba y los amigos abajo (los que no entran, en placas propias).
+ * Un bloque de las placas del medio: un evento de KinkyVibe (`index`: su número entre ellos, la
+ * imagen alterna de lado), la banda de vacaciones, un anuncio o los eventos amigos (un solo bloque
+ * que se parte por filas entre placas; `part` dice qué pedazo es).
+ * @typedef {{ id: string, type: 'event', row: SlideRow, index: number }
+ *   | { id: string, type: 'vacation', vacation: Vacation }
+ *   | { id: string, type: 'notice', notice: Notice }
+ *   | { id: string, type: 'friends', rows: readonly SlideRow[], part: number }} FlowBlock
+ */
+/**
+ * Una placa del medio: sus bloques, el pie (va si tiene eventos), el título por si es una placa de
+ * anuncios y `over` si lo que tiene no entra (se corta).
+ * @typedef {{ kind: 'flow', blocks: readonly FlowBlock[], footer: string, title: string,
+ *   over: boolean }} FlowSlide
+ */
+/**
+ * Lo que cambió a mano quien arma el post, encima del armado automático. `order`: el orden de los
+ * bloques (de los eventos cuenta dónde van entre los demás: entre ellos, el de la lista). `breaks`:
+ * si un bloque empieza placa nueva (`'new'`) o se queda en la placa del anterior aunque no entre
+ * (`'keep'`). `hidden`: lo que se sacó (bloques, o `fr:<slug>` para un evento amigo).
+ * @typedef {{ order?: string[], breaks?: Record<string, 'new' | 'keep'>, hidden?: string[] }} Placements
+ */
+
+/**
+ * El alto para los bloques: de abajo de la banda de arriba (153,5 px) hasta el lugar del pie
+ * (68 px), que las placas de los posts dejan libre aunque no lleven pie.
+ */
+export const FLOW_H = SLIDE_H - 153.5 - 68;
+/**
+ * Los altos con los que se calcula qué entra, sacados del CSS de las placas: arriba del primer
+ * bloque (`.stack .solo.two`; el `.edge` de `.events` se achica), entre bloques, un evento (`.pic`),
+ * la banda (`.vac`) y los amigos (`.friends-wrap`: el título y la línea, 153,4; cada fila, `.fr
+ * .thumb` y el espacio entre filas).
+ */
+export const BLOCK_H = Object.freeze({
+	top: 40,
+	gap: 20,
+	event: 309,
+	vacation: 330,
+	friendsHead: 153.4,
+	friendRow: 122,
+	friendGap: 25.5
+});
+
+/** Los renglones de `text` en 1797 POSTER de `size` px en `width` px. */
+const wrapLines = (
+	/** @type {string} */ text,
+	/** @type {number} */ size,
+	/** @type {number} */ width
+) => Math.max(1, Math.ceil((bandEm(text, false) * size) / width));
+
+/**
+ * El alto de un anuncio en el bloque gris (`.notes`, el del post de junio): 30 px arriba y abajo,
+ * la línea chica, el título, cada renglón del texto (cortado al ancho, 960 px) y el código de
+ * descuento con su nota. Con más de un evento en la placa va más chico (`.notes.small`, un 70 %).
+ * @param {Notice} n
+ * @param {boolean} [small]
+ */
+export function noticeHeight(n, small = false) {
+	const k = small ? 0.7 : 1;
+	let h = 60;
+	if (n.small?.trim()) h += 74 * k * wrapLines(n.small, 78 * k, 960);
+	if (n.big?.trim()) h += 100 * k * wrapLines(n.big, 102.8 * k, 960);
+	for (const line of String(n.text ?? '').split('\n')) {
+		if (line.trim()) h += 74 * k * wrapLines(line.trim(), 78 * k, 960);
+	}
+	const p = n.promo;
+	if (p && (p.text?.trim() || p.code?.trim() || p.discount?.trim())) {
+		h += 24 + 228;
+		if (p.note?.trim()) h += 22 + Math.max(62, 33 * Math.ceil(p.note.length / 40));
+	}
+	return Math.round(h);
+}
+
+/** El alto de `n` filas de amigos con su título. @param {number} n */
+const friendsHeight = (n) =>
+	BLOCK_H.friendsHead + n * BLOCK_H.friendRow + Math.max(0, n - 1) * BLOCK_H.friendGap;
+
+/** @param {FlowBlock} b @param {number} events los eventos de la placa */
+const blockHeight = (b, events) =>
+	b.type === 'event'
+		? BLOCK_H.event
+		: b.type === 'vacation'
+			? BLOCK_H.vacation
+			: b.type === 'notice'
+				? noticeHeight(b.notice, events > 1)
+				: friendsHeight(b.rows.length);
+
+/** Si un anuncio tiene algo escrito (los vacíos no van). @param {Notice} n */
+const filledNotice = (n) => Boolean(n.small?.trim() || n.big?.trim() || n.text?.trim());
+
+/**
+ * Las filas que van (sin las sacadas a mano: `ev:<slug>` o `fr:<slug>` en `hidden`).
+ * @template {{ slug: string, kinkyvibe: boolean }} R
+ * @param {readonly R[]} rows
+ * @param {Placements} [placements]
+ * @returns {R[]}
+ */
+export function visibleRows(rows, placements) {
+	const hidden = new Set(placements?.hidden ?? []);
+	return rows.filter((r) => !hidden.has(`${r.kinkyvibe ? 'ev' : 'fr'}:${r.slug}`));
+}
+
+/**
+ * Los bloques de las placas del medio en el orden de siempre: los eventos de KinkyVibe, la banda
+ * de vacaciones, los anuncios y los eventos amigos.
+ * @param {readonly SlideRow[]} ours
+ * @param {readonly SlideRow[]} friends
+ * @param {{ vacation?: Vacation | null, notices?: readonly Notice[] }} extra
+ * @returns {FlowBlock[]}
+ */
+export function contentBlocks(ours, friends, { vacation, notices = [] }) {
+	/** @type {FlowBlock[]} */
+	const out = ours.map((row, index) => ({ id: `ev:${row.slug}`, type: 'event', row, index }));
+	if (vacation) out.push({ id: 'vac', type: 'vacation', vacation });
+	notices.forEach((notice, i) =>
+		out.push({ id: `notice:${notice.id ?? i}`, type: 'notice', notice })
+	);
+	if (friends.length) out.push({ id: 'friends', type: 'friends', rows: friends, part: 0 });
+	return out;
+}
+
+/**
+ * Los bloques en el orden de `order` (lo movido a mano). Los que no están ahí (un evento o un
+ * anuncio nuevo) van atrás del que tienen antes en el orden de siempre. Los eventos quedan
+ * siempre en el orden de la lista de eventos: de ellos, `order` solo dice dónde van los demás.
+ * @param {readonly FlowBlock[]} blocks en el orden de siempre
+ * @param {readonly string[]} [order]
+ * @returns {FlowBlock[]}
+ */
+export function orderBlocks(blocks, order = []) {
+	const byId = new Map(blocks.map((b) => [b.id, b]));
+	const ids = order.filter((id, i) => byId.has(id) && order.indexOf(id) === i);
+	blocks.forEach((b, i) => {
+		if (ids.includes(b.id)) return;
+		let at = 0;
+		for (let j = i - 1; j >= 0; j--) {
+			const k = ids.indexOf(blocks[j].id);
+			if (k >= 0) {
+				at = k + 1;
+				break;
+			}
+		}
+		ids.splice(at, 0, b.id);
+	});
+	const events = blocks.filter((b) => b.type === 'event');
+	let e = 0;
+	return ids.map((id) => {
+		const b = /** @type {FlowBlock} */ (byId.get(id));
+		return b.type === 'event' ? events[e++] : b;
+	});
+}
+
+/**
+ * Reparte los bloques en placas como un texto: cada uno va en la placa de ahora si entra en lo
+ * que queda (un evento, además, si hay menos de {@link EVENTS_PER_SLIDE}); si no, empieza la que
+ * sigue. Como los eventos van primero, las placas de eventos se llenan antes de que vaya otra cosa.
+ * Los amigos se parten por filas ({@link FRIENDS_PER_SLIDE} como mucho por placa), salvo que entren
+ * todos en una placa nueva. Encima va lo cambiado a mano (`placements`): el orden, las placas
+ * nuevas (`'new'`) y lo que se queda aunque no entre (`'keep'`; esa placa sale con `over`). Si la
+ * última placa de eventos quedaría con uno solo y la anterior con 3 (y nada se movió a mano), van
+ * 2 y 2.
+ * @param {readonly FlowBlock[]} blocks en el orden de siempre (`contentBlocks`), sin los sacados
+ * @param {Placements} [placements]
+ * @returns {{ blocks: FlowBlock[], over: boolean }[]}
+ */
+export function flowBlocks(blocks, placements = {}) {
+	const breaks = placements.breaks ?? {};
+	/** @typedef {{ blocks: FlowBlock[], used: number, events: number }} Box */
+	/** @type {Box[]} */
+	const slides = [];
+	const open = () => {
+		/** @type {Box} */
+		const box = { blocks: [], used: 0, events: 0 };
+		slides.push(box);
+		return box;
+	};
+	const room = (/** @type {Box} */ s) =>
+		FLOW_H - s.used - (s.blocks.length ? BLOCK_H.gap : BLOCK_H.top);
+	const put = (/** @type {Box} */ s, /** @type {FlowBlock} */ b) => {
+		if (b.type === 'event') s.events += 1;
+		s.used += (s.blocks.length ? BLOCK_H.gap : BLOCK_H.top) + blockHeight(b, s.events);
+		s.blocks.push(b);
+	};
+	/** Cuántas filas de amigos entran en `s` (de `left`). */
+	const friendsRoom = (/** @type {Box} */ s, /** @type {number} */ left) => {
+		const r = room(s) - BLOCK_H.friendsHead + BLOCK_H.friendGap;
+		const n = Math.floor(r / (BLOCK_H.friendRow + BLOCK_H.friendGap));
+		return Math.max(0, Math.min(left, FRIENDS_PER_SLIDE, n));
+	};
+	/** @type {Box | null} */
+	let cur = null;
+	let index = 0;
+	for (const block of orderBlocks(blocks, placements.order)) {
+		const mode = breaks[block.id];
+		if (block.type === 'friends') {
+			const rows = block.rows;
+			for (let from = 0, part = 0; from < rows.length; part++) {
+				const left = rows.length - from;
+				/** @type {Box} */
+				let s = cur && !(part === 0 && mode === 'new') ? cur : open();
+				let n = friendsRoom(s, left);
+				if (part === 0 && mode === 'keep') n = Math.max(1, n);
+				else if (n < left && s.blocks.length && (n === 0 || left <= FRIENDS_PER_SLIDE)) {
+					s = open();
+					n = friendsRoom(s, left);
+				}
+				n = Math.max(1, n);
+				put(s, { ...block, rows: rows.slice(from, from + n), part });
+				from += n;
+				cur = from < rows.length ? null : s;
+			}
+			continue;
+		}
+		const b = block.type === 'event' ? { ...block, index: index++ } : block;
+		let s = cur;
+		if (!s || mode === 'new') s = open();
+		else if (mode !== 'keep') {
+			const event = b.type === 'event';
+			const fits =
+				(!event || s.events < EVENTS_PER_SLIDE) &&
+				blockHeight(b, s.events + (event ? 1 : 0)) <= room(s);
+			if (!fits) s = open();
+		}
+		put(s, b);
+		cur = s;
+	}
+	// 3 + 1 → 2 + 2, como en los posts.
+	const plain = (/** @type {Box | undefined} */ s, /** @type {number} */ n) =>
+		Boolean(s && s.events === n && s.blocks.length === n && s.blocks.every((b) => !breaks[b.id]));
+	for (let i = slides.length - 1; i > 0; i--) {
+		if (!slides[i].events) continue;
+		if (plain(slides[i], 1) && plain(slides[i - 1], EVENTS_PER_SLIDE)) {
+			slides[i].blocks.unshift(/** @type {FlowBlock} */ (slides[i - 1].blocks.pop()));
+			slides[i].events += 1;
+			slides[i - 1].events -= 1;
+		}
+		break;
+	}
+	return slides.map((s) => {
+		let h = 0;
+		s.blocks.forEach((b, i) => (h += (i ? BLOCK_H.gap : BLOCK_H.top) + blockHeight(b, s.events)));
+		return { blocks: s.blocks, over: h > FLOW_H || s.events > EVENTS_PER_SLIDE };
+	});
+}
+
+/**
+ * Lo que se puede hacer con un bloque desde «Ajustar esta placa»: subirlo o bajarlo en su placa,
+ * pasarlo a la placa anterior o a la siguiente, empezar una placa nueva desde él (`break`) o, si
+ * empieza una placa a mano, volver a juntarlo con la anterior (`join`).
+ * @typedef {'up' | 'down' | 'prev' | 'next' | 'break' | 'join'} BlockMove
+ */
+
+/**
+ * Dónde está un bloque en las placas (el primer pedazo, si se parte) y qué se le puede hacer. Un
+ * pedazo de los amigos que sigue de la placa anterior no se mueve.
+ * @param {readonly { blocks: readonly FlowBlock[] }[]} slides lo de `flowBlocks`
+ * @param {string} id
+ * @param {Placements} [placements]
+ * @returns {Record<BlockMove, boolean>}
+ */
+export function blockMoves(slides, id, placements = {}) {
+	const s = slides.findIndex((x) => x.blocks.some((b) => b.id === id));
+	const none = { up: false, down: false, prev: false, next: false, break: false, join: false };
+	if (s < 0) return none;
+	const blocks = slides[s].blocks;
+	const p = blocks.findIndex((b) => b.id === id);
+	const cont = (/** @type {FlowBlock | undefined} */ b) => b?.type === 'friends' && b.part > 0;
+	if (cont(blocks[p])) return none;
+	const last = s === slides.length - 1;
+	return {
+		up: p > 0 && !cont(blocks[p - 1]),
+		down: p < blocks.length - 1,
+		prev: s > 0 && !cont(blocks[0]),
+		next: !(last && blocks.length === 1) && !cont(slides[s + 1]?.blocks[0]),
+		break: p > 0,
+		join: p === 0 && s > 0 && placements.breaks?.[id] === 'new'
+	};
+}
+
+/**
+ * Mueve un bloque sobre las placas como se ven ahora y devuelve lo cambiado a mano nuevo; y
+ * `events` (los slugs) si cambió el orden de los eventos, para la lista de eventos. Para que lo
+ * movido no se vuelva solo, la placa de la que sale y la que lo recibe quedan marcadas donde
+ * empiezan (`'new'`), y lo que pasa a la anterior se queda ahí aunque no entre (`'keep'`).
+ * @param {Placements} placements
+ * @param {readonly { blocks: readonly FlowBlock[] }[]} slides lo de `flowBlocks`
+ * @param {string} id
+ * @param {BlockMove} move
+ * @returns {{ placements: Placements, events?: string[] } | null} null si no se puede
+ */
+export function moveBlock(placements, slides, id, move) {
+	if (!blockMoves(slides, id, placements)[move]) return null;
+	const s = slides.findIndex((x) => x.blocks.some((b) => b.id === id));
+	const ids = slides[s].blocks.map((b) => b.id);
+	const p = ids.indexOf(id);
+	/** @type {string[]} */
+	const seq = [];
+	for (const x of slides) for (const b of x.blocks) if (!seq.includes(b.id)) seq.push(b.id);
+	const before = seq.filter((x) => x.startsWith('ev:'));
+	/** @type {Record<string, 'new' | 'keep'>} */
+	const breaks = { ...placements.breaks };
+	/** @param {string} key @param {'new' | 'keep' | undefined} v */
+	const set = (key, v) => {
+		if (v) breaks[key] = v;
+		else delete breaks[key];
+	};
+	/** Saca `id` del orden y lo pone antes de `at` (o al final). @param {string | undefined} at */
+	const place = (at) => {
+		seq.splice(seq.indexOf(id), 1);
+		seq.splice(at === undefined ? seq.length : seq.indexOf(at), 0, id);
+	};
+	if (move === 'up' || move === 'down') {
+		const other = ids[move === 'up' ? p - 1 : p + 1];
+		const [a, b] = [seq.indexOf(id), seq.indexOf(other)];
+		[seq[a], seq[b]] = [seq[b], seq[a]];
+		const [fa, fb] = [breaks[id], breaks[other]];
+		set(id, fb);
+		set(other, fa);
+		const first = move === 'up' ? (p === 1 ? id : '') : p === 0 ? other : '';
+		if (first && s > 0 && !breaks[first]) breaks[first] = 'new';
+	} else if (move === 'prev') {
+		if (p > 0) place(ids[0]);
+		const rest = ids[p === 0 ? 1 : 0];
+		if (rest) breaks[rest] = 'new';
+		breaks[id] = 'keep';
+	} else if (move === 'next') {
+		const next = slides[s + 1]?.blocks[0]?.id;
+		if (p < ids.length - 1) {
+			place(next);
+			if (p === 0 && s > 0) breaks[ids[1]] = 'new';
+			else if (p === 0) delete breaks[ids[1]];
+		}
+		breaks[id] = 'new';
+		if (next && breaks[next] === 'new') delete breaks[next];
+	} else if (move === 'break') breaks[id] = 'new';
+	else delete breaks[id];
+	const after = seq.filter((x) => x.startsWith('ev:'));
+	return {
+		placements: { ...placements, order: seq, breaks },
+		...(after.join() !== before.join() ? { events: after.map((x) => x.slice(3)) } : {})
+	};
+}
+
+/**
+ * Saca una placa del medio: sus bloques (de los amigos, solo las filas de esa placa).
+ * @param {Placements} placements
+ * @param {{ blocks: readonly FlowBlock[] }} slide
+ * @returns {Placements}
+ */
+export function hideSlide(placements, slide) {
+	const ids = slide.blocks.flatMap((b) =>
+		b.type === 'friends' ? b.rows.map((r) => `fr:${r.slug}`) : [b.id]
+	);
+	return { ...placements, hidden: [...new Set([...(placements.hidden ?? []), ...ids])] };
+}
+
+/**
+ * Vuelve una placa del medio al armado automático: sus bloques pierden lo cambiado a mano.
+ * @param {Placements} placements
+ * @param {{ blocks: readonly FlowBlock[] }} slide
+ * @returns {Placements}
+ */
+export function resetSlide(placements, slide) {
+	const ids = new Set(slide.blocks.map((b) => b.id));
+	const breaks = { ...placements.breaks };
+	for (const id of ids) delete breaks[id];
+	return { ...placements, order: (placements.order ?? []).filter((id) => !ids.has(id)), breaks };
+}
+
+/**
+ * Si algún bloque de la placa tiene algo cambiado a mano.
+ * @param {Placements} placements
+ * @param {{ blocks: readonly FlowBlock[] }} slide
+ */
+export const slideMoved = (placements, slide) =>
+	slide.blocks.some((b) => placements.breaks?.[b.id] || placements.order?.includes(b.id));
+
+/**
+ * Cómo se dibuja una placa del medio: con el armado de los posts si la combinación está en ellos
+ * (solo eventos; eventos y la banda; eventos y anuncios abajo; la banda sola; anuncios solos; los
+ * amigos solos o con eventos arriba) o, si no, los bloques uno abajo del otro (`mixed`).
+ * @param {FlowSlide} slide
+ * @returns {Slide}
+ */
+export function flowShape(slide) {
+	const b = slide.blocks;
+	const sig = b.map((x) => x.type[0]).join('');
+	const evs = b.flatMap((x) => (x.type === 'event' ? [x] : []));
+	const rows = evs.map((x) => x.row);
+	const first = evs[0]?.index ?? 0;
+	const notes = b.flatMap((x) => (x.type === 'notice' ? [x.notice] : []));
+	const { footer } = slide;
+	const last = b.at(-1);
+	if (/^e+$/.test(sig)) return { kind: 'events', rows, first, footer };
+	if (/^e+v$/.test(sig) && last?.type === 'vacation')
+		return { kind: 'events', rows, first, footer, vacation: last.vacation };
+	if (/^e+n+$/.test(sig)) return { kind: 'events', rows, first, footer, notes };
+	if (sig === 'v' && last?.type === 'vacation')
+		return { kind: 'vacation', vacation: last.vacation };
+	if (/^n+$/.test(sig)) return { kind: 'notices', title: slide.title, items: notes };
+	if (/^e{0,2}f$/.test(sig) && last?.type === 'friends')
+		return { kind: 'friends', rows, index: first, friends: last.rows, footer };
+	return { kind: 'mixed', blocks: b, footer };
+}
+
+/**
+ * Las placas del carrusel, en el orden de los posts: la portada con la grilla del mes, la del Fondo
+ * (si `fondo` no es null), las del medio (los eventos de KinkyVibe, la banda de vacaciones, los
+ * anuncios y los amigos, acomodados por `flowBlocks` con lo cambiado a mano en `placements`), la
+ * lista de actividades (si `list`; de a {@link LIST_PER_SLIDE}) y la de inscripciones (si hay
+ * texto).
  * @param {readonly SlideRow[]} rows
- * @param {{ month: string, monthKey: string, perSlide: number, coverText: string, footer: string,
- *   fondo: number | null, list?: boolean }} opts `monthKey`: AAAA-MM de la grilla
+ * @param {{ month: string, monthKey: string, coverText: string, footer: string,
+ *   fondo: number | null, list?: boolean, inscripciones?: string | null, cover?: boolean,
+ *   notices?: { items: readonly Notice[], title?: string } | null,
+ *   closed?: { from: string, to: string } | null, closedStyle?: ClosedStyle,
+ *   vacation?: Vacation | null, placements?: Placements }} opts `monthKey`: AAAA-MM de la
+ *   grilla; `cover`: false si se sacó la portada; `inscripciones`: el texto de la última placa
+ *   (sin texto, no va); `notices`: los anuncios (los vacíos no cuentan); `closed`: las
+ *   vacaciones, marcadas en la grilla; `vacation`: la banda de vacaciones
  * @returns {Slide[]}
  */
-export function buildSlides(rows, { month, monthKey, perSlide, coverText, footer, fondo, list }) {
-	const ours = rows.filter((r) => r.kinkyvibe);
-	const friends = rows.filter((r) => !r.kinkyvibe);
+export function buildSlides(
+	rows,
+	{
+		month,
+		monthKey,
+		coverText,
+		footer,
+		fondo,
+		list,
+		inscripciones,
+		cover = true,
+		notices,
+		closed,
+		closedStyle,
+		vacation,
+		placements = {}
+	}
+) {
+	const shown = visibleRows(rows, placements);
+	const ours = shown.filter((r) => r.kinkyvibe);
+	const friends = shown.filter((r) => !r.kinkyvibe);
 	/** @param {readonly SlideRow[]} list */
 	const days = (list) =>
 		list
@@ -779,59 +1591,67 @@ export function buildSlides(rows, { month, monthKey, perSlide, coverText, footer
 			.filter((d) => d.startsWith(monthKey))
 			.map((d) => Number(d.slice(8)));
 	/** @type {Slide[]} */
-	const slides = [
-		{
+	const slides = [];
+	if (cover)
+		slides.push({
 			kind: 'cover',
 			month,
 			text: coverText,
 			weeks: monthWeeks(monthKey),
 			ours: days(ours),
-			friends: days(friends)
-		}
-	];
-	// Con amigos, el último evento de KinkyVibe va arriba de ellos (como los posts).
-	const last = friends.length && ours.length ? ours.at(-1) : undefined;
-	const body = last ? ours.slice(0, -1) : ours;
-	let index = 0;
-	for (const chunk of chunkSlides(body, perSlide)) {
-		slides.push({ kind: 'events', rows: chunk, first: index, footer });
-		index += chunk.length;
-	}
+			friends: days(friends),
+			closed: closedDays(monthKey, closed),
+			closedStyle: closedStyle ?? 'relleno'
+		});
 	if (fondo !== null && Number.isFinite(fondo)) slides.push({ kind: 'fondo', percent: fondo });
+	const items = (notices?.items ?? []).filter(filledNotice);
+	const band =
+		vacation && (vacation.small?.trim() || vacation.dates?.trim() || vacation.title?.trim())
+			? vacation
+			: null;
+	const hidden = new Set(placements.hidden ?? []);
+	const blocks = contentBlocks(ours, friends, { vacation: band, notices: items }).filter(
+		(b) => !hidden.has(b.id)
+	);
+	for (const s of flowBlocks(blocks, placements)) {
+		const n = s.blocks.filter((b) => b.type === 'notice').length;
+		const title = notices?.title?.trim() || noticesTitle(n || 1);
+		slides.push({ kind: 'flow', blocks: s.blocks, footer, title, over: s.over });
+	}
 	if (list) {
 		for (let i = 0; i < ours.length; i += LIST_PER_SLIDE)
 			slides.push({ kind: 'list', month, rows: ours.slice(i, i + LIST_PER_SLIDE) });
 	}
-	if (friends.length) {
-		const firstBatch = last ? FRIENDS_WITH_EVENT : FRIENDS_PER_SLIDE;
-		const batch = (/** @type {number} */ from, /** @type {number} */ n) =>
-			friends.slice(from, from + n);
-		slides.push({
-			kind: 'friends',
-			row: last ?? null,
-			index,
-			friends: batch(0, firstBatch),
-			footer
-		});
-		for (let i = firstBatch; i < friends.length; i += FRIENDS_PER_SLIDE) {
-			slides.push({
-				kind: 'friends',
-				row: null,
-				index,
-				friends: batch(i, FRIENDS_PER_SLIDE),
-				footer
-			});
-		}
-	}
+	if (inscripciones?.trim()) slides.push({ kind: 'inscripciones', text: inscripciones });
 	return slides;
 }
 
-/** Para nombrar los PNG: «agenda-noviembre-1.png». @param {string} month @param {number} i */
-export const slideFileName = (month, i) =>
-	`agenda-${
-		month
-			.normalize('NFD')
-			.replace(/[̀-ͯ]/g, '')
-			.replace(/[^a-z0-9]+/gi, '-')
-			.toLowerCase() || 'kinkyvibe'
-	}-${i + 1}.png`;
+/**
+ * El nombre de una placa para la página y el archivo: «Portada», «Fondo», «Eventos»,
+ * «Vacaciones», «Anuncios», «Amigues», «Lista» o «Inscripciones».
+ * @param {Slide} slide
+ */
+export function slideName(slide) {
+	if (slide.kind === 'cover') return 'Portada';
+	if (slide.kind === 'fondo') return 'Fondo';
+	if (slide.kind === 'list') return 'Lista';
+	if (slide.kind === 'inscripciones') return 'Inscripciones';
+	if (slide.kind === 'notices') return 'Anuncios';
+	if (slide.kind === 'vacation') return 'Vacaciones';
+	if (slide.kind === 'friends') return slide.rows.length ? 'Eventos' : 'Amigues';
+	if (slide.kind === 'events') return 'Eventos';
+	const types = slide.blocks.map((b) => b.type);
+	if (types.includes('event')) return 'Eventos';
+	/** @type {Record<string, string>} */
+	const names = { vacation: 'Vacaciones', notice: 'Anuncios', friends: 'Amigues' };
+	return names[types[0]] ?? 'Placa';
+}
+
+/**
+ * Para nombrar los PNG, en el orden del carrusel: «2026-12-agenda-03-eventos.png».
+ * @param {string} monthKey AAAA-MM
+ * @param {number} i
+ * @param {Slide} slide
+ */
+export const slideFileName = (monthKey, i, slide) =>
+	`${monthKey}-agenda-${String(i + 1).padStart(2, '0')}-${slideName(slide).toLowerCase()}.png`;

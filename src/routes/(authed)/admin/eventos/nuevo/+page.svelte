@@ -2,7 +2,13 @@
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import SectionHeading from '$lib/components/admin/event-form/SectionHeading.svelte';
 	import { Repeat } from '@lucide/svelte';
-	import { checkMapLink, eventPlace } from '$lib/utils/eventPlace.js';
+	import {
+		checkMapLink,
+		eventPlace,
+		isOnlineEvent,
+		modalidadOf,
+		recordedLine
+	} from '$lib/utils/eventPlace.js';
 	import { publishWarnings } from '$lib/utils/eventMissing.js';
 	import { eventHref } from '$lib/admin/nav.js';
 	import { focusField, isProblem, scheduleField } from '$lib/admin/formProblems.js';
@@ -322,6 +328,19 @@
 		tags: splitList(values.tags),
 		modalidad: tickets.enabled ? tickets.modalidad : ''
 	}).text;
+
+	// «¿Queda grabado?» solo si el evento es online, con la regla de la página. La modalidad es la
+	// de Entradas si la venta está prendida; si no, la del archivo de origen (queda tal cual).
+	$: online = isOnlineEvent(
+		{
+			location: values.location,
+			location_name: values.location_name,
+			tags: splitList(values.tags),
+			modalidad: tickets.enabled ? tickets.modalidad : modalidadOf(sourceMeta)
+		},
+		{ hasVenue: venue.venueId != null }
+	);
+	$: reviewRecorded = online ? recordedLine({ grabado: values.grabado }) : '';
 
 	// «Revisar antes de publicar»: los avisos de «Qué falta» de la agenda (no bloquean).
 	$: reviewWarnings = publishWarnings({
@@ -734,6 +753,8 @@
 						idFor={datosFieldId('nuevo')}
 						errors={mapError ? { location_map: mapError } : {}}
 						bind:values
+						{online}
+						bind:recorded={values.grabado}
 						idPrefix="ev"
 					/>
 
@@ -883,6 +904,7 @@
 								{venueChoiceText(venue, venues)}
 							{:else}
 								{reviewPlace || '—'}
+								{#if reviewRecorded}· {reviewRecorded}{/if}
 								{#if values.location_map && !mapError}· con link al mapa{/if}
 							{/if}
 						</dd>
