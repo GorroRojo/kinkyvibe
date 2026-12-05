@@ -93,7 +93,27 @@ vi.mock('$lib/server/eventos', async (importOriginal) => {
 	};
 });
 
+/** Para probar que, si copiar las preguntas falla, el borrador queda igual. */
+const copyFails = { fields: false };
+vi.mock('$lib/server/tickets/signupFields.js', async (importOriginal) => {
+	const actual = /** @type {any} */ (await importOriginal());
+	return {
+		...actual,
+		copyEventSignupFields: (/** @type {any[]} */ ...args) => {
+			if (copyFails.fields) throw new Error('falla inventada');
+			return actual.copyEventSignupFields(...args);
+		}
+	};
+});
+
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
+import {
+	chosenGeneralIds,
+	createField,
+	listOwnFields,
+	setChosenGeneral
+} from '$lib/server/tickets/signupFields.js';
+import { ensureEventSurvey, getEventSurvey } from '$lib/server/formularios/store.js';
 import { ADMINS } from '$lib/server/auth.js';
 import { listAudit } from '$lib/server/admin/audit.js';
 import { actions } from './+page.server.js';
@@ -112,6 +132,7 @@ beforeEach(async () => {
 	repo.files = { [SOURCE]: RAW, [DRAFT]: DRAFT_RAW, [PRIVATE]: PRIVATE_RAW };
 	repo.media = { [`${DIR}/media/fiesta-de-prueba-2099-11/1.jpg`]: 'sha-de-la-imagen' };
 	repo.commits = [];
+	copyFails.fields = false;
 });
 
 const admin = { user: { id: ADMINS[0].id, login: ADMINS[0].login }, user_token: 'prueba' };
@@ -222,6 +243,91 @@ describe('carga rápida (action crearBorrador)', () => {
 		expect(await call(actions.crearBorrador, {}, fields)).toEqual({ thrown: 303 });
 		expect(await call(actions.crearBorrador, notAdmin, fields)).toEqual({ thrown: 403 });
 		expect(repo.commits).toHaveLength(0);
+	});
+});
+
+describe('carga rápida duplicando: preguntas y encuesta, como Duplicar', () => {
+	const FROM = 'fiesta-de-prueba-2099-11';
+	const NEW = 'fiesta-de-prueba-2099-12';
+	const BY = { by: 'admin-de-prueba' };
+	/** @param {string} label @param {object} [o] */
+	const def = (label, o = {}) => ({
+		label,
+		kind: /** @type {const} */ ('text'),
+		required: false,
+		options: [],
+		...o
+	});
+
+	/** El original con dos preguntas propias, una general elegida y la encuesta. */
+	async function seedSource() {
+		const general = await createField(
+			t.db,
+			null,
+			def('¿Cómo te enteraste?', { kind: 'choice', options: ['Una amistad', 'Otra'] }),
+			BY
+		);
+		const a = await createField(t.db, FROM, def('¿Qué rol querés tener?', { required: true }), BY);
+		const b = await createField(t.db, FROM, def('¿Algo que debamos saber?'), BY);
+		if (!general.ok || !a.ok || !b.ok) throw new Error('no se pudo sembrar');
+		await setChosenGeneral(t.db, FROM, [general.id]);
+		const survey = await ensureEventSurvey(t.db, FROM, BY);
+		if (!survey) throw new Error('sin plantilla de encuesta');
+		return { general: general.id, survey };
+	}
+
+	it('copia las preguntas propias (en orden), las generales elegidas y la encuesta', async () => {
+		const { general, survey } = await seedSource();
+		const r = await call(actions.crearBorrador, admin, { source: FROM, date: '2099-12-12' });
+		expect(r.draft).toMatchObject({ ok: true, slug: NEW });
+		expect(r.draft.message).toBe('Borrador cargado: Fiesta de prueba (5ª Edición).');
+		expect((await listOwnFields(t.db, NEW)).map((f) => f.label)).toEqual([
+			'¿Qué rol querés tener?',
+			'¿Algo que debamos saber?'
+		]);
+		expect(await chosenGeneralIds(t.db, NEW)).toEqual([general]);
+		const copy = /** @type {any} */ (await getEventSurvey(t.db, NEW));
+		expect(copy).toMatchObject({ kind: 'survey', eventSlug: NEW });
+		expect(copy.id).not.toBe(survey.id);
+		expect(copy.questions).toEqual(survey.questions);
+		// el original, intacto
+		expect(await listOwnFields(t.db, FROM)).toHaveLength(2);
+		const audit = await listAudit(t.db);
+		const extras = audit.filter((e) => e.action === 'event.duplicate_extras');
+		expect(extras).toHaveLength(1);
+		expect(extras[0]).toMatchObject({
+			targetId: NEW,
+			summary: `Copió de ${FROM} 2 preguntas y la encuesta`
+		});
+		expect(audit.filter((e) => e.action === 'event.draft')).toHaveLength(1);
+	});
+
+	it('de un evento sin preguntas ni encuesta: el borrador se carga igual, sin nada de más', async () => {
+		const r = await call(actions.crearBorrador, admin, { source: FROM, date: '2099-12-12' });
+		expect(r.draft).toMatchObject({ ok: true, slug: NEW });
+		expect(r.draft.message).toBe('Borrador cargado: Fiesta de prueba (5ª Edición).');
+		expect(await listOwnFields(t.db, NEW)).toEqual([]);
+		expect(await chosenGeneralIds(t.db, NEW)).toEqual([]);
+		expect(await getEventSurvey(t.db, NEW)).toBeNull();
+		const audit = await listAudit(t.db);
+		expect(audit.filter((e) => e.action === 'event.duplicate_extras')).toHaveLength(0);
+		expect(audit.filter((e) => e.action === 'event.draft')).toHaveLength(1);
+	});
+
+	it('si no se pueden copiar las preguntas, el borrador queda y avisa (la encuesta sí se copia)', async () => {
+		await seedSource();
+		copyFails.fields = true;
+		const r = await call(actions.crearBorrador, admin, { source: FROM, date: '2099-12-12' });
+		expect(r.draft).toMatchObject({ ok: true, slug: NEW });
+		const warning =
+			'El evento se guardó, pero no se pudieron copiar sus preguntas de inscripción: cargalas en su pestaña Preguntas.';
+		expect(r.draft.message).toBe(`Borrador cargado: Fiesta de prueba (5ª Edición). ${warning}`);
+		expect(r.draft.notes).toContain(warning);
+		expect(repo.files[`${DIR}/${NEW}.md`]).toContain('borrador: true');
+		expect(await listOwnFields(t.db, NEW)).toEqual([]);
+		expect(await getEventSurvey(t.db, NEW)).not.toBeNull();
+		const extras = (await listAudit(t.db)).filter((e) => e.action === 'event.duplicate_extras');
+		expect(extras.map((e) => e.summary)).toEqual([`Copió de ${FROM} la encuesta`]);
 	});
 });
 
