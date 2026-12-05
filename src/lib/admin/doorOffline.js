@@ -39,7 +39,7 @@ import { foldText as fold } from '$lib/utils/text.js';
  *   type: string, buyer: string, email: string, dniTail: string, code: string,
  *   at: number | null, by: string | null, firstTime: boolean | null, notice?: boolean,
  *   extras?: { id: string, name: string, quantity: number, delivered: number }[]
- * }} DoorCard `extras`: los extras de la compra (interruptor `extras`, decisión 0056), solo en un
+ * }} DoorCard `extras`: los extras de la compra (decisión 0056), solo en un
  *   escaneo con conexión
  */
 /**

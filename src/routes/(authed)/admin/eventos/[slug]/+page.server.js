@@ -2,8 +2,8 @@
  * Ficha del evento, pestaña Resumen: datos, checklist (imagen, link de la transmisión,
  * recordatorios, venta abierta), el link de la transmisión de los eventos online y los links de
  * puerta de los presenciales (docs/tickets.md, «Link de puerta») y la tarjeta «Visitas» de su
- * página (docs/analiticas.md, «Visitas de una página»; va como promesa, no demora la ficha) y,
- * con el interruptor `gastos_reparto`, «La cuenta»: ingresos, gastos y ganancia de la cuenta
+ * página (docs/analiticas.md, «Visitas de una página»; va como promesa, no demora la ficha) y
+ * «La cuenta»: ingresos, gastos y ganancia de la cuenta
  * cerrada (docs/tickets.md, «Gastos y reparto»).
  */
 import { fail } from '@sveltejs/kit';
@@ -23,7 +23,6 @@ import { panelVenueRow } from '$lib/server/amigues/eventFormVenue.js';
 import { getPanelEvent } from '$lib/server/eventos/panel.js';
 import { onlineTagMismatch } from '$lib/utils/onlineTagMismatch.js';
 import { logAdminAction } from '$lib/server/admin/audit.js';
-import { formulariosEnabled, gastosRepartoEnabled } from '$lib/server/flags.js';
 import { accountState, accountsReady } from '$lib/server/tickets/cuentas.js';
 import { profitsQuery } from '$lib/server/tickets/ganancia.js';
 import { runQuery } from '$lib/server/db/batch.js';
@@ -39,7 +38,6 @@ import {
 } from '$lib/server/tickets/doorLinks.js';
 import { toArgentinaLocalInput } from '$lib/utils/tickets.js';
 import { siteOrigin } from '$lib/server/tickets/index.js';
-import { isFlagOn } from '$lib/server/flags.js';
 import { objectPageVisits } from '$lib/server/admin/pageVisits.js';
 
 /**
@@ -56,8 +54,8 @@ async function doorLinksFor(db, slug, config) {
 	const now = Date.now();
 	const expiry = defaultDoorLinkExpiry(config, now);
 	const defaultExpires = expiry >= now + DOOR_LINK_MIN_MS ? toArgentinaLocalInput(expiry) : '';
-	// «Link de barra» (decisión 0056): con el interruptor `extras` y un evento con extras.
-	const bar = config.extras.length > 0 && (await isFlagOn(db, 'extras'));
+	// «Link de barra» (decisión 0056): en un evento con extras.
+	const bar = config.extras.length > 0;
 	if (!db) return { links: null, defaultExpires, bar };
 	try {
 		const links = (await listDoorLinks(db, slug, now)).map((l) => ({
@@ -85,14 +83,12 @@ const CLOSED_REASON = {
 };
 
 /**
- * Los formularios del evento para la tarjeta «Formularios de este evento», o `null` con el
- * interruptor apagado o sin base.
+ * Los formularios del evento para la tarjeta «Formularios de este evento», o `null` sin base.
  * @param {import('@cloudflare/workers-types').D1Database | null | undefined} db
- * @param {App.Platform | undefined} platform
  * @param {string} slug
  */
-async function formsFor(db, platform, slug) {
-	if (!db || !(await formulariosEnabled(platform))) return null;
+async function formsFor(db, slug) {
+	if (!db) return null;
 	try {
 		return (await eventForms(db, slug)).map((f) => ({
 			id: f.id,
@@ -108,16 +104,15 @@ async function formsFor(db, platform, slug) {
 }
 
 /**
- * «La cuenta» del evento (Gastos y reparto): `null` con el interruptor apagado, sin entradas, sin
- * base, sin la migración 0078 o si falla (la tarjeta no se ve). Si no está cerrada, los números
+ * «La cuenta» del evento (Gastos y reparto): `null` sin entradas, sin base, sin la migración 0078
+ * o si falla (la tarjeta no se ve). Si no está cerrada, los números
  * estimados (lo que entró y los gastos cargados hasta ahora; $lib/admin/ganancia.js).
  * @param {import('@cloudflare/workers-types').D1Database | null | undefined} db
- * @param {App.Platform | undefined} platform
  * @param {string} slug
  * @param {boolean} sellsTickets
  */
-async function accountFor(db, platform, slug, sellsTickets) {
-	if (!db || !sellsTickets || !(await gastosRepartoEnabled(platform))) return null;
+async function accountFor(db, slug, sellsTickets) {
+	if (!db || !sellsTickets) return null;
 	try {
 		if (!(await accountsReady(db))) return null;
 		const [a, profits] = await Promise.all([
@@ -166,7 +161,7 @@ export async function load({ locals, url, params, platform, parent, setHeaders }
 		getPanelEvent(params.slug),
 		getEventTickets(params.slug)
 	]);
-	const accountP = accountFor(db, platform, params.slug, Boolean(config));
+	const accountP = accountFor(db, params.slug, Boolean(config));
 	const event = found
 		? { ...found, sellsTickets: Boolean(config), online: config?.online ?? found.online }
 		: (await parent()).event;
@@ -280,9 +275,9 @@ export async function load({ locals, url, params, platform, parent, setHeaders }
 				hasVenue: Boolean(venue)
 			})
 		: [];
-	// Formularios de este evento (interruptor `formularios`, docs/formularios.md): la encuesta y los
-	// que lo eligieron, con links. `null` apagado (la tarjeta no se ve).
-	const forms = await formsFor(db, platform, params.slug);
+	// Formularios de este evento (docs/formularios.md): la encuesta y los que lo eligieron, con
+	// links. `null` sin base (la tarjeta no se ve).
+	const forms = await formsFor(db, params.slug);
 	// Links de puerta (presenciales con entradas).
 	const doorLinks = await doorLinksFor(db, params.slug, config);
 	// Etiqueta «Online» y además un lugar: un aviso arriba (no cambia nada).
@@ -343,10 +338,9 @@ export const actions = {
 		if (!config) return bad(400, 'Este evento no vende entradas: no tiene puerta.');
 		if (config.online) return bad(400, 'Es un evento online: no tiene control de ingreso.');
 		const form = await request.formData();
-		// «Link de barra» (decisión 0056): solo ver y entregar extras. Con el interruptor `extras` y
-		// un evento con extras.
+		// «Link de barra» (decisión 0056): solo ver y entregar extras, en un evento con extras.
 		const scope = form.get('scope') === 'barra' ? 'barra' : 'puerta';
-		if (scope === 'barra' && !(config.extras.length && (await isFlagOn(db, 'extras'))))
+		if (scope === 'barra' && !config.extras.length)
 			return bad(400, 'Este evento no tiene extras: no hace falta un link de barra.');
 		const parsed = parseDoorLinkForm(
 			{ label: form.get('label'), expires: form.get('expires') },

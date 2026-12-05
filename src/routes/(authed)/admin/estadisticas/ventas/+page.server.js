@@ -4,8 +4,8 @@
  * serie (`?serie=`). Solo admins. Sale solo de las órdenes (una consulta, filtrada por fecha en
  * SQL); nunca llama a Analytics Engine (eso es la pestaña Visitas al sitio). «Fondo y finanzas»
  * suma las suscripciones del mes (fondo.kinkyvibe.ar, `fondoMonth.js`) y las propinas de esos
- * mismos meses; si alguna de las dos falla, esa parte queda vacía y lo demás anda. Con el
- * interruptor `gastos_reparto`, además la ganancia de las cuentas cerradas (Gastos y reparto):
+ * mismos meses; si alguna de las dos falla, esa parte queda vacía y lo demás anda. Además, la
+ * ganancia de las cuentas cerradas (Gastos y reparto):
  * «Ganancia por mes» y los totales de «Fondo y finanzas».
  */
 import { requireAdmin } from '$lib/server/auth';
@@ -15,7 +15,6 @@ import { salesPage } from '$lib/server/admin/statsPages.js';
 import { tipsByMonth } from '$lib/server/admin/charts.js';
 import { tipsByMonthDestination } from '$lib/server/propinas/index.js';
 import { resolveFondoMonth } from '$lib/server/tickets/fondoMonth.js';
-import { gastosRepartoEnabled } from '$lib/server/flags.js';
 import { accountsReady, listClosingsBetween } from '$lib/server/tickets/cuentas.js';
 import { eventProfits } from '$lib/server/tickets/ganancia.js';
 import { arMidnight } from '$lib/utils/dates.js';
@@ -45,14 +44,13 @@ async function loadTips(db, months) {
 }
 
 /**
- * Las cuentas cerradas (todas: es una fila por evento), o `null` con el interruptor apagado, sin
- * la migración 0078 o si falla la lectura (la página sigue sin la ganancia).
+ * Las cuentas cerradas (todas: es una fila por evento), o `null` sin la migración 0078 o si falla
+ * la lectura (la página sigue sin la ganancia).
  * @param {import('@cloudflare/workers-types').D1Database} db
- * @param {App.Platform | undefined} platform
  */
-async function loadClosings(db, platform) {
+async function loadClosings(db) {
 	try {
-		if (!(await gastosRepartoEnabled(platform)) || !(await accountsReady(db))) return null;
+		if (!(await accountsReady(db))) return null;
 		return await listClosingsBetween(db, null, null);
 	} catch (error) {
 		logDBError('estadísticas: cuentas cerradas', error);
@@ -80,9 +78,9 @@ export async function load({ locals, url, platform, setHeaders }) {
 		const now = Date.now();
 		// El período y el anterior (para comparar los números de arriba); con «todo», todas.
 		const { prevFrom } = periodRange(period, now);
-		const closingsP = loadClosings(db, platform);
-		// La ganancia estimada de los eventos sin cerrar (con el mismo interruptor).
-		const profitsP = eventProfits(db, platform, null);
+		const closingsP = loadClosings(db);
+		// La ganancia estimada de los eventos sin cerrar.
+		const profitsP = eventProfits(db, null);
 		const orders = await loadPeopleOrders(db, { since: prevFrom });
 		const events = await loadEventInfo(orders);
 		const [closings, profits] = await Promise.all([closingsP, profitsP]);
