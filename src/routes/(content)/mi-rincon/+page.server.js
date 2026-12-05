@@ -49,6 +49,8 @@ import { orderReference } from '$lib/utils/tickets.js';
 import { sigoEnabled } from '$lib/server/sigo/web.js';
 import { getSavedBuyer, setSavedBuyer } from '$lib/server/cuentas/savedBuyer.js';
 import { myClaims } from '$lib/server/amigues/claims.js';
+import { answerManageInvite, myManageInvites } from '$lib/server/cuentas/invitarManejar.js';
+import { logManageInviteAccepted } from '$lib/server/admin/accountEvents.js';
 import {
 	editSavedBuyer,
 	isSavedBuyerField,
@@ -80,59 +82,74 @@ export async function load(event) {
 	const { db, member } = await requireMember(event);
 	// La base está lejos: lo que no depende de otra cosa se lee a la par. La velocidad de lectura
 	// y el permiso de perfiles ya vinieron con la sesión (`locals.member`, getSessionAccount).
-	const [account, ordersRead, savedRead, profilesOk, sigoOn, readingSpeed, sessions, claims] =
-		await Promise.all([
-			getAccount(db, member.id),
-			// «¿Son tuyas?»: entradas gratis pedidas con este mail sin la sesión de la cuenta («No fui yo»,
-			// parte 2). No van en la lista hasta que la persona dice que son suyas.
-			verifiedEmail(db, member.id)
-				.then((email) =>
-					Promise.all([
-						ordersForAccount(db, member.id, { email }),
-						unconfirmedFreeOrders(db, member.id, { email })
-					])
-				)
-				.then(
-					([orders, unconfirmed]) => ({ orders, unconfirmed, error: false }),
-					(e) => {
-						logDBError('cuentas: compras', e);
-						return {
-							orders: /** @type {Awaited<ReturnType<typeof ordersForAccount>>} */ ([]),
-							unconfirmed: /** @type {Awaited<ReturnType<typeof unconfirmedFreeOrders>>} */ ([]),
-							error: true
-						};
-					}
-				),
-			// «Mis datos»: el DNI va tapado (salvo los últimos 3); entero, solo con «Mostrar» (?/mostrarDni).
-			getSavedBuyer(db, member.id).then(
-				(saved) => ({ saved, error: false }),
-				() => {
-					console.error('[cuentas] no se pudieron leer los datos guardados');
+	const [
+		account,
+		ordersRead,
+		savedRead,
+		profilesOk,
+		sigoOn,
+		readingSpeed,
+		sessions,
+		claims,
+		manageInvites
+	] = await Promise.all([
+		getAccount(db, member.id),
+		// «¿Son tuyas?»: entradas gratis pedidas con este mail sin la sesión de la cuenta («No fui yo»,
+		// parte 2). No van en la lista hasta que la persona dice que son suyas.
+		verifiedEmail(db, member.id)
+			.then((email) =>
+				Promise.all([
+					ordersForAccount(db, member.id, { email }),
+					unconfirmedFreeOrders(db, member.id, { email })
+				])
+			)
+			.then(
+				([orders, unconfirmed]) => ({ orders, unconfirmed, error: false }),
+				(e) => {
+					logDBError('cuentas: compras', e);
 					return {
-						saved: /** @type {import('$lib/utils/savedBuyer.js').SavedBuyer} */ ({}),
+						orders: /** @type {Awaited<ReturnType<typeof ordersForAccount>>} */ ([]),
+						unconfirmed: /** @type {Awaited<ReturnType<typeof unconfirmedFreeOrders>>} */ ([]),
 						error: true
 					};
 				}
 			),
-			member.canHaveProfiles ?? canHaveProfiles(db, member.id),
-			// Interruptor `lo_que_sigo`: una sola tarjeta, Mi rincón → Lo que sigo, que incluye el
-			// calendario personal (docs/lo-que-sigo.md).
-			sigoEnabled(event.platform),
-			member.readingSpeed !== undefined
-				? member.readingSpeed
-				: getReadingSpeed(db, member.id).catch(() => null),
-			// «Dónde tenés la sesión abierta»: solo las de esta cuenta. Si falla, la tarjeta lo dice.
-			listSessions(db, member.id, event.cookies.get(SESSION_COOKIE)).catch((e) => {
-				logDBError('cuentas: sesiones', e);
-				return null;
-			}),
-			// Los pedidos «¿Es tu perfil?» de la cuenta, con su estado (pendiente, aprobado, no
-			// aprobado). Si falla, la tarjeta no sale.
-			myClaims(db, member.id).catch((e) => {
-				logDBError('cuentas: pedidos de perfiles', e);
-				return [];
-			})
-		]);
+		// «Mis datos»: el DNI va tapado (salvo los últimos 3); entero, solo con «Mostrar» (?/mostrarDni).
+		getSavedBuyer(db, member.id).then(
+			(saved) => ({ saved, error: false }),
+			() => {
+				console.error('[cuentas] no se pudieron leer los datos guardados');
+				return {
+					saved: /** @type {import('$lib/utils/savedBuyer.js').SavedBuyer} */ ({}),
+					error: true
+				};
+			}
+		),
+		member.canHaveProfiles ?? canHaveProfiles(db, member.id),
+		// Interruptor `lo_que_sigo`: una sola tarjeta, Mi rincón → Lo que sigo, que incluye el
+		// calendario personal (docs/lo-que-sigo.md).
+		sigoEnabled(event.platform),
+		member.readingSpeed !== undefined
+			? member.readingSpeed
+			: getReadingSpeed(db, member.id).catch(() => null),
+		// «Dónde tenés la sesión abierta»: solo las de esta cuenta. Si falla, la tarjeta lo dice.
+		listSessions(db, member.id, event.cookies.get(SESSION_COOKIE)).catch((e) => {
+			logDBError('cuentas: sesiones', e);
+			return null;
+		}),
+		// Los pedidos «¿Es tu perfil?» de la cuenta, con su estado (pendiente, aprobado, no
+		// aprobado). Si falla, la tarjeta no sale.
+		myClaims(db, member.id).catch((e) => {
+			logDBError('cuentas: pedidos de perfiles', e);
+			return [];
+		}),
+		// Las invitaciones de les admins a manejar un perfil («Invitar a manejarlo»): con o sin el
+		// permiso de perfiles (aceptar se lo da). Si falla, la tarjeta no sale.
+		myManageInvites(db, member.id).catch((e) => {
+			logDBError('cuentas: invitaciones a manejar perfiles', e);
+			return [];
+		})
+	]);
 	if (!account) {
 		await endSession(event, db);
 		redirect(303, LOGIN);
@@ -201,7 +218,8 @@ export async function load(event) {
 		// Sin el token ni su hash: cada una con su id público (session.js).
 		sessions,
 		now: Date.now(),
-		claims
+		claims,
+		manageInvites
 	};
 }
 
@@ -408,6 +426,31 @@ export const actions = {
 			console.error('[cuentas] no se pudieron leer los datos guardados');
 			return fail(500, { action: 'datos', error: 'No se pudo. Probá de nuevo.' });
 		}
+	},
+
+	// La invitación de les admins a manejar un perfil: aceptar te deja como dueñe (y te da el permiso
+	// de perfiles) y lleva al perfil; «No, gracias» la saca.
+	manejarPerfil: async (event) => {
+		const { db, member } = await requireMember(event);
+		const form = await event.request.formData();
+		const accept = field(form, 'respuesta') === 'aceptar';
+		let result;
+		try {
+			result = await answerManageInvite(db, member.id, field(form, 'invitacion'), accept);
+		} catch (e) {
+			logDBError('cuentas: responder invitación a manejar un perfil', e);
+			return fail(500, { action: 'manejarPerfil', error: 'No se pudo guardar. Probá de nuevo.' });
+		}
+		if (!result.ok) return fail(result.status, { action: 'manejarPerfil', error: result.message });
+		if (!result.profile) {
+			return { action: 'manejarPerfil', message: 'Listo: no te la mostramos más.' };
+		}
+		await logManageInviteAccepted(db, {
+			accountId: member.id,
+			profile: result.profile,
+			permissionGranted: result.permissionGranted
+		});
+		redirect(303, `/mi-rincon/perfiles/${result.profile.slug}`);
 	},
 
 	// «¿Son tuyas?»: «Sí, son mías» (mine=1) la pasa a la lista; «No es mía» (mine=0) la saca.

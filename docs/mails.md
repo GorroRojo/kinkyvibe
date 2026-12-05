@@ -64,8 +64,16 @@ sus plantillas propias) está en la ficha del evento.
 | Cambió la fecha           | «Avisar a les compradores» después de cambiar la fecha de un evento                   | `date_change` | `buildDateChangeEmail`, `dateChange.js` |
 | Mail a compradores        | une admin lo escribe en la ficha del evento → Mail                                    | —             | `buyerMail.js`                          |
 | Código para entrar        | al pedirlo en /ingresar (cuentas del público, [cuentas.md](cuentas.md))               | —             | `src/lib/server/cuentas/email.js`       |
+| Invitación a manejar      | «Invitar a manejarlo» o «Invitar en tanda» en Comunidad › Perfiles, en el momento     | —             | `buildManageInviteEmail` (cuentas)      |
 | Tu link (Fondo KinkyVibe) | lo pide fondo.kinkyvibe.ar («¿Ya sos Mecenas?», ver abajo)                            | —             | `src/lib/server/fondo/email.js`         |
 | Encuesta / formulario     | un día después del evento (se cambia), o «Mandar el link» (interruptor `formularios`) | —             | `src/lib/server/formularios/email.js`   |
+
+**Invitación a manejar un perfil** ([cuentas.md](cuentas.md#invitar-a-manejar-un-perfil-les-admins)):
+el texto lo aprobó gorrite tal cual y no es plantilla editable (como el aviso de invitación de los
+proyectos). Sale en el mismo pedido del botón, de a uno (la tanda, hasta el «de a cuántos» por
+toque), con `optOut` («No fui yo»), tag `perfil-invitacion`, el tope de mails de cuentas y nunca con
+`MAILS_PAUSED`. En los previews, solo a `EMAIL_ALLOWLIST` (`deliverEmail`). Si no sale, la
+invitación no queda.
 
 **Encuesta y formularios** ([formularios.md](formularios.md), interruptor `formularios`): el link
 personal de un formulario para quienes tenían entrada. La encuesta sale sola un día después del

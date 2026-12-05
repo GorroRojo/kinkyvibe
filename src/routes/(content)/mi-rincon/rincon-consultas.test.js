@@ -207,7 +207,8 @@ describe('Mi rincón con sesión, en pocas tandas', () => {
 				}
 			],
 			now: expect.any(Number),
-			claims: []
+			claims: [],
+			manageInvites: []
 		});
 		expect(r.layout).toMatchObject({ member: true, readingSpeed: 300, user: undefined });
 	});

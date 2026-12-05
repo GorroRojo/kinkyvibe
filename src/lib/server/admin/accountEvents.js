@@ -25,7 +25,8 @@ export const ACCOUNT_EVENT_ACTIONS = Object.freeze({
 	signupAnswersViewed: 'signup_answers.view',
 	formResponsesViewed: 'form_responses.view',
 	venueResubmitted: 'profile.resubmit',
-	profileEdited: 'profile.account_edit'
+	profileEdited: 'profile.account_edit',
+	manageInviteAccepted: 'profile.manage_accept'
 });
 
 const actor = { user: { login: ACCOUNT_EVENT_ACTOR } };
@@ -172,6 +173,30 @@ export function logProfileEdited(db, profile, { now = Date.now() } = {}) {
 			targetId: profile.id,
 			summary: `«${profile.title}» editó su perfil (${kind})`,
 			detail: { kind }
+		},
+		{ now }
+	);
+}
+
+/**
+ * "Aceptó manejar su perfil": una cuenta aceptó en Mi rincón la invitación de les admins
+ * («Invitar a manejarlo», src/lib/server/cuentas/invitarManejar.js), quedó como dueñe y, si no lo
+ * tenía, recibió el permiso de perfiles. Sin el mail: el perfil y el id (al azar) de la cuenta.
+ *
+ * @param {D1Database} db
+ * @param {{ accountId: string, profile: { id: number, title: string }, permissionGranted: boolean }} entry
+ * @param {{ now?: number }} [opts]
+ */
+export function logManageInviteAccepted(db, entry, { now = Date.now() } = {}) {
+	return logAdminAction(
+		db,
+		actor,
+		{
+			action: ACCOUNT_EVENT_ACTIONS.manageInviteAccepted,
+			targetType: 'profile',
+			targetId: entry.profile.id,
+			summary: `Una cuenta aceptó manejar «${entry.profile.title}»${entry.permissionGranted ? ' (y recibió el permiso de perfiles)' : ''}`,
+			detail: { accountId: entry.accountId, permissionGranted: entry.permissionGranted }
 		},
 		{ now }
 	);

@@ -4,7 +4,8 @@
  * lugares; también ocultos y borrados), con filtros en la URL (`?q=`, `?tipo=`, `?origen=`,
  * `?estado=`; ver src/lib/admin/perfiles.js) y los pedidos "Es mi perfil" (`?vista=pedidos`).
  * Solo la base (las fichas .md ya no existen, decisión 0032). Sin base, la lista vacía con el
- * aviso. Solo admins: el `load` y cada action llaman a `requireAdmin`.
+ * aviso. «Invitar a manejarlo» en cada fila (src/lib/server/admin/invitarManejar.js). Solo admins:
+ * el `load` y cada action llaman a `requireAdmin`.
  */
 import { requireAdmin } from '$lib/server/auth';
 import { getDB, logDBError } from '$lib/server/db';
@@ -12,6 +13,8 @@ import { claimDecisionAction } from '$lib/server/admin/amiguesRoutes.js';
 import { listProfiles } from '$lib/server/admin/cuentas.js';
 import { listClaims } from '$lib/server/amigues/claims.js';
 import { parseProfileFilters } from '$lib/admin/perfiles.js';
+import { inviteAction } from '$lib/server/admin/invitarManejar.js';
+import { pendingManageInvites } from '$lib/server/cuentas/invitarManejar.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load(event) {
@@ -27,15 +30,21 @@ export async function load(event) {
 		filters: { ...filters, view },
 		profiles: /** @type {Awaited<ReturnType<typeof listProfiles>>['profiles']} */ ([]),
 		counts: { total: 0, toReview: 0, toApprove: 0, hidden: 0, deleted: 0 },
+		// Hasta cuándo vale la invitación «Invitar a manejarlo» pendiente de cada perfil (por id).
+		invitesUntil: /** @type {Record<number, number>} */ ({}),
 		claims: /** @type {Awaited<ReturnType<typeof listClaims>>} */ ([])
 	};
 	if (!db) return empty;
 	try {
-		const [{ profiles, counts }, claims] = await Promise.all([
+		const [{ profiles, counts }, claims, pending] = await Promise.all([
 			listProfiles(db, filters),
 			listClaims(db).catch((error) => {
 				logDBError('panel: pedidos de perfiles', error);
 				return [];
+			}),
+			pendingManageInvites(db).catch((error) => {
+				logDBError('panel: invitaciones a manejar perfiles', error);
+				return /** @type {Map<number, number>} */ (new Map());
 			})
 		]);
 		return {
@@ -43,7 +52,8 @@ export async function load(event) {
 			dbAvailable: true,
 			profiles,
 			counts,
-			claims
+			claims,
+			invitesUntil: Object.fromEntries(pending)
 		};
 	} catch (error) {
 		logDBError('panel: perfiles', error);
@@ -54,5 +64,7 @@ export async function load(event) {
 /** @type {import('./$types').Actions} */
 export const actions = {
 	// Aprobar o rechazar un pedido "Es mi perfil".
-	pedido: claimDecisionAction
+	pedido: claimDecisionAction,
+	// «Invitar a manejarlo» de una fila: manda la invitación ya.
+	invitar: inviteAction
 };
