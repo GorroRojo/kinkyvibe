@@ -458,10 +458,12 @@
 						registrada con otro total que el que se cobró ({o.reviewDetail}). Se guardó igual;
 						decidí si queda así o se reembolsa.
 					{/if}
-					<form method="POST" action="?/reviewed" use:enhance={announced('review')}>
-						<input type="hidden" name="order" value={o.id} />
-						<button type="submit" class="kv-btn ghost small">Marcar como revisada</button>
-					</form>
+					{#if !data.organizer}
+						<form method="POST" action="?/reviewed" use:enhance={announced('review')}>
+							<input type="hidden" name="order" value={o.id} />
+							<button type="submit" class="kv-btn ghost small">Marcar como revisada</button>
+						</form>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -497,15 +499,20 @@
 	{/if}
 {/if}
 
-<RefundAllPanel ra={data.refundAll} {form} onReveal={revealOrder} />
+<!-- Une organizadore solo mira las órdenes (organizadore.js): sin reembolsos ni acciones. -->
+{#if !data.organizer}
+	<RefundAllPanel ra={data.refundAll} {form} onReveal={revealOrder} />
+{/if}
 
 <Card title="Órdenes">
 	<svelte:fragment slot="actions">
-		<!-- Invitaciones, cortesías o pagos por otro lado (la página es del modo puerta, #103). -->
-		<a class="kv-btn small" href="{eventHref(e.slug)}/ordenes/cargar"
-			><TicketPlus size={16} aria-hidden="true" /> Cargar entradas a mano</a
-		>
-		<CsvButton href="{eventHref(e.slug)}/ordenes.csv" label="CSV (una fila por entrada)" />
+		{#if !data.organizer}
+			<!-- Invitaciones, cortesías o pagos por otro lado (la página es del modo puerta, #103). -->
+			<a class="kv-btn small" href="{eventHref(e.slug)}/ordenes/cargar"
+				><TicketPlus size={16} aria-hidden="true" /> Cargar entradas a mano</a
+			>
+			<CsvButton href="{eventHref(e.slug)}/ordenes.csv" label="CSV (una fila por entrada)" />
+		{/if}
 	</svelte:fragment>
 	{#if $orderMoved && $orderMoved.slug === e.slug}
 		<!-- Llegó de «Pasar a otro evento…» (OrderMove): qué pasó, arriba de la compra marcada. -->
@@ -577,7 +584,7 @@
 				</p>
 			{/if}
 		{/if}
-		{#if rows.length > 1}
+		{#if rows.length > 1 && !data.organizer}
 			<label class="pick-all">
 				<input
 					type="checkbox"
@@ -592,9 +599,10 @@
 			{#each rows as { row: o, result }, i (o.id)}
 				<OrderCard
 					selected={pickedSet.has(o.id)}
-					onSelect={(on) => pick(o.id, on)}
+					onSelect={data.organizer ? null : (on) => pick(o.id, on)}
 					{o}
 					{form}
+					readOnly={Boolean(data.organizer)}
 					{result}
 					fields={data.fields}
 					busy={busy === o.id}
@@ -607,13 +615,16 @@
 				/>
 			{/each}
 		</ul>
-		<OrderBulkBar
-			selected={pickedOrders}
-			csvHref="{eventHref(e.slug)}/ordenes.csv"
-			bind:message={bulkMessage}
-			onDone={invalidateAll}
-			onClear={() => pickAll(false)}
-		/>
+		<!-- Une organizadore solo mira: sin casillas ni la barra de varias (el servidor tampoco deja `bulk`). -->
+		{#if !data.organizer}
+			<OrderBulkBar
+				selected={pickedOrders}
+				csvHref="{eventHref(e.slug)}/ordenes.csv"
+				bind:message={bulkMessage}
+				onDone={invalidateAll}
+				onClear={() => pickAll(false)}
+			/>
+		{/if}
 	{/if}
 </Card>
 
