@@ -94,8 +94,8 @@ export function publicFormData(form, { member, eventTitle = null }) {
 }
 
 /**
- * ¿Sirve esta clave? `invalid` (no es de este formulario, la orden no está confirmada o la orden no
- * tiene esa entrada), `used` (ya se respondió con el link de esa entrada) u `ok`, con la orden, el
+ * ¿Sirve esta clave? `invalid` (no es de este formulario, la orden no está confirmada, la orden no
+ * tiene esa entrada o la entrada se pasó a otra persona después de ese link), `used` (ya se respondió con el link de esa entrada) u `ok`, con la orden, el
  * número de entrada y su fila (`null` en la entrada 1 de una orden sin entradas: los links que ya
  * salieron siguen andando).
  *
@@ -117,6 +117,9 @@ export async function checkInvite(db, form, token) {
 		return { state: 'invalid' };
 	const ticket = tickets[invite.ticket - 1] ?? null;
 	if (invite.ticket > 1 && !ticket) return { state: 'invalid' };
+	// Una entrada que se pasó a otra persona (migración 0088): solo sirve el link de su versión de
+	// hoy; el de antes de pasarla, no.
+	if ((invite.version ?? 0) !== Number(ticket?.link_version ?? 0)) return { state: 'invalid' };
 	const used = await inviteUsed(db, form.id, invite.orderId, invite.ticket);
 	if (used === null) return { state: 'invalid' };
 	return used ? { state: 'used' } : { state: 'ok', order, number: invite.ticket, ticket };
@@ -248,12 +251,13 @@ export async function submitPublicForm(event, form) {
 	/** @type {import('./store.js').Identity | null} */
 	let identity = null;
 	if (!anonymous) {
-		if (order && invite && invite.ticket > 1 && holder) {
-			// La entrada 2, 3…: su titular; el mail es el de la compra (el único que hay).
+		if (order && invite && holder && (invite.ticket > 1 || holder.holder_email)) {
+			// La entrada 2, 3… o una que se pasó: su titular, con su mail si se pasó (si no, el de la
+			// compra, el único que hay).
 			identity = {
 				name: holder.holder_name,
 				pronouns: holder.holder_pronouns || null,
-				email: order.buyer_email,
+				email: holder.holder_email || order.buyer_email,
 				orderId: order.id
 			};
 		} else if (order) {

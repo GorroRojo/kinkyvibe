@@ -235,14 +235,26 @@ async function sendFormItems({ db, origin, fetch: fetchFn, now, limit, items, de
 		send: async ({ order, form, eventTitle }) => {
 			signer ??= inviteSigner(db);
 			const sign = await signer;
-			const url = inviteUrl(origin, form, await sign(form.id, order.id));
 			const holders = await getOrderTickets(db, order.id);
+			// Una entrada que se pasó a otra persona lleva su versión en el link (invite.js).
+			const url = inviteUrl(
+				origin,
+				form,
+				await sign(form.id, order.id, 1, Number(holders[0]?.link_version ?? 0))
+			);
 			const tickets =
 				holders.length > 1
 					? await Promise.all(
 							holders.map(async (h, i) => ({
 								holder: h.holder_name ?? '',
-								url: i === 0 ? url : inviteUrl(origin, form, await sign(form.id, order.id, i + 1))
+								url:
+									i === 0
+										? url
+										: inviteUrl(
+												origin,
+												form,
+												await sign(form.id, order.id, i + 1, Number(h.link_version ?? 0))
+											)
 							}))
 						)
 					: [];

@@ -137,16 +137,27 @@ encuesta es para quienes fueron: buscala en tu mail».
 tenía un solo link, así que la segunda persona no podía responder. Ahora cada entrada de la orden
 (en el orden de `tickets.rowid`, como la puerta) tiene el suyo:
 
-| Entrada | Clave                 | Mensaje firmado                 | Ya se usó                  |
-| ------- | --------------------- | ------------------------------- | -------------------------- |
-| 1       | `<orden>.<firma>`     | `formulario:<form>:<orden>`     | `form_sends.used`          |
-| n ≥ 2   | `<orden>.<n>.<firma>` | `formulario:<form>:<orden>:<n>` | fila en `form_ticket_uses` |
+| Entrada | Clave                     | Mensaje firmado                      | Ya se usó                  |
+| ------- | ------------------------- | ------------------------------------ | -------------------------- |
+| 1       | `<orden>.<firma>`         | `formulario:<form>:<orden>`          | `form_sends.used`          |
+| n ≥ 2   | `<orden>.<n>.<firma>`     | `formulario:<form>:<orden>:<n>`      | fila en `form_ticket_uses` |
+| pasada  | `<orden>.<n>.<v>.<firma>` | `formulario:<form>:<orden>:<n>:v<v>` | como la de su número       |
 
 - La entrada 1 es exactamente la clave de antes: los links ya mandados siguen andando y cuentan
   como la entrada 1. `n` se lee estricto (entero sin ceros adelante, 2 o más); cualquier otra
   forma es `invalid`.
 - `checkInvite` pide la orden aprobada del evento, el link mandado a la orden (`form_sends`) y,
   para n ≥ 2, que la orden tenga esa entrada.
+- **Una entrada que se pasó a otra persona** («Pasar la entrada» en Órdenes,
+  [tickets.md](tickets.md#pasar-una-entrada)) tiene `tickets.link_version` ≥ 1 (migración 0088) y
+  su link lleva esa versión (`v`, también en la entrada 1). `checkInvite` pide la versión de hoy
+  de la entrada: el link de antes de pasarla da `invalid` y el nuevo sirve. Al pasarla se borra su
+  marca de «ya respondió» (la respuesta de la persona de antes queda), así la nueva responde una
+  vez con el suyo. A la persona nueva le llega su link en el mail de su entrada, para cada
+  formulario «quienes tenían entrada» del evento que ya le salió a esa compra (`form_sends`) y está
+  abierto, solo con el interruptor prendido. Con nombre, responde con su nombre y su mail
+  (`tickets.holder_email`). Los mails de formularios que salgan después siguen yendo a quien compró
+  (con el link de la versión de hoy de cada entrada): no hay un mail por entrada.
 - Con nombre, la entrada 1 responde con los datos de la compra (como siempre); la n ≥ 2 con el
   nombre y los pronombres de su titular, y el mail de la compra (el único que hay).
 - En el panel, el editor de un formulario «quienes tenían entrada» (y de una encuesta) tiene

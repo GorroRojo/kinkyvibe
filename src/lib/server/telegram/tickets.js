@@ -66,7 +66,8 @@ async function ticketParts(db, slug) {
 }
 
 /**
- * Las entradas de las compras aprobadas de la cuenta. Una consulta para las compras y una para
+ * Las entradas de las compras aprobadas de la cuenta (sin las que se pasaron a otra persona:
+ * `holder_email`, src/lib/server/tickets/pass.js). Una consulta para las compras y una para
  * todas sus entradas; los datos del evento (título, fecha, tipos, las partes de un taller y, si es
  * online, el link de la transmisión), uno por evento.
  *
@@ -85,6 +86,7 @@ export async function accountTickets(db, accountId) {
 				t.token, t.code, t.checked_in_at
 			FROM tickets t JOIN orders o ON o.id = t.order_id
 			WHERE t.order_id IN (SELECT value FROM json_each(?1)) AND o.status = 'approved'
+				AND t.holder_email IS NULL
 			ORDER BY t.rowid`
 		)
 		.bind(JSON.stringify(orders.map((o) => o.id)))

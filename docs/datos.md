@@ -93,6 +93,11 @@ Actividad; toda consulta de esas tablas lleva `deleted_at IS NULL`. No hay purga
 avisó que estaba a la vista, solo el día del evento; el cron de cada 15 minutos la borra después del
 evento. Detalle en [tickets.md](tickets.md#entrada-abierta).
 
+**Entrada pasada (0088).** `tickets.holder_email`: el mail de quien tiene la entrada si se pasó a
+otra persona («Pasar la entrada»; NULL = de quien compró). `tickets.link_version`: cuántas veces se
+pasó (0 = nunca); va en la firma del link de los formularios de esa entrada. Detalle en
+[tickets.md](tickets.md#pasar-una-entrada).
+
 **Lista de espera (0053, decisión [0040](decisiones/0040-lista-de-espera.md)).** Una fila de
 `waitlist_entries` por anotación; `ticket_type` NULL es la lista de todo el evento. Viva
 (`pending_confirmation`, `waiting`, `offered`) hay una sola por mail y alcance (índice único

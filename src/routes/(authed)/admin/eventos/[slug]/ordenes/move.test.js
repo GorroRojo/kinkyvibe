@@ -69,6 +69,7 @@ import {
 	issueTicketsStatements,
 	reserveOrder
 } from '$lib/server/tickets/orders.js';
+import { passTicket } from '$lib/server/tickets/pass.js';
 import { actions } from './+page.server.js';
 
 /** @type {Awaited<ReturnType<typeof createTestDB>>} */
@@ -292,6 +293,60 @@ describe('pasar una compra a otro evento', () => {
 		const again = await act('undoEdit', { order: order.id, edit: String(edit.id) });
 		expect(again.status).toBe(409);
 		expect(fake.waitlist).toEqual(['fiesta-a', 'fiesta-b']);
+	});
+
+	it('con una entrada pasada a otra persona: se mueve con su titular y deshacer no revive su código de antes', async () => {
+		const NEW = { name: 'Persona Nueva', pronouns: 'elle', email: 'nueva@example.com' };
+		/** @param {import('$lib/server/tickets/orders.js').Order} o */
+		const pass = async (o) => {
+			const r = await passTicket(t.db, {
+				order: o,
+				index: 0,
+				values: NEW,
+				fields: [],
+				by: 'prueba'
+			});
+			if (!r.ok) throw new Error(r.message);
+			return r.ticket;
+		};
+
+		// Pasada antes de mover: el mail, la versión y el token viajan con la entrada.
+		const first = await approvedOrder({ quantity: 1 });
+		const passed = await pass(first);
+		expect((await moveToB(first.id)).orderMove.ok).toBe(true);
+		const [moved] = await getOrderTickets(t.db, first.id);
+		expect(moved).toMatchObject({
+			event_slug: 'fiesta-b',
+			token: passed.token,
+			holder_email: 'nueva@example.com',
+			link_version: 1
+		});
+
+		// Pasada después de mover: «Deshacer» vuelve a Fiesta A sin el código de la persona de antes.
+		const second = await approvedOrder({ quantity: 1, email: 'otra@example.com' });
+		const [before] = await getOrderTickets(t.db, second.id);
+		expect((await moveToB(second.id)).orderMove.ok).toBe(true);
+		const fresh = await pass(/** @type {any} */ (await getOrder(t.db, second.id)));
+		expect(fresh.code).not.toBe(before.code);
+		const [edit] = ((await editsByOrder(t.db, 'fiesta-b')).get(second.id) ?? []).filter(
+			(e) => !e.passed
+		);
+		const undo = await act(
+			'undoEdit',
+			{ order: second.id, edit: String(edit.id) },
+			admin,
+			'fiesta-b'
+		);
+		expect(undo.orderEdit).toMatchObject({ ok: true });
+		const [back] = await getOrderTickets(t.db, second.id);
+		expect(back).toMatchObject({
+			event_slug: 'fiesta-a',
+			token: fresh.token,
+			code: fresh.code,
+			holder_email: 'nueva@example.com',
+			link_version: 1
+		});
+		expect(back.code).not.toBe(before.code);
 	});
 
 	it('sin lugar en el tipo pide confirmar; con la clave pasa y queda anotado', async () => {
