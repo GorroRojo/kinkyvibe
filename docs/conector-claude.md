@@ -399,7 +399,10 @@ Un video: `pedir_subida { tipo: "archivo", nombre: "Video del taller" }`, despu�
 `editar_objeto`:
 
 - **evento**: el «Borrador» de la Agenda: `cambios` con `titulo`, `inicio` y opcional `fin` (el
-  mismo día) y `copia_de` (un evento para duplicar, como en la agenda). Queda no listado, con
+  mismo día) y `copia_de` (un evento para duplicar, como en la agenda: copia lo mismo que
+  Duplicar, ver [formularios.md](formularios.md#duplicar-un-evento)), con `copiar` opcional (lo de
+  «También copiar»: una lista con `preguntas`, `encuesta`, `formularios`, `mails`; sin ella,
+  preguntas y encuesta, lo tildado de entrada). Queda no listado, con
   `status: anunciado` y la marca `borrador: true` («A confirmar»). La dirección la elige el panel
   al guardar y vuelve en `creado`.
 - **material**: «Nuevo material»: `titulo` y lo que pide el formulario (al menos una etiqueta y une

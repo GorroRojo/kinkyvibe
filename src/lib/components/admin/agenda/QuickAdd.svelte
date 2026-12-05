@@ -3,15 +3,20 @@
 	 * Carga rápida de la agenda, en una hoja: al tocar un día vacío (o «Evento»), «¿Querés duplicar
 	 * un evento que ya existe?» (buscador) o «Empezar de cero» (solo el título). Las dos crean un
 	 * borrador en ese día sin salir de la agenda (lo hace la página, con la action `crearBorrador`):
-	 * no listado y «anunciado», para completarlo y confirmarlo después.
+	 * no listado y «anunciado», para completarlo y confirmarlo después. Al elegir el evento a
+	 * duplicar, «También copiar» con las mismas casillas que Duplicar (CopyChoices) y «Crear
+	 * borrador».
 	 * Props: `open` (bind), `date` / `startTime` / `endTime` (bind: el día y las horas elegidos),
 	 * `candidates` (para duplicar), `busy` (guardando), `error` (el último problema),
-	 * `notesEnabled`. Eventos: `duplicate` { slug }, `scratch` { title }, `note` (la fecha).
+	 * `notesEnabled`. Eventos: `duplicate` { slug, copiar } (`copiar`: lo tildado, o `null` si no
+	 * hubo casillas: lo de siempre), `scratch` { title }, `note` (la fecha).
 	 */
 	import { createEventDispatcher, tick } from 'svelte';
-	import { FilePlus2, Plus, StickyNote, SquarePen } from '@lucide/svelte';
+	import { CopyPlus, FilePlus2, Plus, StickyNote, SquarePen } from '@lucide/svelte';
 	import Sheet from '$lib/components/admin/door/Sheet.svelte';
 	import DuplicateChooser from '$lib/components/admin/DuplicateChooser.svelte';
+	import CopyChoices from '$lib/components/admin/CopyChoices.svelte';
+	import { postCopyOptions } from '$lib/admin/agendaSave.js';
 	import { newEventHref } from '$lib/utils/calendario.js';
 	import { describeDate, isValidDate } from '$lib/utils/eventDraft.js';
 
@@ -30,10 +35,40 @@
 	let scratch = false;
 	/** @type {HTMLInputElement | undefined} */
 	let titleInput;
+	/** El evento elegido para duplicar, con sus casillas de «También copiar». */
+	/** @type {{ slug: string, title: string } | null} */
+	let picked = null;
+	/** @type {import('$lib/server/eventos/duplicar.js').CopyOption[]} */
+	let copyOptions = [];
+	let loadingOptions = false;
 
 	$: if (!open) {
 		title = '';
 		scratch = false;
+		picked = null;
+		copyOptions = [];
+	}
+
+	/** @param {{ slug: string, title: string }} source */
+	async function pickSource(source) {
+		picked = source;
+		copyOptions = [];
+		loadingOptions = true;
+		const options = await postCopyOptions(source.slug);
+		// Si mientras tanto eligieron otro (o cerraron), no pisar.
+		if (picked?.slug !== source.slug) return;
+		copyOptions = options ?? [];
+		loadingOptions = false;
+	}
+
+	/** @param {SubmitEvent} e */
+	function createFromSource(e) {
+		if (!picked || !isValidDate(date)) return;
+		const form = new FormData(/** @type {HTMLFormElement} */ (e.currentTarget));
+		dispatch('duplicate', {
+			slug: picked.slug,
+			copiar: form.has('copiarElegido') ? form.getAll('copiar').map(String) : null
+		});
 	}
 	$: dayText = isValidDate(date) ? describeDate(date) : '';
 	$: heading = dayText ? `Cargar un evento el ${dayText}` : 'Cargar un evento';
@@ -69,12 +104,36 @@
 
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 
-	<DuplicateChooser
-		pick
-		{candidates}
-		busy={busy || !isValidDate(date)}
-		on:pick={(e) => dispatch('duplicate', { slug: e.detail.slug })}
-	/>
+	{#if picked}
+		<form class="picked" on:submit|preventDefault={createFromSource}>
+			<div class="row source">
+				<p><CopyPlus size={16} aria-hidden="true" /> Duplicar <strong>{picked.title}</strong></p>
+				<button
+					class="kv-btn ghost small"
+					type="button"
+					disabled={busy}
+					on:click={() => (picked = null)}>Elegir otro</button
+				>
+			</div>
+			{#if loadingOptions}
+				<p class="muted small">Viendo qué más tiene para copiar…</p>
+			{:else}
+				<CopyChoices options={copyOptions} compact disabled={busy} />
+			{/if}
+			<div>
+				<button class="kv-btn" disabled={busy || loadingOptions || !isValidDate(date)}
+					><Plus size={16} aria-hidden="true" /> Crear borrador</button
+				>
+			</div>
+		</form>
+	{:else}
+		<DuplicateChooser
+			pick
+			{candidates}
+			busy={busy || !isValidDate(date)}
+			on:pick={(e) => pickSource(e.detail)}
+		/>
+	{/if}
 
 	<div class="scratch">
 		{#if !scratch}
@@ -151,6 +210,27 @@
 		color: var(--error);
 		border-radius: var(--radius-s);
 		padding: 0.4rem var(--space-2xs);
+	}
+	.picked {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2xs);
+	}
+	.source {
+		align-items: center;
+		justify-content: space-between;
+	}
+	.source p {
+		margin: 0;
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.small {
+		margin: 0;
+		font-size: var(--text-xs);
 	}
 	.scratch {
 		border-top: 1px solid var(--line);

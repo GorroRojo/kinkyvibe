@@ -165,7 +165,7 @@ async function call(action, locals, fields, params = {}) {
 }
 
 describe('carga rápida (action crearBorrador)', () => {
-	it('duplica un evento en el día elegido: borrador no listado y anunciado, con la imagen', async () => {
+	it('duplica un evento en el día elegido: borrador no listado y anunciado', async () => {
 		const r = await call(actions.crearBorrador, admin, {
 			source: 'fiesta-de-prueba-2099-11',
 			date: '2099-12-12'
@@ -184,11 +184,13 @@ describe('carga rápida (action crearBorrador)', () => {
 		expect(made).toContain('end: 2099-12-13T02:00-03:00');
 		expect(made).toContain('location_name: Lugar de prueba');
 		expect(made).toContain('Texto de la fiesta.');
-		// la imagen del original, copiada (mismo blob)
-		expect(repo.commits[0].files).toContainEqual({
-			path: `${DIR}/media/fiesta-de-prueba-2099-12/1.jpg`,
-			sha: 'sha-de-la-imagen'
-		});
+		// la imagen vieja numerada del original sin copia en la biblioteca: sin imagen, con el aviso
+		// de Duplicar (eventos/duplicar.js); nada se copia a carpetas del repo
+		expect(made).not.toContain('featured');
+		expect(repo.commits[0].files).toHaveLength(1);
+		expect(r.draft.notes).toContain(
+			'No encontramos la imagen del evento original, así que el evento quedó sin imagen.'
+		);
 		// la fila para el calendario, con lo que le falta (anunciado: el link no se muestra)
 		expect(r.draft.row).toMatchObject({
 			slug: 'fiesta-de-prueba-2099-12',
@@ -196,7 +198,10 @@ describe('carga rápida (action crearBorrador)', () => {
 			state: 'no-listado',
 			draft: true
 		});
-		expect(r.draft.row.missing.map((/** @type {any} */ m) => m.id)).toEqual(['inscripcion']);
+		expect(r.draft.row.missing.map((/** @type {any} */ m) => m.id)).toEqual([
+			'imagen',
+			'inscripcion'
+		]);
 		const audit = (await listAudit(t.db)).filter((e) => e.action === 'event.draft');
 		expect(audit).toHaveLength(1);
 		expect(audit[0].targetId).toBe('fiesta-de-prueba-2099-12');

@@ -1,8 +1,18 @@
 /**
- * Al duplicar un evento (`/admin/eventos/nuevo?desde=…`): lo atado al original que vive en la
- * base y no en su archivo, y que se puede copiar al evento nuevo («También copiar»; gorrite, Mesa
- * 29/11). Lo del archivo (entradas, extras, meta de venta, recordatorios, personas) va siempre,
- * porque se edita en el mismo formulario.
+ * Un evento nuevo copiado de otro (el «original»): lo que viene del original y vive en la base, no
+ * en su archivo. Es el ÚNICO camino para eso, y lo usan todos los que arman un evento desde otro:
+ * Duplicar (`/admin/eventos/nuevo?desde=…`), la carga rápida de la agenda (también la que pide el
+ * conector de Claude, por la misma action) y la importación de la planilla. Así no se separan
+ * (gorrite: «make sure they're either the same feature or they have feature-parity»). Lo del
+ * archivo (entradas, extras, meta de venta, recordatorios, personas) va siempre, por
+ * `formFromSource` y `buildEventMarkdown` en todos.
+ *
+ * Dos pasos:
+ *
+ * - antes de guardar, {@link sourceLinks}: la imagen (edge `portada`) y el lugar (edge `lugar`)
+ *   del original, que van en el mismo guardado del evento nuevo ({@link linkEdges});
+ * - después de guardar, {@link copyFromSource}: lo elegido en «También copiar» (gorrite, Mesa
+ *   29/11), con {@link copyOptions} para las casillas y {@link readCopyChoice} para leerlas.
  *
  * Cada cosa es una casilla, solo si el original la tiene:
  *
@@ -21,6 +31,11 @@
  */
 import { logAdminAction } from '$lib/server/admin/audit.js';
 import { logDBError } from '$lib/server/db';
+import { libraryCoverOf } from '$lib/server/contenido/posts.js';
+import { EVENT_CATEGORY } from '$lib/server/contenido/eventos.js';
+import { checkVenueChoice, eventVenueChoice } from '$lib/server/amigues/eventFormVenue.js';
+import { isNumericFeatured } from '$lib/utils/eventDraft.js';
+import { legacyNumberedURL } from '$lib/utils/legacyMedia.js';
 import {
 	copyEventSurvey,
 	copyForm,
@@ -110,6 +125,123 @@ export async function copyOptions(db, slug) {
 			checked: false
 		});
 	return out;
+}
+
+/**
+ * {@link copyOptions} sin tirar: sin base o si falla, nada que elegir (y se copia lo de siempre).
+ *
+ * @param {D1Database | null} db
+ * @param {string} slug
+ * @returns {Promise<CopyOption[]>}
+ */
+export async function copyOptionsOrNone(db, slug) {
+	try {
+		return await copyOptions(db, slug);
+	} catch (e) {
+		logDBError('qué copiar del original', e);
+		return [];
+	}
+}
+
+/** El aviso cuando la imagen del original no se encuentra. */
+export const NO_SOURCE_IMAGE =
+	'No encontramos la imagen del evento original, así que el evento quedó sin imagen.';
+
+/**
+ * @typedef {object} SourceLinks
+ * @prop {number | null} image el objeto `imagen` de la biblioteca que es la portada del nuevo
+ * @prop {import('$lib/utils/venueChoice.js').VenueChoice | null} venue el lugar del original
+ *   (vivo), con lo que se muestra de su dirección; `null` si no tiene
+ * @prop {boolean} dropFeatured el `featured` del archivo sobra (la imagen es el edge, o la vieja
+ *   numerada del original no sirve para otra dirección)
+ * @prop {string[]} notes avisos para revisar
+ */
+
+/** Viewer de admin para leer la imagen del original (ve también las ocultas). */
+const PANEL = /** @type {import('$lib/server/objects/visibility.js').Viewer} */ ({
+	role: 'admin',
+	id: 'panel'
+});
+
+/**
+ * Antes de guardar el evento nuevo: la imagen y el lugar del original.
+ *
+ * - Imagen: la de la biblioteca del original (edge `portada`); si no tiene y su `featured` es un
+ *   número (la imagen vieja de su carpeta del repo, que ya no existe), la copia de esa imagen en la
+ *   biblioteca ($lib/utils/legacyMedia.js); si tampoco está, sin imagen y un aviso. Una imagen
+ *   compartida (`featured` con nombre, de src/lib/assets) sirve tal cual.
+ * - Lugar: el mismo que arranca elegido en el «Lugar» de Duplicar (`eventVenueChoice`), si el
+ *   lugar todavía existe (`checkVenueChoice`, lo mismo que valida Duplicar al guardar).
+ *
+ * @param {D1Database | null} db
+ * @param {string} source
+ * @param {{ featured?: string | number | null, viewer?: import('$lib/server/objects/visibility.js').Viewer }} [opts]
+ *   `featured`: el del archivo del original
+ * @returns {Promise<SourceLinks>}
+ */
+export async function sourceLinks(db, source, { featured, viewer = PANEL } = {}) {
+	/** @type {SourceLinks} */
+	const out = { image: null, venue: null, dropFeatured: false, notes: [] };
+	if (!db || !source) return out;
+	const [cover, venue] = await Promise.all([
+		libraryCoverOf(db, EVENT_CATEGORY, source, viewer),
+		eventVenueChoice(db, source).catch((e) => {
+			logDBError('leer el lugar del original', e);
+			return null;
+		})
+	]);
+	if (cover) {
+		out.image = cover.id;
+		out.dropFeatured = true;
+	} else if (isNumericFeatured(featured)) {
+		out.image = await legacyLibraryImage(
+			db,
+			legacyNumberedURL(EVENT_CATEGORY, source, String(featured).trim())
+		);
+		out.dropFeatured = true;
+		if (!out.image) out.notes.push(NO_SOURCE_IMAGE);
+	}
+	if (venue?.venueId != null && (await checkVenueChoice(db, venue)).ok) out.venue = venue;
+	return out;
+}
+
+/**
+ * Los edges del evento nuevo que salen de {@link sourceLinks}, para su guardado (`saveObject` o
+ * `commitFiles`). `venue: false`: sin el lugar (la planilla dice otro).
+ *
+ * @param {SourceLinks} links
+ * @param {{ venue?: boolean }} [opts]
+ * @returns {Record<string, import('$lib/server/objects/edges.js').EdgeInput[]>}
+ */
+export function linkEdges(links, { venue = true } = {}) {
+	/** @type {Record<string, any[]>} */
+	const edges = {};
+	if (links.image) edges.portada = [links.image];
+	if (venue && links.venue?.venueId != null)
+		edges.lugar = [
+			{
+				to: links.venue.venueId,
+				data: links.venue.privacy ? { privacy: links.venue.privacy } : null
+			}
+		];
+	return edges;
+}
+
+/**
+ * El id del objeto `imagen` (vivo) de una dirección de la biblioteca (`…/media/img/<sha>.<ext>`), o
+ * null.
+ * @param {D1Database} db
+ * @param {string | undefined} url
+ * @returns {Promise<number | null>}
+ */
+async function legacyLibraryImage(db, url) {
+	const sha = url ? /\/media\/img\/([0-9a-f]{64})\.[a-z]+$/.exec(url)?.[1] : undefined;
+	if (!sha) return null;
+	const row = await db
+		.prepare("SELECT id FROM objects WHERE type = 'imagen' AND slug = ?1 AND deleted_at IS NULL")
+		.bind(sha)
+		.first();
+	return row ? Number(row.id) : null;
 }
 
 /**

@@ -272,12 +272,28 @@ se prende desde la ficha). Las plantillas no se borran (se vuelven a crear solas
 
 ### Duplicar un evento
 
-Al duplicar (`/admin/eventos/nuevo?desde=…`), además del archivo del evento (entradas, extras,
-meta de venta, recordatorios, personas…), la imagen y el lugar, el paso «Revisar y publicar» tiene
-**«También copiar»** (gorrite, Mesa 29/11: «ya hay tantas cosas conectadas a eventos que quizás
-cuando ponemos duplicar un evento debería preguntar»): una casilla por cada cosa atada al original
-en la base, solo las que tiene (`src/lib/server/eventos/duplicar.js`, `copyOptions` y
-`copyFromSource`):
+Hay cuatro maneras de armar un evento desde otro, y **copian lo mismo, por el mismo código**
+(`src/lib/server/eventos/duplicar.js`; gorrite: «we pretty much never use duplicar, we use quick
+draft first to plan. make sure they're either the same feature or they have feature-parity»):
+Duplicar (`/admin/eventos/nuevo?desde=…`), la carga rápida de la agenda
+([panel.md](panel.md)), el borrador del conector de Claude (`crear_borrador` con `copia_de`, por la
+misma action que la agenda) y la importación de la planilla. `paridad.test.js` falla si se
+separan.
+
+- **El archivo** (entradas, extras, meta de venta, recordatorios, personas, texto…) sale del
+  original con `formFromSource` y `buildEventMarkdown` en los cuatro.
+- **La imagen y el lugar**, antes de guardar, con `sourceLinks`: la imagen de la biblioteca del
+  original (o la copia en la biblioteca de su imagen vieja numerada; si no está, sin imagen y el
+  aviso «No encontramos la imagen del evento original, así que el evento quedó sin imagen.») y el
+  lugar vinculado (si todavía existe). Van como edges en el mismo guardado. En Duplicar el «Lugar»
+  y la imagen se pueden cambiar en el formulario (arrancan con los del original); en la planilla,
+  un lugar distinto no copia el del original.
+- **«También copiar»**, después de guardar, con `copyFromSource`: una casilla por cada cosa atada
+  al original en la base, solo las que tiene (`copyOptions`, el componente `CopyChoices.svelte`).
+  Duplicar la muestra en el paso «Revisar y publicar» (gorrite, Mesa 29/11: «ya hay tantas cosas
+  conectadas a eventos que quizás cuando ponemos duplicar un evento debería preguntar»); la carga
+  rápida, al elegir el evento a duplicar; el conector acepta `copiar` (una lista); la planilla
+  copia lo tildado de entrada.
 
 | Casilla                        | Tildada | Qué copia                                                                                                                                                                 |
 | ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -288,7 +304,15 @@ en la base, solo las que tiene (`src/lib/server/eventos/duplicar.js`, `copyOptio
 
 Lo que antes se copiaba siempre sigue tildado; lo nuevo, no (los formularios son de ese evento y
 los textos de los mails pueden nombrar su fecha o su lugar). Un pedido sin la elección (sin el
-campo `copiarElegido`) copia lo de siempre: preguntas y encuesta.
+campo `copiarElegido`: el conector sin `copiar`, la planilla, un pedido de antes) copia lo de
+siempre: preguntas y encuesta.
+
+**A propósito distinto:** el borrador (agenda, conector, planilla) queda no listado, «anunciado»
+(o «abierto» si la planilla trae un link) y con la marca `borrador: true`; Duplicar publica o
+carga no listado según el botón. La serie («¿Es parte de una serie?») es solo de Duplicar: el
+original no está en ninguna serie todavía y hay que nombrarla o elegirla, y eso es parte del
+formulario completo; la carga rápida es para planear rápido (la serie se agrega después en el
+evento).
 
 **El formulario que es la encuesta** ([ver arriba](#un-formulario-como-la-encuesta-del-evento)):
 la casilla dice «Encuesta (el formulario «…»)» y su copia es la encuesta del evento nuevo solo si
