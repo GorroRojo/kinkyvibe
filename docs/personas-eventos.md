@@ -199,8 +199,10 @@ evento y las generales se editan con el mismo editor que los formularios
 los de siempre (`signup_fields`); el orden va en `position` y las que ya había quedan en el que
 tenían. Sacar una pide confirmar y es el mismo borrado suave (se recupera desde Actividad). El CSV
 de las preguntas está arriba de cada lista. El editor de antes (una pregunta por vez) se borró.
-Al duplicar un evento, la copia lleva sus preguntas propias (en su orden) y la elección de
-generales (`copyEventSignupFields`).
+Al duplicar un evento (Duplicar, la carga rápida de la agenda, el conector o la planilla), la
+copia lleva sus preguntas propias (en su orden) y la elección de generales
+(`copyEventSignupFields`), salvo que se destilde «Preguntas de inscripción» en «También copiar»
+([formularios.md](formularios.md#duplicar-un-evento)).
 
 ### Respuestas para les organizadores
 

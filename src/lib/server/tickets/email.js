@@ -21,6 +21,7 @@ import {
 	refundPolicy
 } from '$lib/utils/tickets.js';
 import { orderPaid } from '$lib/utils/extras.js';
+import { refundInfo, refundLine } from '$lib/utils/refundDeadline.js';
 import { salePlaceText } from '$lib/utils/eventPlace.js';
 import {
 	WHY_BOUGHT,
@@ -243,6 +244,24 @@ function policyBlocks(contactEmail) {
 }
 
 /**
+ * La línea «Podés pedir la devolución hasta el sábado 28 de noviembre.» de los mails de las
+ * entradas y de los recordatorios (refundDeadline.js), con el texto normal y no al pie. Solo en
+ * una compra paga (a la gorra también) y mientras todavía se puede pedir cuando sale el mail: un
+ * mail nunca dice «ya no tiene devolución».
+ *
+ * @param {import('./orders.js').Order} order
+ * @param {string | null | undefined} start el comienzo del evento comprado (en un taller en
+ *   varias partes, la parte 1)
+ * @param {number} now
+ */
+function refundBlocks(order, start, now) {
+	const info = orderPaid(order) > 0 ? refundInfo(start) : null;
+	const line = info ? refundLine(info, now) : null;
+	if (!line?.open) return { html: '', text: [] };
+	return { html: `<p>${escapeHtml(line.text)}</p>`, text: ['', line.text] };
+}
+
+/**
  * Líneas del desglose de precio de una orden (fondo, descuento, extras, recargo, total).
  *
  * Extras (decisión 0056): si quien manda el mail los leyó (`order.extras`, `withOrderExtras` en
@@ -422,13 +441,15 @@ export function comboBlocks(title, combos) {
  *   contactEmail: string,
  *   template?: Template,
  *   combos?: import('./combos.js').ComboMailItem[] | null,
- *   optOutUrl?: string | null
+ *   optOutUrl?: string | null,
+ *   now?: number
  * }} input
  * `event.parts`: la lista de partes si es un taller con una sola entrada.
  * `event.howTo`/`event.accessibility`: «Cómo llegar» y «Accesibilidad» del lugar, solo si la página
  * del evento se los muestra a cualquiera (`venueNotesForMail`).
  * `optOutUrl`: el link «No fui yo» (entradas gratis; email/suppressions.js), en el pie.
  * `combos`: los códigos combo de la compra (combos.js), en un bloque después de las entradas.
+ * `now`: cuándo sale el mail (para la línea de la devolución, `refundBlocks`).
  * `event.slug`: con él, el mail lleva adjunto `<slug>.ics` (calendarFile.js), una línea
  * «Agregalo a tu calendario» con el link a Google Calendar y el marcado `EventReservation` para
  * Gmail; sin él (vistas previas, golden), sale como siempre. Un evento
@@ -444,7 +465,8 @@ export function buildTicketEmail({
 	contactEmail,
 	template,
 	combos,
-	optOutUrl = null
+	optOutUrl = null,
+	now = Date.now()
 }) {
 	const title = event.title;
 	const optOut = mailOptOut(optOutUrl, '¿No pediste vos estas entradas?');
@@ -462,6 +484,7 @@ export function buildTicketEmail({
 		t.holder_pronouns ? `${t.holder_name} (${t.holder_pronouns})` : t.holder_name;
 	const prices = priceLines(order, typeName);
 	const policy = policyBlocks(contactEmail);
+	const refund = refundBlocks(order, event.start, now);
 	const parts = partsBlocks(event.parts);
 	const cal = calendarExtras({ order, event, online, origin, markup: true });
 	const venue = venueBlocks(event, online, origin);
@@ -511,7 +534,7 @@ export function buildTicketEmail({
 		titleHtml: custom.headingHtml ?? '¡Ya tenés tus entradas!',
 		contentHtml: `${custom.bodyHtml ?? `<p>Hola ${escapeHtml(order.buyer_name)}, gracias por ${order.payment_method === 'gratis' ? 'anotarte' : 'tu compra'}.</p>`}
 		<p><strong>${escapeHtml(title)}</strong><br>${escapeHtml(when)}${where ? `<br>${escapeHtml(where)}` : ''}${venue.linkHtml}</p>${venue.boxHtml}${parts.html}${cal.html}
-		<p>${prices.map(escapeHtml).join('<br>')}</p>
+		<p>${prices.map(escapeHtml).join('<br>')}</p>${refund.html}
 		${online && event.streamLink ? streamLinkBlock(event.streamLink) : ''}`,
 		button: withLabel(
 			online && event.streamLink
@@ -541,6 +564,7 @@ export function buildTicketEmail({
 		...cal.text,
 		'',
 		...prices,
+		...refund.text,
 		'',
 		online && event.streamLink
 			? `Link de la transmisión: ${event.streamLink}`
@@ -663,8 +687,13 @@ export function buildStreamLinkEmail({
  *   typeName: string,
  *   origin: string,
  *   contactEmail: string,
- *   template?: Template
+ *   template?: Template,
+ *   purchaseStart?: string | null,
+ *   now?: number
  * }} input
+ * `purchaseStart`: el comienzo del evento comprado, para la línea de la devolución
+ * (`refundBlocks`): en el recordatorio de una parte de un taller, el del taller (la parte 1); sin
+ * él, `event.start`. `now`: cuándo sale el recordatorio.
  * `event.slug`: con él, el recordatorio lleva el `.ics` adjunto y el link a Google Calendar (como
  * el mail de las entradas, sin el marcado para Gmail) y el link a la página del evento.
  * `event.howTo`/`event.accessibility`: como en el mail de las entradas.
@@ -678,11 +707,14 @@ export function buildReminderEmail({
 	typeName,
 	origin,
 	contactEmail,
-	template
+	template,
+	purchaseStart,
+	now = Date.now()
 }) {
 	const when = formatEventWhen(event.start, event.end);
 	const online = Boolean(event.online);
 	const where = salePlaceText(online, event);
+	const refund = refundBlocks(order, purchaseStart ?? event.start, now);
 	const soon =
 		reminder.kind === 'day_at' && reminder.days === 0
 			? reminder.eve
@@ -726,7 +758,7 @@ export function buildReminderEmail({
 		label: custom.label ?? 'Recordatorio',
 		titleHtml: custom.headingHtml ?? `¡${escapeHtml(event.title)} ${soon}!`,
 		contentHtml: `${custom.bodyHtml ?? `<p>Hola ${escapeHtml(order.buyer_name)}, te recordamos que tenés ${tickets.length === 1 ? 'una entrada' : `${tickets.length} entradas`} (${escapeHtml(typeName)}).</p>`}
-		<p><strong>${escapeHtml(event.title)}</strong><br>${escapeHtml(when)}${where ? `<br>${escapeHtml(where)}` : ''}${venue.linkHtml}</p>${venue.boxHtml}${parts.html}${cal.html}
+		<p><strong>${escapeHtml(event.title)}</strong><br>${escapeHtml(when)}${where ? `<br>${escapeHtml(where)}` : ''}${venue.linkHtml}</p>${venue.boxHtml}${parts.html}${cal.html}${refund.html}
 		${intro}
 		<ul style="margin:0 0 16px;padding-left:20px">${list}</ul>`,
 		button: withLabel(
@@ -751,6 +783,7 @@ export function buildReminderEmail({
 		...venue.text,
 		...parts.text,
 		...cal.text,
+		...refund.text,
 		'',
 		online
 			? event.streamLink

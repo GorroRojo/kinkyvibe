@@ -2,7 +2,13 @@
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import SectionHeading from '$lib/components/admin/event-form/SectionHeading.svelte';
 	import { Repeat } from '@lucide/svelte';
-	import { checkMapLink, eventPlace } from '$lib/utils/eventPlace.js';
+	import {
+		checkMapLink,
+		eventPlace,
+		isOnlineEvent,
+		modalidadOf,
+		recordedLine
+	} from '$lib/utils/eventPlace.js';
 	import { publishWarnings } from '$lib/utils/eventMissing.js';
 	import { eventHref } from '$lib/admin/nav.js';
 	import { focusField, isProblem, scheduleField } from '$lib/admin/formProblems.js';
@@ -12,6 +18,7 @@
 	import { tick } from 'svelte';
 	import PostListItem from '$lib/components/PostListItem.svelte';
 	import ImagePicker from '$lib/components/admin/ImagePicker.svelte';
+	import CopyChoices from '$lib/components/admin/CopyChoices.svelte';
 	import ScheduleSection from '$lib/components/admin/event-form/ScheduleSection.svelte';
 	import FilePreview from '$lib/components/admin/event-form/FilePreview.svelte';
 	import TicketsEditor from '$lib/components/admin/TicketsEditor.svelte';
@@ -322,6 +329,19 @@
 		tags: splitList(values.tags),
 		modalidad: tickets.enabled ? tickets.modalidad : ''
 	}).text;
+
+	// «¿Queda grabado?» solo si el evento es online, con la regla de la página. La modalidad es la
+	// de Entradas si la venta está prendida; si no, la del archivo de origen (queda tal cual).
+	$: online = isOnlineEvent(
+		{
+			location: values.location,
+			location_name: values.location_name,
+			tags: splitList(values.tags),
+			modalidad: tickets.enabled ? tickets.modalidad : modalidadOf(sourceMeta)
+		},
+		{ hasVenue: venue.venueId != null }
+	);
+	$: reviewRecorded = online ? recordedLine({ grabado: values.grabado }) : '';
 
 	// «Revisar antes de publicar»: los avisos de «Qué falta» de la agenda (no bloquean).
 	$: reviewWarnings = publishWarnings({
@@ -734,6 +754,8 @@
 						idFor={datosFieldId('nuevo')}
 						errors={mapError ? { location_map: mapError } : {}}
 						bind:values
+						{online}
+						bind:recorded={values.grabado}
 						idPrefix="ev"
 					/>
 
@@ -883,6 +905,7 @@
 								{venueChoiceText(venue, venues)}
 							{:else}
 								{reviewPlace || '—'}
+								{#if reviewRecorded}· {reviewRecorded}{/if}
 								{#if values.location_map && !mapError}· con link al mapa{/if}
 							{/if}
 						</dd>
@@ -911,6 +934,8 @@
 							{/if}
 						</dd>
 					</dl>
+					<!-- Lo atado al original en la base (eventos/duplicar.js); el mismo que la agenda. -->
+					<CopyChoices options={data.copyOptions ?? []} id="copiar" />
 					<FilePreview content={generated.md} savesToDb={data.savesToDb} />
 
 					<div class="bar publish">

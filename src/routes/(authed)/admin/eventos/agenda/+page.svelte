@@ -300,7 +300,7 @@
 		quickOpen = true;
 	}
 
-	/** @param {{ source?: string, title?: string }} what */
+	/** @param {{ source?: string, title?: string, copiar?: string[] | null }} what */
 	async function createDraft(what) {
 		if (quickBusy) return;
 		quickBusy = true;
@@ -474,7 +474,7 @@
 	busy={quickBusy}
 	error={quickError}
 	notesEnabled={data.notesEnabled}
-	on:duplicate={(e) => createDraft({ source: e.detail.slug })}
+	on:duplicate={(e) => createDraft({ source: e.detail.slug, copiar: e.detail.copiar })}
 	on:scratch={(e) => createDraft({ title: e.detail.title })}
 	on:note={(e) => {
 		quickOpen = false;

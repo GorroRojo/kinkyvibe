@@ -90,7 +90,7 @@ meta_venta: plata:250000 # opcional: la meta de venta del panel (plata:<pesos ne
    - **Cada entrada** (datos para el evento): nombre (como le conocen, no el del documento; «Tu nombre», el de quien compra, también lo aclara) y **pronombres (obligatorios**, hasta 40 letras; el servidor también lo exige). Al lado de "Pronombres" hay un **?** chiquito y gris (está por las dudas) que abre <https://pronombr.es> en **otra pestaña** (`target="_blank" rel="noopener"`), para no perder lo escrito. La entrada 1 copia el nombre y los pronombres de quien compra hasta que se editen ahí (sin JavaScript, si quedan vacíos se usan los de quien compra).
    - Tipo, **¿Cómo querés pagar tu entrada?** (ver [Precio](#precio-fondo-código-y-recargo)) o, en un tipo a la gorra, **¿Cuánto querés pagar por entrada?**, cantidad, código de descuento opcional (botón **Aplicar**, que valida en el servidor y muestra el total en el resumen; no aparece con un tipo a la gorra), medio de pago y la casilla de +18/condiciones.
    - **Medio de pago:** dos tarjetas del mismo alto, una al lado de la otra (en el celu, una debajo de la otra), y la explicación de cada medio debajo, en un lugar reservado (las dos explicaciones ocupan la misma celda y solo se ve la elegida): elegir uno no mueve nada (la línea del recargo también reserva su lugar). Hay un test E2E que mide que no cambie ninguna posición.
-   - **Condiciones:** una sola lista con el mismo formato (`purchaseConditions` en `src/lib/utils/tickets.js`): +18, una entrada por persona, cuándo llegan las entradas, cuánto se reserva el lugar y la política de devoluciones.
+   - **Condiciones:** una sola lista con el mismo formato (`purchaseConditions` en `src/lib/utils/tickets.js`): +18, una entrada por persona, cuándo llegan las entradas, cuánto se reserva el lugar y la política de devoluciones. Hasta qué día se puede pedir la devolución va aparte, a la vista, arriba de la casilla (ver [Política de devoluciones](#política-de-devoluciones)).
    - **Borrador en `sessionStorage`:** lo que se va completando (tipo, opción, cantidad, datos de quien compra —DNI incluido—, cada entrada, código, medio de pago y el paso, si los anteriores siguen bien) se guarda en `sessionStorage` y se restaura si la página se recarga; se borra cuando la compra sale bien (redirección a MP, a la transferencia o a las entradas). Se incluye el DNI porque `sessionStorage` es solo de esa pestaña, no se comparte con otras ni sobrevive a cerrarla, y no guarda nada que la persona no haya escrito ya en esa misma página; perder el DNI en una recarga era justamente lo molesto. **Nunca `localStorage`** (quedaría en la compu después de cerrar). La casilla de +18 no se guarda. Si el servidor devuelve el formulario con errores, mandan esos valores.
    - Con **Mercado Pago**: el servidor valida, **reserva cupo por 20 minutos** creando una orden `pending` y crea una _preferencia_ de Checkout Pro. La persona va al checkout de Mercado Pago.
    - Con **transferencia**: ver [Transferencia](#transferencia).
@@ -1372,11 +1372,24 @@ Opt-in por evento (`payment_methods`) y requiere datos para transferir (Ajustes 
 Se muestra en "Condiciones de compra y devoluciones" del formulario y al pie de los mails (la dirección es `TICKETS_CONTACT_EMAIL`, por defecto `kinkyvibe.talleres@gmail.com`):
 
 > **Devoluciones y cambios**
-> Si no podés venir, avisanos hasta 5 días hábiles antes del evento y te devolvemos lo que pagaste. Si preferís, en lugar de la devolución te ofrecemos un taller grabado de los que haya en la tienda en ese momento.
+> Si no podés venir, escribinos a kinkyvibe.talleres@gmail.com hasta 5 días hábiles antes del evento y te devolvemos lo que pagaste. Si preferís, en lugar de la devolución te ofrecemos un taller grabado de los que haya en la tienda en ese momento.
 >
 > Si le pasás tu entrada a otra persona, escribinos a kinkyvibe.talleres@gmail.com con su nombre, sus pronombres y su email.
 
-(Reescrita para que se lea más clara, con el mismo sentido que el texto original de la organización. En el formulario va dentro de la misma lista que las demás condiciones.)
+(Reescrita para que se lea más clara, con el mismo sentido que el texto original de la organización. En el formulario va dentro de la misma lista que las demás condiciones. El «5» es la constante `REFUND_WORKING_DAYS` de `src/lib/utils/refundDeadline.js`.)
+
+**La fecha exacta, a la vista** (gorrite, 3/12: muchas personas pedían la devolución fuera de plazo). `refundDeadline(comienzo)` en `src/lib/utils/refundDeadline.js` (pura) cuenta hasta cuándo se puede pedir:
+
+- hasta el final del día (23:59:59, hora de Argentina) del **5.º día hábil antes del día del evento**; el día del evento no cuenta: se cuenta para atrás desde el día anterior;
+- los días hábiles son los de la transferencia (`TRANSFER_WORKING_DAYS`, de martes a sábado, [decisión 0031](decisiones/0031-reserva-transferencia-dias-habiles.md)) y, como ahí, los feriados no se tienen en cuenta;
+- en un taller en varias partes, se cuenta desde el evento que se compra (la parte 1);
+- ejemplo: evento el sábado 5/12 → hasta el sábado 28/11 (vie 4, jue 3, mié 2, mar 1, sáb 28).
+
+Dónde se ve, solo en las compras con plata (a la gorra también; nunca en las gratis):
+
+- **Paso «Pagar»** (`PayStep.svelte`), arriba de la casilla de +18 y fuera de las condiciones: «Podés pedir la devolución hasta el sábado 28 de noviembre.» o, si ya pasó, «Esta compra ya no tiene devolución.». El servidor manda el vencimiento y su día en palabras (`refund` en la vista de la venta, `refundInfo`); la línea se arma al mostrar el paso, con la hora del navegador.
+- **Mails de las entradas y recordatorios**, después de la fecha, el lugar y el precio, con el texto normal (no al pie): «Podés pedir la devolución hasta el sábado 28 de noviembre.», solo si todavía se puede cuando sale el mail; si no, no dicen nada (un mail nunca dice «ya no tiene devolución»). El recordatorio de una parte de un taller cuenta desde el taller (`purchaseStart`). Al pie sigue la política completa.
+- La fecha lleva el año («de 2027») solo si no es el del evento.
 
 ### Cancelar un evento con entradas vendidas
 

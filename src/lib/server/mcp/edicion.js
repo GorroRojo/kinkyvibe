@@ -187,7 +187,7 @@ const BASE_PROPERTIES = {
 			WIKI_FIELDS.join(', ') +
 			'. Código: ' +
 			CODE_FIELDS.join(', ') +
-			'. Borrador de evento: titulo, inicio, fin, copia_de; de material: titulo, slug, resumen, ' +
+			'. Borrador de evento: titulo, inicio, fin, copia_de, copiar (opcional, con copia_de: la lista de «También copiar»; sin ella, preguntas y encuesta); de material: titulo, slug, resumen, ' +
 			'descripcion, etiquetas, personas, link, texto_del_link, propiedades; de perfil o lugar: los ' +
 			'campos de un perfil (nace oculto); de etiqueta: nombre, madre, nombre_visible, icono, descripcion (se publica al toque). `deshacer` no lleva `cambios`.',
 		additionalProperties: true
