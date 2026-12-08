@@ -132,6 +132,9 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
 - [0060](0060-pasar-una-compra-a-otro-evento.md): Pasar una compra a otro evento sin reembolso:
   solo admins desde Órdenes, no público, la plata queda como se pagó y pasa al evento nuevo;
   cambia en parte 0044 (29/11)
+- [0061](0061-diferencia-al-pasar-una-compra.md): La diferencia al pasar una compra a otro evento:
+  devolverla (MP por la API, el resto a mano) o cobrarla con un link de pago; los extras pasan si
+  el evento nuevo los tiene; cambia 0060 (8/12)
 
 ### Propinas
 

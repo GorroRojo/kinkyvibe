@@ -3,12 +3,12 @@
 	 * «Pasar a otro evento…» en «Más» de una compra aprobada (solo admins; decisión 0060,
 	 * $lib/server/admin/orderMove.js). Al abrirlo pide los eventos con entradas (`ordenes/mover`):
 	 * se elige el evento (próximos primero, después los que ya pasaron), el tipo y el tramo.
-	 * «Revisar» (`?/move` sin `confirm`) trae la confirmación: los dos precios de lista, la
-	 * diferencia (no se cobra ni se devuelve), el cupo y, si se pasa alguno, los límites. Confirmar
-	 * reenvía con `confirm` y la clave de esos límites; si salió, va a Órdenes del evento nuevo, a la
-	 * compra, con el aviso arriba (`orderMoved`).
-	 *
-	 * Con extras no se puede (por ahora): lo dice y no muestra nada más.
+	 * «Revisar» (`?/move` sin `confirm`) trae la confirmación: lo pagado, lo que costaría en el
+	 * evento nuevo y la diferencia, los extras (cuáles pasan), el cupo y, si se pasa alguno, los
+	 * límites. Si sale más barato, dos botones: «Pasar y devolver…» (`difference=refund`, decisión
+	 * 0061) y «Pasar sin devolver»; si no, uno. Confirmar reenvía con `confirm` y la clave de esos
+	 * límites; si salió, va a Órdenes del evento nuevo, a la compra, con el aviso arriba
+	 * (`orderMoved`).
 	 *
 	 * Props: `o` (la orden de la tarjeta).
 	 */
@@ -40,7 +40,6 @@
 	let message = '';
 	let busy = false;
 
-	$: hasExtras = (o.extras ?? []).length > 0;
 	$: event = events?.find((e) => e.slug === to) ?? null;
 	$: types = event?.types ?? [];
 	$: tiers = types.find((t) => t.id === type)?.tiers ?? [];
@@ -97,6 +96,18 @@
 	const typeText = (side) =>
 		side.tierName ? `${side.typeName} · ${side.tierName}` : side.typeName;
 
+	/** @type {Record<string, string>} */
+	const METHOD = {
+		transferencia: 'Se pagó por transferencia',
+		efectivo: 'Se pagó en efectivo',
+		paypal: 'Se pagó por PayPal',
+		otro: 'Se pagó por otro medio',
+		mercadopago: 'Es de Mercado Pago sin número de pago'
+	};
+
+	/** @param {{ quantity: number, delivered: number }} e */
+	const pending = (e) => e.quantity - e.delivered;
+
 	/** @param {number} taken @param {number} q @param {number | null} cap */
 	const placeText = (taken, q, cap) =>
 		cap === null ? 'sin cupo' : `${taken} / ${cap} → ${taken + q} / ${cap}`;
@@ -140,9 +151,7 @@
 <details class="move" on:toggle={(ev) => ev.currentTarget.open && load()}>
 	<summary>Pasar a otro evento…</summary>
 	<div class="move-panel">
-		{#if hasExtras}
-			<p class="note">Esta compra tiene extras: por ahora no se puede pasar a otro evento.</p>
-		{:else if loading}
+		{#if loading}
 			<p class="note" role="status">Cargando eventos…</p>
 		{:else if loadFailed}
 			<p class="note bad" role="status">
@@ -214,12 +223,53 @@
 						{preview.quantity === 1 ? 'entrada' : 'entradas'}.
 					</p>
 					<p>
-						Precio de lista: {formatARS(preview.before)} →
-						{#if preview.after === null}a la gorra{:else}{formatARS(preview.after)} (diferencia:
-							{signed(preview.diff)}){/if}. Queda lo que se pagó ({formatARS(preview.paid)}): si
-						sale más caro no se cobra la diferencia y si sale más barato no se devuelve. La plata
-						pasa al evento nuevo en Gastos y reparto.
+						Entradas a precio de lista: {formatARS(preview.before)} →
+						{#if preview.after === null}a la gorra{:else}{formatARS(preview.after)}{/if}.
 					</p>
+					{#if preview.extras.length}
+						<ul class="extras">
+							{#each preview.extras as e (e.id)}
+								<li>
+									{e.quantity} × {e.name}{#if e.delivered}
+										({e.delivered} entregado{e.delivered === 1 ? '' : 's'}){/if}:
+									{#if e.travels}pasa con la compra.{:else}se queda en «{preview.from.title}» (el
+										evento nuevo no lo tiene o no le alcanza el tope){#if pending(e)}; {pending(e)}
+											sin entregar ({formatARS(pending(e) * e.unit)}) entra en la diferencia{/if}.{/if}
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					<p>
+						Se pagó {formatARS(preview.paid)}{#if preview.refunded}
+							(ya se devolvieron {formatARS(preview.refunded)}){/if}.
+						{#if preview.diff === null}
+							El evento nuevo es a la gorra: no hay diferencia para calcular y queda lo que se pagó.
+						{:else if preview.diff === 0}
+							En «{preview.to.title}» cuesta lo mismo.
+						{:else}
+							En «{preview.to.title}» costaría {formatARS(preview.paid + preview.diff)}:
+							<strong>{signed(preview.diff)}</strong>.
+							{#if preview.diff > 0}Se pasa igual, sin cobrar la diferencia.{:else if !preview.refund}No
+								queda nada para devolver.{/if}
+						{/if}
+						La plata pasa al evento nuevo en Gastos y reparto.
+					</p>
+					{#if preview.refund}
+						<p>
+							{#if preview.refundPending}
+								Ya se le devolvieron {formatARS(preview.refundPending)} por Mercado Pago en un pase que
+								no salió: «Devolver» no le devuelve de nuevo, solo lo anota en este pase.
+							{:else if preview.refundVia === 'mercadopago'}
+								«Devolver» le devuelve {formatARS(preview.refund)} por Mercado Pago (al mismo medio con
+								el que pagó) y le avisamos por mail. Si Mercado Pago no acepta, no se pasa nada.
+							{:else}
+								{METHOD[preview.method] ?? 'Se pagó a mano'}: «Devolver» anota {formatARS(
+									preview.refund
+								)} como devuelto y vos se lo devolvés a mano.
+							{/if}
+							Después ese cambio no se puede deshacer.
+						</p>
+					{/if}
 					<p>
 						Cupo de «{preview.to.typeName}»: {placeText(
 							preview.capacity.taken,
@@ -251,13 +301,39 @@
 						<input type="hidden" name="tier" value={preview.to.tierId} />
 						<input type="hidden" name="confirm" value="1" />
 						<input type="hidden" name="override" value={preview.key} />
-						<button type="submit" class="kv-btn small" disabled={busy} aria-busy={busy}>
-							{busy
-								? 'Pasando…'
-								: preview.limits.length
-									? 'Pasar igual (pasa el límite)'
-									: `Pasar la compra a «${preview.to.title}»`}
-						</button>
+						<div class="buttons">
+							{#if preview.refund}
+								<button
+									type="submit"
+									name="difference"
+									value="refund"
+									class="kv-btn small"
+									disabled={busy}
+									aria-busy={busy}
+								>
+									{busy
+										? 'Pasando…'
+										: `Pasar y devolver ${formatARS(preview.refund)}${preview.limits.length ? ' (pasa el límite)' : ''}`}
+								</button>
+								<button
+									type="submit"
+									name="difference"
+									value="none"
+									class="kv-btn ghost small"
+									disabled={busy}
+								>
+									Pasar sin devolver
+								</button>
+							{:else}
+								<button type="submit" class="kv-btn small" disabled={busy} aria-busy={busy}>
+									{busy
+										? 'Pasando…'
+										: preview.limits.length
+											? 'Pasar igual (pasa el límite)'
+											: `Pasar la compra a «${preview.to.title}»`}
+								</button>
+							{/if}
+						</div>
 					</form>
 				</div>
 			{/if}
@@ -298,7 +374,13 @@
 		border-radius: var(--radius-m);
 		background: var(--warn-bg);
 	}
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2xs);
+	}
 	.confirm-panel p,
+	.extras,
 	.limits {
 		margin: 0.2em 0 0.5em;
 	}

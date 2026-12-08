@@ -623,21 +623,46 @@ Lo guardado vuelve al formulario con `answerFormValue`. Sirve en cualquier estad
 
 #### Pasar una compra a otro evento
 
-«Pasar a otro evento…», en «Más» de una compra aprobada (solo admins; decisión
-[0060](decisiones/0060-pasar-una-compra-a-otro-evento.md), plan `mover-compra-evento`; código en
+«Pasar a otro evento…», en «Más» de una compra aprobada (solo admins; decisiones
+[0060](decisiones/0060-pasar-una-compra-a-otro-evento.md) y
+[0061](decisiones/0061-diferencia-al-pasar-una-compra.md), planes `mover-compra-evento` y
+`mover-compra-diferencia`; código en
 `src/lib/server/admin/orderMove.js` y `OrderMove.svelte`). **No es público**: nada en el sitio, los
 textos de políticas ni los mails a quien compra lo ofrece.
 
 - **Elegir**: al abrirlo, la tarjeta pide `ordenes/mover` (los eventos con entradas, sin el de la
   compra: los próximos primero y después los que ya pasaron, sin límite de tiempo) y se elige el
   evento, el tipo y el tramo. «Revisar» (acción `move` sin `confirm`) muestra los dos precios de
-  lista, la diferencia, lo pagado y el cupo del tipo (y del tramo) en el evento nuevo, con los
-  límites que pasaría. No se puede con extras, sin aprobar, al mismo evento ni si la cuenta de
-  alguno de los dos eventos está cerrada en Gastos y reparto.
-- **La plata no cambia**: la orden queda con sus montos (más caro no se cobra, más barato no se
-  devuelve) y, como todo suma por `orders.event_slug`, pasa entera al evento nuevo. Los
-  reembolsos de MP siguen andando (van por la orden). El código de descuento cuenta igual (va por
-  código).
+  lista de las entradas, los extras (cuáles pasan), lo pagado (y lo ya devuelto), lo que costaría
+  en el evento nuevo y la diferencia, y el cupo del tipo (y del tramo) en el evento nuevo, con los
+  límites que pasaría. No se puede sin aprobar, al mismo evento ni si la cuenta de alguno de los
+  dos eventos está cerrada en Gastos y reparto.
+- **La diferencia** (`movePlan`): precio de lista de las entradas en el evento nuevo menos el que
+  se pagó, menos lo no entregado de los extras que no pasan. El Fondo, el aporte, el descuento y
+  el recargo quedan como se pagaron (A CONFIRMAR, decisión 0061). A la gorra no hay diferencia.
+- **Más barato** (dos botones): «Pasar y devolver $ X» (`difference=refund`) o «Pasar sin
+  devolver». Lo devuelto nunca pasa de lo que queda de la compra (lo pagado menos lo ya devuelto).
+  - Mercado Pago (con número de pago): reembolso **parcial** por la API (`refundPayment` con
+    `amount`) **antes** de pasarla, con la clave `move-diff-<orden>-<n>` (n: cuántos pases tuvo;
+    la misma hasta que el pase sale). Si MP da error, se le pregunta por el pago: si lo
+    reembolsado ya lo incluye, cuenta como hecho; si no, no cambia nada. Sale el mail «Te
+    devolvimos la diferencia» (`buildDifferenceRefundEmail`), aparte del de las entradas.
+  - Transferencia, efectivo, PayPal u otro: no se llama a nadie; la tarjeta dice cuánto devolver a
+    mano.
+  - En los dos, la misma tanda del pase suma lo devuelto a `orders.refunded_amount` (la tarjeta lo
+    muestra como «Reembolso parcial») y el historial tiene «Diferencia devuelta». Si la tanda no
+    pasa después de devolver por MP (otra compra ocupó el lugar), se anota igual, una vez, con una
+    fila «Diferencia devuelta (el pase no salió)» y `order.move_refund` en Actividad; reintentar
+    con la misma diferencia no le pide de nuevo a MP.
+- **Más caro**: se pasa igual, sin cobrar la diferencia. «Cobrar la diferencia» con un link de
+  pago llega en el segundo PR del plan `mover-compra-diferencia`.
+- **El resto de la plata**: la orden queda con sus montos y, como todo suma por
+  `orders.event_slug`, pasa entera al evento nuevo. Los reembolsos de MP siguen andando (van por
+  la orden y devuelven lo que queda). El código de descuento cuenta igual (va por código).
+- **Extras**: los que el evento nuevo tiene (mismo id) y le alcanza el tope pasan con la compra
+  (`order_extras.event_slug`, con lo entregado). Los demás quedan en el evento de antes (ya no se
+  canjean: la entrada es de otro evento) y lo no entregado entra en la diferencia. La tanda no
+  pasa si mientras tanto se entregó un extra o cambió lo devuelto.
 - **Cupo**: en la misma sentencia que pasa la orden (como `reserveOrder`); si no alcanza, se
   confirma con la clave de «Pasar límites» y queda `tickets.override` en Actividad. El lugar
   liberado empuja la lista de espera del evento de antes (`queueWaitlistAdvance`).
@@ -653,8 +678,10 @@ textos de políticas ni los mails a quien compra lo ofrece.
   los códigos cambiados y los ingresos borrados (con fecha y quién); lo que hace falta para volver
   va guardado en la misma fila y no se muestra. Las filas de la orden pasan al evento nuevo, así
   la tarjeta sigue mostrando su historial. «Deshacer» la vuelve al evento de antes con los mismos
-  controles (y el mismo diálogo si pasa un límite), le devuelve los ingresos y los códigos (si
-  siguen libres) y vuelve a mandar el mail. Actividad anota `order.move`.
+  controles (y el mismo diálogo si pasa un límite), le devuelve los ingresos, los códigos (si
+  siguen libres) y los extras que pasaron, y vuelve a mandar el mail. Actividad anota `order.move`
+  (con lo devuelto y los extras). **Un pase con plata devuelta no se deshace**: el historial dice
+  «se devolvió plata: no se deshace» y el servidor lo rechaza.
 - Después de pasarla, la página va a Órdenes del evento nuevo, a esa compra, con el aviso arriba.
 
 #### Varias compras a la vez

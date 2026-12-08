@@ -158,6 +158,11 @@ describe('pasar una compra a otro evento', () => {
 			to: { title: 'Fiesta B', typeName: 'General', unit: 8000 },
 			quantity: 2,
 			paid: order.total,
+			refunded: 0,
+			extras: [],
+			extrasBack: 0,
+			refund: 0,
+			refundVia: null,
 			before: 10000,
 			after: 16000,
 			diff: 6000,
@@ -337,19 +342,8 @@ describe('pasar una compra a otro evento', () => {
 		});
 	});
 
-	it('no se puede con extras, con una cuenta cerrada, sin aprobar ni sin ser admin', async () => {
-		const withExtras = await approvedOrder({ email: 'extras@example.com' });
-		await t.db
-			.prepare(
-				`INSERT INTO order_extras (order_id, event_slug, extra_id, name, unit_price, quantity, created_at)
-				VALUES (?1, 'fiesta-a', 'trago', 'Trago', 1000, 1, 1)`
-			)
-			.bind(withExtras.id)
-			.run();
-		const extras = await moveToB(withExtras.id);
-		expect(extras.status).toBe(409);
-		expect(extras.data.orderMove.message).toContain('tiene extras');
-
+	it('no se puede con una cuenta cerrada, sin aprobar ni sin ser admin', async () => {
+		// Con extras ahora sí se puede (decisión 0061): lo prueba move-difference.test.js.
 		const closedCase = await approvedOrder({ email: 'cerrada@example.com' });
 		await t.db
 			.prepare(

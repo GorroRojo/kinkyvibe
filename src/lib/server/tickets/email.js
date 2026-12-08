@@ -983,6 +983,47 @@ export function buildRefundEmail({ order, event, typeName, contactEmail, origin,
 }
 
 /**
+ * Aviso de que le devolvimos la diferencia al pasar su compra a un evento más barato (solo
+ * Mercado Pago, que la devuelve por la API; decisión 0061). La compra sigue valiendo: las entradas
+ * del evento nuevo le llegan en su propio mail. Sin texto propio (no hay plantilla editable).
+ *
+ * @param {{
+ *   order: import('./orders.js').Order,
+ *   event: { title: string },
+ *   amount: number,
+ *   contactEmail: string,
+ *   origin?: string
+ * }} input `event`: el evento nuevo; `amount`: lo devuelto, en pesos
+ */
+export function buildDifferenceRefundEmail({ order, event, amount, contactEmail, origin }) {
+	const subject = `Te devolvimos ${formatARS(amount)} · ${event.title}`;
+	const how =
+		'Mercado Pago te devuelve el dinero al mismo medio con el que pagaste (con tarjeta, puede tardar en verse en el resumen).';
+	const html = mailLayout({
+		origin,
+		label: 'Devolución',
+		titleHtml: 'Te devolvimos la diferencia',
+		contentHtml: `<p>Hola ${escapeHtml(order.buyer_name)}, tu compra ahora es para <strong>${escapeHtml(event.title)}</strong>, que sale menos. Te devolvimos la diferencia: <strong>${escapeHtml(formatARS(amount))}</strong>.</p>
+		<p>${escapeHtml(how)}</p>
+		<p>Tus entradas siguen valiendo: te las mandamos en otro mail.</p>`,
+		afterHtml: `<p style="${SMALL}">${purchaseNumber(order)}<br>Si tenés alguna duda, respondé este mail o escribinos a ${escapeHtml(contactEmail)}.</p>`,
+		whyHtml: WHY_BOUGHT,
+		contactEmail
+	});
+	const text = [
+		'Te devolvimos la diferencia',
+		'',
+		`Hola ${order.buyer_name}, tu compra ahora es para ${event.title}, que sale menos. Te devolvimos la diferencia: ${formatARS(amount)}.`,
+		how,
+		'Tus entradas siguen valiendo: te las mandamos en otro mail.',
+		'',
+		purchaseNumber(order),
+		`Dudas: respondé este mail o escribinos a ${contactEmail}.`
+	].join('\n');
+	return { subject, html, text };
+}
+
+/**
  * Email con los datos para transferir (orden `awaiting_transfer`). Sin DNI ni datos de otras
  * entradas: solo lo necesario para pagar.
  *

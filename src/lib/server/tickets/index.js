@@ -17,6 +17,7 @@ import {
 } from '$lib/utils/tickets.js';
 import {
 	buildDateChangeEmail,
+	buildDifferenceRefundEmail,
 	buildRefundEmail,
 	buildReminderEmail,
 	buildStreamLinkEmail,
@@ -77,7 +78,7 @@ const DEV_MOCK_WEBHOOK_SECRET = 'dev-mock-webhook-secret';
  *   createPreference: (preference: ReturnType<typeof import('./mercadopago.js').checkoutProPreference>, idempotencyKey: string) => Promise<{ id: string, init_point: string }>,
  *   getPayment: (id: string) => Promise<import('./orders.js').MPPayment>,
  *   findPaymentByOrder: (orderId: string) => Promise<import('./orders.js').MPPayment | null>,
- *   refundPayment: (paymentId: string, idempotencyKey: string) => Promise<{ id: number | string, status?: string }>
+ *   refundPayment: (paymentId: string, idempotencyKey: string, amount?: number) => Promise<{ id: number | string, status?: string }>
  * }} Gateway
  */
 
@@ -108,7 +109,7 @@ export async function getGateway(fetchFn) {
 		createPreference: (pref, key) => createPreference(client, pref, key),
 		getPayment: (id) => getPayment(client, id),
 		findPaymentByOrder: (orderId) => findPaymentByOrder(client, orderId),
-		refundPayment: (id, key) => refundPayment(client, id, key)
+		refundPayment: (id, key, amount) => refundPayment(client, id, key, amount)
 	};
 }
 
@@ -967,6 +968,39 @@ export async function sendRefundEmail({ db, order: plainOrder, fetch: fetchFn })
 		return result !== 'failed';
 	} catch (error) {
 		console.error(`[tickets] no se pudo mandar el aviso de reembolso de ${order.id}:`, error);
+		return false;
+	}
+}
+
+/**
+ * Avisa por mail que le devolvimos la diferencia al pasar su compra a otro evento (decisión 0061).
+ * Idempotente del lado de Resend por reembolso (`key`, la misma clave que el reembolso de MP).
+ *
+ * @param {{ db: import('@cloudflare/workers-types').D1Database, order: import('./orders.js').Order,
+ *   amount: number, key: string, fetch: typeof fetch }} input `order`: ya en el evento nuevo
+ */
+export async function sendDifferenceRefundEmail({ db, order, amount, key, fetch: fetchFn }) {
+	if (!order.buyer_email) return false;
+	try {
+		const config = await getEventTickets(order.event_slug);
+		const message = buildDifferenceRefundEmail({
+			order,
+			event: { title: config?.title || order.event_slug },
+			amount,
+			contactEmail: contactEmail()
+		});
+		const result = await deliver({
+			db,
+			fetch: fetchFn,
+			to: order.buyer_email,
+			message,
+			idempotencyKey: `refund-${key}`,
+			kind: 'reembolso',
+			optOut: false
+		});
+		return result !== 'failed';
+	} catch (error) {
+		console.error(`[tickets] no se pudo mandar el aviso de la diferencia de ${order.id}:`, error);
 		return false;
 	}
 }
