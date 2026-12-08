@@ -113,6 +113,40 @@ async function reminders(ctx, slug) {
 	};
 }
 
+/**
+ * El mail con las entradas de las compras aprobadas (gorrite, 8/12): cuántas, cuántos salieron,
+ * cuántas no tienen a quién mandárselo (una venta en la puerta sin mail; no es un mail que falló),
+ * cuántos no salieron todavía y lo que avisó Resend (rebotó, spam). A quién, en `ventas`.
+ * @param {ToolContext} ctx @param {string} slug
+ */
+async function ticketMails(ctx, slug) {
+	const [r] = await rows(
+		ctx,
+		`SELECT COUNT(*) AS approved,
+			SUM(email_sent_at IS NOT NULL AND email_problem IS NULL) AS sent,
+			SUM(email_sent_at IS NULL AND TRIM(COALESCE(buyer_email, '')) = '') AS no_address,
+			SUM(email_sent_at IS NULL AND TRIM(COALESCE(buyer_email, '')) != '') AS unsent,
+			SUM(email_sent_at IS NOT NULL AND email_problem IN ('bounced', 'suppressed')) AS bounced,
+			SUM(email_sent_at IS NOT NULL AND email_problem = 'complained') AS complained,
+			MIN(email_sent_at) AS first, MAX(email_sent_at) AS last
+		FROM orders WHERE event_slug = ?1 AND status = 'approved'`,
+		[slug]
+	);
+	const n = (/** @type {unknown} */ v) => Number(v ?? 0);
+	if (!n(r?.approved)) return null;
+	return {
+		compras_aprobadas: n(r.approved),
+		enviados: n(r.sent),
+		sin_mail: n(r.no_address),
+		no_salieron: n(r.unsent),
+		rebotaron: n(r.bounced),
+		marcados_como_spam: n(r.complained),
+		primero: iso(r.first),
+		ultimo: iso(r.last),
+		nota: '`sin_mail`: compras sin dirección (como una venta en la puerta sin mail), no hay a quién mandárselo. `no_salieron`: tienen mail y no salió; se reintenta solo durante 48 h y después se reenvía desde Ventas › Órdenes. Cuál es cuál, en `ventas` (`mail` de cada orden).'
+	};
+}
+
 /** @param {ToolContext} ctx @param {string} slug */
 async function streamLinks(ctx, slug) {
 	const list = await rows(
@@ -274,10 +308,12 @@ export const MAILS_TOOL = {
 			'Qué se le mandó por mail a la gente de un evento y cuándo. `avisos`: los de Mails › ' +
 			'Mandar un aviso, más nuevos primero, con cuándo, quién, el asunto y el texto tal como se ' +
 			'escribieron (el mail suma «Hola <nombre>:», el evento y su fecha), a quiénes, y cuántos ' +
-			'salieron y fallaron. `automaticos`: recordatorios, link de la transmisión, cambio de fecha y lista de espera, por tanda (cuántos salieron, fallaron o ' +
+			'salieron y fallaron. `automaticos`: el mail con las entradas (cuántas compras aprobadas, cuántos ' +
+			'salieron, cuántas no tienen mail, cuántos no salieron, rebotaron o los marcaron como spam; cuál ' +
+			'es cuál, en `ventas`), recordatorios, link de la transmisión, cambio de fecha y lista de espera, por tanda (cuántos salieron, fallaron o ' +
 			'faltan, el primero y el último), con el texto de su plantilla de hoy (las variables ' +
-			'{{así}} sin llenar; pudo cambiar después del envío). No incluye los mails de las ' +
-			'entradas ni a quién le llegó cada uno. El evento va por slug o nombre.',
+			'{{así}} sin llenar; pudo cambiar después del envío). Nunca a quién le llegó cada uno. El ' +
+			'evento va por slug o nombre.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -323,15 +359,23 @@ export const MAILS_TOOL = {
 			};
 		}
 		const { slug, title } = r.event;
-		const [avisos, recordatorios, formularios, transmision, cambioDeFecha, listaDeEspera] =
-			await Promise.all([
-				safe(() => listBuyerMails(ctx.db, slug, { limit: limite })),
-				safe(() => reminders(ctx, slug)),
-				safe(() => formLinks(ctx, slug)),
-				safe(() => streamLinks(ctx, slug)),
-				safe(() => dateChange(ctx, slug)),
-				safe(() => waitlist(ctx, slug))
-			]);
+		const [
+			avisos,
+			recordatorios,
+			formularios,
+			transmision,
+			cambioDeFecha,
+			listaDeEspera,
+			entradas
+		] = await Promise.all([
+			safe(() => listBuyerMails(ctx.db, slug, { limit: limite })),
+			safe(() => reminders(ctx, slug)),
+			safe(() => formLinks(ctx, slug)),
+			safe(() => streamLinks(ctx, slug)),
+			safe(() => dateChange(ctx, slug)),
+			safe(() => waitlist(ctx, slug)),
+			safe(() => ticketMails(ctx, slug))
+		]);
 		return {
 			result: {
 				encontrado: true,
@@ -351,6 +395,7 @@ export const MAILS_TOOL = {
 						}))
 					: avisos,
 				automaticos: {
+					entradas,
 					recordatorios,
 					formularios,
 					link_de_la_transmision: transmision,
