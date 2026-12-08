@@ -10,7 +10,7 @@
  * - las reglas: solo un formulario «quienes tenían entrada» con evento y preguntas;
  * - Actividad: lo del panel (`form.send`) y lo del conector, sin mails de nadie;
  * - `leer` y `mails` muestran a cuántas les llegó, nunca a quién;
- * - solo con los formularios prendidos.
+ * - las operaciones y `cuando` aparecen en `vista_previa`.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -92,7 +92,6 @@ beforeEach(async () => {
 	delete env.value.MAILS_PAUSED;
 	await setFlag('conector_claude', true);
 	await setFlag('conector_claude_edicion', true);
-	await setFlag('formularios', true);
 });
 
 const ctx = () => ({
@@ -394,23 +393,10 @@ describe('mandar_formulario', () => {
 		expect(r.structuredContent.avisos.join(' ')).toContain('les van a llegar los dos mails');
 	});
 
-	it('solo con los formularios prendidos', async () => {
-		const list = async () => {
-			const r = await rpc('tools/list', {});
-			const tool = r.tools.find((/** @type {any} */ x) => x.name === 'vista_previa');
-			return tool.inputSchema.properties;
-		};
-		expect((await list()).operacion.enum).toContain('mandar_formulario');
-		expect((await list()).cuando).toBeDefined();
-		await setFlag('formularios', false);
-		expect((await list()).operacion.enum).not.toContain('mandar_formulario');
-		expect((await list()).cuando).toBeUndefined();
-		await makeForm();
-		const r = await call('vista_previa', {
-			operacion: 'mandar_formulario',
-			objeto: 'devolucion-inventada'
-		});
-		expect(r.isError).toBe(true);
-		expect(r.content[0].text).toContain('Los formularios están apagados');
+	it('las operaciones y `cuando` aparecen en `vista_previa`', async () => {
+		const r = await rpc('tools/list', {});
+		const tool = r.tools.find((/** @type {any} */ x) => x.name === 'vista_previa');
+		expect(tool.inputSchema.properties.operacion.enum).toContain('mandar_formulario');
+		expect(tool.inputSchema.properties.cuando).toBeDefined();
 	});
 });

@@ -2,7 +2,7 @@
  * `respuestas` del conector de Claude (./respuestas.js), de punta a punta con un D1 de miniflare.
  * Datos inventados (example.com):
  *
- * - solo con el interruptor `formularios`: apagado, ni aparece;
+ * - aparece siempre (los formularios ya no tienen interruptor), de solo lectura;
  * - con nombre: nombre, pronombres y mail, como la página Respuestas del panel;
  * - anónimo: nunca nombre ni mail (aunque estén guardados); «que elija»: solo quien eligió nombre,
  *   y mezcladas;
@@ -48,7 +48,6 @@ const setFlag = async (key, on) => {
 beforeEach(async () => {
 	await resetDB(t.db);
 	await setFlag('conector_claude', true);
-	await setFlag('formularios', true);
 });
 
 let n = 0;
@@ -115,15 +114,7 @@ const answers = (p1, p2) => [
 const DAY = 24 * 60 * 60 * 1000;
 
 describe('respuestas', () => {
-	it('no aparece con los formularios apagados', async () => {
-		await setFlag('formularios', false);
-		const list = await rpc('tools/list', {});
-		expect(list.tools.map((/** @type {any} */ x) => x.name)).not.toContain('respuestas');
-		const r = await call({ formulario: 'x' });
-		expect(r.isError).toBe(true);
-	});
-
-	it('aparece con los formularios prendidos, de solo lectura', async () => {
+	it('aparece en la lista, de solo lectura', async () => {
 		const list = await rpc('tools/list', {});
 		const tool = list.tools.find((/** @type {any} */ x) => x.name === 'respuestas');
 		expect(tool?.annotations?.readOnlyHint).toBe(true);

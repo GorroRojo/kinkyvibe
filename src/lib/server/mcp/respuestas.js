@@ -1,7 +1,7 @@
 /**
  * `respuestas`: las respuestas de un formulario en el conector de Claude (docs/conector-claude.md,
  * «Formularios»), lo mismo que muestra su página Respuestas del panel (gorrite, 8/12: «el conector
- * tiene que ver todo lo que ve el panel»). Solo con el interruptor `formularios` prendido.
+ * tiene que ver todo lo que ve el panel»).
  *
  * - Sale de {@link responsesView}, la misma función que la página y el CSV: el resumen por pregunta y
  *   cada respuesta, con nombre, pronombres y mail solo si la privacidad de hoy lo deja ver
@@ -22,8 +22,7 @@ import {
 	PRIVACY_IN,
 	eventTitle,
 	findForm,
-	keyOf,
-	requireForms
+	keyOf
 } from './formularios.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
@@ -104,7 +103,6 @@ export const RESPONSES_TOOL = {
 	 * @param {Record<string, unknown>} args
 	 */
 	async run(ctx, args) {
-		await requireForms(ctx);
 		const query = typeof args.formulario === 'string' ? args.formulario : '';
 		const desde = dayInput(args.desde, 'desde');
 		const hasta = dayInput(args.hasta, 'hasta');

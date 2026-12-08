@@ -17,7 +17,7 @@ import { MAILS_TOOL } from './mails.js';
 import { ACCOUNTS_TOOL, ACTIVITY_TOOL } from './cuentas.js';
 import { editingOn } from './cambios.js';
 import { queueBurstAlert } from './avisoCambios.js';
-import { formsInstructions, formsOn, withForms } from './formularios.js';
+import { formsInstructions, withForms } from './formularios.js';
 import { RESPONSES_TOOL } from './respuestas.js';
 
 /** Versiones del protocolo que entiende el servidor, la más nueva primero. */
@@ -64,15 +64,15 @@ const READ_TOOLS = {
 	historial: HISTORY_TOOL,
 	mails: MAILS_TOOL,
 	cuentas: ACCOUNTS_TOOL,
-	actividad: ACTIVITY_TOOL
+	actividad: ACTIVITY_TOOL,
+	respuestas: RESPONSES_TOOL
 };
 
 /**
- * La lista de las de lectura para `tools/list`, todas marcadas como de solo lectura. Con los
- * formularios prendidos, `buscar` y `leer` los nombran (./formularios.js).
- * @param {boolean} [forms]
+ * La lista de las de lectura para `tools/list`, todas marcadas como de solo lectura. `buscar` y
+ * `leer` nombran los formularios (./formularios.js).
  */
-function readToolList(forms = false) {
+function readToolList() {
 	const [first] = toolList();
 	return [
 		...toolList(),
@@ -80,24 +80,18 @@ function readToolList(forms = false) {
 		{ ...MAILS_TOOL.definition, annotations: first.annotations },
 		{ ...ACCOUNTS_TOOL.definition, annotations: first.annotations },
 		{ ...ACTIVITY_TOOL.definition, annotations: first.annotations },
-		// `respuestas`: solo con los formularios prendidos (./respuestas.js).
-		...(forms ? [{ ...RESPONSES_TOOL.definition, annotations: first.annotations }] : [])
-	].map((t) => (forms ? withForms(t) : t));
+		{ ...RESPONSES_TOOL.definition, annotations: first.annotations }
+	].map(withForms);
 }
 
 /**
  * Las herramientas que se pueden usar ahora: las de lectura y, con los cambios prendidos y una
- * conexión con permiso de cambiar (`edicion` o una llave), las de cambios. `forms`: el
- * interruptor `formularios` (los formularios solo aparecen con él prendido).
+ * conexión con permiso de cambiar (`edicion` o una llave), las de cambios.
  * @param {import('./tools.js').ToolContext} ctx
  */
 async function availableTools(ctx) {
-	const [edit, forms] = await Promise.all([
-		ctx.canEdit === true && editingOn(ctx.db).catch(() => false),
-		formsOn(ctx)
-	]);
-	const read = forms ? { ...READ_TOOLS, respuestas: RESPONSES_TOOL } : READ_TOOLS;
-	return { edit, forms, tools: edit ? { ...read, ...EDIT_TOOLS } : read };
+	const edit = ctx.canEdit === true && (await editingOn(ctx.db).catch(() => false));
+	return { edit, tools: edit ? { ...READ_TOOLS, ...EDIT_TOOLS } : READ_TOOLS };
 }
 
 /**
@@ -140,7 +134,7 @@ export async function handleMessage(msg, ctx) {
 	switch (m.method) {
 		case 'initialize': {
 			const asked = typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
-			const { edit, forms } = await availableTools(ctx);
+			const { edit } = await availableTools(ctx);
 			return rpcResult(id, {
 				protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
 				capabilities: { tools: { listChanged: false } },
@@ -150,16 +144,15 @@ export async function handleMessage(msg, ctx) {
 					version: '1.2.0'
 				},
 				instructions:
-					(edit ? INSTRUCTIONS + EDIT_INSTRUCTIONS : INSTRUCTIONS) +
-					(forms ? formsInstructions(edit) : '')
+					(edit ? INSTRUCTIONS + EDIT_INSTRUCTIONS : INSTRUCTIONS) + formsInstructions(edit)
 			});
 		}
 		case 'ping':
 			return rpcResult(id, {});
 		case 'tools/list': {
-			const { edit, forms } = await availableTools(ctx);
+			const { edit } = await availableTools(ctx);
 			return rpcResult(id, {
-				tools: edit ? [...readToolList(forms), ...editToolList(forms)] : readToolList(forms)
+				tools: edit ? [...readToolList(), ...editToolList()] : readToolList()
 			});
 		}
 		case 'tools/call':
@@ -225,12 +218,12 @@ async function callTool(params, ctx) {
 }
 
 /**
- * La lista de las de cambios para `tools/list`, cada una con sus anotaciones.
- * @param {boolean} [forms] con los formularios prendidos (./formularios.js)
+ * La lista de las de cambios para `tools/list`, cada una con sus anotaciones (y los formularios,
+ * ./formularios.js).
  */
-export function editToolList(forms = false) {
+export function editToolList() {
 	return Object.values(EDIT_TOOLS).map((t) => ({
-		...(forms ? withForms(t.definition) : t.definition),
+		...withForms(t.definition),
 		annotations: t.annotations
 	}));
 }

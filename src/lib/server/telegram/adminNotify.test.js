@@ -797,14 +797,6 @@ describe('el resumen diario (cron)', () => {
 		const ayer = { ...CONFIG, start: '2031-01-07T18:00:00-03:00' };
 		const listAyer = async () => [{ slug: SLUG, config: /** @type {any} */ (ayer) }];
 		const tg = telegram();
-		// Apagado: nada (y el evento de ayer ya no tiene resumen diario).
-		expect(await run({ send: tg.send, list: listAyer })).toEqual({
-			sent: 0,
-			failed: 0,
-			events: 0
-		});
-		await setFlag(t.db, 'gastos_reparto', true, { by: 'prueba' });
-		clearFlagCache();
 		expect(await run({ send: tg.send, list: listAyer })).toEqual({
 			sent: 1,
 			failed: 0,
@@ -826,11 +818,6 @@ describe('el resumen diario (cron)', () => {
 	describe('un evento de ayer que todavía cuenta como de hoy (terminó a la madrugada)', () => {
 		const tarde = { ...CONFIG, start: '2031-01-07T23:00:00-03:00' };
 		const listTarde = async () => [{ slug: SLUG, config: /** @type {any} */ (tarde) }];
-		beforeEach(async () => {
-			await setFlag(t.db, 'gastos_reparto', true, { by: 'prueba' });
-			clearFlagCache();
-		});
-
 		it('con movimiento: un solo mensaje, el resumen diario con la ganancia, y no se repite', async () => {
 			const tg = telegram();
 			expect(await run({ send: tg.send, list: listTarde })).toEqual({

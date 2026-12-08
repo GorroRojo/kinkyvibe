@@ -1,6 +1,6 @@
 /**
- * Un formulario en `kinkyvibe.ar/formularios/<dirección>` (docs/formularios.md). Con el interruptor
- * `formularios` apagado, o si no existe (las plantillas y las encuestas no tienen esta página), 404.
+ * Un formulario en `kinkyvibe.ar/formularios/<dirección>` (docs/formularios.md). Si no existe (las
+ * plantillas y las encuestas no tienen esta página), 404.
  * Las reglas de quién responde y qué se guarda: src/lib/server/formularios/public.js.
  */
 import { error } from '@sveltejs/kit';

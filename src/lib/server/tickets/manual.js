@@ -94,7 +94,7 @@ export async function manualOrderLimits(
  *   extras?: (import('$lib/utils/extras.js').ExtraLine & { capacity: number | null })[],
  *   by: string,
  *   now?: number
- * }} input `extras` (interruptor `extras`): a precio de lista; en una cortesía van sin cargo
+ * }} input `extras`: a precio de lista; en una cortesía van sin cargo
  *   (precio 0), como las entradas
  * @returns {Promise<{ ok: true, order: import('./orders.js').Order,
  *     tickets: import('./orders.js').Ticket[] }

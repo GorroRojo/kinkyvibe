@@ -672,8 +672,10 @@ const NEW_ROWS = new Set(['tags-review']);
 /**
  * El resultado del load sin las filas nuevas de «Para revisar» ni `unreadable` (lo que no se pudo
  * leer, auditoría de confiabilidad O18: el load viejo no lo tenía), para compararlo con el de antes.
- * Tampoco `pastProfits` ni `monthProfit` (la ganancia, Mesa 24/11): son nuevas y, con Gastos y
- * reparto apagado como acá, `null` (se comprueba); `upcoming[].profit` ya sale `null` en los dos.
+ * Tampoco la ganancia (Mesa 24/11): `pastProfits` y `monthProfit` son nuevas y el `profit` de cada
+ * evento (en `upcoming`, `todayEvents`…) el load de antes lo daba siempre en `null`. Gastos y
+ * reparto ya no tiene interruptor (gorrite, 29/11): acá se compara con `profit` en `null` y la
+ * ganancia la prueba inicio-ganancia.test.js.
  * @template {{ todo: { id: string }[] }} T
  * @param {T} data
  * @returns {T}
@@ -681,13 +683,25 @@ const NEW_ROWS = new Set(['tags-review']);
 const withoutNewRows = (data) => {
 	const rest = /** @type {any} */ ({ ...data });
 	delete rest.unreadable;
-	if ('pastProfits' in rest || 'monthProfit' in rest) {
-		expect(rest.pastProfits).toBeNull();
-		expect(rest.monthProfit).toBeNull();
-	}
 	delete rest.pastProfits;
 	delete rest.monthProfit;
-	return { ...rest, todo: data.todo.filter((r) => !NEW_ROWS.has(r.id)) };
+	return {
+		...withoutProfit(rest),
+		todo: data.todo.filter((r) => !NEW_ROWS.has(r.id))
+	};
+};
+
+/**
+ * Una copia con cada `profit` (la ganancia de un evento) en `null`, como en el load de antes.
+ * @param {any} value
+ * @returns {any}
+ */
+const withoutProfit = (value) => {
+	if (Array.isArray(value)) return value.map(withoutProfit);
+	if (!value || typeof value !== 'object' || value instanceof Date) return value;
+	return Object.fromEntries(
+		Object.entries(value).map(([k, v]) => [k, k === 'profit' ? null : withoutProfit(v)])
+	);
 };
 
 /**
@@ -943,8 +957,9 @@ describe('Inicio en tanda: cuántas idas a la base', () => {
 		// evento de hoy para el gráfico, 1 de lo que queda por devolver de los eventos cancelados,
 		// porque el escenario tiene uno, y 1 de los lugares vinculados de los próximos, que mandan
 		// sobre el «Dónde» en texto libre). Más 1 en la primera: los links de formularios que no
-		// salieron (docs/formularios.md).
-		expect(page.stats.prepared).toBe(27 + 21);
+		// salieron (docs/formularios.md). Y 4 en la segunda: la ganancia (Gastos y reparto,
+		// `profitsQuery`), que ya no tiene interruptor (gorrite, 29/11).
+		expect(page.stats.prepared).toBe(27 + 21 + 4);
 
 		// El de antes, con las mismas funciones: una ida por consulta (acá sin las de la lista de
 		// eventos, que son de mentira).

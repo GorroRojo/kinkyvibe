@@ -1052,7 +1052,7 @@
 	let saleError = '';
 	let saleEmail = '';
 	let noteOpen = false;
-	/** Extras de la venta (id → cantidad; interruptor `extras`, decisión 0056). @type {Record<string, number>} */
+	/** Extras de la venta (id → cantidad; decisión 0056). @type {Record<string, number>} */
 	let saleExtras = Object.fromEntries((data.extras ?? []).map((x) => [x.id, 0]));
 	$: saleExtrasAmount = (data.extras ?? []).reduce(
 		(s, x) => s + x.price * Math.max(0, Math.trunc(Number(saleExtras[x.id])) || 0),

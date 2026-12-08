@@ -30,7 +30,7 @@ import { parseLocalDate } from '$lib/server/tickets/discounts.js';
 import { mailsPaused } from '$lib/server/emergencia.js';
 import { argDeadline } from '$lib/utils/dates.js';
 import { oneLine } from '$lib/utils/formularios.js';
-import { FORM_TYPE, findForm, overlapsSurvey, requireForms } from './formularios.js';
+import { FORM_TYPE, findForm, overlapsSurvey } from './formularios.js';
 import { failMessage, isFail, runPanelAction } from './objetos.js';
 import { ToolInputError } from './tools.js';
 
@@ -106,7 +106,6 @@ async function eventTitleOf(form) {
  * @param {Record<string, unknown>} args
  */
 export async function planFormSend(ctx, operation, args) {
-	await requireForms(ctx);
 	const query = typeof args.objeto === 'string' ? args.objeto : '';
 	if (!query.trim())
 		throw new ToolInputError('Falta `objeto`: el formulario (su dirección o su nombre).');

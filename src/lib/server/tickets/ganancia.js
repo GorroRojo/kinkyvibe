@@ -1,8 +1,8 @@
 /**
  * La ganancia de varios eventos a la vez, para las listas del panel (Inicio, Eventos,
  * Estadísticas, el bot): la cuenta de $lib/admin/ganancia.js con UNA consulta de cuatro sentencias,
- * sea cual sea la cantidad de eventos (nada de una consulta por evento). Interruptor
- * `gastos_reparto` y migración 0078: sin ellos, nada (las páginas se ven como antes).
+ * sea cual sea la cantidad de eventos (nada de una consulta por evento). Sin la migración 0078,
+ * nada (las páginas se ven como antes).
  *
  * - lo que entró, sumado en SQL por evento, canal y medio de pago: `eventIncome` es lineal en
  *   cada columna, así que sumar las órdenes antes de pasárselas da lo mismo que pasarlas una por
@@ -16,7 +16,6 @@ import { cleanAccount, cleanVenueRule, eventIncome } from '$lib/admin/reparto.js
 import { eventProfit } from '$lib/admin/ganancia.js';
 import { eventVenueRulesStatement } from '$lib/server/amigues/venues.js';
 import { rowsOf, runQuery } from '$lib/server/db/batch.js';
-import { gastosRepartoEnabled } from '$lib/server/flags.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/admin/ganancia.js').EventProfit} EventProfit */
@@ -131,25 +130,12 @@ function parse(s) {
 }
 
 /**
- * ¿Se muestra la ganancia? Con el interruptor `gastos_reparto` prendido (si falla, no).
- * @param {App.Platform | undefined} platform
- */
-export async function profitsEnabled(platform) {
-	try {
-		return await gastosRepartoEnabled(platform);
-	} catch {
-		return false;
-	}
-}
-
-/**
- * La ganancia de esos eventos (o de todos, `null`), o `null` con el interruptor apagado o sin base.
+ * La ganancia de esos eventos (o de todos, `null`), o `null` sin base.
  * @param {D1Database | null | undefined} db
- * @param {App.Platform | undefined} platform
  * @param {string[] | null} slugs
  * @returns {Promise<Map<string, EventProfit> | null>}
  */
-export async function eventProfits(db, platform, slugs) {
-	if (!db || !(await profitsEnabled(platform))) return null;
+export async function eventProfits(db, slugs) {
+	if (!db) return null;
 	return runQuery(db, profitsQuery(slugs));
 }

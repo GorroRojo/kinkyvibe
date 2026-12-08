@@ -1,5 +1,5 @@
 /**
- * «Extras» en la sección Entradas del editor de eventos (decisión 0056; interruptor `extras`):
+ * «Extras» en la sección Entradas del editor de eventos (decisión 0056):
  * leer `extras` del evento a un estado de formulario, validarlo con las reglas de la venta
  * (`parseExtras` de ./extras.js) y volver a escribirlo. Código puro (navegador, servidor y vitest).
  * Lo usa ticketsEditor.js; sin extras en el formulario ni en el archivo, no escribe nada.

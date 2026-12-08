@@ -4,7 +4,7 @@
  * o apagarla para este evento, su mail (asunto y texto, con vista previa) y borrarla. Las preguntas
  * y las respuestas se ven en Comunidad › Formularios (el mismo formulario). Si un formulario
  * propio la reemplaza («Usar como la encuesta del evento», surveyReplacement.js), lo dice con un
- * link a ese formulario. Solo admins y con el interruptor `formularios`.
+ * link a ese formulario. Solo admins.
  *
  * El `load` solo lee: la encuesta se crea (copiando la plantilla) recién al prenderla o apagarla,
  * al editarla, al guardar su mail o cuando el cron la manda.

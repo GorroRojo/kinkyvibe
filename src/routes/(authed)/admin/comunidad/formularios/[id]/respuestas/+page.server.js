@@ -2,7 +2,7 @@
  * Comunidad › Formularios › un formulario › Respuestas (docs/formularios.md): promedios de los
  * puntajes, cuántas veces se eligió cada opción, la lista de textos y cada respuesta (con nombre
  * solo si la privacidad de hoy lo deja ver; mezcladas si hay anónimas). Todas, sin mínimo. Abrirla
- * queda en Actividad (sin las respuestas). Solo admins y con el interruptor `formularios`.
+ * queda en Actividad (sin las respuestas). Solo admins.
  */
 import { error } from '@sveltejs/kit';
 import { logAdminAction } from '$lib/server/admin/audit.js';

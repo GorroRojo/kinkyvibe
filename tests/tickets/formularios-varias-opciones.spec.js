@@ -12,27 +12,7 @@ const OPTIONS = Array.from({ length: 38 }, (_, i) => `Interés de prueba ${i + 1
 
 test.beforeEach(async ({ page }) => {
 	await page.addInitScript(AGE_OK);
-	await setFormularios(page, true);
 });
-
-test.afterEach(async ({ page }) => {
-	await setFormularios(page, false);
-});
-
-/**
- * El interruptor de los formularios (apagado en la base de prueba). Como en
- * formularios-defecto.spec.js.
- * @param {import('@playwright/test').Page} page
- * @param {boolean} on
- */
-async function setFormularios(page, on) {
-	await page.goto('/admin/ajustes/interruptores', { waitUntil: 'networkidle' });
-	const flag = page.getByRole('switch', { name: 'Formularios', exact: true });
-	if ((await flag.isChecked()) === on) return;
-	await flag.click();
-	await expect(page.getByText('Guardado ✓')).toBeVisible();
-	await expect(flag).toBeChecked({ checked: on });
-}
 
 test('varias opciones: del editor a la página pública y al resumen', async ({ page }) => {
 	const title = `Intereses de prueba ${Date.now().toString(36)}`;
