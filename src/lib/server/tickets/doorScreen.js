@@ -86,6 +86,7 @@ import { inBackground, sendOrderEmail, siteOrigin } from '$lib/server/tickets/in
 import { checkOverride, logOverride, readOverride } from '$lib/server/tickets/overrides.js';
 import { doorNoticeMatcher, isKinkyVibeDoor } from './doorNotices.js';
 import { doorNoticeKeepUntil } from '$lib/utils/doorNotices.js';
+import { doorListKeepUntil } from '$lib/utils/doorListKeep.js';
 import {
 	DOOR_LINK_PATH,
 	DOOR_LINK_TICKETS_MESSAGE,
@@ -844,11 +845,15 @@ export async function doorList(event, actor) {
 	// Quienes tienen la página de la entrada abierta ahora, sin las que ya entraron. Lo mismo con
 	// un link: solo nombre y tipo, que la lista ya trae. El celu no lo guarda.
 	const openNow = openNowList(rows, seen);
+	// Hasta cuándo puede quedar la lista en el celu (también con un link): después se borra sola,
+	// salvo lo que falta sincronizar (`pruneOldDoorLists`).
+	const keepUntil = doorListKeepUntil({ start: config.start, end: config.end, now });
 	return json(
 		actor.link
-			? { at: now, tickets, counts, openNow }
+			? { at: now, keepUntil, tickets, counts, openNow }
 			: {
 					at: now,
+					keepUntil,
 					noticeUntil: doorNoticeKeepUntil({ start: config.start, end: config.end, now }),
 					tickets,
 					counts,

@@ -704,6 +704,9 @@
 				...door,
 				list: mergeServerList(body.tickets, door.queue, door.sales),
 				savedAt: body.at,
+				// Hasta cuándo queda la lista en este celu: después se borra sola (salvo lo que falta
+				// sincronizar, `pruneOldDoorLists`).
+				keepUntil: Number(body.keepUntil) || null,
 				// Hasta cuándo puede quedar la marca de los avisos de puerta en este celu (decisión
 				// 0053; con un link el servidor no manda ni la marca ni esto).
 				noticeUntil: Number(body.noticeUntil) || null
