@@ -8,6 +8,9 @@
  * (decisión P6.6: "lista corta de HTML para todes"):
  * - se suman `<u>` y los links `tel:`; las clases permitidas son solo las que usa el sitio
  *   (`wikilink` y `mention` en links, `p-pronouns` en `<small>`);
+ * - las notas al pie de Markdown ($lib/utils/footnotes.js): `<section class="footnotes">`, su
+ *   título `<h2 class="visually-hidden">` y las marcas `data-footnote-ref`/`-backref` de los links
+ *   (sin otros atributos ni clases);
  * - se sacan CON su contenido: script, style, template, noscript, iframe, object, svg y math;
  * - todo lo demás que no está en el esquema se saca (las etiquetas desconocidas dejan su texto).
  *   Nada de `style`, `on…`, `srcdoc`, `javascript:` ni `data:`, ni `accessKey`/`tabIndex`.
@@ -47,20 +50,32 @@ export function isOwnImageSrc(value) {
 /** El esquema de los textos de perfiles. */
 export const PROFILE_SCHEMA = Object.freeze({
 	...defaultSchema,
-	tagNames: [...(defaultSchema.tagNames ?? []), 'u'],
+	// `section`: la de las notas al pie (docs/enlaces.md), con su clase y nada más.
+	tagNames: [...(defaultSchema.tagNames ?? []), 'u', 'section'],
 	strip: [...new Set([...(defaultSchema.strip ?? []), ...STRIP])],
 	attributes: {
 		...defaultSchema.attributes,
 		// Los atributos de todas las etiquetas, sin los que cambian el teclado de la página.
 		'*': (defaultSchema.attributes?.['*'] ?? []).filter((a) => !NO_GLOBAL.includes(String(a))),
-		a: [...(defaultSchema.attributes?.a ?? []), ['className', 'wikilink', 'mention']],
-		small: [['className', 'p-pronouns']]
+		// Las notas al pie: la marca del número y del «volver» ($lib/utils/footnotes.js).
+		a: [
+			...(defaultSchema.attributes?.a ?? []),
+			['className', 'wikilink', 'mention', 'data-footnote-backref'],
+			'dataFootnoteRef',
+			'dataFootnoteBackref'
+		],
+		small: [['className', 'p-pronouns']],
+		section: [['className', 'footnotes']],
+		h2: [['className', 'visually-hidden']]
 	},
 	protocols: {
 		...defaultSchema.protocols,
 		href: [...(defaultSchema.protocols?.href ?? []), 'tel']
 	}
 });
+
+/** El prefijo que la limpieza le pone a cada `id` (el de hast-util-sanitize). */
+const CLOBBER_PREFIX = PROFILE_SCHEMA.clobberPrefix ?? 'user-content-';
 
 /** Origen ficticio para entender rutas relativas. */
 const BASE = 'https://kinkyvibe.invalid';
@@ -117,10 +132,31 @@ function eachElement(node, fn) {
 export function rehypeProfileLinks({ firstImageEager = false } = {}) {
 	return (tree) => {
 		let eagerLeft = firstImageEager;
+		// La limpieza le pone `user-content-` a cada `id`, pero no a los links que lo nombran. En
+		// las notas al pie (las que arma el markdown, con su marca `data-footnote-…`), un link a
+		// `#x` que no existe y cuyo `#user-content-x` sí, va ahí. Los links a `#x` escritos a mano
+		// quedan como estaban (así se dibujaban los textos guardados).
+		/** @type {Set<string>} */
+		const ids = new Set();
+		eachElement(tree, (el) => {
+			if (typeof el.properties?.id === 'string') ids.add(el.properties.id);
+		});
+		/** @param {string} id */
+		const inPage = (id) =>
+			!ids.has(id) && ids.has(`${CLOBBER_PREFIX}${id}`) ? `${CLOBBER_PREFIX}${id}` : id;
 		eachElement(tree, (el) => {
 			const props = (el.properties ??= {});
 			if (el.tagName === 'h1') el.tagName = 'h2';
 			if (el.tagName === 'a') {
+				const footnote = 'dataFootnoteRef' in props || 'dataFootnoteBackref' in props;
+				if (footnote && typeof props.href === 'string' && props.href.startsWith('#')) {
+					props.href = `#${inPage(props.href.slice(1))}`;
+				}
+				if (footnote && Array.isArray(props.ariaDescribedBy)) {
+					props.ariaDescribedBy = props.ariaDescribedBy.map((/** @type {unknown} */ id) =>
+						inPage(String(id))
+					);
+				}
 				const href = typeof props.href === 'string' ? props.href : '';
 				delete props.target;
 				delete props.rel;

@@ -6,7 +6,8 @@ quien programa (personas y agentes): si cambiás cómo se escribe o se dibuja un
 en el mismo PR. Por qué es así: [0047](decisiones/0047-cuerpos-enlazados.md). La sintaxis de
 búsqueda (la que va dentro de una consulta viva) está en [buscar.md](buscar.md).
 
-> **Estado (28/10):** acordado con gorrite, **casi nada hecho todavía**. Hoy anda Markdown con
+> **Estado (8/12):** acordado con gorrite, **casi nada hecho todavía** (ya andan las tablas y las
+> notas al pie). Hoy anda Markdown con
 > los `[[término : texto]]` viejos (solo a la Kinkipedia) y las menciones `@`, y al guardar, los
 > `[[…]]`, `![[…]]`, `@` y `#` del cuerpo ya quedan como edges `enlaza` (abajo, «Al guardar»),
 > aunque todavía no se dibujen. «Lo que enlaza acá» ya está, detrás del interruptor
@@ -39,8 +40,8 @@ lo guarda y lo dibuja el sitio.
 | Escribís                              | Qué es                                                                                     | De dónde            | Hoy                       |
 | ------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------- | ------------------------- |
 | Markdown (títulos, listas, negrita…)  | Lo de siempre.                                                                             | CommonMark          | sí                        |
-| `texto[^1]` y `[^1]: la nota`         | Nota al pie, con su «volver».                                                              | GFM                 | —                         |
-| tablas                                | Tablas de Markdown.                                                                        | GFM                 | —                         |
+| `texto[^1]` y `[^1]: la nota`         | Nota al pie, con su «volver».                                                              | GFM                 | sí                        |
+| tablas                                | Tablas de Markdown.                                                                        | GFM                 | sí                        |
 | `[[Consentimiento]]`                  | Enlace a ese objeto (cualquier tipo), por su título o sus otros nombres.                   | Obsidian            | solo a la Kinkipedia      |
 | `[[Consentimiento\|lo que dijimos]]`  | El mismo enlace con otro texto visible.                                                    | Obsidian, MediaWiki | —                         |
 | `[[Consentimiento : lo que dijimos]]` | Lo mismo, la forma vieja del sitio (con espacios alrededor de `:`). Sigue andando siempre. | nuestra             | sí (solo a la Kinkipedia) |
@@ -56,6 +57,13 @@ lo guarda y lo dibuja el sitio.
 | `::nombre[texto]{opciones}`           | Un componente en su línea (`::comprar`, `::mapa`, `::galeria`).                            | directivas          | —                         |
 | `:::nombre[título]` … `:::`           | Un bloque que envuelve texto (`:::aviso-de-contenido`, `:::columnas`).                     | directivas          | —                         |
 
+- **Tablas y notas al pie** (las de GFM) se dibujan igual en los dos caminos del cuerpo (HTML
+  libre y la lista corta) y en la vista previa del panel. Las tablas, como las del sitio
+  (encabezados violetas, líneas finas, se deslizan de costado en el celu); una `<table class="…">`
+  escrita a mano no toma ese estilo. Las notas van al final, en castellano («Notas», solo para
+  lectores de pantalla, y «Volver a la referencia 1»), sin ancla ni lugar en el índice. Código:
+  `src/lib/utils/footnotes.js`; en la lista corta, la limpieza deja solo `<section
+class="footnotes">`, el título escondido y las marcas `data-footnote-…` de los links.
 - Un `#` seguido de espacio es un título de Markdown, nunca una etiqueta.
 - `\@` y `\#` escriben el signo sin que sea mención ni etiqueta (`\@` ya anda).
 - Un enlace o una etiqueta dentro de código (`` `[[esto]]` `` o un bloque de código) no se toca.

@@ -911,6 +911,60 @@ article.wiki {
 		max-width: 50rem;
 		height: min(1000px, 80vh);
 	}
+	/* Tablas de Markdown (docs/enlaces.md), como las tablas del sitio (`Table`, variante sitio):
+	   encabezados violetas, líneas finas y, si no entran en el celu, se deslizan de costado. Solo
+	   las que no traen clase: una `<table class="…">` escrita a mano trae su propio estilo. */
+	table:not([class]) {
+		overflow-x: auto;
+		border-collapse: collapse;
+		color: var(--ink);
+		th,
+		td {
+			text-align: left;
+			padding: var(--space-3xs) var(--space-2xs);
+			border-bottom: 1px solid var(--line);
+			vertical-align: top;
+		}
+		th {
+			font-size: var(--text-sm);
+			color: var(--2-dark);
+			font-weight: 700;
+		}
+		[align='center'] {
+			text-align: center;
+		}
+		[align='right'] {
+			text-align: right;
+		}
+	}
+	* + table:not([class]) {
+		margin-top: 1em;
+	}
+	/* Notas al pie de Markdown (`texto[^1]`, docs/enlaces.md): al final del texto, separadas por
+	   una línea, en letra más chica; el número del texto lleva a la nota y «↩» vuelve. */
+	sup > a[data-footnote-ref] {
+		text-decoration: none;
+		padding-inline: 0.1em;
+	}
+	.footnotes {
+		margin-top: 2em;
+		padding-top: 0.5em;
+		border-top: 1px solid var(--line);
+		font-size: var(--text-sm);
+		ol {
+			margin-block: 0;
+			padding-left: 1.5em;
+		}
+		li {
+			scroll-margin-top: 4rem;
+		}
+		p {
+			margin-block: 0.25em;
+		}
+		a[data-footnote-backref] {
+			text-decoration: none;
+		}
+	}
 	/* Notas al pie de textos viejos: `<small class="footnote">`, una debajo de la otra. El propio
 	   texto les pone borde y relleno en su <style>; como <small> es inline, las cajas se pisaban
 	   entre sí y con el texto. */
