@@ -129,3 +129,47 @@ describe('`[[a|b]]` y secciones `[[a#sección]]` (Obsidian)', () => {
 		expect(html).not.toContain('<img');
 	});
 });
+
+describe('avisos `> [!aviso] Título` (Obsidian)', () => {
+	it.each(PATHS)('%s: a known type, with its title and body', async (path) => {
+		const html = await render(
+			'> [!aviso] Antes de *empezar*\n> Tené a mano una tijera.\n>\n> Otro párrafo.\n',
+			path
+		);
+		expect(html.trim()).toBe(
+			'<div class="callout callout-aviso" role="note"><p class="callout-title">Antes de <em>empezar</em></p><p>Tené a mano una tijera.</p>\n<p>Otro párrafo.</p>\n</div>'
+		);
+	});
+
+	it.each(PATHS)('%s: without a title, the type name', async (path) => {
+		const html = await render('> [!nota]\n> Algo.\n', path);
+		expect(html).toContain('<p class="callout-title">Nota</p><p>Algo.</p>');
+	});
+
+	it.each(PATHS)('%s: an unknown type keeps its text, with the common look', async (path) => {
+		const html = await render('> [!peligro] Ojo\n', path);
+		expect(html).toContain('<div class="callout" role="note"><p class="callout-title">Ojo</p>');
+		expect(await render('> [!peligro]\n', path)).toContain('callout-title">peligro</p>');
+	});
+
+	it.each(PATHS)('%s: `-` folds it closed, `+` open', async (path) => {
+		expect(await render('> [!idea]- Más\n> Adentro.\n', path)).toContain(
+			'<details class="callout callout-idea"><summary class="callout-title">Más</summary><p>Adentro.</p>'
+		);
+		expect(await render('> [!idea]+ Más\n', path)).toContain(
+			'<details class="callout callout-idea" open>'
+		);
+	});
+
+	it.each(PATHS)('%s: a plain quote, and `[!x]` not at the start, stay quotes', async (path) => {
+		for (const md of ['> Una cita.\n', '> Hola [!aviso] no.\n', '`> [!aviso] x`\n']) {
+			expect(await render(md, path)).not.toContain('callout');
+		}
+	});
+
+	it('corta: a type with markup can not inject a class or tag', async () => {
+		const html = await render('> [!aviso"><img src=x onerror=alert(1)>] x\n', 'corta');
+		// (`<img>` itself is on the short list; its `onerror` and foreign `src` are not.)
+		expect(html).not.toMatch(/onerror|callout|src="x"/);
+	});
+});

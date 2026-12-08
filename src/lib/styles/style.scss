@@ -965,6 +965,52 @@ article.wiki {
 			text-decoration: none;
 		}
 	}
+	/* Avisos (`> [!aviso] Título`, docs/enlaces.md): una caja con una línea de color a la
+	   izquierda y el título en negrita; cada tipo conocido con su color (aviso amarillo, nota
+	   violeta, idea verde) y los demás en gris. Plegable (`[!aviso]-`): un <details>. */
+	.callout {
+		--callout-bg: transparent;
+		--callout-ink: var(--ink);
+		--callout-line: var(--line);
+		padding: var(--space-2xs) var(--space-xs);
+		border-left: 4px solid var(--callout-line);
+		border-radius: var(--radius-s);
+		background: var(--callout-bg);
+		> * {
+			margin-block: 0.5em;
+		}
+		> :first-child {
+			margin-top: 0;
+		}
+		> :last-child {
+			margin-bottom: 0;
+		}
+	}
+	.callout-aviso {
+		--callout-bg: var(--4-tint);
+		--callout-ink: var(--4-ink);
+		--callout-line: var(--4-dark);
+	}
+	.callout-nota {
+		--callout-bg: var(--2-tint);
+		--callout-ink: var(--2-dark);
+		--callout-line: var(--2-dark);
+	}
+	.callout-idea {
+		--callout-bg: var(--3-tint);
+		--callout-ink: var(--3-ink);
+		--callout-line: var(--3-dark);
+	}
+	.callout-title {
+		color: var(--callout-ink);
+		font-weight: 700;
+	}
+	summary.callout-title {
+		cursor: pointer;
+	}
+	* + .callout {
+		margin-top: 1em;
+	}
 	/* Notas al pie de textos viejos: `<small class="footnote">`, una debajo de la otra. El propio
 	   texto les pone borde y relleno en su <style>; como <small> es inline, las cajas se pisaban
 	   entre sí y con el texto. */

@@ -7,7 +7,8 @@ en el mismo PR. Por qué es así: [0047](decisiones/0047-cuerpos-enlazados.md). 
 búsqueda (la que va dentro de una consulta viva) está en [buscar.md](buscar.md).
 
 > **Estado (8/12):** acordado con gorrite, **casi nada hecho todavía** (ya andan las tablas, las notas
-> al pie, `[[a|b]]` y las secciones). Hoy anda Markdown con
+> al pie, `[[a|b]]`, las secciones y los
+> avisos). Hoy anda Markdown con
 > los `[[término : texto]]` viejos (solo a la Kinkipedia) y las menciones `@`, y al guardar, los
 > `[[…]]`, `![[…]]`, `@` y `#` del cuerpo ya quedan como edges `enlaza` (abajo, «Al guardar»),
 > aunque todavía no se dibujen. «Lo que enlaza acá» ya está, detrás del interruptor
@@ -51,7 +52,7 @@ lo guarda y lo dibuja el sitio.
 | `#cuerdas`                            | Etiqueta dentro del texto (enlaza a la etiqueta; no se la suma al objeto, ver abajo).      | Obsidian            | —                         |
 | `#[[reducción de daños]]`             | Etiqueta con espacios.                                                                     | Logseq              | —                         |
 | `@nombre`                             | Mención de un perfil del sitio (enlaza a su página).                                       | nuestra             | sí                        |
-| `> [!aviso] Título`                   | Un aviso destacado (tipos: `aviso`, `nota`, `idea`…).                                      | Obsidian            | —                         |
+| `> [!aviso] Título`                   | Un aviso destacado (tipos: `aviso`, `nota`, `idea`…).                                      | Obsidian            | sí                        |
 | bloque ` ```consulta `                | Una lista viva: adentro va una búsqueda ([buscar.md](buscar.md)).                          | Dataview (Obsidian) | —                         |
 | `:nombre[texto]{opciones}`            | Un componente dentro de una oración (`:precio[$ 12.000]{tipo=general}`).                   | directivas          | —                         |
 | `::nombre[texto]{opciones}`           | Un componente en su línea (`::comprar`, `::mapa`, `::galeria`).                            | directivas          | —                         |
@@ -71,6 +72,11 @@ class="footnotes">`, el título escondido y las marcas `data-footnote-…` de lo
   del título (el de `rehype-slug`); en un texto de la lista corta los títulos no tienen `id`, así
   que ahí el enlace llega al principio de la página. Dentro de una tabla, la barra va escapada:
   `[[a\|b]]`. `[[a#^id]]` (un párrafo) lleva, por ahora, a la página.
+- **Avisos** (`src/lib/utils/callouts.js`), en los dos caminos (todavía no en la vista previa del
+  panel, que los muestra como cita): una caja con una línea de color a la izquierda y el título en
+  negrita; sin título, el del tipo («Aviso»). Tipos con color: `aviso` (amarillo), `nota`
+  (violeta) e `idea` (verde); otro tipo se ve igual pero en gris, con su título. Con `-` o `+`
+  después del tipo (`> [!aviso]- Título`) se pliega, cerrado o abierto.
 - Un `#` seguido de espacio es un título de Markdown, nunca una etiqueta.
 - `\@` y `\#` escriben el signo sin que sea mención ni etiqueta (`\@` ya anda).
 - Un enlace o una etiqueta dentro de código (`` `[[esto]]` `` o un bloque de código) no se toca.
