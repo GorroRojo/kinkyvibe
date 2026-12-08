@@ -23,6 +23,7 @@ import { WAITLIST_TOOL } from './listaEspera.js';
 import { CODES_TOOL } from './codigos.js';
 import { TIPS_TOOL } from './propinas.js';
 import { PROFILES_TOOL } from './perfiles.js';
+import { ACCOUNTS_DETAIL_TOOL } from './gastos.js';
 
 /** Versiones del protocolo que entiende el servidor, la más nueva primero. */
 export const PROTOCOL_VERSIONS = Object.freeze(['2025-11-25', '2025-06-18', '2025-03-26']);
@@ -43,8 +44,9 @@ const INSTRUCTIONS =
 	'`eventos_proximos` para la agenda, `historial` para las versiones de un objeto, `cuentas` ' +
 	'para las cuentas del público, `actividad` para cómo vienen, `lista_de_espera` para la lista ' +
 	'de espera de un evento, `codigos` para los códigos de descuento, `propinas` para las ' +
-	'propinas y el Fondo y `perfiles` para los perfiles por aprobar, los pedidos «Es mi perfil» y ' +
-	'a quiénes invitar. Los datos de ' +
+	'propinas y el Fondo, `perfiles` para los perfiles por aprobar, los pedidos «Es mi perfil» y ' +
+	'a quiénes invitar y `gastos` para los gastos y el reparto de un evento o las cuentas del ' +
+	'año. Los datos de ' +
 	'compradores son privados: usalos solo para lo que pidió le admin y no los repitas de más.';
 
 /** Lo que se suma a las instrucciones con los cambios prendidos. */
@@ -79,7 +81,8 @@ const READ_TOOLS = {
 	lista_de_espera: WAITLIST_TOOL,
 	codigos: CODES_TOOL,
 	propinas: TIPS_TOOL,
-	perfiles: PROFILES_TOOL
+	perfiles: PROFILES_TOOL,
+	gastos: ACCOUNTS_DETAIL_TOOL
 };
 
 /**
@@ -98,7 +101,8 @@ function readToolList() {
 		{ ...WAITLIST_TOOL.definition, annotations: first.annotations },
 		{ ...CODES_TOOL.definition, annotations: first.annotations },
 		{ ...TIPS_TOOL.definition, annotations: first.annotations },
-		{ ...PROFILES_TOOL.definition, annotations: first.annotations }
+		{ ...PROFILES_TOOL.definition, annotations: first.annotations },
+		{ ...ACCOUNTS_DETAIL_TOOL.definition, annotations: first.annotations }
 	].map(withForms);
 }
 
