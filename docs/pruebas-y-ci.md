@@ -450,6 +450,33 @@ mandar los temporales de Chromium a `/dev/shm` si es grande (`df -h /dev/shm`):
 Tampoco corras `vitest` en la misma carpeta mientras corre el juego de entradas: reescribe
 `.svelte-kit/generated` y el `vite dev` de las pruebas recarga las páginas.
 
+### Carga de la venta de entradas (a mano, fuera de la CI)
+
+Plan `lanzamiento-cupo-carga`. Lo rápido está en vitest y corre en cada PR:
+`src/lib/server/tickets/ultima-entrada.test.js` (la última entrada a la vez desde el sitio y la
+puerta, el pago que llega tarde, la venta sin conexión de la puerta, el cobro doble, qué queda en
+«Para revisar» y 100 intentos a la vez con cupo 20). La carga contra el servidor es
+`scripts/carga-compras.js`, que **no** está en la CI (tarda y necesita `vite dev`): N intentos de
+compra repartidos en unos segundos, cada uno pagado en el checkout simulado, y al final revisa en la
+base local que lo vendido no pasa el cupo, que hay una entrada por lugar y que no hay códigos
+repetidos. Solo acepta `localhost`: nunca producción ni un preview.
+
+```sh
+SLUG=$(node -e "import('./tests/tickets/event.js').then(m => console.log(m.ticketsE2EEvent()))")
+TICKETS_DEV_RELAX_LIMITS=1 TICKETS_DEV_FIXTURE=$SLUG npm run dev:tickets -- --port 5371
+node scripts/carga-compras.js --event $SLUG --n 100 --seconds 10            # Anticipada, cupo 3
+node scripts/carga-compras.js --event $SLUG --n 100 --seconds 60 --type general   # sin cupo
+```
+
+La cuenta es acumulada en la base local: para repetir la carrera del cupo con un tipo vacío, sumá
+otro evento a `TICKETS_DEV_FIXTURE` (acepta varios, separados por coma). Corrida del 8/12 (sesión en
+la nube): 100 intentos en 10 s por «Anticipada» → 3 pagadas, 97 «Se agotaron…», 0 de más; 100 en
+60 s por «General» → 100 pagadas, una entrada cada una. Los tiempos de `vite dev` (p50 de 0,2 s a
+1 pedido por segundo, ~12 s con 10 por segundo) son del servidor de desarrollo, no de Workers: no
+sirven para estimar producción. Además, `?/buy` tiene un techo de 300 intentos por minuto por
+evento (`CHECKOUT_RATE_LIMITS.event`, checkout.js); pasado eso, quien compra ve «Demasiados intentos
+seguidos».
+
 ### Tipos (svelte-check con trinquete)
 
 `node scripts/svelte-check-ratchet.js` corre svelte-check y compara con
