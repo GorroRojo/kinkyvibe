@@ -504,7 +504,12 @@ async function siteDocResult(state, ctx, deps) {
 	}
 	// Estadísticas: la cosa abierta, solo si es pública (uso.js), sin quién.
 	trackUso(deps.usage, 'objeto', objectKey(doc, found.source));
-	return { screen: docScreen(doc, found.source.extras.get(doc.h), ctx, { back }) };
+	return {
+		screen: docScreen(doc, found.source.extras.get(doc.h), ctx, {
+			back,
+			tagNames: found.source.prepared.tags
+		})
+	};
 }
 
 /**
@@ -529,7 +534,14 @@ async function sectionResult(state, ctx, deps) {
 	if (state.screen === 'section') {
 		return { screen: sectionScreen(state.section, view, state.page, ctx, source.extras) };
 	}
-	const screen = sectionDocScreen(state.section, view, state, ctx, source.extras);
+	const screen = sectionDocScreen(
+		state.section,
+		view,
+		state,
+		ctx,
+		source.extras,
+		source.prepared.tags
+	);
 	if (screen && deps.usage) {
 		const doc = view.all.find((d) => docHash(d) === state.hash);
 		trackUso(deps.usage, 'objeto', objectKey(doc, source));
@@ -1065,8 +1077,6 @@ async function planInline(inlineQuery, deps) {
 	try {
 		return await planInlineQuery(inlineQuery, {
 			...deps.inline,
-			// Enriquecidos solo con el token: sin él no hay vuelta atrás si Telegram los rechaza.
-			rich: Boolean(deps.inline.rich && deps.media),
 			origin: deps.origin,
 			now: deps.now,
 			...(deps.usage ? { onEmpty: () => trackUso(deps.usage, 'sin_resultados', 'inline') } : {})

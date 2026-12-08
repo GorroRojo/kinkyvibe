@@ -272,6 +272,7 @@ CI) va en la fase 0.
 - `buscar-guia-visible` · fase 0 · sigue · sitio · «¿Cómo buscar?» en el buscador del sitio y en /ayuda/buscar, «🔎 Cómo buscar» en la Ayuda del bot y la tabla completa en la paleta del panel, armada desde el registro (`searchHelp`); hecho: el buscador del sitio (#551), la Ayuda del bot (#553) y la paleta del panel (#555), las tres con sus líneas y frases desde una sola fuente (`searchSyntax.js`); falta /ayuda/buscar (depende de: buscar-sintaxis)
 - `enlaces-sintaxis` · fase 0 · hecho · contenido · La sintaxis del cuerpo de todos los objetos (red de páginas enlazadas), escrita en [enlaces.md](enlaces.md) · [0047](decisiones/0047-cuerpos-enlazados.md)
 - `bot-inline-vista-chica` · fase 0 · hecho · bot · Lo que se manda con el bot inline lleva la vista previa del link chica, al costado (gorrite, 12/10)
+- `bot-inline-compacto` · fase 0 · hecho · bot · Lo que se manda con el bot inline (y «Mandar a un chat» y la tarjeta de Buscar) es la tarjeta compacta, como un ítem de las listas del sitio, no el texto de la página (gorrite, 8/12) · [0061](decisiones/0061-bot-tarjeta-compacta.md), [telegram.md](telegram.md#modo-inline)
 - `telegram-puerta` · fase 0 · hecho · bot · Puerta por Telegram como Mini App, con vínculo desde el panel · #273, #304
 
 ### Mails

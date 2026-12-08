@@ -394,15 +394,27 @@ Código: `inline.js` (la respuesta, funciones puras) e `inlineSource.js` (de dó
   (`kinkyvibe.ar`, la zona con transformaciones); en un preview o en local, sin miniaturas. Cada
   miniatura distinta cuenta una vez por mes en el cupo de 5000 (docs/compartir.md): son unas
   pocas cientos. La foto de la tarjeta compacta del chat (Buscar) es la misma idea, de 480 px.
-- **La tarjeta que se manda**: el título en negrita y una o dos líneas; en un evento, como la
-  tarjeta del bot: la fecha (`tg-time`), el lugar como lo muestra la página (`feedVenues` +
-  `eventPlace`) y el estado de la venta si no se puede comprar. Botones: «Ver en el sitio» y, si el
+- **La tarjeta que se manda** es la **tarjeta compacta** (`compact.js`; gorrite, 8/12, decisión
+  [0061](decisiones/0061-bot-tarjeta-compacta.md)): lo mismo que un ítem de las listas del sitio
+  (`PostListItem`), **nunca el texto de la página**, para todos los tipos:
+  - el título en negrita (con el ícono de la etiqueta en la Kinkipedia y las series);
+  - qué es: en un evento, la fecha (`tg-time`), el lugar como lo muestra la página (`feedVenues` +
+    `eventPlace`) y el estado de la venta si no se puede comprar; en un material, el ícono como
+    la lista (🛒 pago, ⬇️ descargable, 👆 interactivo, 📚 el resto), «Material», les autores y la
+    fecha; «📖 Kinkipedia», «📖 Serie de eventos» o «👥» y el tipo de perfil;
+  - el resumen (el `summary`, como la lista; hasta 300 caracteres);
+  - las etiquetas como la fila de chips: hasta 5 y «+N» (`cardTags`), con su nombre visible y sin
+    «KinkyVibe» ni la etiqueta de la propia entrada.
+
+  Botones: «Ver en el sitio» y, si el
   evento vende entradas acá y están a la venta, «🎟 Entradas». Solo botones con link (un botón de
   pantalla no anda en un mensaje inline). HTML escapado (`parse_mode: HTML`). Arriba del texto va
   la vista previa del link de la página (su imagen para compartir), chica y al costado, como cuando
   une usuarie la achica al mandar un link (`link_preview_options` con `prefer_small_media` y
   `show_above_text`; gorrite, 12/10). La tarjeta del bot en su chat sigue con la grande. Sin
-  https, apagada.
+  https, apagada. Va siempre como texto, también con `telegram_enriquecido`: un mensaje
+  enriquecido mandado por el modo inline no lleva imagen ni vista previa.
+
 - **`answerInlineQuery`**: `InlineQueryResultArticle` con `thumbnail_url`, 20 por página con
   `next_offset` (hasta 200 en total), `cache_time` 120 segundos e `is_personal: false` (es lo
   mismo para todes). Sin resultados, un botón arriba («No encontré nada. Probá en el bot») que abre
@@ -447,28 +459,25 @@ sale como antes, byte a byte (la golden no cambia).
 
 Los «rich messages» de Telegram (`sendRichMessage`, `editMessageText` con `rich_message`,
 `InputRichMessageContent` en el modo inline; nombres sacados de core.telegram.org/bots/api, 10.3
-del 24/8/2026) dejan mandar un mensaje armado por bloques. El bot los usa para que **se lea el
-contenido adentro del chat**, sin salir de Telegram (`rich.js`, funciones puras):
+del 24/8/2026) dejan mandar un mensaje armado por bloques. El bot los usa para la **tarjeta
+compacta del chat** (`rich.js`, funciones puras):
 
-- **Qué va**: el título (con su ícono), el resumen en itálica, el texto en párrafos, la fecha
-  (`tg-time`), el lugar y la venta en un evento, y un pie chiquito («Kinkipedia · Kinky Vibe»). Si
-  el texto se cortó, «Esto es el comienzo. El resto está en el sitio…». Los botones son los de
-  siempre: «Ver en el sitio» (y «🎟 Entradas»).
-- **De dónde sale**: del índice público de la búsqueda, lo mismo que Buscar y el modo inline: el
-  título, el resumen y el cuerpo **en texto plano y recortado** (hasta 2500 caracteres en material
-  y Kinkipedia, 400 en eventos: `BODY_MAX` de `siteIndex.js`). Por eso no hay títulos ni listas
-  adentro del texto, y un material largo se lee hasta ahí. Nada que no esté ya en el índice o en
-  la tarjeta de siempre; el lugar, como la página del evento.
-- **Dónde**: en el **modo inline** (Kinkipedia, series, material y eventos; amigues sigue con la
-  tarjeta) y en la **tarjeta compacta** del chat (Buscar y las secciones), por chat privado. En
-  el modo inline no hay foto (Telegram solo acepta archivos ya subidos); en el chat, la foto
-  achicada arriba (`<figure><img>`).
+- **Qué va**: lo mismo que la tarjeta compacta de texto (`compact.js`: el título, qué es, la fecha,
+  el lugar y la venta en un evento, el resumen en itálica y las etiquetas), la foto achicada
+  arriba (`<figure><img>`) y un pie chiquito («Kinkipedia · Kinky Vibe»). **Nunca el texto de la
+  página** (gorrite, 8/12, [0061](decisiones/0061-bot-tarjeta-compacta.md)): antes iba el cuerpo
+  del índice en párrafos. Los botones son los de siempre: «Ver en el sitio» (y «🎟 Entradas»).
+- **De dónde sale**: del índice público de la búsqueda, lo mismo que Buscar y el modo inline.
+  Nada que no esté ya en el índice o en la tarjeta de siempre; el lugar, como la página del evento.
+- **Dónde**: solo en la **tarjeta compacta** del chat (Buscar y las secciones), por chat privado
+  (Kinkipedia, series, material y eventos que ya pasaron, con resumen; amigues y lo que no tiene
+  resumen siguen con la de texto). El **modo inline** y «📤 Mandar a un chat» mandan siempre la
+  tarjeta de texto, con la vista previa chica del link (arriba, «Modo inline»).
 - **Solo con el token**: así hay vuelta atrás. Si Telegram rechaza el enriquecido (una app que no
-  lo soporte, una foto que no pudo bajar), sale la tarjeta de siempre, una sola vez: en el modo
-  inline, la misma respuesta con las tarjetas de texto; en el chat, la pantalla de texto
-  (`deliver.js`). Sin token, en los grupos y en los efímeros, la de siempre.
-- **«📅 Abrir en el calendario»**: un evento mandado por el modo inline o desde la Mini App suma
-  ese botón, el link directo a la Mini App en ese evento (abajo). Solo con
+  lo soporte, una foto que no pudo bajar), sale la pantalla de texto, una sola vez (`deliver.js`).
+  Sin token, en los grupos y en los efímeros, la de siempre.
+- **«📅 Abrir en el calendario»** (con el interruptor): un evento mandado por el modo inline o
+  desde la Mini App suma ese botón, el link directo a la Mini App en ese evento (abajo). Solo con
   `TELEGRAM_BOT_USERNAME`.
 - **Sin confirmar**: cómo se ve un enriquecido en una app de Telegram vieja. Por eso el
   interruptor: prenderlo primero en un preview y mirarlo en un par de celus.
@@ -478,7 +487,7 @@ contenido adentro del chat**, sin salir de Telegram (`rich.js`, funciones puras)
 - **«📤 Mandar a un chat»** en cada evento (solo adentro de Telegram, con el interruptor y el
   token). La Mini App manda su `initData` y la dirección del evento a `/telegram/app/compartir`; el
   servidor valida el `initData` (`initData.js`), busca el evento **en el índice público** (y que no
-  haya empezado), arma **la misma tarjeta del modo inline** (enriquecida si se puede) y la guarda
+  haya empezado), arma **la misma tarjeta compacta del modo inline** y la guarda
   con `savePreparedInlineMessage` (Bot API 8.0) para ese usuario de Telegram. La Mini App abre el
   selector de chats de Telegram con `shareMessage(id)`: la persona elige a quién mandarla. En una
   app vieja (antes de la 8.0) o si falla, abre el modo inline del bot en el chat que se elija
@@ -494,7 +503,8 @@ contenido adentro del chat**, sin salir de Telegram (`rich.js`, funciones puras)
   @BotFather** (paso 6 de la puesta en marcha).
 - «Compartir en tu historia» (`shareToStory`): no (gorrite, 12/10).
 - **Textos**: en «Textos del bot», sección «Mensajes enriquecidos y compartir desde la Mini App»,
-  con su vista previa (la Kinkipedia y un evento como mensaje enriquecido, y la Mini App).
+  con su vista previa (la Kinkipedia y un evento que ya pasó como mensaje enriquecido, un evento
+  mandado por el modo inline, y la Mini App).
 
 ### Puesta en marcha (la hace gorrite)
 
@@ -502,8 +512,7 @@ contenido adentro del chat**, sin salir de Telegram (`rich.js`, funciones puras)
 2. Registrar la **Main Mini App** en @BotFather (paso 6 de abajo) con la URL
    `https://kinkyvibe.ar/telegram/app`: sin eso, «📅 Abrir en el calendario» no abre la Mini App.
 3. Prender **Telegram: mensajes enriquecidos y compartir** primero en un preview, y probar en dos
-   celus (uno con la app al día y otro más viejo): `@<bot> wiki: <algo>`, Buscar → abrir una
-   entrada, y en la Mini App «📤 Mandar a un chat» y tocar «📅 Abrir en el calendario» en lo que
+   celus (uno con la app al día y otro más viejo): Buscar → abrir una entrada de la Kinkipedia, y en la Mini App «📤 Mandar a un chat» y tocar «📅 Abrir en el calendario» en lo que
    llegó. Después, en producción.
 4. Para cortarlo de golpe: `TELEGRAM_ENRIQUECIDO_ENABLED=0` o apagar el interruptor.
 

@@ -2196,14 +2196,6 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 		// Mensajes enriquecidos y compartir desde la Mini App (interruptor `telegram_enriquecido`)
 		// -----------------------------------------------------------------------------------------
 		f(
-			'compartir.sigue',
-			'compartir',
-			'line',
-			'Mensaje enriquecido: abajo del texto, cuando es largo y se cortó',
-			'Esto es el comienzo. El resto está en el sitio: tocá «Ver en el sitio».',
-			{ help: 'El texto de la página llega hasta unos 2500 caracteres; si sigue, va esta línea.' }
-		),
-		f(
 			'compartir.pie',
 			'compartir',
 			'inline',

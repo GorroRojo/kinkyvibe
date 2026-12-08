@@ -127,12 +127,12 @@ describe('el router: la tarjeta compacta de Buscar', () => {
 			}
 		);
 
-	it('con el interruptor y el token, por privado: enriquecida, con el texto del índice', async () => {
+	it('con el interruptor y el token, por privado: enriquecida y compacta, sin el texto', async () => {
 		const plan = await tap({ rich: true, media: true });
 		const [step] = /** @type {any[]} */ (plan?.steps ?? []);
 		expect(step.method).toBe('editMessageText');
-		expect(step.rich_message.html).toContain('<p>Un texto inventado.</p>');
-		expect(step.rich_message.html).toContain('<h3>📖 Cuerdas inventadas</h3>');
+		expect(step.rich_message.html).not.toContain('Un texto inventado.');
+		expect(step.rich_message.html).toContain('<h3>Cuerdas inventadas</h3><p>📖 Kinkipedia</p>');
 	});
 
 	it('sin el interruptor, sin token o en un grupo: la de siempre', async () => {
