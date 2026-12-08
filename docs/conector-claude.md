@@ -18,8 +18,8 @@ por la dirección (slug).
   Kinkipedia), crear borradores sin publicar y **deshacer** cualquier cambio, siempre en dos pasos
   (ver [Cambios](#cambios) y [Deshacer](#deshacer)). gorrite, 3/11: «editar todo, siempre que se
   pueda deshacer».
-- Claude también lee los **formularios** (con cuántas
-  respuestas tienen, nunca las respuestas) y, con los cambios, los crea (cerrados), los edita y
+- Claude también lee los **formularios** y sus **respuestas** (como su página Respuestas del
+  panel; gorrite, 8/12) y, con los cambios, los crea (cerrados), los edita y
   **manda o programa el link** de uno «quienes tenían entrada» (ver [Formularios](#formularios) y
   [Mandar un formulario](#mandar-un-formulario)).
 - Es la parte 1 y 2 de tres (plan: `conector-claude-lectura`, `conector-claude-edicion`,
@@ -121,7 +121,7 @@ usa en 20 horas, también (el token de renovación vence).
 | `actividad`        | opcional `semanas` (hasta 52) y `limite`                                                                                              | altas por semana (hora de Buenos Aires), cuántas cuentas entraron en el último día, 7 y 30 días, lo más seguido (con cuántes piden mail o Telegram) y los «Avisame si se repite» por serie. Sin mails ni nombres.                                                                                                                                                                                                                                                                                                                                                       |
 
 `buscar` también encuentra formularios (sin `tipo` o con `tipo: formulario`) y `leer` con
-`tipo: formulario` da uno (ver [Formularios](#formularios)).
+`tipo: formulario` da uno, y `respuestas` sus respuestas (ver [Formularios](#formularios)).
 
 Fuera de `vite dev`, los eventos de prueba de la venta (`prueba-entradas-*`) no aparecen, como en
 el buscador del panel. Cada herramienta anota en Actividad `conector.<herramienta>` con un resumen
@@ -426,8 +426,19 @@ Docs del área: [formularios.md](formularios.md).
 - **Leer**: `buscar` da tipo `formulario`, `clase` (formulario, encuesta o plantilla), slug, nombre,
   `abierto` y `cantidad_de_respuestas`. `leer` (`tipo: formulario`, por dirección o nombre) da
   además el texto de arriba, quién responde, el evento, la privacidad, quién ve las respuestas, las
-  preguntas (con su `id`), `url_publica` y los enlaces. **Nunca** las respuestas, los nombres ni los
-  mails de quien respondió: solo cuántas respuestas hay (el resumen y el CSV, desde el panel).
+  preguntas (con su `id`), `url_publica` y los enlaces, y cuántas respuestas hay.
+- **Respuestas** (`respuestas`, por dirección o nombre; gorrite, 8/12: «el conector tiene que ver
+  todo lo que ve el panel»): lo mismo que la página Respuestas del panel y su CSV, por la misma
+  función (`responsesView`). El resumen por pregunta (promedio y cuántas con cada puntaje, cuántas
+  veces se eligió cada opción, los textos) y cada respuesta con su día y lo respondido. Quién
+  respondió (nombre, pronombres, mail) **solo si la privacidad de hoy lo deja ver**: `con_nombre`,
+  o `que_elija` cuando la persona eligió con nombre; **nunca** en `anonimo`. **Solo el día, nunca
+  la hora ni un número de orden**, como el panel: con alguna anónima van mezcladas dentro del día,
+  así el orden no ayuda a adivinar quién mandó cuál. Para las nuevas, `desde` (y `hasta`) un día
+  de Buenos Aires; con un rango, el resumen es del rango. `limite` hasta 500 (de los días más
+  nuevos a los más viejos; `faltan` dice cuántas quedaron afuera). Una foto no viaja: va su
+  dirección del panel (solo admins). Una plantilla no tiene respuestas. Mirarlas queda en Actividad
+  (`conector.respuestas`, «Claude: miró las respuestas de…»), sin las respuestas.
 - **Crear**: `crear_borrador` con `tipo: formulario`. Va por «Formulario nuevo» del panel y,
   enseguida, por el «Guardar» del editor con lo que se pidió. **Nace cerrado** (no recibe
   respuestas): `abierto: true` al crear se rechaza; abrirlo es una edición aparte. Lo que no se
@@ -457,17 +468,17 @@ Docs del área: [formularios.md](formularios.md).
 
 `cambios` de un formulario:
 
-| Campo            | Qué es                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nombre`         | el nombre (de 2 a 120 letras)                                                                                                                                                                                                                                                                                                                                                                                    |
-| `direccion`      | la dirección en `/formularios/…` (sin ella, sale del nombre)                                                                                                                                                                                                                                                                                                                                                     |
-| `texto`          | el texto de arriba                                                                                                                                                                                                                                                                                                                                                                                               |
-| `quien_responde` | `link` (cualquiera con el link), `cuenta` (con cuenta) o `entrada` (quienes tenían entrada para `evento`)                                                                                                                                                                                                                                                                                                        |
-| `evento`         | slug o nombre del evento; vacío, sin evento                                                                                                                                                                                                                                                                                                                                                                      |
-| `privacidad`     | `con_nombre`, `anonimo` o `que_elija`                                                                                                                                                                                                                                                                                                                                                                            |
-| `quien_ve`       | `organizadores` (admins y les organizadores del evento) o `admins`                                                                                                                                                                                                                                                                                                                                               |
-| `abierto`        | `true` (recibe respuestas) o `false`; solo al editar                                                                                                                                                                                                                                                                                                                                                             |
-| `preguntas`      | la lista entera, en orden: `[{ id?, pregunta, tipo, obligatoria?, opciones?, ayuda?, bajo?, alto?, minimo?, maximo? }]`; `tipo`: `texto`, `texto_corto`, `opciones`, `varias_opciones`, `lista` (desplegable), `casilla`, `puntaje` (`bajo` y `alto`, sus extremos), `numero` (`minimo` y `maximo`, opcionales), `fecha` o `foto` (la persona sube una imagen; el conector nunca ve las respuestas ni las fotos) |
+| Campo            | Qué es                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nombre`         | el nombre (de 2 a 120 letras)                                                                                                                                                                                                                                                                                                                                                                           |
+| `direccion`      | la dirección en `/formularios/…` (sin ella, sale del nombre)                                                                                                                                                                                                                                                                                                                                            |
+| `texto`          | el texto de arriba                                                                                                                                                                                                                                                                                                                                                                                      |
+| `quien_responde` | `link` (cualquiera con el link), `cuenta` (con cuenta) o `entrada` (quienes tenían entrada para `evento`)                                                                                                                                                                                                                                                                                               |
+| `evento`         | slug o nombre del evento; vacío, sin evento                                                                                                                                                                                                                                                                                                                                                             |
+| `privacidad`     | `con_nombre`, `anonimo` o `que_elija`                                                                                                                                                                                                                                                                                                                                                                   |
+| `quien_ve`       | `organizadores` (admins y les organizadores del evento) o `admins`                                                                                                                                                                                                                                                                                                                                      |
+| `abierto`        | `true` (recibe respuestas) o `false`; solo al editar                                                                                                                                                                                                                                                                                                                                                    |
+| `preguntas`      | la lista entera, en orden: `[{ id?, pregunta, tipo, obligatoria?, opciones?, ayuda?, bajo?, alto?, minimo?, maximo? }]`; `tipo`: `texto`, `texto_corto`, `opciones`, `varias_opciones`, `lista` (desplegable), `casilla`, `puntaje` (`bajo` y `alto`, sus extremos), `numero` (`minimo` y `maximo`, opcionales), `fecha` o `foto` (la persona sube una imagen; `respuestas` da dónde verla en el panel) |
 
 ## Lo que todavía no lee
 
@@ -483,8 +494,6 @@ Lo que queda sin herramienta de lectura, para sumar de a poco (todo solo lectura
   `profile_invites`, `profile_member_invites`).
 - **Gastos y reparto** (`event_accounts`, `event_account_closings`, `venue_cost_rules`): `ventas`
   da la ganancia, no el detalle.
-- **Respuestas de los formularios** (`form_responses`): a propósito solo se cuentan (ver
-  [Formularios](#formularios)).
 - **Notas de personas** (`person_notes`), **Actividad** (`admin_audit`), **interruptores**
   (`feature_flags`), **uso del bot de Telegram** (`telegram_uso_*`), **visitas** (`analytics_monthly`)
   y la **salud del sitio** (`cron_heartbeats`, `error_counts`, `integrity_runs`).
