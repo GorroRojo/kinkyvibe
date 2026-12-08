@@ -684,7 +684,7 @@ Después le sale **en el momento** el mail «Te pasaron una entrada» (plantilla
 las demás; `sendPassEmail` en `index.js`): su entrada con el QR nuevo, sin el precio ni los códigos
 combo (son de quien compró) y, en «Antes del evento», el link para responder sus preguntas (si el
 evento tiene) y su link a cada formulario «quienes tenían entrada» del evento que ya le salió a esa
-compra y está abierto (con el interruptor `formularios` prendido). Si el mail no sale, el panel lo
+compra y está abierto. Si el mail no sale, el panel lo
 dice: se reintenta pasándosela de nuevo.
 
 **Sus preguntas** (`/entradas/t/<token>/preguntas`): solo para una entrada pasada (si no, 404), con

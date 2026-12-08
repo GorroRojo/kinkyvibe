@@ -22,7 +22,6 @@
  *   abierto, con el interruptor `formularios` prendido.
  * - Quien compró deja de ver esa entrada en sus mails y páginas (`buyerTickets` en orders.js).
  */
-import { formulariosEnabled } from '$lib/server/flags.js';
 import { inviteSigner, inviteUrl } from '$lib/server/formularios/invite.js';
 import {
 	answersUpsert,
@@ -282,8 +281,7 @@ export async function passTicket(db, { order, index, values, fields, by, now = D
 /**
  * Los links de «Antes del evento» del mail de una entrada pasada: sus preguntas de inscripción (si
  * el evento tiene para esa entrada) y su link a cada formulario «quienes tenían entrada» del
- * evento, abierto, que ya le salió a esta compra (`form_sends`), solo con el interruptor
- * `formularios` prendido. El link del formulario es el de la versión nueva de la entrada.
+ * evento, abierto, que ya le salió a esta compra (`form_sends`). El link del formulario es el de la versión nueva de la entrada.
  *
  * @param {D1Database} db
  * @param {{ order: Order, ticket: Ticket, index: number,
@@ -291,7 +289,7 @@ export async function passTicket(db, { order, index, values, fields, by, now = D
  *   platform: App.Platform | undefined }} input
  * @returns {Promise<{ label: string, href: string }[]>}
  */
-export async function passLinks(db, { order, ticket, index, fields, origin, platform }) {
+export async function passLinks(db, { order, ticket, index, fields, origin }) {
 	/** @type {{ label: string, href: string }[]} */
 	const links = [];
 	if (passAnswerSlots(fields, order, index).length) {
@@ -300,7 +298,6 @@ export async function passLinks(db, { order, ticket, index, fields, origin, plat
 			href: `${origin}/entradas/t/${ticket.token}/preguntas`
 		});
 	}
-	if (!(await formulariosEnabled(platform))) return links;
 	const { results } = await db
 		.prepare(
 			`SELECT f.id, f.kind, f.slug, f.event_slug, f.title FROM forms f

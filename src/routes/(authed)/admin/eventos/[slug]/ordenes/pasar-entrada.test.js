@@ -83,7 +83,6 @@ const fetch = /** @type {any} */ (
 beforeEach(async () => {
 	await resetDB(t.db);
 	sent = [];
-	delete env.value.FORMULARIOS_ENABLED;
 	clearFlagCache();
 	for (const level of /** @type {const} */ (['log', 'warn', 'error'])) {
 		const spy = vi.spyOn(console, level).mockImplementation(() => {});
@@ -290,8 +289,6 @@ describe('Pasar la entrada', () => {
 	});
 
 	it('el link del formulario de antes deja de andar y el nuevo sí (y puede responder)', async () => {
-		env.value.FORMULARIOS_ENABLED = '1';
-		clearFlagCache();
 		const o = await order();
 		const formId = await ticketForm(o.id);
 		const form = /** @type {any} */ (await getForm(t.db, formId));
@@ -316,14 +313,6 @@ describe('Pasar la entrada', () => {
 		);
 		// La entrada 1 sigue con su link de siempre.
 		expect((await checkInvite(t.db, form, await inviteToken(t.db, formId, o.id))).state).toBe('ok');
-	});
-
-	it('con los formularios apagados, no van links de formularios', async () => {
-		const o = await order();
-		await ticketForm(o.id);
-		await pass(o.id, 1);
-		expect(sent).toHaveLength(1);
-		expect(sent[0].text).not.toContain('Ficha de prueba');
 	});
 
 	it('valida los datos y no cambia nada si están mal', async () => {
