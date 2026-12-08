@@ -1,15 +1,14 @@
 /**
- * Ventas › Cuentas del año (interruptor `gastos_reparto`; docs/tickets.md, «Gastos y reparto»):
+ * Ventas › Cuentas del año (docs/tickets.md, «Gastos y reparto»):
  * el resumen por mes y el total del año, armado con las cuentas cerradas de cada evento
  * (`event_account_closings`, migración 0078), «Lo que le tocó a cada parte» (de la foto de cada
  * cierre: tiene nombres, por eso no va en ningún CSV) y el CSV de los cierres (sin las partes).
- * Solo admins; con el interruptor apagado, 404.
+ * Solo admins.
  */
 import { error } from '@sveltejs/kit';
 import { yearShares, yearSummary } from '$lib/admin/reparto.js';
 import { requireAdmin } from '$lib/server/auth';
 import { getDB } from '$lib/server/db';
-import { gastosRepartoEnabled } from '$lib/server/flags.js';
 import {
 	MISSING_MIGRATION,
 	accountsReady,
@@ -23,7 +22,6 @@ import { todayInArgentina } from '$lib/utils/eventDraft.js';
 export async function load({ locals, url, platform, setHeaders }) {
 	requireAdmin(locals, url);
 	setHeaders({ 'cache-control': 'private, no-store' });
-	if (!(await gastosRepartoEnabled(platform))) error(404, 'No encontramos esta página.');
 	const db = getDB(platform);
 	if (!db) error(503, 'No hay base de datos disponible.');
 	const thisYear = Number(todayInArgentina().slice(0, 4));

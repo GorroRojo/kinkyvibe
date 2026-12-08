@@ -20,7 +20,7 @@
 	export let amount = '';
 	export let quantity = 1;
 	export let code = '';
-	/** Extras elegidos (id → cantidad; interruptor `extras`, decisión 0056). @type {Record<string, number>} */
+	/** Extras elegidos (id → cantidad; decisión 0056). @type {Record<string, number>} */
 	export let extrasChoice = {};
 
 	/** @type {import('$lib/server/tickets/checkout.js').TicketsView['types'][number] | undefined} */

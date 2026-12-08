@@ -72,11 +72,9 @@
 		<a class="kv-btn ghost" href="/admin/ventas/codigos">
 			<TicketPercent size={16} aria-hidden="true" /> Códigos
 		</a>
-		{#if data.accountsLink}
-			<a class="kv-btn ghost" href="/admin/ventas/cuentas">
-				<Calculator size={16} aria-hidden="true" /> Cuentas del año
-			</a>
-		{/if}
+		<a class="kv-btn ghost" href="/admin/ventas/cuentas">
+			<Calculator size={16} aria-hidden="true" /> Cuentas del año
+		</a>
 		<CsvButton rows={csvRows} {columns} filename={csvFilename('ventas')} />
 	</svelte:fragment>
 </PageHeader>

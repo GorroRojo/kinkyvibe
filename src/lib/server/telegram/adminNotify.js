@@ -44,7 +44,6 @@ import { isHttps, tgTime } from './screens.js';
 import { callTelegramApi } from './send.js';
 import { botText, botTextOverrides } from './texts.js';
 import { formatARS, formatSignedARS } from '$lib/utils/money.js';
-import { isFlagOn } from '$lib/server/flags.js';
 import { runQuery } from '$lib/server/db/batch.js';
 import { profitsQuery } from '$lib/server/tickets/ganancia.js';
 import { toTime } from '$lib/server/tickets/config.js';
@@ -1058,8 +1057,8 @@ export async function runAdminNoticesCron({
 	const configs = new Map(all.map((e) => [e.slug, e.config]));
 	const out = { sent: 0, failed: 0, events: 0 };
 	let budget = ADMIN_NOTICE_BATCH;
-	// Los eventos de ayer con su ganancia, para el aviso del día después (con Gastos y reparto).
-	const past = (await isFlagOn(db, 'gastos_reparto')) ? yesterdayEvents(all, now) : [];
+	// Los eventos de ayer con su ganancia (Gastos y reparto), para el aviso del día después.
+	const past = yesterdayEvents(all, now);
 	const profits = past.length
 		? await runQuery(db, profitsQuery(past.map((e) => e.slug)))
 		: new Map();

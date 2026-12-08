@@ -377,7 +377,7 @@ async function planEdit(ctx, operation, tipo, query, cambios) {
  */
 export async function planChange(ctx, args) {
 	const operation = typeof args.operacion === 'string' ? args.operacion : '';
-	// Mandar un formulario: con los formularios prendidos (./formularios.js, `withForms`).
+	// Mandar un formulario (./mandarFormulario.js; en las herramientas por `withForms`).
 	if (FORM_SEND_OPERATIONS.includes(operation)) return planFormSend(ctx, operation, args);
 	if (!OPERATIONS.includes(operation))
 		throw new ToolInputError(`\`operacion\` es una de: ${OPERATIONS.join(', ')}.`);

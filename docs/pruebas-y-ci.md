@@ -271,6 +271,32 @@ se dice; nunca para tapar una falla real):
   (`mi-link.test.js`, ~21 s en una compu cargada) es menos del 4 % del total, y mover un archivo
   ahorra menos que el arranque de una máquina. Y borrar una prueba sigue necesitando el sí de
   gorrite por cada una (`tests-auditoria` en [plan.md](plan.md)).
+- **Borradas porque lo que probaban ya no existe** (gorrite, Mesa 29/11: «ya no hace falta el
+  interruptor» de «Extras en la compra», «Formularios» y «Gastos y reparto»). Eran las pruebas de
+  «con el interruptor apagado, X no se ve / da 404»; las de cómo anda prendido quedan:
+  - `formularios-publico.test.js`: «con el interruptor apagado, 404».
+  - `formularios-panel.test.js`: «sin interruptor, 404 (también en las acciones y el CSV)».
+  - `formularios-organiza.test.js`: en «404: quien facilita, un formulario solo para admins…», el
+    tramo del interruptor apagado (el resto de la prueba queda).
+  - `formularios/send.test.js`: en «no sale si el evento la apagó o si la borraron», el tramo del
+    interruptor apagado (el cron ya no devuelve `null`).
+  - `mcp/formularios.test.js`: «apagado, los formularios no aparecen ni andan» (pedía que
+    ninguna herramienta nombrara «formulario»: ahora las descripciones los nombran siempre).
+  - `mcp/mandarFormulario.test.js`: «solo con los formularios prendidos» pasa a «las operaciones y
+    `cuando` aparecen en `vista_previa`» (el tramo apagado ya no existe).
+  - `paletteActions.test.js`: «apagado: nada de Formularios (sus páginas dan 404)».
+  - `extras-barra.test.js`: «apagado, los extras del formulario se ignoran» y los tramos de
+    `/barra` con 404 y del CSV sin columnas de extras con el interruptor apagado.
+  - `cuentas.test.js` (Ventas › Cuentas del año): el 404 con el interruptor apagado.
+  - `adminNotify.test.js`: en «el día después, con Gastos y reparto…», el tramo «apagado: nada».
+  - `ganancia.test.js`: en Panel → Eventos, el tramo «apagado, nada» (`withSales` ya no tiene la
+    opción `profits`).
+  - E2E `tests/tickets/formularios-{defecto,foto,varias-opciones}.spec.js`: ya no prenden y apagan
+    el interruptor en Ajustes › Interruptores (no existe); las pruebas siguen iguales.
+  - Cambiadas (no borradas), porque la ganancia ahora se lee siempre: `inicio-tanda.test.js`
+    compara con el load de antes con cada `profit` en `null` y cuenta 4 sentencias más
+    (`profitsQuery`); `estadisticas.test.js` cuenta «una consulta a las órdenes» sin la de la
+    ganancia (sumada por evento).
 
 Lo que sigue pesando: las máquinas de GitHub no son todas iguales (la misma parte de vitest tarda
 75 s o 140 s según cuál toque) y, si hay muchos PRs a la vez, la cola (hasta ~2 minutos).

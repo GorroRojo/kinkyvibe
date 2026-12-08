@@ -26,7 +26,6 @@ import { hitRateLimit } from '$lib/server/db/rateLimit.js';
 import { clientOf } from '$lib/server/cuentas/web.js';
 import { getOrder, getOrderTickets } from '$lib/server/tickets/orders.js';
 import { getDB } from '$lib/server/db';
-import { formulariosEnabled } from '$lib/server/flags.js';
 import {
 	ANONYMOUS_FIELD,
 	EMAIL_MAX,
@@ -55,12 +54,12 @@ export const FORM_RATE_LIMIT = Object.freeze({ limit: 10, windowSeconds: 60 * 60
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * La base y el interruptor, o 404.
+ * La base, o 404.
  * @param {App.Platform | undefined} platform
  */
 export async function requireFormsPublic(platform) {
 	const db = getDB(platform);
-	if (!db || !(await formulariosEnabled(platform))) error(404, 'No encontramos esta página.');
+	if (!db) error(404, 'No encontramos esta página.');
 	return db;
 }
 

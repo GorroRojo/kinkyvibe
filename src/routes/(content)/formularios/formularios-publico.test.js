@@ -62,7 +62,6 @@ afterAll(async () => {
 });
 beforeEach(async () => {
 	await resetDB(t.db);
-	env.value.FORMULARIOS_ENABLED = '1';
 	env.value.TICKETS_DEV_RELAX_LIMITS = '';
 	clearFlagCache();
 });
@@ -204,16 +203,6 @@ describe('formulario abierto a cualquiera', () => {
 			{ id: 'd1', label: 'Desde', value: '2025-12-31' },
 			{ id: 'l1', label: 'Barrio', value: 'Dos' }
 		]);
-	});
-
-	it('con el interruptor apagado, 404', async () => {
-		const form = await openForm();
-		env.value.FORMULARIOS_ENABLED = '0';
-		clearFlagCache();
-		const e = await thrown(() =>
-			page.load(fakeEvent({ path: `/formularios/${form.slug}`, params: { slug: form.slug } }))
-		);
-		expect(e?.status).toBe(404);
 	});
 
 	it('la página no trae nada de otras personas y no existe para las plantillas', async () => {

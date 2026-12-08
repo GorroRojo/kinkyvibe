@@ -1,7 +1,6 @@
 /**
  * Extras de la compra de entradas (docs/tickets.md, «Extras»; decisión 0056): cosas que se suman a
  * las entradas en la misma compra (tragos, una remera…) y se canjean en la puerta o en la barra.
- * Prototipo detrás del interruptor `extras` (apagado: nada de esto se ve ni se cobra).
  *
  * Código puro: lo usan el editor de eventos (en el navegador), la página de compra, el servidor
  * (precio y cupo) y vitest.
@@ -277,7 +276,7 @@ export function extraPriceText(extra) {
 }
 
 /**
- * Las dos celdas de `ordenes.csv` con el interruptor `extras`: `extras` («2 × Trago, 1 × Remera»,
+ * Las dos celdas de `ordenes.csv` de los extras: `extras` («2 × Trago, 1 × Remera»,
  * con lo entregado si hay) y `monto_extras` (solo en la fila de la entrada 1, como los demás
  * montos, para poder sumar la columna sin contar dos veces).
  *
