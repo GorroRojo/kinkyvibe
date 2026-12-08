@@ -18,6 +18,7 @@ import { ACCOUNTS_TOOL, ACTIVITY_TOOL } from './cuentas.js';
 import { editingOn } from './cambios.js';
 import { queueBurstAlert } from './avisoCambios.js';
 import { formsInstructions, formsOn, withForms } from './formularios.js';
+import { RESPONSES_TOOL } from './respuestas.js';
 
 /** Versiones del protocolo que entiende el servidor, la más nueva primero. */
 export const PROTOCOL_VERSIONS = Object.freeze(['2025-11-25', '2025-06-18', '2025-03-26']);
@@ -78,7 +79,9 @@ function readToolList(forms = false) {
 		{ ...HISTORY_TOOL.definition, annotations: first.annotations },
 		{ ...MAILS_TOOL.definition, annotations: first.annotations },
 		{ ...ACCOUNTS_TOOL.definition, annotations: first.annotations },
-		{ ...ACTIVITY_TOOL.definition, annotations: first.annotations }
+		{ ...ACTIVITY_TOOL.definition, annotations: first.annotations },
+		// `respuestas`: solo con los formularios prendidos (./respuestas.js).
+		...(forms ? [{ ...RESPONSES_TOOL.definition, annotations: first.annotations }] : [])
 	].map((t) => (forms ? withForms(t) : t));
 }
 
@@ -93,7 +96,8 @@ async function availableTools(ctx) {
 		ctx.canEdit === true && editingOn(ctx.db).catch(() => false),
 		formsOn(ctx)
 	]);
-	return { edit, forms, tools: edit ? { ...READ_TOOLS, ...EDIT_TOOLS } : READ_TOOLS };
+	const read = forms ? { ...READ_TOOLS, respuestas: RESPONSES_TOOL } : READ_TOOLS;
+	return { edit, forms, tools: edit ? { ...read, ...EDIT_TOOLS } : read };
 }
 
 /**
