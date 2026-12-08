@@ -306,7 +306,7 @@ CI) va en la fase 0.
 
 - `plan-unico` · fase 1 · en curso · plan · Este archivo como único plan, con `plan-lint`, la línea `Plan:` en cada PR y el comentario `Plan revisado contra main` antes de mergear; una línea `hecho` no necesita el número del PR · [pruebas-y-ci.md](pruebas-y-ci.md)
 - `plan-repaso-semanal` · fase 1 · sigue · plan · Repaso semanal del plan (lunes a la mañana): una sesión nueva lo compara con lo mergeado y la Mesa, deja registro y abre un PR de docs o dice «sin cambios»; el vigilante `.github/workflows/repaso-vigilante.yml` (GitHub Action diaria, sin Claude) abre un issue si pasan 8 días sin PR con la etiqueta `repaso-semanal` y lo cierra cuando vuelve a haber uno (depende de: plan-unico)
-- `plan-fuentes-viejas` · fase 1 · sigue · plan · Banner «reemplazado por docs/plan.md» en los artifacts de plan viejos; cerrar #70 y los issues viejos ya mapeados a un id; cerrar #46 (lo reemplazó #274, con crédito); las notas de las sesiones pasan a la Mesa (depende de: plan-unico)
+- `plan-fuentes-viejas` · fase 1 · hecho · plan · Las fuentes viejas del plan, apagadas: #70 y #46 cerrados (a #46 lo reemplazó #274, con crédito), los issues abiertos que quedan son bugs vivos o la coordinación con el Fondo (#265), «Fases del plan» (la foto del 27/10) con el aviso «reemplazada por docs/plan.md» (8/12) y lo que espera a gorrite va a la Mesa (depende de: plan-unico)
 - `fases-siguiente` · fase 1 · hecho · plan · El próximo bloque grande es «Lo que sigo» del panel (respondido en la Mesa el 12/10; es `lo-que-sigo-panel`)
 - `hoja-de-ruta` · fase 1 · hecho · plan · La hoja de ruta en el repo; la reemplaza este archivo · #264, #284
 
