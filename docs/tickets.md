@@ -640,7 +640,7 @@ textos de políticas ni los mails a quien compra lo ofrece.
 - **La diferencia** (`movePlan`): precio de lista de las entradas en el evento nuevo menos el que
   se pagó, menos lo no entregado de los extras que no pasan. El Fondo, el aporte, el descuento y
   el recargo quedan como se pagaron (A CONFIRMAR, decisión 0061). A la gorra no hay diferencia.
-- **Más barato** (dos botones): «Pasar y devolver $ X» (`difference=refund`) o «Pasar sin
+- **Más barato** (dos botones): «Devolver la diferencia ($ X)» (`difference=refund`) o «No
   devolver». Lo devuelto nunca pasa de lo que queda de la compra (lo pagado menos lo ya devuelto).
   - Mercado Pago (con número de pago): reembolso **parcial** por la API (`refundPayment` con
     `amount`) **antes** de pasarla, con la clave `move-diff-<orden>-<n>` (n: cuántos pases tuvo;
