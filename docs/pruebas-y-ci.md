@@ -143,6 +143,8 @@ todas se pueden lanzar a mano desde la pestaña Actions («Run workflow»).
   siembra la base (`node scripts/semilla.js`) y corre el juego de entradas y puerta
   (`npx playwright test -c playwright.tickets.config.js`). Issue «Las pruebas E2E de entradas y
   puerta fallaron»; lo que deja Playwright queda 7 días como artifact `playwright-tickets`.
+  En local, si el Chromium de la compu no es el de la versión de `@playwright/test`, pasale uno con
+  `PW_CHROMIUM=<ruta>` (en las sesiones en la nube: `/opt/pw-browsers/chromium-*/chrome-linux64/chrome`).
 - **Reloj adelantado** (`.github/workflows/reloj-adelantado.yml`, domingos 05:37 UTC): la suite de
   vitest con `SHIFT_DAYS=30` (`scripts/vitest/shift-clock.js`, que `vite.config.js` carga solo con
   esa variable: `Date.now()`, `new Date()` y `Date()` sin argumentos dan la hora real más N días).
