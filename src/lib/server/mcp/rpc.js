@@ -19,6 +19,9 @@ import { editingOn } from './cambios.js';
 import { queueBurstAlert } from './avisoCambios.js';
 import { formsInstructions, withForms } from './formularios.js';
 import { RESPONSES_TOOL } from './respuestas.js';
+import { WAITLIST_TOOL } from './listaEspera.js';
+import { CODES_TOOL } from './codigos.js';
+import { TIPS_TOOL } from './propinas.js';
 import { PROFILES_TOOL } from './perfiles.js';
 
 /** Versiones del protocolo que entiende el servidor, la más nueva primero. */
@@ -38,8 +41,10 @@ const INSTRUCTIONS =
 	'admins. Pedí las cosas por nombre o slug: `buscar` para encontrar, `leer` para ver un objeto, ' +
 	'`ventas` para la venta de un evento, `mails` para lo que se le mandó por mail a su gente, ' +
 	'`eventos_proximos` para la agenda, `historial` para las versiones de un objeto, `cuentas` ' +
-	'para las cuentas del público, `actividad` para cómo vienen y `perfiles` para los perfiles por ' +
-	'aprobar, los pedidos «Es mi perfil» y a quiénes invitar. Los datos de ' +
+	'para las cuentas del público, `actividad` para cómo vienen, `lista_de_espera` para la lista ' +
+	'de espera de un evento, `codigos` para los códigos de descuento, `propinas` para las ' +
+	'propinas y el Fondo y `perfiles` para los perfiles por aprobar, los pedidos «Es mi perfil» y ' +
+	'a quiénes invitar. Los datos de ' +
 	'compradores son privados: usalos solo para lo que pidió le admin y no los repitas de más.';
 
 /** Lo que se suma a las instrucciones con los cambios prendidos. */
@@ -60,7 +65,10 @@ const EDIT_INSTRUCTIONS =
 	'usarla es un cambio más (`editar_objeto` con `imagen`). El sitio nunca baja nada de otra ' +
 	'dirección: los bytes van en el pedido.';
 
-/** Las de lectura: las de ./tools.js, `historial` (./historial.js), `mails` (./mails.js), `cuentas` y `actividad` (./cuentas.js). */
+/**
+ * Las de lectura: las de ./tools.js, `historial` (./historial.js), `mails` (./mails.js), `cuentas` y
+ * `actividad` (./cuentas.js), `respuestas`, `lista_de_espera` y `codigos`.
+ */
 const READ_TOOLS = {
 	...TOOLS,
 	historial: HISTORY_TOOL,
@@ -68,6 +76,9 @@ const READ_TOOLS = {
 	cuentas: ACCOUNTS_TOOL,
 	actividad: ACTIVITY_TOOL,
 	respuestas: RESPONSES_TOOL,
+	lista_de_espera: WAITLIST_TOOL,
+	codigos: CODES_TOOL,
+	propinas: TIPS_TOOL,
 	perfiles: PROFILES_TOOL
 };
 
@@ -84,6 +95,9 @@ function readToolList() {
 		{ ...ACCOUNTS_TOOL.definition, annotations: first.annotations },
 		{ ...ACTIVITY_TOOL.definition, annotations: first.annotations },
 		{ ...RESPONSES_TOOL.definition, annotations: first.annotations },
+		{ ...WAITLIST_TOOL.definition, annotations: first.annotations },
+		{ ...CODES_TOOL.definition, annotations: first.annotations },
+		{ ...TIPS_TOOL.definition, annotations: first.annotations },
 		{ ...PROFILES_TOOL.definition, annotations: first.annotations }
 	].map(withForms);
 }
