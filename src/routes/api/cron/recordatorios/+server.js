@@ -10,8 +10,7 @@
  * el reintento del mail con las entradas de las órdenes aprobadas cuyo envío falló (ver
  * $lib/server/tickets/unsentOrders.js),
  * los avisos de "Avisame si se repite" (ver $lib/server/series/notify.js), la encuesta de después
- * de cada evento y los links de formularios (interruptor `formularios`, ver
- * $lib/server/formularios/send.js), una vez por hora la salud
+ * de cada evento y los links de formularios (ver $lib/server/formularios/send.js), una vez por hora la salud
  * del webhook del bot (ver $lib/server/telegram/webhookHealth.js), el resumen diario de
  * ventas para admins por Telegram (ver $lib/server/telegram/adminNotify.js) y el registro automático
  * de los comandos del bot de Telegram (ver $lib/server/telegram/commandsSync.js) y borra las filas
@@ -169,10 +168,10 @@ export async function POST({ request, platform, url, fetch }) {
 				logDBError('cron lo que sigo', error);
 			}
 			if (sigo) left = Math.max(0, left - sigo.sent - sigo.failed);
-			// La encuesta de después de cada evento y los links de formularios (interruptor
-			// `formularios`, docs/formularios.md), también aparte.
+			// La encuesta de después de cada evento y los links de formularios (docs/formularios.md),
+			// también aparte.
 			try {
-				forms = await runFormsCron({ db, platform, origin: siteOrigin(url), fetch, limit: left });
+				forms = await runFormsCron({ db, origin: siteOrigin(url), fetch, limit: left });
 			} catch (error) {
 				logDBError('cron formularios', error);
 			}

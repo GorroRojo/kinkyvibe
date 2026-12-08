@@ -120,8 +120,7 @@
  * frena la venta. Solo se usa con el interruptor `lista_espera` prendido.
  *
  * `extras`: los extras de la compra (`extras`, ver $lib/utils/extras.js; decisión 0056). Unos que
- * no se entienden quedan en `[]` (sin extras) y nunca frenan la venta de entradas. Solo se usan con
- * el interruptor `extras` prendido.
+ * no se entienden quedan en `[]` (sin extras) y nunca frenan la venta de entradas.
  */
 
 import {

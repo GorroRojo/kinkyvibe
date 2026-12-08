@@ -49,6 +49,7 @@ import { dbTagsForAdmin } from '$lib/server/etiquetas/panel.js';
 import { planDbTagEdit } from '$lib/server/etiquetas/editor.js';
 import { readOps } from '$lib/utils/tagConfig.js';
 import { tagSlug } from '$lib/utils/tagSlug.js';
+import { COPY_DEFAULT, COPY_KINDS } from '$lib/server/eventos/duplicar.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
 
@@ -56,7 +57,22 @@ import { tagSlug } from '$lib/utils/tagSlug.js';
 export const DRAFT_TYPES = Object.freeze(['evento', 'material', 'perfil', 'lugar', 'etiqueta']);
 
 /** Los campos de `cambios` de un borrador de evento. */
-const EVENT_DRAFT_FIELDS = Object.freeze(['titulo', 'inicio', 'fin', 'copia_de']);
+const EVENT_DRAFT_FIELDS = Object.freeze(['titulo', 'inicio', 'fin', 'copia_de', 'copiar']);
+
+/**
+ * `copiar` de un borrador de evento con `copia_de`: lo de «También copiar» (como en la agenda y en
+ * Duplicar). Sin el campo, lo de siempre (preguntas y encuesta); una lista (vacía: nada).
+ * @param {unknown} raw
+ * @returns {import('$lib/server/eventos/duplicar.js').CopyKind[] | null}
+ */
+function readCopyInput(raw) {
+	if (raw === undefined || raw === null) return null;
+	const list = Array.isArray(raw) ? raw.map(String) : null;
+	const bad = list?.filter((k) => !(/** @type {string[]} */ (COPY_KINDS).includes(k)));
+	if (!list || bad?.length)
+		throw new ToolInputError(`\`copiar\` es una lista con algunos de: ${COPY_KINDS.join(', ')}.`);
+	return COPY_KINDS.filter((k) => list.includes(k));
+}
 
 /** Los campos de `cambios` de un borrador de material. */
 const MATERIAL_DRAFT_FIELDS = Object.freeze([
@@ -118,6 +134,8 @@ export async function planDraft(ctx, args) {
 					);
 				from = { slug: r.event.slug, titulo: r.event.title };
 			}
+			const copy = readCopyInput(input.copiar);
+			if (copy && !from) throw new ToolInputError('`copiar` va solo con `copia_de`.');
 			if (!title && !from) throw new ToolInputError('Falta `titulo`.');
 			if (title.length > 200)
 				throw new ToolInputError('El título puede tener hasta 200 caracteres.');
@@ -130,13 +148,28 @@ export async function planDraft(ctx, args) {
 				throw new ToolInputError(
 					'Un borrador termina el mismo día que empieza (como en la agenda). Para otra fecha de fin, cambiala después con `editar_objeto`.'
 				);
-			const inputs = { titulo: title, inicio: start, fin: end ?? '', copia_de: from?.slug ?? '' };
+			const inputs = {
+				titulo: title,
+				inicio: start,
+				fin: end ?? '',
+				copia_de: from?.slug ?? '',
+				...(copy ? { copiar: copy } : {})
+			};
 			const changes = [
 				{ campo: 'título', antes: '', despues: title || `(el de «${from?.titulo}»)` },
 				{ campo: 'inicio', antes: '', despues: start.replace('T', ' ') },
 				...(end ? [{ campo: 'fin', antes: '', despues: end.replace('T', ' ') }] : []),
 				...(from
-					? [{ campo: 'copia de', antes: '', despues: `${from.titulo} (${from.slug})` }]
+					? [
+							{ campo: 'copia de', antes: '', despues: `${from.titulo} (${from.slug})` },
+							{
+								campo: 'también copiar',
+								antes: '',
+								despues: copy
+									? copy.join(', ') || 'nada'
+									: `${COPY_DEFAULT.join(', ')} (lo de siempre)`
+							}
+						]
 					: []),
 				{ campo: 'estado', antes: '', despues: 'borrador no listado («A confirmar» en la agenda)' }
 			];
@@ -159,6 +192,10 @@ export async function planDraft(ctx, args) {
 					form.set('date', start.slice(0, 10));
 					form.set('startTime', start.slice(11));
 					form.set('endTime', end ? end.slice(11) : '');
+					if (copy) {
+						form.set('copiarElegido', '1');
+						for (const kind of copy) form.append('copiar', kind);
+					}
 					const r = /** @type {any} */ (
 						await runPanelAction(c, /** @type {any} */ (actions).crearBorrador, {
 							path: '/admin/eventos/agenda?/crearBorrador',

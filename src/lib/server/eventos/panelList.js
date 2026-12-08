@@ -110,19 +110,17 @@ export async function panelEventRows(db) {
  * Las filas con sus ventas (entradas vendidas, lo recaudado, la comisión de Mercado Pago de eso y
  * transferencias esperando confirmación, vigentes),
  * en UNA consulta y solo para esos eventos. Sin base de datos o con un error, en 0 (la lista se
- * ve igual, sin números). Con `profits` (el interruptor `gastos_reparto`), además la ganancia de
- * los que venden entradas ($lib/server/tickets/ganancia.js), en otra consulta que sale a la par
+ * ve igual, sin números). Además, la ganancia de los que venden entradas ($lib/server/tickets/ganancia.js), en otra consulta que sale a la par
  * (la misma tanda).
  * @param {D1Database | null | undefined} db
  * @param {EventRow[]} rows
  * @param {number} now
- * @param {{ profits?: boolean }} [opts]
  * @returns {Promise<EventRow[]>}
  */
-export async function withSales(db, rows, now, { profits = false } = {}) {
+export async function withSales(db, rows, now) {
 	if (!db || !rows.length) return rows;
 	const ticketed = rows.filter((r) => r.sellsTickets).map((r) => r.slug);
-	const profitsP = profits && ticketed.length ? runQuery(db, profitsQuery(ticketed)) : null;
+	const profitsP = ticketed.length ? runQuery(db, profitsQuery(ticketed)) : null;
 	/** @type {Map<string, { sold: number, revenue: number, mpFee: number, mpFeeEstimated: number, transfers: number }>} */
 	const sales = new Map();
 	try {

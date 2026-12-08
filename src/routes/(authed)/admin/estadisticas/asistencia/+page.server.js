@@ -7,7 +7,7 @@
  * Carga todas las órdenes (sin filtrar por fecha): «primera vez» y «ya habían venido» necesitan
  * la historia completa. El período filtra los eventos que se muestran.
  *
- * Con el interruptor `gastos_reparto`, «Asistencia por evento» suma la ganancia de cada evento
+ * «Asistencia por evento» suma la ganancia de cada evento
  * (estimada hasta cerrar la cuenta; $lib/admin/ganancia.js) y la ganancia por persona que entró.
  */
 import { requireAdmin } from '$lib/server/auth';
@@ -26,7 +26,7 @@ export async function load({ locals, url, platform, setHeaders }) {
 	const db = getDB(platform);
 	if (!db) return { dbAvailable: false, period: period.id, profits: false, attendance: null };
 	try {
-		const profitsP = eventProfits(db, platform, null);
+		const profitsP = eventProfits(db, null);
 		const orders = await loadPeopleOrders(db);
 		const events = await loadEventInfo(orders);
 		const attendance = attendancePage(orders, events, { period, now: Date.now() });
@@ -35,7 +35,7 @@ export async function load({ locals, url, platform, setHeaders }) {
 			dbAvailable: true,
 			period: period.id,
 			profits: Boolean(profits),
-			// Sin la ganancia (interruptor apagado), `profit` en null.
+			// Sin la ganancia (sin la migración 0078 o si falla), `profit` en null.
 			attendance: attendance && {
 				...attendance,
 				perEvent: attendance.perEvent.map((e) => {

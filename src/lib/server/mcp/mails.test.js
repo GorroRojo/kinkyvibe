@@ -20,7 +20,6 @@ vi.mock('$lib/server/eventos/index.js', () => ({
 		{ slug: 'otra-fiesta', title: 'Otra Fiesta', start: '2031-02-10T21:00:00-03:00' }
 	]
 }));
-vi.mock('./formularios.js', () => ({ formsOn: async () => true }));
 
 /** @type {Awaited<ReturnType<typeof createTestDB>>} */
 let t;

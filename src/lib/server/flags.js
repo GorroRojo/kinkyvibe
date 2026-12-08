@@ -10,6 +10,10 @@
  * Para no consultar la base en cada página, el valor se recuerda unos segundos por isolate. Entre
  * pedidos se comparten solo valores ya leídos; la lectura en camino, solo dentro del pedido
  * (`readAndKeep`, src/lib/server/db/perRequest.js: una lectura de otro pedido puede colgar).
+ *
+ * Cuando una función queda prendida para siempre, su interruptor se borra de `FLAGS` y el código
+ * anda como prendido. Las filas viejas de `feature_flags` con esas claves quedan y no se leen
+ * (así salieron «Extras en la compra», «Formularios» y «Gastos y reparto»; gorrite, 29/11).
  */
 import { env } from '$env/dynamic/private';
 import { getDB, logDBError } from '$lib/server/db';
@@ -166,20 +170,6 @@ export const FLAGS = Object.freeze({
 			'cron diario de la cotización andan igual (no se ven).',
 		envVar: 'PAYPAL_ENABLED'
 	},
-	extras: {
-		label: 'Extras en la compra (prototipo)',
-		description:
-			'Prototipo. En la sección Entradas del editor de eventos aparece «Extras»: cosas que se ' +
-			'suman a la compra (tragos, una remera…) con su precio y, si querés, un tope. Quien compra ' +
-			'los elige después de las entradas y los paga juntos; el Fondo y los códigos de descuento ' +
-			'son solo para las entradas. En la puerta y con un «Link de barra» se entregan de a uno. ' +
-			'Apagado, nada de esto se ve ni se cobra.',
-		tech:
-			'docs/tickets.md («Extras»), decisión 0056. Necesita la migración 0077 (orders.extras_amount, ' +
-			'tabla order_extras y door_links.scope). Clave `extras` del evento. Rutas /barra y ' +
-			'/barra/<evento>; apagado dan 404.',
-		envVar: 'EXTRAS_ENABLED'
-	},
 	conector_claude: {
 		label: 'Conector de Claude (solo lectura)',
 		description:
@@ -210,20 +200,6 @@ export const FLAGS = Object.freeze({
 			'tope: aviso «Cambios de Claude» por Telegram desde 20 cambios en una hora (mcp/avisoCambios.js).',
 		envVar: 'CONECTOR_CLAUDE_EDICION_ENABLED'
 	},
-	gastos_reparto: {
-		label: 'Gastos y reparto',
-		description:
-			'En la ficha de cada evento que vende entradas, Ventas → «Gastos y reparto»: lo que entró ' +
-			'(con el Fondo calculado orden por orden), el lugar, las contrataciones, los otros gastos y ' +
-			'otros ingresos, y el reparto de la ganancia entre las partes que elijas (la Caja KV, les ' +
-			'facilitadores, quien co-produce…), con «quién le pasa a quién». Se guarda en la base y «Cerrar la cuenta» congela los números ' +
-			'para Ventas → Cuentas del año. Solo admins. Apagado, no se ve.',
-		tech:
-			'docs/tickets.md, «Gastos y reparto». Migración 0078 (event_accounts, ' +
-			'event_account_closings, venue_cost_rules); cuenta en src/lib/admin/reparto.js. Apagado, ' +
-			'/admin/eventos/<slug>/gastos y /admin/ventas/cuentas dan 404.',
-		envVar: 'GASTOS_REPARTO_ENABLED'
-	},
 	fediverso: {
 		label: 'Agenda en el fediverso (prototipo)',
 		description:
@@ -252,25 +228,6 @@ export const FLAGS = Object.freeze({
 			'(docs/estilo.md, «Carrusel de la portada»). `?carrousel` lo muestra apagado solo en ' +
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
-	},
-	formularios: {
-		label: 'Formularios',
-		description:
-			'Comunidad › Formularios en el panel: formularios propios en kinkyvibe.ar/formularios/<nombre> ' +
-			'y la encuesta de después de cada evento: un día después, les llega a quienes tenían entrada ' +
-			'un link personal (anónima por defecto; cada evento la prende o la apaga en su ficha › Mails › ' +
-			'Encuesta). Cada formulario elige quién responde, si es con nombre, anónimo o que cada ' +
-			'persona elija, y quién ve las respuestas. Prendido, lo encontrás en Comunidad › Formularios, ' +
-			'en el buscador (Ctrl K: «formulario», «encuesta», cada plantilla), en «+ Crear» y en la ' +
-			'ficha de cada evento (Resumen › Formularios de este evento). Lo que sale por defecto (si la ' +
-			'encuesta sale sola, cuántos días después, privacidad, quién ve las respuestas y los mails) ' +
-			'se cambia en Comunidad › Formularios › Cómo salen por defecto. Apagado, nada de esto se ve ' +
-			'y las páginas públicas dan 404.',
-		tech:
-			'docs/formularios.md, decisión 0057. Antes de prenderlo: migraciones 0079 (forms, ' +
-			'form_responses, form_sends) y 0080 (pronombres, mail editable, borrado suave). La encuesta sale con el cron de cada 15 minutos ' +
-			'(src/lib/server/formularios/send.js).',
-		envVar: 'FORMULARIOS_ENABLED'
 	}
 });
 
@@ -456,30 +413,12 @@ export function paypalEnabled(platform) {
 }
 
 /**
- * Atajo para las rutas: ¿están prendidos los extras de la compra? (docs/tickets.md, «Extras»).
- *
- * @param {App.Platform | undefined} platform
- */
-export function extrasEnabled(platform) {
-	return isFlagOn(getDB(platform), 'extras');
-}
-
-/**
  * Atajo para las rutas: ¿está prendido el conector de Claude? (docs/conector-claude.md).
  *
  * @param {App.Platform | undefined} platform
  */
 export function conectorClaudeEnabled(platform) {
 	return isFlagOn(getDB(platform), 'conector_claude');
-}
-
-/**
- * Atajo para las rutas: ¿está prendido Gastos y reparto? (docs/tickets.md).
- *
- * @param {App.Platform | undefined} platform
- */
-export function gastosRepartoEnabled(platform) {
-	return isFlagOn(getDB(platform), 'gastos_reparto');
 }
 
 /**
@@ -499,15 +438,6 @@ export function fediversoEnabled(platform) {
  */
 export function carruselPortadaEnabled(platform) {
 	return isFlagOn(getDB(platform), 'carrusel_portada');
-}
-
-/**
- * Atajo para las rutas: ¿están prendidos los formularios? (docs/formularios.md).
- *
- * @param {App.Platform | undefined} platform
- */
-export function formulariosEnabled(platform) {
-	return isFlagOn(getDB(platform), 'formularios');
 }
 
 /**

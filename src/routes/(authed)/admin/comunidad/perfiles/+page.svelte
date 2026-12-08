@@ -2,7 +2,8 @@
 	/**
 	 * Comunidad › Perfiles: la única lista de perfiles del panel (personas, proyectos y lugares),
 	 * con filtros en la URL, CSV de lo que se ve, las pestañas «Para aprobar» y «Pedidos "Es mi
-	 * perfil"». Solo la base («solo base»). Cada fila abre el editor del perfil. Ver +page.server.js.
+	 * perfil"». Solo la base («solo base»). Cada fila abre el editor del perfil y lleva «Invitar a
+	 * manejarlo»; «Invitar en tanda» lleva a /invitar. Ver +page.server.js.
 	 */
 	import '$lib/admin/panel-forms.scss';
 	import { IdCard } from '@lucide/svelte';
@@ -33,6 +34,7 @@
 
 	const CLASSIFY_HREF = `${PROFILES_HREF}/importar`;
 	const NEW_HREF = `${PROFILES_HREF}/nuevo`;
+	const BATCH_INVITE_HREF = `${PROFILES_HREF}/invitar`;
 
 	$: f = data.filters ?? { q: '', kind: '', origin: '', state: '', view: '' };
 	$: tabs = [
@@ -69,6 +71,7 @@
 			/>
 		{/if}
 		<a class="kv-btn ghost" href={CLASSIFY_HREF}>Clasificar</a>
+		<a class="kv-btn ghost" href={BATCH_INVITE_HREF}>Invitar en tanda</a>
 		<a class="kv-btn" href={NEW_HREF}>Nuevo perfil</a>
 	</svelte:fragment>
 </PageHeader>
@@ -77,6 +80,9 @@
 
 {#if !data.dbAvailable}
 	<p class="kv-flash bad">No hay base de datos disponible.</p>
+{/if}
+{#if form?.invite}
+	<p class="kv-flash" class:bad={!form.invite.ok} role="status">{form.invite.message}</p>
 {/if}
 {#if f.view === 'pedidos' || form?.claim}
 	<ClaimsCard claims={data.claims} result={form?.claim} />
@@ -131,7 +137,7 @@
 					: 'Todavía no hay perfiles'}
 			/>
 		{:else}
-			<ProfilesTable profiles={data.profiles} />
+			<ProfilesTable profiles={data.profiles} invitesUntil={data.invitesUntil ?? {}} />
 			{#if data.profiles.length >= 500}
 				<p class="kv-note">Se muestran los 500 más nuevos; buscá para encontrar otros.</p>
 			{/if}

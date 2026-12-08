@@ -1,7 +1,7 @@
 /**
  * El cron de los formularios (runFormsCron, docs/formularios.md): la encuesta sale un día después
  * del fin de cada evento a cada orden aprobada, una vez; no sale si el evento la apagó, si pasaron
- * más de 3 días o con el interruptor apagado; el link lleva la clave en el fragmento; un formulario
+ * más de 3 días; el link lleva la clave en el fragmento; un formulario
  * «quienes tenían entrada» sale cuando une admin lo pide; una orden con varias entradas recibe un
  * solo mail con un link por entrada. Lo que se le manda a Resend se captura.
  * D1 de miniflare; eventos y personas inventados.
@@ -64,7 +64,6 @@ afterAll(async () => {
 });
 beforeEach(async () => {
 	await resetDB(t.db);
-	env.value.FORMULARIOS_ENABLED = '1';
 	clearFlagCache();
 });
 
@@ -105,7 +104,6 @@ function captureFetch() {
 	return { sent, fetch };
 }
 
-const platform = () => /** @type {any} */ ({ env: { DB: t.db } });
 const ORIGIN = 'https://kinkyvibe.example';
 
 describe('encuesta después del evento', () => {
@@ -134,10 +132,10 @@ describe('encuesta después del evento', () => {
 		const { sent, fetch } = captureFetch();
 		const now = DUE + HOUR;
 		// Antes de tiempo, nada.
-		expect(
-			await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now: END + HOUR })
-		).toMatchObject({ sent: 0 });
-		const r = await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now });
+		expect(await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END + HOUR })).toMatchObject({
+			sent: 0
+		});
+		const r = await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now });
 		expect(r).toMatchObject({ sent: 2, failed: 0 });
 		expect(
 			sent
@@ -156,9 +154,7 @@ describe('encuesta después del evento', () => {
 			{ orderId: a, ticket: 1 }
 		);
 		// La segunda corrida no repite.
-		expect(
-			await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now })
-		).toMatchObject({
+		expect(await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now })).toMatchObject({
 			sent: 0
 		});
 		expect(sent).toHaveLength(2);
@@ -169,12 +165,11 @@ describe('encuesta después del evento', () => {
 		await order('evento-de-prueba', 'a@example.com');
 		const { sent, fetch } = captureFetch();
 		// La primera vuelta del cron con el interruptor prendido, antes de que toque.
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now: END });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END });
 		// Diez días tarde: sale igual.
 		const late = DUE + 240 * HOUR;
 		const r = await runFormsCron({
 			db: t.db,
-			platform: platform(),
 			origin: ORIGIN,
 			fetch,
 			now: late
@@ -189,7 +184,6 @@ describe('encuesta después del evento', () => {
 		// La primera vuelta del cron es después de que tocaba: queda anotada y no sale.
 		await runFormsCron({
 			db: t.db,
-			platform: platform(),
 			origin: ORIGIN,
 			fetch,
 			now: DUE + 5 * HOUR
@@ -198,34 +192,25 @@ describe('encuesta después del evento', () => {
 		expect(await getEventSurvey(t.db, 'evento-de-prueba')).toBeNull();
 	});
 
-	it('no sale si el evento la apagó, si la borraron o con el interruptor apagado', async () => {
+	it('no sale si el evento la apagó o si la borraron', async () => {
 		await order('evento-de-prueba', 'a@example.com');
 		const { sent, fetch } = captureFetch();
 		// Apagada en el evento.
 		const now = DUE + HOUR;
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now: END });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END });
 		const { ensureEventSurvey } = await import('./store.js');
 		const survey = /** @type {any} */ (
 			await ensureEventSurvey(t.db, 'evento-de-prueba', { by: 'x' })
 		);
 		await setFormOpen(t.db, survey.id, false, { by: 'x' });
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now });
 		expect(sent).toHaveLength(0);
 		// Borrada (se recupera desde Actividad): no sale y no se vuelve a crear.
 		const { deleteForm } = await import('./store.js');
 		await deleteForm(t.db, survey, { by: 'x' });
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now });
 		expect(sent).toHaveLength(0);
 		expect(await getEventSurvey(t.db, 'evento-de-prueba')).toBeNull();
-		await t.db.prepare('UPDATE forms SET deleted_at = NULL WHERE id = ?1').bind(survey.id).run();
-		// Interruptor apagado.
-		await setFormOpen(t.db, survey.id, true, { by: 'x' });
-		env.value.FORMULARIOS_ENABLED = '0';
-		clearFlagCache();
-		expect(
-			await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now })
-		).toBeNull();
-		expect(sent).toHaveLength(0);
 	});
 });
 
@@ -247,11 +232,10 @@ describe('cómo salen por defecto y el mail', () => {
 			{ by: 'x' }
 		);
 		const { sent, fetch } = captureFetch();
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now: END });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END });
 		// Un día después ya no toca: ahora son 3.
 		await runFormsCron({
 			db: t.db,
-			platform: platform(),
 			origin: ORIGIN,
 			fetch,
 			now: DUE + HOUR
@@ -259,7 +243,6 @@ describe('cómo salen por defecto y el mail', () => {
 		expect(sent).toHaveLength(0);
 		await runFormsCron({
 			db: t.db,
-			platform: platform(),
 			origin: ORIGIN,
 			fetch,
 			now: DUE + 49 * HOUR
@@ -276,9 +259,9 @@ describe('cómo salen por defecto y el mail', () => {
 		await saveFormDefaults(t.db, { ...FORM_DEFAULTS, surveyAuto: false }, { by: 'x' });
 		await order('evento-de-prueba', 'a@example.com');
 		const { sent, fetch } = captureFetch();
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now: END });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END });
 		const now = DUE + HOUR;
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now });
 		expect(sent).toHaveLength(0);
 		const { ensureEventSurvey } = await import('./store.js');
 		const survey = /** @type {any} */ (
@@ -286,7 +269,7 @@ describe('cómo salen por defecto y el mail', () => {
 		);
 		expect(survey.open).toBe(false);
 		await setFormOpen(t.db, survey.id, true, { by: 'x' });
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now: now + 1000 });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: now + 1000 });
 		expect(sent).toHaveLength(1);
 	});
 
@@ -304,10 +287,9 @@ describe('cómo salen por defecto y el mail', () => {
 		);
 		await saveFormMail(t.db, survey.id, { subject: 'El de este evento', body: '' }, { by: 'x' });
 		const { sent, fetch } = captureFetch();
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now: END });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END });
 		await runFormsCron({
 			db: t.db,
-			platform: platform(),
 			origin: ORIGIN,
 			fetch,
 			now: DUE + HOUR
@@ -331,10 +313,10 @@ describe('formulario para quienes tienen entrada', () => {
 		);
 		const { sent, fetch } = captureFetch();
 		const now = Date.parse('2099-11-10T12:00:00-03:00');
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now });
 		expect(sent).toHaveLength(0);
 		await requestFormSend(t.db, id, { by: 'x', now });
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now: now + 1000 });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: now + 1000 });
 		expect(sent).toHaveLength(1);
 		expect(sent[0].subject).toBe('Qué música querés');
 		expect(String(sent[0].text)).toMatch(/\/formularios\/que-musica-queres#/);
@@ -348,10 +330,9 @@ describe('una orden con varias entradas', () => {
 			{ name: 'Persona <Dos>', pronouns: 'ella' }
 		]);
 		const { sent, fetch } = captureFetch();
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now: END });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END });
 		await runFormsCron({
 			db: t.db,
-			platform: platform(),
 			origin: ORIGIN,
 			fetch,
 			now: DUE + HOUR
@@ -395,10 +376,9 @@ describe('una orden con varias entradas', () => {
 		);
 		await saveFormMail(t.db, survey.id, { subject: '', body: 'Tu link: {{link}}' }, { by: 'x' });
 		const { sent, fetch } = captureFetch();
-		await runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now: END });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: END });
 		await runFormsCron({
 			db: t.db,
-			platform: platform(),
 			origin: ORIGIN,
 			fetch,
 			now: DUE + HOUR

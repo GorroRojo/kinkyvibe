@@ -53,7 +53,6 @@ afterAll(async () => {
 });
 beforeEach(async () => {
 	await resetDB(t.db);
-	env.value.FORMULARIOS_ENABLED = '1';
 	env.value.GANCHO_SECRET = SECRET;
 	clearFlagCache();
 });

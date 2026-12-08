@@ -1,7 +1,6 @@
 /**
  * Ficha del evento, pestaña Ventas: números (y la meta de venta, si tiene), por tipo, por día,
- * cómo pagaron, Fondo y códigos. Con el interruptor `gastos_reparto`, arriba la ganancia
- * (estimada hasta cerrar la cuenta; $lib/admin/ganancia.js).
+ * cómo pagaron, Fondo y códigos. Arriba, la ganancia (estimada hasta cerrar la cuenta; $lib/admin/ganancia.js).
  */
 import { error, redirect } from '@sveltejs/kit';
 import { eventHref } from '$lib/admin/nav.js';
@@ -16,7 +15,6 @@ import { resolveFondoPercent } from '$lib/server/tickets/fondo.js';
 import { getCounts, listOrders } from '$lib/server/tickets/orders.js';
 import { previousEditionSales } from '$lib/server/tickets/salesHistory.js';
 import { goalProgress } from '$lib/utils/salesGoal.js';
-import { extrasEnabled } from '$lib/server/flags.js';
 import { extrasSummary } from '$lib/server/tickets/extras.js';
 import { eventProfits } from '$lib/server/tickets/ganancia.js';
 import {
@@ -45,10 +43,10 @@ export async function load({ locals, url, params, platform, setHeaders, fetch })
 		listOrders(db, params.slug),
 		getCounts(db, params.slug, now),
 		previousSales(db, params.slug, eventStart),
-		// Extras de la compra (interruptor `extras`, decisión 0056): aparte de lo de las entradas.
-		extrasEnabled(platform).then((on) => (on ? extrasSummary(db, params.slug) : null)),
-		// La ganancia (Gastos y reparto): `null` con el interruptor apagado.
-		eventProfits(db, platform, [params.slug])
+		// Extras de la compra (decisión 0056): aparte de lo de las entradas.
+		extrasSummary(db, params.slug),
+		// La ganancia (Gastos y reparto).
+		eventProfits(db, [params.slug])
 	]);
 	// Sin ventas ni cierre (o si no se pudo leer), la ganancia no se muestra.
 	const profit = profits?.get(params.slug) ?? null;
@@ -122,8 +120,7 @@ export async function load({ locals, url, params, platform, setHeaders, fetch })
 		fondoEnabled: config.fondoEnabled,
 		fondoPercent: config.fondoPercent,
 		codes: codesUsed(orders),
-		// Con el interruptor `extras`: por extra, vendidos, entregados y lo que sumaron (órdenes
-		// aprobadas). `null` apagado: no se muestra nada.
+		// Por extra, vendidos, entregados y lo que sumaron (órdenes aprobadas).
 		extras: extras && {
 			rows: extras,
 			amount: extras.reduce((s, x) => s + x.amount, 0)

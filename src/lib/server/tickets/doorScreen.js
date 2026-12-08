@@ -250,15 +250,12 @@ export function doorBase(actor, slug) {
 export async function doorLoad(event, actor) {
 	event.setHeaders(NO_STORE);
 	const { db, config, ticketSlug, part } = await doorContext(event, { fondo: true });
-	const [counts, sales, series, waitlist, extrasOn] = await Promise.all([
+	const [counts, sales, series, waitlist] = await Promise.all([
 		countsFor(db, { ticketSlug, part, platform: event.platform }),
 		getCounts(db, ticketSlug),
 		doorSeriesLabel(ticketSlug, event.platform),
 		// La nota de la lista de espera en «Vender en puerta» (no frena la venta).
-		isFlagOn(db, 'lista_espera').then((enabled) =>
-			safeWaitlistSummary(db, ticketSlug, { enabled })
-		),
-		!part && config.extras.length ? isFlagOn(db, 'extras') : false
+		isFlagOn(db, 'lista_espera').then((enabled) => safeWaitlistSummary(db, ticketSlug, { enabled }))
 	]);
 	return {
 		bare: true,
@@ -280,15 +277,16 @@ export async function doorLoad(event, actor) {
 		counts,
 		waitlist,
 		fondoEnabled: config.fondoEnabled,
-		// Extras para «Vender en puerta» (interruptor `extras`, decisión 0056; solo con conexión).
-		extras: extrasOn
-			? config.extras.map((e) => ({
-					id: e.id,
-					name: e.name,
-					price: e.price,
-					max: Math.min(e.perOrder ?? EXTRA_HARD_MAX, EXTRA_HARD_MAX)
-				}))
-			: [],
+		// Extras para «Vender en puerta» (decisión 0056; solo con conexión y no en una parte de un taller).
+		extras:
+			!part && config.extras.length
+				? config.extras.map((e) => ({
+						id: e.id,
+						name: e.name,
+						price: e.price,
+						max: Math.min(e.perOrder ?? EXTRA_HARD_MAX, EXTRA_HARD_MAX)
+					}))
+				: [],
 		// Para la cuenta a la vista cuando se cambia el precio (el Fondo con el mismo porcentaje).
 		fondoPercent: config.fondoPercent,
 		// Largo máximo de la nota de la venta (como la de la carga a mano).
@@ -389,13 +387,9 @@ async function checkinAction(event, actor) {
 		priorRead,
 		noticesFor(db, actor, config, { scanCard: true }),
 		countsFor(db, { ticketSlug, part, platform: event.platform, prior: priorRead }),
-		// Extras de la compra (interruptor `extras`, decisión 0056): «2 × Trago · 0 entregados» con
-		// «Entregar 1». Solo en una compra aprobada y no en una parte de un taller.
-		r.ticket && !part && config.extras.length
-			? isFlagOn(db, 'extras').then((on) =>
-					on && r.ticket ? orderExtras(db, r.ticket.order_id) : null
-				)
-			: null,
+		// Extras de la compra (decisión 0056): «2 × Trago · 0 entregados» con «Entregar 1». Solo en
+		// una compra aprobada y no en una parte de un taller.
+		r.ticket && !part && config.extras.length ? orderExtras(db, r.ticket.order_id) : null,
 		// La respuesta «¿primera vez…?» de la compra; con un error, queda la historia.
 		r.ticket ? saidFirstTime(db, r.ticket).catch(() => null) : null
 	]);
@@ -463,7 +457,7 @@ export function doorActions(getActor) {
 		entregar: async (event) => {
 			const actor = await getActor(event);
 			const { db, ticketSlug, part } = await doorContext(event);
-			if (part || !(await isFlagOn(db, 'extras'))) error(404, 'No hay extras para entregar acá.');
+			if (part) error(404, 'No hay extras para entregar acá.');
 			return deliverAction(event, db, actor, ticketSlug);
 		},
 
@@ -626,7 +620,7 @@ export function doorActions(getActor) {
 			const limitsFor = () => doorSaleLimits(db, { eventSlug: slug, config, type, quantity });
 			const check = checkOverride(await limitsFor(), actor.link ? '' : readOverride(form));
 			if (!check.ok) return needsConfirmation(check.needsConfirmation);
-			// Extras (interruptor `extras`, decisión 0056): a precio de lista, con su tope y su máximo
+			// Extras (decisión 0056): a precio de lista, con su tope y su máximo
 			// por compra (solo con conexión: una venta sin conexión no lleva extras).
 			const extras = await doorExtrasChoice(db, config, slug, form);
 			if (!extras.ok) return bad(extras.message);
@@ -926,7 +920,7 @@ export async function deliverAction(event, db, actor, eventSlug) {
  *   | { ok: false, message: string }>}
  */
 export async function doorExtrasChoice(db, config, slug, form) {
-	if (!config.extras.length || !(await isFlagOn(db, 'extras'))) return { ok: true, lines: [] };
+	if (!config.extras.length) return { ok: true, lines: [] };
 	const choice = readExtrasChoice(config.extras, (k) => form.get(k));
 	const available = await extrasAvailability(db, slug, config.extras);
 	const check = validateExtrasChoice(config.extras, choice, { available });

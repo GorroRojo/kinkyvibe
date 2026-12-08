@@ -1,6 +1,6 @@
 <script>
 	/**
-	 * Ventas › Cuentas del año (interruptor `gastos_reparto`): por mes y en total, con las cuentas
+	 * Ventas › Cuentas del año: por mes y en total, con las cuentas
 	 * cerradas de cada evento (Ventas › Gastos y reparto de su ficha).
 	 */
 	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';

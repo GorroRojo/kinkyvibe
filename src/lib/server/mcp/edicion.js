@@ -187,7 +187,7 @@ const BASE_PROPERTIES = {
 			WIKI_FIELDS.join(', ') +
 			'. Código: ' +
 			CODE_FIELDS.join(', ') +
-			'. Borrador de evento: titulo, inicio, fin, copia_de; de material: titulo, slug, resumen, ' +
+			'. Borrador de evento: titulo, inicio, fin, copia_de, copiar (opcional, con copia_de: la lista de «También copiar»; sin ella, preguntas y encuesta); de material: titulo, slug, resumen, ' +
 			'descripcion, etiquetas, personas, link, texto_del_link, propiedades; de perfil o lugar: los ' +
 			'campos de un perfil (nace oculto); de etiqueta: nombre, madre, nombre_visible, icono, descripcion (se publica al toque). `deshacer` no lleva `cambios`.',
 		additionalProperties: true
@@ -377,7 +377,7 @@ async function planEdit(ctx, operation, tipo, query, cambios) {
  */
 export async function planChange(ctx, args) {
 	const operation = typeof args.operacion === 'string' ? args.operacion : '';
-	// Mandar un formulario: con los formularios prendidos (./formularios.js, `withForms`).
+	// Mandar un formulario (./mandarFormulario.js; en las herramientas por `withForms`).
 	if (FORM_SEND_OPERATIONS.includes(operation)) return planFormSend(ctx, operation, args);
 	if (!OPERATIONS.includes(operation))
 		throw new ToolInputError(`\`operacion\` es una de: ${OPERATIONS.join(', ')}.`);

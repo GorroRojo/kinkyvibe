@@ -24,7 +24,6 @@ import { pendingFormCount } from '$lib/server/formularios/send.js';
 import { getForm } from '$lib/server/formularios/store.js';
 import { argDeadline } from '$lib/utils/dates.js';
 import { ToolInputError, resolveEvent } from './tools.js';
-import { formsOn } from './formularios.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
 /** @typedef {import('./tools.js').ToolOutput} ToolOutput */
@@ -217,7 +216,6 @@ async function formSendState(ctx, id, sendAt) {
 
 /** @param {ToolContext} ctx @param {string} slug */
 async function formLinks(ctx, slug) {
-	if (!(await formsOn(ctx))) return null;
 	const sent = await rows(
 		ctx,
 		`SELECT f.id, f.slug, f.title, f.kind, f.mail_subject, f.mail_body, f.send_at, ${COUNTS('s')}

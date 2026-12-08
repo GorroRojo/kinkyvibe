@@ -339,6 +339,28 @@ export async function deleteEventTemplateOverride(
 }
 
 /**
+ * Al duplicar un evento: copia lo que cambia en sus mails al evento nuevo (solo textos; nada de
+ * quién lo recibió). Si el nuevo ya tiene algo propio, no toca nada. Devuelve cuántos copió.
+ *
+ * @param {D1Database} db
+ * @param {string} fromSlug
+ * @param {string} toSlug
+ * @param {{ by: string, now?: number }} meta
+ */
+export async function copyEventTemplateOverrides(db, fromSlug, toSlug, { by, now = Date.now() }) {
+	const res = await db
+		.prepare(
+			`INSERT INTO event_email_templates (event_slug, id, ${ALL_COLUMNS}, updated_at, updated_by)
+			SELECT ?2, id, ${ALL_COLUMNS}, ?3, ?4 FROM event_email_templates
+			WHERE event_slug = ?1
+				AND NOT EXISTS (SELECT 1 FROM event_email_templates WHERE event_slug = ?2)`
+		)
+		.bind(fromSlug, toSlug, now, by)
+		.run();
+	return res.meta.changes ?? 0;
+}
+
+/**
  * La plantilla con la que sale un mail de un evento: lo del evento → la general → (lo que falte)
  * el texto del código. `null` si no hay nada guardado (el mail sale como siempre).
  *

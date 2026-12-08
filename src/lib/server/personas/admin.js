@@ -54,7 +54,7 @@ export async function eventTicketTypes(eventSlug) {
 }
 
 /**
- * Acción «Guardar preguntas» del editor compartido (QuestionEditor, interruptor `formularios`;
+ * Acción «Guardar preguntas» del editor compartido (QuestionEditor;
  * docs/formularios.md): la lista entera en su orden (JSON en `questions`). Las que traen el id de
  * una pregunta de acá se editan si cambiaron, las nuevas se crean y las que ya no están se borran
  * (borrado suave, decisión 0033: se recuperan desde Actividad). Después guarda el orden. Las

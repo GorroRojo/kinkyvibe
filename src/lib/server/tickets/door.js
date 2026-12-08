@@ -882,7 +882,7 @@ export async function insertApprovedOrder(db, input) {
  *   by: string,
  *   now?: number
  * }} input `unitPrice`: el monto a la gorra o, en un tipo con precio, otro precio por entrada;
- *   `extras` (interruptor `extras`): a precio de lista, se suman a lo cobrado
+ *   `extras`: a precio de lista, se suman a lo cobrado
  * @returns {Promise<{ ok: true, order: Order, tickets: Ticket[] }
  *   | { ok: false, reason: 'extras' }
  *   | { ok: false, reason: 'soldout', available: number | null }

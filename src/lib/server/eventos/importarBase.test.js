@@ -208,11 +208,13 @@ describe('createImportedDrafts: escribe en la base', () => {
 		expect(o.data.extra.meta_venta).toBe('entradas:40');
 	});
 
-	it('la imagen propia del original no se copia (está en el repo), con un aviso', async () => {
+	it('la imagen vieja numerada del original, sin copia en la biblioteca, no se copia: aviso de Duplicar', async () => {
 		const r = await create([row()]);
 		const o = await objectOf('fiesta-inventada-2099-11');
 		expect(o.data.featured).toBeUndefined();
-		expect(r.ok && r.created[0].notes.join(' ')).toMatch(/imagen del evento anterior no se copia/);
+		expect(r.ok && r.created[0].notes.join(' ')).toMatch(
+			/No encontramos la imagen del evento original/
+		);
 	});
 
 	it('la imagen de la biblioteca del original se reusa (edge `portada` a la misma imagen), sin aviso', async () => {

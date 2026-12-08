@@ -13,7 +13,6 @@ import { answersByOrder, fieldsForEvent } from '$lib/server/tickets/signupFields
 import { answerColumns, answerFor } from '$lib/utils/signupFields.js';
 import { csvFilename, csvResponse, toCsv } from '$lib/admin/csv.js';
 import { SALE_CHANNEL_SINGULAR, saleChannel } from '$lib/utils/saleChannel.js';
-import { extrasEnabled } from '$lib/server/flags.js';
 import { extrasByOrder } from '$lib/server/tickets/extras.js';
 import { extrasCsvCells } from '$lib/utils/extras.js';
 
@@ -47,9 +46,8 @@ async function entriesCsv({ locals, url, params, platform }, only) {
 		listEventTickets(db, params.slug),
 		answersByOrder(db, params.slug),
 		eventFieldsForCsv(db, params.slug),
-		// Extras de la compra (interruptor `extras`, decisión 0056): dos columnas después de `total`.
-		// Apagado, el CSV queda como siempre.
-		extrasEnabled(platform).then((on) => (on ? extrasByOrder(db, params.slug) : null))
+		// Extras de la compra (decisión 0056): dos columnas después de `total`.
+		extrasByOrder(db, params.slug)
 	]);
 	const orders = only ? allOrders.filter((o) => only.has(o.id)) : allOrders;
 	// Una columna por pregunta de inscripción (las de hoy y las que solo tienen respuestas viejas).
@@ -89,9 +87,10 @@ async function entriesCsv({ locals, url, params, platform }, only) {
 		'descuento',
 		'recargo_mp',
 		'total',
-		// Con el interruptor `extras`: «2 × Trago» y lo que sumaron (aparte de `total`, que es lo de
+		// Extras: «2 × Trago» y lo que sumaron (aparte de `total`, que es lo de
 		// las entradas; lo pagado es `total` + `monto_extras`).
-		...(extras ? ['extras', 'monto_extras'] : []),
+		'extras',
+		'monto_extras',
 		// Antes de `pago_mp` y `confirmo`: `confirmo` sigue siendo la última columna fija (las
 		// preguntas de inscripción van después).
 		'canal',
@@ -156,7 +155,7 @@ async function entriesCsv({ locals, url, params, platform }, only) {
 				first ? o.discount_amount : '',
 				first ? o.surcharge_amount : '',
 				first ? o.total : '',
-				...(extras ? extrasCsvCells(extras.get(o.id) ?? [], { first }) : []),
+				...extrasCsvCells(extras.get(o.id) ?? [], { first }),
 				// La regla única de los canales (saleChannel.js): online, puerta, cortesía o cargada a mano.
 				SALE_CHANNEL_SINGULAR[saleChannel(o)],
 				o.admin_note ?? '',

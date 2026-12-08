@@ -326,11 +326,12 @@ exportar, reembolsar y mails no reconocen la cookie, y que solo une admin crea y
 
 ### Extras
 
-Prototipo detrás del interruptor **`extras`** (apagado; [decisión 0056](decisiones/0056-extras-en-la-compra.md),
-plan `extras-compra`). Cosas que se suman a la compra de entradas (tragos, una remera…), se pagan
-juntas y se entregan en la puerta o en la barra. **Apagado no cambia nada**: el editor no muestra la
-sección, la compra no ofrece extras (lo que llegue en el formulario se ignora), el panel no muestra
-nada y `/barra` da 404.
+[Decisión 0056](decisiones/0056-extras-en-la-compra.md), plan `extras-compra`. Cosas que se suman a
+la compra de entradas (tragos, una remera…), se pagan juntas y se entregan en la puerta o en la
+barra. Sin interruptor: el que tenía (`extras`) se sacó porque ya estaba prendido en producción
+(gorrite, Mesa 29/11: «ya no hace falta el interruptor»). Un evento sin extras no cambia nada (lo
+que llegue en el formulario se ignora). El editor muestra la sección en crear, duplicar y editar,
+no en la importación de la planilla.
 
 **En el evento** (sección **Entradas** del editor, «Extras», `ExtrasField.svelte` y
 `src/lib/utils/extrasEditor.js`; en el evento, la clave `extras` junto a `tickets`):
@@ -380,7 +381,7 @@ inserta cantidad 0, el CHECK `extras_stock` falla y D1 deshace la tanda entera, 
 compra contesta «Se agotó un extra mientras comprabas: revisá los extras.» con lo que queda de cada
 uno (`src/lib/server/tickets/extras.js`).
 
-**Dónde se ven** (todo solo con el interruptor prendido):
+**Dónde se ven**:
 
 - el mail de la compra y el de la transferencia: una línea por extra en el desglose
   («2 × Trago: $ 6.000») y el total pagado (`withOrderExtras` en `index.js`, `priceLines`);
@@ -406,7 +407,7 @@ ese evento): dos celus a la vez nunca entregan de más. Cada entrega queda en Ac
 #### Link de barra
 
 Para pasarle la info a la barra sin cuenta: en la ficha del evento (Resumen → **Links de puerta**),
-con el interruptor prendido y un evento con extras, «Para» → **La barra (solo extras)** crea un
+en un evento con extras, «Para» → **La barra (solo extras)** crea un
 **link de barra**. Es el mismo modelo que el [link de puerta](#link-de-puerta) (token al azar en el
 fragmento, `https://kinkyvibe.ar/barra#<token>`, en la base solo su hash, vencimiento, «Revocar»,
 cada pedido mirado de nuevo, tope de pedidos) con otro alcance (`door_links.scope = 'barra'`,
@@ -784,10 +785,10 @@ que casi nunca pasa. Ahora cada evento puede tener **una** meta (decisión de go
 - **`meta_venta: ganancia:150000`** (Mesa 24/11): la ganancia del evento ([Gastos y
   reparto](#gastos-y-reparto), `eventProfit`): la estimada mientras la cuenta está abierta («$
   80.000 de ganancia estimada de $ 150.000 (53 %)», con el detalle al pasar el mouse) y la del
-  cierre después. Con pérdida, la barra queda en 0 y el texto dice el monto con signo. Solo con el
-  interruptor `gastos_reparto`: el editor ofrece «Ganancia (pesos)» solo prendido (una meta ya
-  guardada se sigue viendo para poder cambiarla) y, apagado, una meta de ganancia se ve como «sin
-  meta» (el cupo). Es texto, como las otras: sin migración.
+  cierre después. Con pérdida, la barra queda en 0 y el texto dice el monto con signo. El editor
+  de eventos ofrece «Ganancia (pesos)» (la importación de la planilla no; una meta ya guardada se
+  sigue viendo para poder cambiarla); sin datos de la ganancia, una meta de ganancia se ve como
+  «sin meta» (el cupo). Es texto, como las otras: sin migración.
 - Sin `meta_venta`: como siempre, contra el cupo.
 - También se acepta, escrita a mano, la forma de mapa (`meta_venta: { entradas: 30 }`, una sola
   clave). Una meta que no se entiende es «sin meta»: nunca frena la venta ni el panel. El número es
@@ -796,8 +797,8 @@ que casi nunca pasa. Ahora cada evento puede tener **una** meta (decisión de go
   No hay migración.
 
 **Dónde se edita.** En el editor del evento (crear, duplicar y editar), sección **Entradas** ›
-**Meta de venta**: «Sin meta», «Plata (pesos)», «Entradas» o «Ganancia (pesos)» (con
-`gastos_reparto`) y el número. Solo con la venta prendida; se escribe solo si cambió (`applyTicketsForm`, `SalesGoalField.svelte`). **Duplicar** un
+**Meta de venta**: «Sin meta», «Plata (pesos)», «Entradas» o «Ganancia (pesos)» y el
+número. Solo con la venta prendida; se escribe solo si cambió (`applyTicketsForm`, `SalesGoalField.svelte`). **Duplicar** un
 evento (el formulario, la carga rápida de la agenda o la importación de la planilla) copia la meta
 del original como cualquier otro campo; en el formulario se puede cambiar antes de guardar.
 
@@ -825,16 +826,16 @@ Panel → Eventos (`panelList.js`), y los componentes `GoalProgress.svelte` y `S
 
 Pedido de gorrite (27/10: «gastos y reparto de la plata en el sitio para la mayoría de los
 eventos»; ítem `gastos-reparto` del [plan](plan.md)). El prototipo (#549) se rehízo con lo que
-decidió gorrite en la Mesa (3 y 4/11). Detrás del interruptor **`gastos_reparto`** (apagado;
-[interruptores.md](interruptores.md)), solo admins. Migración `0078_gastos_reparto.sql`
+decidió gorrite en la Mesa (3 y 4/11). Solo admins. Sin interruptor: el que tenía
+(`gastos_reparto`) se sacó porque ya estaba prendido en producción (gorrite, Mesa 29/11: «ya no hace
+falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_gastos_reparto.sql`
 ([datos.md](datos.md)).
 
 - **Para qué eventos:** solo los que venden entradas por el sitio. Las cuentas del Club de Hosts
   (fichines, barra) son otro caso, para más adelante (`club-hosts-cuentas` en el plan). IIBB y
   facturas, todavía no (esperan a quien lleva la facturación).
 - **Dónde:** la ficha del evento › Ventas › **Gastos y reparto** (`/admin/eventos/<slug>/gastos`)
-  y **Ventas › Cuentas del año** (`/admin/ventas/cuentas`, el botón está en Ventas). Con el
-  interruptor apagado no se ven y las dos direcciones dan 404.
+  y **Ventas › Cuentas del año** (`/admin/ventas/cuentas`, el botón está en Ventas).
 - **Lo que entró** sale de las órdenes del evento (`eventIncome` en `src/lib/admin/reparto.js`):
   solo las aprobadas, por fuente (MP online, transferencias online, la puerta por medio de pago, lo
   cargado a mano), con **preventa** (online y a mano) y **puerta** sin el recargo de MP (lo pagó
@@ -947,8 +948,8 @@ decidió gorrite en la Mesa (3 y 4/11). Detrás del interruptor **`gastos_repart
   mayúsculas), con la cuenta vuelta a hacer desde la foto; con pérdida, lo que puso resta. Tiene
   nombres de personas: solo en esta página de admins, nunca en un CSV.
 - **La ganancia en todo el panel** (gorrite, 6/11 y Mesa 24/11: «Ganancia en todo el panel: Todo,
-  con ganancia estimada antes de cerrar»; `estadisticas-ganancia` en el plan), solo con el
-  interruptor prendido. **Un solo número** para todas las páginas: `eventProfit` en
+  con ganancia estimada antes de cerrar»; `estadisticas-ganancia` en el plan). **Un solo
+  número** para todas las páginas: `eventProfit` en
   `src/lib/admin/ganancia.js`.
   - **Cuenta cerrada:** la ganancia del cierre, «Ganancia».
   - **Cuenta abierta o sin empezar:** «Ganancia estimada» = la misma cuenta de esta página
@@ -963,8 +964,7 @@ decidió gorrite en la Mesa (3 y 4/11). Detrás del interruptor **`gastos_repart
     cuatro sentencias para todos los eventos (las órdenes sumadas en SQL por evento, canal y medio
     de pago, que dan lo mismo que una por una; `event_accounts`; `event_account_closings`; la regla
     por defecto del lugar de cada evento, `venue_cost_rules`, con `eventVenueRulesStatement` de
-    `amigues/venues.js`), que sale en la misma tanda que las otras lecturas de la página. Sin el
-    interruptor no consulta nada.
+    `amigues/venues.js`), que sale en la misma tanda que las otras lecturas de la página.
   - **Dónde se ve:** la ficha › **Resumen**, tarjeta «La cuenta» (cerrada, sus números; abierta,
     «Gastos cargados» y «Ganancia estimada»; sin ventas, «—»); la ficha › **Ventas**, la tarjeta
     «Ganancia estimada» / «Ganancia» junto a «Recaudado» (lleva a esta página); el **Inicio**: en
