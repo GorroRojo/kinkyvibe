@@ -7,7 +7,9 @@
  *   notas (las del mail y las de la cuenta), sus compras, sus perfiles, sus pedidos «Es mi perfil»,
  *   las invitaciones a manejar un perfil y lo que se hizo sobre ella en Actividad.
  * - Del DNI, nunca el número: la ficha lo muestra solo con «Mostrar» (que queda en Actividad);
- *   acá va solo si la compra tiene uno. Las sesiones, solo cuántas y la última vez.
+ *   acá va solo si la compra tiene uno. Las sesiones, solo cuántas y la última vez. De una
+ *   suspensión, solo desde cuándo: el motivo queda solo en la ficha del panel (lo cuida
+ *   src/lib/server/cuentas/suspension.test.js).
  * - La persona se pide por su mail exacto, o por parte del nombre o del mail entre quienes
  *   compraron (como el buscador de Personas); si coinciden varias, van las opciones.
  * - Solo lee: anotar, borrar una nota, suspender o «Mostrar» un DNI siguen siendo del panel.
@@ -134,12 +136,7 @@ export const PERSON_TOOL = {
 					? {
 							mail: f.account.email,
 							creada: iso(f.account.createdAt),
-							...(f.account.suspendedAt
-								? {
-										suspendida: iso(f.account.suspendedAt),
-										...(f.account.suspendedReason ? { motivo: f.account.suspendedReason } : {})
-									}
-								: {}),
+							...(f.account.suspendedAt ? { suspendida: iso(f.account.suspendedAt) } : {}),
 							...(f.account.deletedAt ? { borrada: iso(f.account.deletedAt) } : {}),
 							sesiones: f.sessions.total,
 							...(f.sessions.lastSeen ? { ultima_vez: iso(f.sessions.lastSeen) } : {})
