@@ -1072,6 +1072,16 @@ de arriba (a quién, interruptores, horario de silencio sin sonido).
   `pago` (no se pudo aplicar un pago a su orden), `pago_no_coincide` (monto, moneda o medio no
   coinciden con la orden, `processPayment`) y `mail_entradas` (el mail con las entradas no salió;
   no cuenta cuando Resend dice «ahora no», que se reintenta solo).
+- **Cupo pasado** (plan `lanzamiento-avisos-venta`; no es una falla del sistema, pero hay que
+  mirarlo durante la venta): `cupo_pasado` (un pago llegó con la reserva vencida y ya no había cupo,
+  o no se pudo revisar: la orden queda aprobada y `late_payment` en «Para revisar»), `cobro_doble`
+  (otro pago aprobado para una orden ya pagada: `duplicate_payment`) y `puerta_cupo` (una venta de
+  la puerta sin conexión pasó el cupo al sincronizarse: `offline_review`). Salen de
+  `processPayment` (MP, PayPal, la conciliación y la página de estado; `paymentReviewFailure`) y de
+  la sincronización de la puerta (`doorReviewFailure`), solo la primera vez (un reintento del mismo
+  pago no vuelve a avisar). Los otros límites de la puerta sin conexión (precio, cierre, más de 10)
+  no se avisan: los ve quien está en la puerta. Una venta con conexión que pasa el cupo la confirma
+  une admin a propósito: tampoco se avisa.
 - **El texto** («⚠️ Falló una compra: no se pudo crear el pago en Mercado Pago. Orden: KV-1A2B3C4D ·
   código de la falla: mp_preferencia. Van 3 desde las 14:30…»): qué falló, el código, la
   referencia de la orden (o «sin identificar») y cuántas van en esa media hora. **Nunca** datos de

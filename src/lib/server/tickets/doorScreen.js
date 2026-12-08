@@ -110,6 +110,7 @@ import { DOOR_AUTO_PARAM } from '$lib/utils/doorEvents.js';
 import { NO_STORE, cachedPrior, doorContext, doorSeriesLabel } from './doorContext.js';
 import { openNowList, seenNow } from './presence.js';
 import { logDBError } from '$lib/server/db';
+import { doorReviewFailure, reportPurchaseFailure } from '$lib/server/telegram/purchaseAlerts.js';
 import { deliverExtra, extrasAvailability, orderExtras } from './extras.js';
 import {
 	EXTRA_HARD_MAX,
@@ -558,7 +559,19 @@ export function doorActions(getActor) {
 								? null
 								: DOOR_LINK_TICKETS_MESSAGE)
 					: undefined,
-				onSold: async ({ order, tickets, sale }) => {
+				onSold: async ({ order, tickets, sale, limits }) => {
+					// Pasó el cupo mientras estaba sin conexión: «Fallas en compras» por Telegram.
+					const over = doorReviewFailure(limits);
+					if (over) {
+						await reportPurchaseFailure({
+							db,
+							platform: event.platform,
+							code: over,
+							order,
+							origin,
+							fetch: event.fetch
+						});
+					}
 					// Con un link, el mail de compra solo sale en las ventas con conexión.
 					if (!sale.sendEmail || link) return;
 					await inBackground(
