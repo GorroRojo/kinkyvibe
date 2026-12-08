@@ -119,6 +119,7 @@ usa en 20 horas, también (el token de renovación vence).
 | `mails`            | `evento` (slug o nombre); opcional `limite` (avisos, hasta 100)                                                                       | `avisos` (Mails › Mandar un aviso, más nuevos primero): cuándo, quién, asunto y texto tal como se escribieron, cómo salió el asunto, a quiénes, cuántos salieron y fallaron, y si terminó. `automaticos`, por tanda: recordatorios, links de formularios (de uno pedido o programado, también `envio`: para cuándo, o cuándo se pidió y a cuántas compras les falta), link de la transmisión, cambio de fecha y lista de espera, con cuántos salieron, fallaron o faltan, el primero y el último, y la plantilla de hoy (variables sin llenar). Nunca a quién le llegó. |
 | `cuentas`          | opcional `cuenta` (id o mail exacto), `buscar` (parte del mail) y `limite` (hasta 500)                                                | sin `cuenta`: los totales y la lista como Comunidad › Cuentas (mail, verificada, con contraseña, creada, último ingreso, perfiles, cuántas cosas sigue, suspendida o borrada). Con `cuenta`: esa cuenta con sus perfiles y su rol, lo que sigue (con qué avisos), sus «Avisame si se repite» y sus compras. Nunca contraseñas, códigos ni sesiones.                                                                                                                                                                                                                     |
 | `actividad`        | opcional `semanas` (hasta 52) y `limite`                                                                                              | altas por semana (hora de Buenos Aires), cuántas cuentas entraron en el último día, 7 y 30 días, lo más seguido (con cuántes piden mail o Telegram) y los «Avisame si se repite» por serie. Sin mails ni nombres.                                                                                                                                                                                                                                                                                                                                                       |
+| `persona`          | `persona`: el mail exacto, o parte del nombre o del mail de quien compró                                                              | como su ficha de Comunidad › Personas (`loadFicha`): el resumen, las notas de les admins, su cuenta (con la suspensión y su motivo, y solo cuántas sesiones), sus compras, perfiles, pedidos «Es mi perfil», invitaciones a manejar un perfil y lo hecho sobre ella en Actividad. Del DNI nunca el número (la ficha lo muestra solo con «Mostrar», que queda en Actividad): solo si la compra tiene uno. Actividad anota el id corto de la ficha, nunca el mail.                                                                                                        |
 
 `buscar` también encuentra formularios (sin `tipo` o con `tipo: formulario`) y `leer` con
 `tipo: formulario` da uno, y `respuestas` sus respuestas (ver [Formularios](#formularios)).
@@ -494,9 +495,9 @@ Lo que queda sin herramienta de lectura, para sumar de a poco (todo solo lectura
   `profile_invites`, `profile_member_invites`).
 - **Gastos y reparto** (`event_accounts`, `event_account_closings`, `venue_cost_rules`): `ventas`
   da la ganancia, no el detalle.
-- **Notas de personas** (`person_notes`), **Actividad** (`admin_audit`), **interruptores**
-  (`feature_flags`), **uso del bot de Telegram** (`telegram_uso_*`), **visitas** (`analytics_monthly`)
-  y la **salud del sitio** (`cron_heartbeats`, `error_counts`, `integrity_runs`).
+- **Actividad** (`admin_audit`), **interruptores** (`feature_flags`), **uso del bot de Telegram**
+  (`telegram_uso_*`), **visitas** (`analytics_monthly`) y la **salud del sitio** (`cron_heartbeats`,
+  `error_counts`, `integrity_runs`).
 
 ## Lo que no hace
 
