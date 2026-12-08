@@ -30,7 +30,7 @@
 		Undo2
 	} from '@lucide/svelte';
 	import '$lib/components/admin/admin.scss';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { PageHeader } from '$lib/components/ui';
 	import PublishStatus from '$lib/components/admin/PublishStatus.svelte';
 	import EventForm from '$lib/components/admin/event-form/EventForm.svelte';
 	import BodySection from '$lib/components/admin/event-form/BodySection.svelte';

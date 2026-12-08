@@ -3,8 +3,7 @@
 	 * Editor de la plantilla general de un mail (Mensajes → Plantillas → el mail). El editor y la
 	 * vista previa están en MailTemplateEditor (los comparte con la pestaña Mails de cada evento).
 	 */
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, PageHeader } from '$lib/components/ui';
 	import MailTemplateEditor from '$lib/components/admin/MailTemplateEditor.svelte';
 
 	export let data;

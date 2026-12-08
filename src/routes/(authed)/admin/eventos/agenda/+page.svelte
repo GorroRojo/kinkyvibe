@@ -9,7 +9,7 @@
 		Printer,
 		StickyNote
 	} from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { PageHeader } from '$lib/components/ui';
 	import UndoToast from '$lib/components/admin/panel/UndoToast.svelte';
 	import UnsavedChanges from '$lib/components/admin/panel/UnsavedChanges.svelte';
 	import PendingBar from '$lib/components/admin/agenda/PendingBar.svelte';

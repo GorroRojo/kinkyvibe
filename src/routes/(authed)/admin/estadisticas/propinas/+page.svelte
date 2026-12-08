@@ -18,14 +18,10 @@
 		tipCategoryLabel,
 		tipPostPath
 	} from '$lib/utils/propinas.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Badge, Card, EmptyState, PageHeader, Tabs } from '$lib/components/ui';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
 	import BarList from '$lib/components/admin/panel/BarList.svelte';
-	import Tabs from '$lib/components/admin/panel/Tabs.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import { fondoMonthSpan, formatUSD } from '$lib/utils/paypal.js';
 
 	export let data;
