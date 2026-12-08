@@ -277,6 +277,13 @@
 			¿Te gusta algo que se repite? <a href="/wiki#series">Mirá todas las series</a> y seguí sus próximas
 			ediciones.
 		</p>
+		{#if data.bot}
+			<p class="series-link bot-link">
+				¿Usás Telegram? Preguntale al <a href={data.bot.href} target="_blank" rel="noopener"
+					>bot de Kinky Vibe</a
+				> por los próximos eventos.
+			</p>
+		{/if}
 	</div>
 </div>
 

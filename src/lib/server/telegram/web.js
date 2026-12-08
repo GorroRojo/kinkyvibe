@@ -40,6 +40,27 @@ export function botUsername() {
 }
 
 /**
+ * El bot para las páginas públicas (decisión 0044, «Bot en el sitio»: un link en el pie y una
+ * línea en el calendario): `{ username, href }` con el interruptor `telegram_bot` prendido y el
+ * usuario del bot cargado; si no, `null` y no se muestra nada. Sin consulta de más: el interruptor
+ * queda recordado unos segundos por isolate (flags.js).
+ *
+ * @param {App.Platform | undefined} platform
+ * @returns {Promise<{ username: string, href: string } | null>}
+ */
+export async function publicBot(platform) {
+	const username = botUsername();
+	const db = username && getDB(platform);
+	if (!username || !db) return null;
+	try {
+		if (!(await isFlagOn(db, 'telegram_bot'))) return null;
+	} catch {
+		return null;
+	}
+	return { username, href: `https://t.me/${username}` };
+}
+
+/**
  * Lo de la tarjeta, o `null` con algún interruptor apagado (no se muestra nada de Telegram).
  *
  * @param {App.Platform | undefined} platform
