@@ -109,7 +109,7 @@ describe('Ventas', () => {
 		]);
 	});
 
-	it('sin `gastos_reparto` no hay ganancia; con cierres, los totales y «Ganancia por mes»', () => {
+	it('sin cierres no hay ganancia; con cierres, los totales y «Ganancia por mes»', () => {
 		const off = text(
 			render(Ventas, {
 				props: { data: /** @type {any} */ ({ dbAvailable: true, period: '90d', serie: '', sales }) }

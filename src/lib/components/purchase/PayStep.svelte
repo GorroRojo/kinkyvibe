@@ -7,6 +7,7 @@
 	import ExpiryTime from '$lib/components/ExpiryTime.svelte';
 	import { TRANSFER_HOLD_AFTER } from '$lib/utils/transferDeadline.js';
 	import { acceptLabel } from '$lib/utils/purchaseSteps.js';
+	import { refundLine } from '$lib/utils/refundDeadline.js';
 	import { formatRate, formatUSD, usdCentsForArs } from '$lib/utils/paypal.js';
 
 	/** @type {import('$lib/server/tickets/checkout.js').TicketsView} */
@@ -39,6 +40,12 @@
 		transferencia: ['Transferencia', 'bancaria, sin recargo'],
 		paypal: ['PayPal', 'en dólares, con recargo']
 	};
+
+	/**
+	 * Hasta cuándo se puede pedir la devolución (refundDeadline.js), a la vista y fuera de las
+	 * condiciones; solo si se paga (a la gorra también). Se cuenta con la hora de cuando se muestra.
+	 */
+	$: refund = !free && tickets.refund ? refundLine(tickets.refund, Date.now()) : null;
 
 	/** Porcentaje de comisión para mostrar (773 → "7,73 %"). */
 	$: feeText =
@@ -109,6 +116,10 @@
 		Te mandamos las entradas a <strong>{email.trim()}</strong>. Revisá que esté bien.
 		<slot name="edit-email" />
 	</p>
+{/if}
+
+{#if refund}
+	<p class="refund">{refund.text}</p>
 {/if}
 
 <label class="accept">
@@ -211,6 +222,9 @@
 		margin: 0;
 		font-size: var(--step--1);
 		overflow-wrap: anywhere;
+	}
+	.refund {
+		margin: 0;
 	}
 	.accept {
 		display: flex;

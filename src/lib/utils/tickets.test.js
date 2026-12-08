@@ -443,6 +443,7 @@ describe('política de devoluciones', () => {
 		const p = refundPolicy('contacto@example.com');
 		const text = [p.title, ...p.paragraphs].join(' ');
 		expect(text).toContain('5 días hábiles');
+		expect(p.paragraphs[0]).toContain('escribinos a contacto@example.com hasta 5 días hábiles');
 		expect(text).toContain('contacto@example.com');
 		expect(text).not.toMatch(/factura/i);
 	});

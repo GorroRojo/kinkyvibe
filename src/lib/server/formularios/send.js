@@ -1,7 +1,7 @@
 /**
  * Manda los links personales de los formularios para quienes tenían entrada (docs/formularios.md):
  * lo llama el cron de cada 15 minutos (POST /api/cron/recordatorios), aparte de la tanda de
- * siempre y nunca con `MAILS_PAUSED`. Solo con el interruptor `formularios` prendido.
+ * siempre y nunca con `MAILS_PAUSED`.
  *
  * - **La encuesta de cada evento** (reusa el prototipo #566): eventos con entradas, no cancelados,
  *   cuyo fin (`eventEnd`) más los días de «Cómo salen por defecto» (`defaults.js`; 1 si no se
@@ -24,7 +24,6 @@
  * - Respeta «No fui yo» y los rebotes (`email_suppressions`): sale con `optOut`.
  */
 import { eventEnd } from '$lib/utils/dates.js';
-import { formulariosEnabled } from '$lib/server/flags.js';
 import { contactEmail, deliverEmail } from '$lib/server/tickets/index.js';
 import { autoSubmitted } from '$lib/server/tickets/email.js';
 import { listTicketedEvents } from '$lib/server/tickets/events.js';
@@ -201,6 +200,20 @@ async function pendingFormItems(db, d, now, orderId = null) {
 }
 
 /**
+ * A cuántas compras les llegaría ahora el link de un formulario pedido desde `due` (las mismas
+ * órdenes que manda {@link sendFormNow}: aprobadas, con mail, creadas antes de `due` y sin envío
+ * hecho ni en curso). Solo lee: la vista previa del conector (src/lib/server/mcp/mandarFormulario.js).
+ *
+ * @param {D1Database} db
+ * @param {Form} form
+ * @param {{ due: number, now: number }} at
+ */
+export async function pendingFormCount(db, form, { due, now }) {
+	if (!form.eventSlug) return 0;
+	return (await pendingFormItems(db, { form, due, eventTitle: '' }, now)).length;
+}
+
+/**
  * Manda una tanda de links personales (`sendBatch`, con las reservas de `form_sends`: nada sale
  * dos veces aunque el cron y el panel corran a la vez). Lo comparten el cron, el botón «Mandar el
  * link a quienes tienen entrada» y «Mandar ahora» de una orden.
@@ -260,19 +273,17 @@ async function sendFormItems({ db, origin, fetch: fetchFn, now, limit, items, de
 }
 
 /**
- * Una tanda de links personales. Devuelve `null` si los formularios están apagados.
+ * Una tanda de links personales.
  *
  * @param {{
  *   db: D1Database,
- *   platform: App.Platform | undefined,
  *   origin: string,
  *   fetch: typeof fetch,
  *   now?: number,
  *   limit?: number
  * }} input
  */
-export async function runFormsCron({ db, platform, origin, fetch, now = Date.now(), limit }) {
-	if (!(await formulariosEnabled(platform))) return null;
+export async function runFormsCron({ db, origin, fetch, now = Date.now(), limit }) {
 	const defaults = await getFormDefaults(db);
 	const due = await dueForms(db, now, defaults);
 	if (!due.length) return { sent: 0, failed: 0, remaining: 0 };
@@ -296,15 +307,13 @@ export async function runFormsCron({ db, platform, origin, fetch, now = Date.now
  * «Mandar el link a quienes tienen entrada» (gorrite, 28/11: lo que sale por un botón sale ya):
  * la primera tanda («de a cuántos») de UN formulario ya pedido (`send_at`), en el mismo pedido del
  * botón; lo que quede lo sigue el cron. Las mismas órdenes, reservas y mail que el cron. Nada más
- * (ni recordatorios ni lista de espera). `null` si los formularios están apagados o el formulario
- * no está pedido; quien llama mira `MAILS_PAUSED` antes.
+ * (ni recordatorios ni lista de espera). `null` si el formulario no está pedido; quien llama mira `MAILS_PAUSED` antes.
  *
- * @param {{ db: D1Database, platform: App.Platform | undefined, origin: string,
- *   fetch: typeof fetch, form: Form, eventTitle: string, now?: number, limit?: number }} input
+ * @param {{ db: D1Database, origin: string, fetch: typeof fetch, form: Form, eventTitle: string,
+ *   now?: number, limit?: number }} input
  */
 export async function sendFormNow({
 	db,
-	platform,
 	origin,
 	fetch,
 	form,
@@ -312,7 +321,6 @@ export async function sendFormNow({
 	now = Date.now(),
 	limit
 }) {
-	if (!(await formulariosEnabled(platform))) return null;
 	if (form.kind !== 'form' || form.access !== 'ticket' || !form.open || !form.eventSlug)
 		return null;
 	if (form.sendAt == null || form.sendAt > now) return null;
@@ -340,15 +348,13 @@ export async function sendFormNow({
  * - `invalid`: la orden no es una compra confirmada de este evento con mail;
  * - `failed`: no salió (se reintenta solo en el cron, si el envío está pedido);
  * - `stopped`: Resend dijo «ahora no»: vuelve a la cola sin gastar el intento.
- * `null` si los formularios están apagados.
  *
- * @param {{ db: D1Database, platform: App.Platform | undefined, origin: string,
- *   fetch: typeof fetch, form: Form, eventTitle: string, orderId: string, now?: number }} input
- * @returns {Promise<'sent' | 'already' | 'invalid' | 'failed' | 'stopped' | null>}
+ * @param {{ db: D1Database, origin: string, fetch: typeof fetch, form: Form, eventTitle: string,
+ *   orderId: string, now?: number }} input
+ * @returns {Promise<'sent' | 'already' | 'invalid' | 'failed' | 'stopped'>}
  */
 export async function sendFormToOrder({
 	db,
-	platform,
 	origin,
 	fetch,
 	form,
@@ -356,7 +362,6 @@ export async function sendFormToOrder({
 	orderId,
 	now = Date.now()
 }) {
-	if (!(await formulariosEnabled(platform))) return null;
 	if (!form.eventSlug || form.access !== 'ticket' || form.kind === 'template') return 'invalid';
 	await expireStaleClaims(db, 'form_sends', now);
 	// Sin el corte de `send_at`: le admin elige esta orden (también una que compró después).

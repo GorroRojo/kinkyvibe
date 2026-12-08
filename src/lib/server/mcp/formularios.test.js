@@ -3,7 +3,7 @@
  * miniflare y las acciones de verdad del panel (Comunidad › Formularios). Datos inventados
  * (example.com):
  *
- * - solo con el interruptor `formularios` (y los del conector): apagado, ni aparecen;
+ * - aparecen siempre en las herramientas (con los interruptores del conector);
  * - la vista previa no guarda nada; `aplicar` con otra huella u otra versión no guarda;
  * - un formulario nuevo nace cerrado (abrirlo es otra edición) y queda en Actividad como en el
  *   panel, a nombre de le admin;
@@ -79,7 +79,6 @@ beforeEach(async () => {
 	await resetDB(t.db);
 	await setFlag('conector_claude', true);
 	await setFlag('conector_claude_edicion', true);
-	await setFlag('formularios', true);
 });
 
 const ctx = (/** @type {{ canEdit?: boolean }} */ { canEdit = true } = {}) => ({
@@ -154,30 +153,8 @@ async function createForm(extra = {}) {
 	);
 }
 
-describe('el interruptor `formularios`', () => {
-	it('apagado, los formularios no aparecen ni andan', async () => {
-		await setFlag('formularios', false);
-		const { tools } = await rpc('tools/list', {});
-		const byName = Object.fromEntries(tools.map((/** @type {any} */ x) => [x.name, x]));
-		expect(byName.buscar.inputSchema.properties.tipo.enum).not.toContain('formulario');
-		expect(byName.vista_previa.inputSchema.properties.tipo.enum).not.toContain('formulario');
-		expect(JSON.stringify(tools)).not.toMatch(/formulario/i);
-		const init = await rpc('initialize', {});
-		expect(init.instructions).not.toMatch(/formulario/);
-
-		const preview = await call('vista_previa', {
-			operacion: 'crear_borrador',
-			tipo: 'formulario',
-			cambios: { nombre: 'Algo' }
-		});
-		expect(preview.isError).toBe(true);
-		expect(preview.content[0].text).toMatch(/formularios están apagados/);
-		const read = await call('leer', { nombre: 'algo', tipo: 'formulario' });
-		expect(read.isError).toBe(true);
-		expect(await formCount()).toBe(0);
-	});
-
-	it('prendido, aparecen en buscar, leer y los cambios (y en las instrucciones)', async () => {
+describe('en las herramientas', () => {
+	it('aparecen en buscar, leer y los cambios (y en las instrucciones)', async () => {
 		const { tools } = await rpc('tools/list', {});
 		const byName = Object.fromEntries(tools.map((/** @type {any} */ x) => [x.name, x]));
 		for (const name of ['buscar', 'leer', 'vista_previa', 'aplicar'])

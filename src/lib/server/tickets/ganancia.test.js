@@ -178,13 +178,11 @@ describe('Panel → Eventos (withSales)', () => {
 	/** @param {string} slug @param {boolean} sellsTickets */
 	const row = (slug, sellsTickets) => /** @type {any} */ ({ slug, sellsTickets, i: 0 });
 
-	it('con Gastos y reparto, la ganancia de los que venden entradas; apagado, nada', async () => {
+	it('la ganancia de los que venden entradas', async () => {
 		await seed('uno');
 		const rows = [row('uno', true), row('sin-entradas', false), row('sin-ventas', true)];
-		const on = await withSales(t.db, rows, 1, { profits: true });
+		const on = await withSales(t.db, rows, 1);
 		const expected = (await runQuery(t.db, profitsQuery(['uno']))).get('uno');
 		expect(on.map((e) => e.profit)).toEqual([expected, null, null]);
-		const off = await withSales(t.db, rows, 1);
-		expect(off.some((e) => 'profit' in e)).toBe(false);
 	});
 });

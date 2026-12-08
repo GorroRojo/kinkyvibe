@@ -2,8 +2,7 @@
  * Meta de venta de un evento (docs/tickets.md, «Meta de venta»): una sola por evento, en plata
  * (pesos NETOS: lo cobrado en las órdenes aprobadas menos la comisión de Mercado Pago, ver
  * {@link netRevenue}), en entradas (vendidas, órdenes aprobadas) o en ganancia (la ganancia
- * estimada del evento, o la del cierre: $lib/admin/ganancia.js; solo con el interruptor
- * `gastos_reparto`). El panel muestra el avance contra la meta; sin meta, contra el cupo (como
+ * estimada del evento, o la del cierre: $lib/admin/ganancia.js). El panel muestra el avance contra la meta; sin meta, contra el cupo (como
  * siempre).
  *
  * Se guarda en el evento, en la clave `meta_venta` del frontmatter (`meta_venta: plata:250000`,
@@ -263,8 +262,8 @@ export function netEstimateText({ mpFee = 0, mpFeeEstimated = 0 }) {
  * El avance contra la meta, o `null` sin meta (entonces se muestra el cupo, como siempre).
  * Plata: lo neto ({@link netRevenue}: `revenue` = lo recaudado, `mpFee` = la comisión de MP de
  * las órdenes aprobadas). Entradas: `sold` (vendidas, órdenes aprobadas). Ganancia: `profit`
- * (`EventProfit` de $lib/admin/ganancia.js); sin ella (el interruptor `gastos_reparto` apagado o
- * sin datos), `null`, como sin meta.
+ * (`EventProfit` de $lib/admin/ganancia.js); sin ella (sin datos), `null`, como sin
+ * meta.
  *
  * @param {unknown} goal una meta (`SalesGoal`) o lo guardado (`'plata:250000'`)
  * @param {{ sold: number, revenue: number, mpFee: number, mpFeeEstimated?: number,

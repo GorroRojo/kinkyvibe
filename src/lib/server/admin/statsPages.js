@@ -93,7 +93,7 @@ function monthEnd(now) {
  */
 
 /**
- * «Ganancia por mes» (interruptor `gastos_reparto`): las cuentas cerradas (Gastos y reparto) de los
+ * «Ganancia por mes»: las cuentas cerradas (Gastos y reparto) de los
  * eventos de esos meses y, de los que ya pasaron sin cerrar, la ganancia estimada
  * (`estimates`; Mesa 24/11: «Ganancia en todo el panel»), por el mes del evento (como el resto de
  * la pestaña). Un mes sin cierres ni estimadas queda vacío (`null`, no $ 0). `events` son los
@@ -160,7 +160,7 @@ export function profitByMonth(closings, months, events, estimates = []) {
  * @param {Map<string, EventInfo>} events
  * @param {{ period: Period, serie?: string, now?: number, closings?: ClosingLike[] | null,
  *   profits?: Map<string, import('$lib/admin/ganancia.js').EventProfit> | null }} opts
- *   `closings`: las cuentas cerradas (con `gastos_reparto` prendido); sin ellas, `profit` es `null`.
+ *   `closings`: las cuentas cerradas (Gastos y reparto); sin ellas, `profit` es `null`.
  *   `profits`: la ganancia de cada evento ($lib/server/tickets/ganancia.js), para sumar la
  *   estimada de los que pasaron sin cerrar la cuenta.
  */

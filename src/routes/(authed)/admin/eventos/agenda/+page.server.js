@@ -10,8 +10,13 @@
  * - action `noteDelete`: borra una.
  * Carga rápida y borradores (por el mismo camino que la importación de la planilla, ver
  * $lib/server/eventos/drafts.js):
+ * - action `queCopiar`: al elegir el evento a duplicar, las casillas de «También copiar» (las
+ *   mismas que Duplicar: `copyOptions` de $lib/server/eventos/duplicar.js);
  * - action `crearBorrador`: un borrador (no listado, «anunciado») en un día, duplicando un evento
- *   (`source`) o de cero (`title`), sin salir de la agenda;
+ *   (`source`) o de cero (`title`), sin salir de la agenda. Al duplicar, lo del original copia lo
+ *   mismo que Duplicar, por el mismo camino (eventos/duplicar.js): la imagen y el lugar al
+ *   guardar, y después lo elegido en «También copiar» (`copyFromSource`; sin la elección, lo de
+ *   siempre: preguntas y encuesta);
  * - action `confirmar`: un borrador pasa a publicado (queda en Actividad).
  */
 import { fail } from '@sveltejs/kit';
@@ -28,11 +33,12 @@ import { getDB } from '$lib/server/db';
 import { getEventAdmin, getRepoClient, isMockMode } from '$lib/server/eventos';
 import { saveAgendaRow, saveAgendaRows } from '$lib/server/eventos/agenda.js';
 import { confirmDraft, createQuickDraft, duplicableEvents } from '$lib/server/eventos/drafts.js';
+import { copyFromSource, copyOptionsOrNone, readCopyChoice } from '$lib/server/eventos/duplicar.js';
 import { PathExistsError } from '$lib/server/contenido/cliente.js';
 import { agendaRows } from '$lib/server/eventos/panel.js';
 import { eventTagGroups } from '$lib/utils/adminTags.js';
 import { validateDayNote } from '$lib/utils/dayNotes.js';
-import { shiftMonth, todayInArgentina } from '$lib/utils/eventDraft.js';
+import { shiftMonth, todayInArgentina, validateSlug } from '$lib/utils/eventDraft.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url, setHeaders, platform }) {
@@ -159,6 +165,17 @@ export const actions = {
 		return r.ok ? payload : fail(r.status, payload);
 	},
 
+	/** «También copiar» del evento elegido para duplicar (solo lo que tiene). */
+	queCopiar: async ({ locals, url, request, platform }) => {
+		requireAdmin(locals, url);
+		if (!getEventAdmin(locals)) return fail(403, { copy: { ok: false, options: [] } });
+		const source = String((await request.formData()).get('source') ?? '').slice(0, 200);
+		if (validateSlug(source)) return fail(400, { copy: { ok: false, options: [] } });
+		return {
+			copy: { ok: true, source, options: await copyOptionsOrNone(getDB(platform), source) }
+		};
+	},
+
 	crearBorrador: async ({ locals, url, request, platform }) => {
 		requireAdmin(locals, url);
 		const admin = getEventAdmin(locals);
@@ -166,9 +183,11 @@ export const actions = {
 		const data = await request.formData();
 		/** @param {string} k */
 		const field = (k) => String(data.get(k) ?? '').slice(0, 250);
+		const db = getDB(platform);
 		let r;
 		try {
 			r = await createQuickDraft({
+				db,
 				client: await getRepoClient(),
 				admin,
 				source: field('source'),
@@ -185,7 +204,7 @@ export const actions = {
 			return fail(e instanceof PathExistsError ? 409 : 502, { draft: { ok: false, message } });
 		}
 		if (!r.ok) return fail(r.status, { draft: { ok: false, message: r.message } });
-		await logAdminAction(getDB(platform), locals, {
+		await logAdminAction(db, locals, {
 			action: 'event.draft',
 			targetType: 'event',
 			targetId: r.slug,
@@ -194,7 +213,22 @@ export const actions = {
 			}`,
 			detail: { source: field('source') || null, commit: r.commitUrl }
 		});
-		return { draft: { ...r, message: `Borrador cargado: ${r.title}.` } };
+		// Lo elegido en «También copiar», por el mismo camino que Duplicar (eventos/duplicar.js).
+		const { warnings } = field('source')
+			? await copyFromSource(db, locals, {
+					source: field('source'),
+					slug: r.slug,
+					by: admin.login,
+					kinds: readCopyChoice(data)
+				})
+			: { warnings: [] };
+		return {
+			draft: {
+				...r,
+				notes: [...r.notes, ...warnings],
+				message: [`Borrador cargado: ${r.title}.`, ...warnings].join(' ')
+			}
+		};
 	},
 
 	confirmar: async ({ locals, url, request, platform }) => {

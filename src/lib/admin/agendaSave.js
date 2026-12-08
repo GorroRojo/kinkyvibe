@@ -5,6 +5,8 @@
  *   la planilla y "Guardar cambios" de los eventos movidos en el calendario);
  * - `postDayNote` / `postDayNoteDelete`: guardar o borrar una nota de un día (actions `noteSave` y
  *   `noteDelete`, en D1);
+ * - `postCopyOptions`: al elegir el evento a duplicar, qué tiene para «También copiar» (action
+ *   `queCopiar`);
  * - `postQuickDraft`: cargar un borrador en un día, duplicando un evento o de cero (action
  *   `crearBorrador`);
  * - `postConfirmDraft`: confirmar un borrador (action `confirmar`).
@@ -142,12 +144,31 @@ export async function postDayNoteDelete(id) {
  */
 
 /**
- * @param {{ source?: string, title?: string, date: string, startTime?: string, endTime?: string }} fields
+ * Las casillas de «También copiar» del evento a duplicar (las mismas que Duplicar). Si no se pueden
+ * leer, ninguna: el borrador copia lo de siempre.
+ * @param {string} source
+ * @returns {Promise<import('$lib/server/eventos/duplicar.js').CopyOption[] | null>}
+ */
+export async function postCopyOptions(source) {
+	const form = new FormData();
+	form.set('source', source);
+	const r = await postAction('queCopiar', form);
+	if (!r) return null;
+	return Array.isArray(r.data?.copy?.options) ? r.data.copy.options : [];
+}
+
+/**
+ * @param {{ source?: string, title?: string, date: string, startTime?: string, endTime?: string, copiar?: string[] | null }} fields
+ *   `copiar`: lo tildado en «También copiar» (`null` o sin el campo: lo de siempre)
  * @returns {Promise<QuickDraftResponse | null>}
  */
-export async function postQuickDraft(fields) {
+export async function postQuickDraft({ copiar = null, ...fields }) {
 	const form = new FormData();
 	for (const [k, v] of Object.entries(fields)) if (v) form.set(k, v);
+	if (copiar) {
+		form.set('copiarElegido', '1');
+		for (const kind of copiar) form.append('copiar', kind);
+	}
 	const r = await postAction('crearBorrador', form);
 	if (!r) return null;
 	return r.data?.draft ?? { ok: false, message: r.status ? SERVER_ERROR : OFFLINE };

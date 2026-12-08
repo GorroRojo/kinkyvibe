@@ -56,11 +56,10 @@ export async function load(event) {
 	const now = Date.now();
 	const counts = await getCounts(db, event.params.slug, now);
 	const state = salesState(config, now);
-	// Extras (interruptor `extras`, decisión 0056): se pueden sumar a la carga.
-	const extrasOn = config.extras.length > 0 && (await isFlagOn(db, 'extras'));
 	return {
 		slug: event.params.slug,
-		extras: extrasOn
+		// Extras (decisión 0056): se pueden sumar a la carga.
+		extras: config.extras.length
 			? config.extras.map((e) => ({
 					id: e.id,
 					name: e.name,
@@ -148,7 +147,7 @@ export const actions = {
 			pronouns: text(`pronouns_${i}`, 40)
 		}));
 
-		// Extras (interruptor `extras`): con su tope y su máximo por compra; en una cortesía van sin cargo.
+		// Extras: con su tope y su máximo por compra; en una cortesía van sin cargo.
 		const extras = await doorExtrasChoice(db, config, slug, form);
 		if (!extras.ok) return bad(extras.message);
 

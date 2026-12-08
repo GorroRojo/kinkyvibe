@@ -5,8 +5,7 @@
  * mismo pedido: gorrite, 28/11), su mail y los links por entrada (para copiar y pasar a mano, o
  * «Mandar ahora» el de una compra que todavía no lo tiene) y «Usar como la encuesta del evento»
  * (surveyReplacement.js). Lo mismo para la
- * encuesta de un evento y para las plantillas. Borrar (suave): vuelve desde Actividad. Solo admins
- * y con el interruptor `formularios`.
+ * encuesta de un evento y para las plantillas. Borrar (suave): vuelve desde Actividad. Solo admins.
  */
 import { fail, redirect } from '@sveltejs/kit';
 import { logAdminAction } from '$lib/server/admin/audit.js';
@@ -45,6 +44,7 @@ import {
 } from '$lib/server/formularios/surveyReplacement.js';
 import { getEventTickets } from '$lib/server/tickets/events.js';
 import {
+	FORM_SCHEDULE_MAX_MS,
 	cancelScheduledSend,
 	deleteForm,
 	getForm,
@@ -169,9 +169,6 @@ async function mailFor(event, save) {
 	const eventTitle = events.find((e) => e.slug === form.eventSlug)?.title ?? form.eventSlug ?? '';
 	return mailAction(form, event, { admin, db, eventTitle, defaults, save });
 }
-
-/** Hasta cuándo se puede programar un envío: 60 días. */
-const SCHEDULE_MAX_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** @type {import('./$types').Actions} */
 export const actions = {
@@ -314,7 +311,6 @@ export const actions = {
 		const requested = (await getForm(db, form.id)) ?? form;
 		const r = await sendFormNow({
 			db,
-			platform: event.platform,
 			origin: siteOrigin(event.url),
 			fetch: event.fetch,
 			form: requested,
@@ -399,7 +395,7 @@ export const actions = {
 				schedule: { ok: false, message: 'Elegí un momento que todavía no pasó (o mandalo ya).' }
 			});
 		}
-		if (at > now + SCHEDULE_MAX_MS) {
+		if (at > now + FORM_SCHEDULE_MAX_MS) {
 			return fail(400, {
 				schedule: { ok: false, message: 'Se puede programar hasta 60 días para adelante.' }
 			});
@@ -461,7 +457,6 @@ export const actions = {
 		}
 		const r = await sendFormToOrder({
 			db,
-			platform: event.platform,
 			origin: siteOrigin(event.url),
 			fetch: event.fetch,
 			form,
@@ -477,7 +472,7 @@ export const actions = {
 				detail: { order: orderId, result: r, by: admin.login }
 			});
 		}
-		const message = SEND_ORDER_TEXT[r ?? 'invalid'];
+		const message = SEND_ORDER_TEXT[r];
 		return r === 'sent'
 			? { sendOrder: { ok: true, order: orderId, message } }
 			: fail(r === 'invalid' ? 400 : r === 'already' ? 409 : 502, {

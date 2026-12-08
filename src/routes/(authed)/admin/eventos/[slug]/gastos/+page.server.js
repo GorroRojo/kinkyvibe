@@ -1,6 +1,5 @@
 /**
- * Ficha del evento, Ventas › Gastos y reparto (interruptor `gastos_reparto`; docs/tickets.md,
- * «Gastos y reparto»). Lo que entró sale de las órdenes del evento; lo cargado a mano (lugar,
+ * Ficha del evento, Ventas › Gastos y reparto (docs/tickets.md, «Gastos y reparto»). Lo que entró sale de las órdenes del evento; lo cargado a mano (lugar,
  * contrataciones, gastos, otros ingresos y las partes del reparto) se guarda en la base
  * (`event_accounts`, migración 0078). «Cerrar la cuenta» congela los números y guarda el resumen
  * (`event_account_closings`). Solo admins; cada cambio queda en Actividad.
@@ -21,7 +20,6 @@ import { eventVenue } from '$lib/server/amigues/venues.js';
 import { requireAdmin } from '$lib/server/auth';
 import { getDB, logDBError } from '$lib/server/db';
 import { getPanelEvent } from '$lib/server/eventos/panel.js';
-import { gastosRepartoEnabled } from '$lib/server/flags.js';
 import {
 	MISSING_MIGRATION,
 	accountsReady,
@@ -73,13 +71,12 @@ async function incomeOf(db, slug) {
 }
 
 /**
- * Lo común de la página y de las acciones: admin, interruptor, que venda entradas y base (con
+ * Lo común de la página y de las acciones: admin, que venda entradas y base (con
  * las tablas de la migración 0078, salvo `needTables` en false).
  * @param {import('./$types').RequestEvent | Parameters<import('./$types').PageServerLoad>[0]} event
  */
 async function guard({ locals, url, params, platform }, needTables = true) {
 	const admin = requireAdmin(locals, url);
-	if (!(await gastosRepartoEnabled(platform))) error(404, 'No encontramos esta página.');
 	const config = await getEventTickets(params.slug);
 	if (!config) redirect(303, eventHref(params.slug));
 	const db = getDB(platform);

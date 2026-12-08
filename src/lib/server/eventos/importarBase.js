@@ -9,17 +9,17 @@
  *   con las mismas reglas que siempre (`buildImportedEvent`: no listado, `borrador: true`,
  *   «anunciado» o «abierto», etiquetas, la entrada General del «Valor»), le aplica las entradas que
  *   se eligieron y lo guarda con `saveObject()`: versión 1 con su historial, los perfiles de
- *   `personas` como edges `persona`, las etiquetas vivas como edges `etiqueta` y, si el lugar no
- *   cambió, el mismo edge `lugar` que el original.
+ *   `personas` como edges `persona`, las etiquetas vivas como edges `etiqueta`, y la imagen y el
+ *   lugar del original (si el lugar no cambió). Después copia lo de siempre de «También copiar»
+ *   (preguntas de inscripción y encuesta).
  *
  * El texto del evento se arma en memoria con el mismo mapa que usa el panel
  * (../contenido/markdown.js) para reusar `buildImportedEvent` y el editor de entradas tal cual;
  * nunca se escribe un archivo.
  *
- * La imagen: si el original tiene una de la biblioteca (edge `portada` a un objeto `imagen`), el
- * borrador usa la misma (otro edge `portada` a esa imagen), como al duplicar desde el editor. Lo
- * que no se copia: la imagen vieja propia del original (un número, en la carpeta del evento en el
- * repo) cuando no tiene una de la biblioteca; una imagen compartida (`src/lib/assets`) sí.
+ * Lo del original que vive en la base (la imagen, el lugar, y las preguntas y la encuesta) va por
+ * el mismo camino que Duplicar y la carga rápida de la agenda: `sourceLinks` y `copyFromSource`
+ * de ./duplicar.js.
  */
 import { parseDocument } from 'yaml';
 import eventTemplate from '$lib/admin/plantillas/evento.md?raw';
@@ -28,8 +28,7 @@ import { EVENT_CATEGORY, EVENT_TYPE, eventToMeta } from '$lib/server/contenido/e
 import { markdownToPost } from '$lib/server/contenido/markdown.js';
 import { dehydrateContent } from '$lib/server/contenido/relaciones.js';
 import { revisionStatement } from '$lib/server/contenido/revisions.js';
-import { eventVenue } from '$lib/server/amigues/venues.js';
-import { imageOf } from '$lib/server/media/library.js';
+import { COPY_DEFAULT, copyFromSource, linkEdges, sourceLinks } from './duplicar.js';
 import { ObjectError } from '$lib/server/objects/errors.js';
 import { saveObject } from '$lib/server/objects/save.js';
 import { coreTypes, validateData } from '$lib/server/objects/types/index.js';
@@ -38,7 +37,6 @@ import {
 	NEW_EVENT_TEMPLATE,
 	REMOVE,
 	applyFrontmatterChanges,
-	isNumericFeatured,
 	joinMarkdown,
 	readEventFields,
 	splitMarkdown,
@@ -242,8 +240,10 @@ function withTickets(content, form) {
  *   taken: Set<string>,
  *   now?: number,
  *   dryRun?: boolean,
- *   allSlugs?: Iterable<string>
+ *   allSlugs?: Iterable<string>,
+ *   locals?: App.Locals | null
  * }} input
+ *   `locals`: para dejar en Actividad lo que se copió del original (`null`: no se anota)
  * @returns {Promise<
  *   | { ok: false, status: 400, rowErrors: Record<number, string> }
  *   | { ok: false, status: 409, conflicts: Record<number, string> }
@@ -252,7 +252,17 @@ function withTickets(content, form) {
  */
 export async function createImportedDrafts(
 	db,
-	{ rows, actor, superadmin = true, today, taken, now = Date.now(), dryRun = false, allSlugs = [] }
+	{
+		rows,
+		actor,
+		superadmin = true,
+		today,
+		taken,
+		now = Date.now(),
+		dryRun = false,
+		allSlugs = [],
+		locals = null
+	}
 ) {
 	// Filas que ya guardó esta misma importación (una tanda reintentada): no se crean de nuevo.
 	/** @type {Map<string, { id: number, slug: string, title: string }>} */
@@ -271,8 +281,8 @@ export async function createImportedDrafts(
 	const def = /** @type {import('$lib/server/objects/types/index.js').CoreType} */ (
 		coreTypes.get(EVENT_TYPE)
 	);
-	/** Cada original se lee una vez (texto, objeto, lugar e imagen de la biblioteca). */
-	/** @type {Map<string, Promise<{ file: Awaited<ReturnType<typeof findDbPost>>, venue: Awaited<ReturnType<typeof eventVenue>>, image: Awaited<ReturnType<typeof imageOf>> }>>} */
+	/** Cada original se lee una vez (texto, y su imagen y su lugar: eventos/duplicar.js). */
+	/** @type {Map<string, Promise<{ file: Awaited<ReturnType<typeof findDbPost>>, links: import('./duplicar.js').SourceLinks | null }>>} */
 	const sources = new Map();
 	/** @param {string} slug */
 	const sourceOf = (slug) => {
@@ -280,10 +290,14 @@ export async function createImportedDrafts(
 		if (!p) {
 			p = (async () => {
 				const file = await findDbPost(db, EVENT_CATEGORY, slug);
-				const alive = file && !file.deleted;
-				const venue = alive ? await eventVenue(db, slug) : null;
-				const image = alive ? await imageOf(db, file.object.id, 'portada', PANEL) : null;
-				return { file, venue, image };
+				const links =
+					file && !file.deleted
+						? await sourceLinks(db, slug, {
+								featured: readEventFields(splitMarkdown(file.raw).frontmatter).featured,
+								viewer: PANEL
+							})
+						: null;
+				return { file, links };
 			})();
 			sources.set(slug, p);
 		}
@@ -314,25 +328,17 @@ export async function createImportedDrafts(
 			const notes = [...built.notes];
 			let content = built.content;
 			if (edited) content = withTickets(content, row.tickets);
-			// La imagen de la biblioteca del original (edge `portada`) se reusa: el borrador apunta a
-			// la misma imagen y la vieja del repo (`featured`) sobra.
-			const image = src?.image ?? null;
-			if (image) {
+			// La imagen del original (como Duplicar): la de la biblioteca, o la copia de su imagen
+			// vieja; el `featured` del archivo sobra.
+			const links = src?.links ?? null;
+			if (links?.dropFeatured) {
 				const fm = splitMarkdown(content);
 				content = joinMarkdown(
 					applyFrontmatterChanges(fm.frontmatter, { featured: REMOVE }),
 					fm.body
 				);
-			} else if (!fromTemplate && isNumericFeatured(built.featured)) {
-				// Sin imagen de la biblioteca, la propia del original está en el repo: no se copia.
-				// Una compartida (src/lib/assets) sirve tal cual.
-				const fm = splitMarkdown(content);
-				content = joinMarkdown(
-					applyFrontmatterChanges(fm.frontmatter, { featured: REMOVE }),
-					fm.body
-				);
-				notes.push('La imagen del evento anterior no se copia: subila desde el editor del evento.');
 			}
+			if (links) notes.push(...links.notes);
 			const ticketErrors = ticketsFileErrors(content);
 			if (ticketErrors.length) throw new Error(`Entradas: ${ticketErrors.join(' ')}`);
 
@@ -350,22 +356,16 @@ export async function createImportedDrafts(
 			}
 			// Personas con perfil y etiquetas vivas van como edges (`persona`, `etiqueta`).
 			const { data, edges = {} } = await dehydrateContent(db, EVENT_CATEGORY, valid.data);
-			/** @type {Record<string, unknown[]>} */
-			const allEdges = { ...edges };
 			// «Sucede en»: el mismo lugar que el original, salvo que la planilla diga otro.
 			const sourceFields = fromTemplate
 				? { location: '', location_name: '' }
 				: readEventFields(splitMarkdown(raw).frontmatter);
 			const placeChanged = placeFields(row.place ?? '', sourceFields).changed;
-			if (image) allEdges.portada = [image.id];
-			if (src?.venue && !placeChanged) {
-				allEdges.lugar = [
-					{
-						to: src.venue.venue.id,
-						data: src.venue.override ? { privacy: src.venue.override } : null
-					}
-				];
-			}
+			/** @type {Record<string, unknown[]>} */
+			const allEdges = {
+				...edges,
+				...(links ? linkEdges(links, { venue: !placeChanged }) : {})
+			};
 			planned.push({
 				index: i,
 				row,
@@ -405,12 +405,21 @@ export async function createImportedDrafts(
 				},
 				{ actor, now, also: (self) => [revisionStatement(db, self, 'panel')] }
 			);
+			// Lo de siempre de «También copiar» (preguntas y encuesta), como Duplicar y la agenda.
+			const copied = p.row.source
+				? await copyFromSource(db, locals, {
+						source: p.row.source,
+						slug: saved.slug,
+						by: actor,
+						kinds: new Set(COPY_DEFAULT)
+					})
+				: { warnings: [] };
 			created.push({
 				id: saved.id,
 				slug: saved.slug,
 				title: saved.title,
 				source: p.row.source,
-				notes: p.notes
+				notes: [...p.notes, ...copied.warnings]
 			});
 		} catch (e) {
 			const message =

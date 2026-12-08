@@ -4,11 +4,11 @@
  *
  * - la reserva guarda los extras en la misma tanda que la orden, con su tope (aprobadas + reservas
  *   vigentes): si no alcanza no se crea nada; el pago de MP tiene que ser entradas + extras;
- * - la compra pública con extras (transferencia) y el CSV con sus dos columnas (solo prendido);
+ * - la compra pública con extras (transferencia) y el CSV con sus dos columnas;
  * - «Entregar 1» en la puerta: nunca más que lo comprado, queda en Actividad;
  * - el link de barra: abre solo /barra/<evento> (un link de puerta no la abre, y uno de barra no
  *   abre la puerta), de la persona solo el nombre de la entrada, entrega y queda como
- *   `barra:<id>`; con el interruptor apagado, 404.
+ *   `barra:<id>`.
  *
  * Eventos, personas y mails inventados.
  */
@@ -71,7 +71,7 @@ vi.mock('$lib/utils', async (importOriginal) => ({
 
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { ADMINS } from '$lib/server/auth.js';
-import { clearFlagCache, setFlag } from '$lib/server/flags.js';
+import { clearFlagCache } from '$lib/server/flags.js';
 import { applyPayment, reserveOrder } from '$lib/server/tickets/orders.js';
 import { deliverExtra } from '$lib/server/tickets/extras.js';
 import { extrasSalesFor } from '$lib/server/tickets/editor.js';
@@ -101,7 +101,6 @@ beforeEach(async () => {
 	await resetDB(t.db);
 	resetMetas();
 	clearFlagCache();
-	await setFlag(t.db, 'extras', true, { by: 'test' });
 });
 
 const admin = { user: { id: ADMINS[0].id, login: ADMINS[0].login }, user_token: 'prueba' };
@@ -440,14 +439,10 @@ describe('link de barra', () => {
 		});
 	});
 
-	it('revocado o vencido: 403; con el interruptor apagado: 404', async () => {
+	it('revocado o vencido: 403', async () => {
 		const { link, jar: j } = await makeLink();
 		await t.db.prepare('UPDATE door_links SET revoked_at = 1 WHERE id = ?1').bind(link.id).run();
 		expect(await call(bar.load, { cookies: j.cookies })).toMatchObject({ thrown: 403 });
-		await setFlag(t.db, 'extras', false, { by: 'test' });
-		const fresh = await makeLink();
-		expect(await call(bar.load, { cookies: fresh.jar.cookies })).toMatchObject({ thrown: 404 });
-		expect(await call(barEntry.load, { path: '/barra' })).toMatchObject({ thrown: 404 });
 	});
 });
 
@@ -474,7 +469,7 @@ describe('compra pública y CSV', () => {
 	const buy = (/** @type {Record<string, string>} */ extra) =>
 		call(buyAction, { path: `/calendario/${SLUG}/entradas`, fields: { ...buyBody, ...extra } });
 
-	it('los extras se suman (sin código ni Fondo) y el CSV los muestra solo prendido', async () => {
+	it('los extras se suman (sin código ni Fondo) y el CSV los muestra', async () => {
 		await transferInfo();
 		const tooMany = /** @type {any} */ (await buy({ extra_trago: '3' }));
 		expect(tooMany.status).toBe(400);
@@ -496,21 +491,5 @@ describe('compra pública y CSV', () => {
 		]);
 		expect(row).toContain('2 × Trago, 1 × Remera');
 		expect(row).toContain(',21000,');
-
-		await setFlag(t.db, 'extras', false, { by: 'test' });
-		const off = /** @type {any} */ (
-			await call(ordersCsv.GET, { path: `/admin/eventos/${SLUG}/ordenes.csv`, locals: admin })
-		);
-		expect(off.text.split(/\r?\n/)[0]).not.toContain('extras');
-	});
-
-	it('apagado, los extras del formulario se ignoran', async () => {
-		await transferInfo();
-		await setFlag(t.db, 'extras', false, { by: 'test' });
-		const ok = /** @type {any} */ (await buy({ extra_trago: '2' }));
-		expect(ok.thrown).toBe(303);
-		const order = await t.db.prepare('SELECT total, extras_amount FROM orders').first();
-		expect(order).toEqual({ total: 8000, extras_amount: 0 });
-		expect((await t.db.prepare('SELECT COUNT(*) AS n FROM order_extras').first())?.n).toBe(0);
 	});
 });

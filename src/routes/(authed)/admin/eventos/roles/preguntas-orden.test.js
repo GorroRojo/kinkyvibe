@@ -1,6 +1,5 @@
 /**
- * Preguntas de inscripción con el editor compartido (interruptor `formularios`,
- * docs/formularios.md): `?/saveFields` guarda la lista entera en su orden. Las que ya había
+ * Preguntas de inscripción con el editor compartido (docs/formularios.md): `?/saveFields` guarda la lista entera en su orden. Las que ya había
  * conservan su orden y su id (las respuestas siguen atadas), se pueden reordenar, editar, agregar
  * y sacar (borrado suave, se recupera); la compra pregunta en el orden nuevo. Solo admins.
  * D1 de miniflare; datos inventados.

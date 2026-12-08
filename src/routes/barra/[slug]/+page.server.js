@@ -5,11 +5,9 @@
  *
  * El `load` y **cada** acción vuelven a mirar el link en la base (`requireDoorLink` con
  * `scope: 'barra'`): de este evento, de barra, sin vencer ni revocar, y dentro del tope de pedidos.
- * Con el interruptor `extras` apagado, 404.
  */
 import { error, fail } from '@sveltejs/kit';
 import { getDB } from '$lib/server/db';
-import { extrasEnabled } from '$lib/server/flags.js';
 import { getEventTickets } from '$lib/server/tickets/events.js';
 import { NO_STORE } from '$lib/server/tickets/doorContext.js';
 import { requireDoorLink } from '$lib/server/tickets/doorLinks.js';
@@ -22,7 +20,6 @@ import { barLookup, barSearch } from '$lib/server/tickets/barra.js';
  * @param {any} event
  */
 async function barContext(event) {
-	if (!(await extrasEnabled(event.platform))) error(404, 'Not found');
 	const db = getDB(event.platform);
 	const actor = await requireDoorLink(event, db, { scope: 'barra' });
 	const config = await getEventTickets(event.params.slug);
