@@ -37,7 +37,8 @@ export async function load({ params, platform }) {
 		const charge = db ? await getCharge(db, chargeId) : null;
 		const order = charge && db ? await getOrder(db, charge.order_id) : null;
 		const preference = getMockPreference(referenceOf(params.order));
-		if (!charge || !order || !preference) error(404, 'No hay un pago simulado para esa diferencia.');
+		if (!charge || !order || !preference)
+			error(404, 'No hay un pago simulado para esa diferencia.');
 		return {
 			order: {
 				id: order.id,

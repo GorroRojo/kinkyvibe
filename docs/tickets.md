@@ -654,8 +654,25 @@ textos de políticas ni los mails a quien compra lo ofrece.
     pasa después de devolver por MP (otra compra ocupó el lugar), se anota igual, una vez, con una
     fila «Diferencia devuelta (el pase no salió)» y `order.move_refund` en Actividad; reintentar
     con la misma diferencia no le pide de nuevo a MP.
-- **Más caro**: se pasa igual, sin cobrar la diferencia. «Cobrar la diferencia» con un link de
-  pago llega en el segundo PR del plan `mover-compra-diferencia`.
+- **Más caro** (dos botones): «Cobrar la diferencia ($ X)» (`difference=charge`) o «Pasar igual,
+  sin cobrar la diferencia». Cobrarla (`src/lib/server/tickets/charges.js`, tabla
+  `order_charges`, migración 0090):
+  - En la misma tanda del pase se crea un cobro pendiente por **exactamente** la diferencia, atado
+    a la orden y a la fila del historial («Diferencia a cobrar»). Hace falta que la compra tenga
+    mail.
+  - Después se crea la preferencia de Checkout Pro (la misma integración de las entradas y las
+    propinas: `external_reference` `diferencia:<id>`, un ítem, vuelta a `/entradas/<orden>/estado`,
+    vence a los 14 días, A CONFIRMAR) con la clave `charge-<id>-<vence>`, y sale el mail «Falta
+    pagar la diferencia» con el botón «Pagar $ X» (`buildDifferenceChargeEmail`).
+  - La tarjeta muestra «Diferencia a cobrar: $ X, pendiente» con «Copiar link» y «Reenviar link»
+    (acción `chargeLink`: crea el link si no se pudo al pasarla, lo renueva si venció y lo vuelve
+    a mandar; queda `order.charge_link` en Actividad).
+  - El webhook de MP reconoce `diferencia:` (como `propina:`) y lo aplica al cobro
+    (`applyChargePayment`: monto y moneda exactos, la máquina de estados de las órdenes,
+    idempotente). Pagada: «Diferencia cobrada» en el historial y `order.charge_paid` en Actividad.
+    **Nunca toca la orden**: si no se paga, no cambia nada más.
+  - Lo cobrado todavía no suma en «Recaudado» ni en Gastos y reparto (plan
+    `mover-compra-diferencia-reportes`).
 - **El resto de la plata**: la orden queda con sus montos y, como todo suma por
   `orders.event_slug`, pasa entera al evento nuevo. Los reembolsos de MP siguen andando (van por
   la orden y devuelven lo que queda). El código de descuento cuenta igual (va por código).
@@ -680,8 +697,9 @@ textos de políticas ni los mails a quien compra lo ofrece.
   la tarjeta sigue mostrando su historial. «Deshacer» la vuelve al evento de antes con los mismos
   controles (y el mismo diálogo si pasa un límite), le devuelve los ingresos, los códigos (si
   siguen libres) y los extras que pasaron, y vuelve a mandar el mail. Actividad anota `order.move`
-  (con lo devuelto y los extras). **Un pase con plata devuelta no se deshace**: el historial dice
-  «se devolvió plata: no se deshace» y el servidor lo rechaza.
+  (con lo devuelto o cobrado y los extras). **Un pase con plata devuelta o con una diferencia a
+  cobrar no se deshace** (tampoco la fila «Diferencia cobrada»): el historial dice «se devolvió
+  plata: no se deshace» o «se cobra una diferencia: no se deshace» y el servidor lo rechaza.
 - Después de pasarla, la página va a Órdenes del evento nuevo, a esa compra, con el aviso arriba.
 
 #### Varias compras a la vez

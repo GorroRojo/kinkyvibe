@@ -240,7 +240,13 @@ export async function afterMove({
 	/** @type {boolean | null} */
 	let chargeSent = null;
 	if (moved.charge) {
-		chargeSent = await sendChargeLink({ db, url, fetch, order: moved.order, chargeId: moved.charge.id });
+		chargeSent = await sendChargeLink({
+			db,
+			url,
+			fetch,
+			order: moved.order,
+			chargeId: moved.charge.id
+		});
 	}
 	return { sent, chargeSent };
 }
@@ -269,7 +275,6 @@ export async function sendChargeLink({ db, url, fetch, order, chargeId, resend }
 		console.error(`[tickets] no se pudo mandar el link de la diferencia de ${order.id}:`, error);
 		return false;
 	}
-
 }
 
 /**

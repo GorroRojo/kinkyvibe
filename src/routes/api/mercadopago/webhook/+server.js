@@ -99,13 +99,17 @@ export async function POST({ request, url, platform, fetch }) {
 				console.warn(`[tickets] pago ${payment.id} sin diferencia conocida`);
 			}
 			if (result.newlyApproved && result.charge) {
-				await logAdminAction(db, { user: { login: 'Mercado Pago' } }, {
-					action: 'order.charge_paid',
-					targetType: 'order',
-					targetId: result.charge.order_id,
-					summary: `Se pagó la diferencia de ${orderReference(result.charge.order_id)} (${formatARS(result.charge.amount)})`,
-					detail: { amount: result.charge.amount, payment: String(payment.id) }
-				});
+				await logAdminAction(
+					db,
+					{ user: { login: 'Mercado Pago' } },
+					{
+						action: 'order.charge_paid',
+						targetType: 'order',
+						targetId: result.charge.order_id,
+						summary: `Se pagó la diferencia de ${orderReference(result.charge.order_id)} (${formatARS(result.charge.amount)})`,
+						detail: { amount: result.charge.amount, payment: String(payment.id) }
+					}
+				);
 			}
 			return json({ ok: true, outcome: result.outcome });
 		} catch (error) {

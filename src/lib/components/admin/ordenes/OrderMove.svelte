@@ -258,8 +258,8 @@
 					{#if preview.charge}
 						<p>
 							«Cobrar» le manda a {o.email} un link de Mercado Pago por {formatARS(preview.charge)}:
-							la compra la muestra pendiente hasta que la pague y, si no la paga, no cambia nada más.
-							Después ese cambio no se puede deshacer.
+							la compra la muestra pendiente hasta que la pague y, si no la paga, no cambia nada
+							más. Después ese cambio no se puede deshacer.
 						</p>
 					{/if}
 					{#if preview.refund}
