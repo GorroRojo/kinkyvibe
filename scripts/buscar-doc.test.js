@@ -47,7 +47,8 @@ describe('buscar-doc', () => {
 		expect(() => registryRows([raro])).toThrow(/GROUP_BY_KIND/);
 	});
 
-	it('arma tablas con columnas parejas y escapa |', () => {
+	it('arma tablas con columnas parejas y escapa | y \\', () => {
+		expect(markdownTable(['a'], [['x\\y']])).toBe('| a    |\n| ---- |\n| x\\\\y |');
 		expect(markdownTable(['a', 'bb'], [['x|y', 'z']])).toBe(
 			'| a    | bb  |\n| ---- | --- |\n| x\\|y | z   |'
 		);

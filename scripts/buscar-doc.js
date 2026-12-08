@@ -45,8 +45,8 @@ const panelOnly = (engines) => engines.length === 1 && engines[0] === 'panel';
 /** @param {string} s */
 const code = (s) => (s.includes('`') ? `\`\` ${s} \`\`` : `\`${s}\``);
 
-/** @param {string} s */
-const cell = (s) => s.replace(/\|/g, '\\|');
+/** Escapa `\` y `|` (el `|` cortaría la celda). @param {string} s */
+const cell = (s) => s.replace(/[\\|]/g, '\\$&');
 
 /**
  * Las filas de cada grupo, en el orden de la guía: las de `HELP_ROWS` que van antes, los
