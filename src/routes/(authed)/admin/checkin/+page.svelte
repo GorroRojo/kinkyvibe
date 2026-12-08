@@ -2,8 +2,7 @@
 	import { argDateList } from '$lib/utils/dates.js';
 	/** Check-in: elegir el evento y abrir el modo puerta. */
 	import { DoorOpen } from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card, PageHeader } from '$lib/components/ui';
 	import CapacityBar from '$lib/components/admin/panel/CapacityBar.svelte';
 	import { eventHref } from '$lib/admin/nav.js';
 

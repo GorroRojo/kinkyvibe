@@ -8,9 +8,8 @@
 	import '$lib/admin/panel-forms.scss';
 	import { enhance } from '$app/forms';
 	import { Pencil } from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
 	import FormMailEditor from '$lib/components/admin/forms/FormMailEditor.svelte';
-	import { Button, Card, ChoiceCard, Field, Notice, Switch } from '$lib/components/ui';
+	import { Button, Card, ChoiceCard, Field, Notice, PageHeader, Switch } from '$lib/components/ui';
 	import {
 		ACCESS_HELP,
 		ACCESS_LABELS,

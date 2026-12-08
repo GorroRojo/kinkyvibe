@@ -1,7 +1,6 @@
 <script>
 	import '$lib/admin/panel-forms.scss';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card, PageHeader } from '$lib/components/ui';
 	import ProfileEditorForm from '$lib/components/admin/amigues/ProfileEditorForm.svelte';
 	import { draftKey } from '$lib/admin/draft.js';
 

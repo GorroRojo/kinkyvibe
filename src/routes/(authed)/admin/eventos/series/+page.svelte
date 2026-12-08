@@ -15,11 +15,8 @@
 	import { Pencil, Plus, Repeat, Tags } from '@lucide/svelte';
 	import SeriesFields from '$lib/components/admin/series/SeriesFields.svelte';
 	import ImagePicker from '$lib/components/admin/ImagePicker.svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card, EmptyState, PageHeader } from '$lib/components/ui';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import { eventPanelLink } from '$lib/admin/nav.js';
 	import { typeIcon } from '$lib/admin/typeIcons.js';
 	import { editionDateLabel } from '$lib/utils/series.js';

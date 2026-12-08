@@ -8,7 +8,7 @@
 	import { bucketSales, formatCount } from '$lib/admin/chartSeries.js';
 	import { formatARS } from '$lib/utils/money.js';
 	import Chart from './Chart.svelte';
-	import Segmented from './Segmented.svelte';
+	import { Segmented } from '$lib/components/ui';
 
 	/** @type {{ days: import('$lib/admin/chartSeries.js').SalesDay[], events: { slug: string, title: string }[], today: number, from?: number | null, bucket?: string }} */
 	export let sales;

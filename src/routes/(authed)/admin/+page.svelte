@@ -9,7 +9,7 @@
 	 */
 	import { enhance } from '$app/forms';
 	import { page } from '$app/stores';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Badge, Card, EmptyState } from '$lib/components/ui';
 	import ActivityFeed from '$lib/components/admin/inicio/ActivityFeed.svelte';
 	import Agenda from '$lib/components/admin/inicio/Agenda.svelte';
 	import SalesCard from '$lib/components/admin/inicio/SalesCard.svelte';
@@ -18,10 +18,8 @@
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import UndoToast from '$lib/components/admin/panel/UndoToast.svelte';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
 	import CapacityBar from '$lib/components/admin/panel/CapacityBar.svelte';
 	import GoalProgress from '$lib/components/admin/panel/GoalProgress.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
 	import { navItem, navLink } from '$lib/admin/nav.js';
 	import { checkinHref, eventLink } from '$lib/admin/links.js';
