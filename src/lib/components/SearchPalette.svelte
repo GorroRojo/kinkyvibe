@@ -20,6 +20,8 @@
 	let index;
 	/** @type {Promise<void> | undefined} */
 	let loadingIndex;
+	/** @type {Promise<void> | undefined} */
+	let loadingRest;
 	let error = '';
 	let query = '';
 	let active = 0;
@@ -72,6 +74,27 @@
 		})();
 		return loadingIndex;
 	}
+
+	/**
+	 * La segunda parte del índice (el resto de los cuerpos largos, docs/buscar.md): baja una sola vez,
+	 * después de la primera búsqueda, y se suma al índice. Los resultados se vuelven a calcular solos
+	 * (cambia `index`), en el mismo lugar. Si falla, se sigue con el índice recortado, sin aviso.
+	 */
+	function ensureRest() {
+		if (loadingRest || !engine || !index || index.full) return;
+		loadingRest = (async () => {
+			try {
+				const res = await fetch('/api/search-index-rest.json');
+				if (!res.ok) throw new Error(res.statusText);
+				const rest = await res.json();
+				if (engine && index) index = engine.extendIndex(index, rest);
+			} catch (e) {
+				console.error(e);
+			}
+		})();
+	}
+
+	$: if (index && !index.full && query.trim().length >= 2) ensureRest();
 
 	/**
 	 * @param {string} q

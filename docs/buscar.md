@@ -79,8 +79,9 @@ propios, pero **todo lo que existe en los tres se escribe igual**.
   (con sus otros nombres), les autores, el resumen, **todo el cuerpo**, y en un evento también el
   nombre, el barrio y la ciudad de su lugar (lo público, nunca la calle). Pesa más el título, después
   las etiquetas y les autores, después el resto (el lugar de un evento pesa como el resumen).
-  **Falta hoy**: el índice corta el cuerpo (400 caracteres en eventos, 2500 en lo demás,
-  `BODY_MAX`); queda en `buscar-cuerpo-entero` (hay que medir cuánto crece el índice).
+  El cuerpo entero llega en dos partes (ver «Cuerpo entero: el índice en dos partes», abajo): en el
+  sitio, lo que está solo al final de un cuerpo largo aparece desde la primera búsqueda que se hace
+  con el buscador abierto, un momento después (la lista se actualiza sola).
 - **Cómo saca cada buscador** (lo mismo en los tres): `-palabra` y `-"frase"` en cualquier campo
   donde se busca; `-#etiqueta` por la etiqueta (sitio, bot y los eventos del panel, con su árbol);
   `-evento:` el tipo entero; `-evento:latex` solo lo de ese tipo que dice el valor (sitio y bot: en
@@ -198,6 +199,63 @@ En el sitio y el bot estos se buscan como texto (`orden:` no es un operador ahí
 
 - Cada operador lleva tests del parser (lo escrito → lo entendido) y uno de punta a punta por
   buscador. Los ejemplos del registro son casos de test.
+
+### Cuerpo entero: el índice en dos partes
+
+Decidido por gorrite (8/12, sobre la medición de #747): el índice público no lleva todo el cuerpo
+de una vez, sino en **dos partes que bajan por separado**.
+
+- **`/api/search-index.json`** (la primera): igual que antes, con el cuerpo recortado a `BODY_MAX`
+  (`src/lib/server/search/siteIndex.js`: 400 caracteres en eventos, 2500 en lo demás) y «…» al
+  final del recorte. Baja al abrir el buscador; no creció.
+- **`/api/search-index-rest.json`** (la segunda): el resto de cada cuerpo que se cortó, por
+  dirección: `{ v, b: { [href]: [largo de su b en la primera, resto] } }` (`RawSearchRest` en
+  `$lib/utils/search.js`). Solo más texto de docs que ya están en la primera: se arman juntas
+  (`buildSearchIndexParts`) y se recuerdan juntas (`publicSearchIndex`), con la misma caché
+  (`TAGGED_CACHE`, cinco minutos) y la misma clave de caché normalizada (`cacheKey.js`). La prueba de
+  fugas (`src/routes/privados.test.js`) la revisa como a la primera, con cuerpos largos.
+- **El sitio** (`SearchPalette.svelte`) baja la segunda parte una sola vez, después de la primera
+  búsqueda (dos letras o más con el índice ya cargado), y la suma con `extendIndex`: otro índice
+  con esos cuerpos enteros, que vuelve a calcular los resultados en el lugar. Si falla, sigue con
+  el recortado, sin aviso. El largo que trae cada resto evita pegarlo a un doc que cambió entre una
+  descarga y la otra (ese resto no se suma). `tests/buscador-cuerpo-entero.spec.js` lo prueba en el
+  navegador.
+- **El bot** (`telegram/inlineSource.js`) busca con las dos partes (en el servidor, sin descargas)
+  pero muestra el doc de la primera: sus mensajes siguen con el cuerpo recortado y «sigue en el
+  sitio».
+
+**Medición** (8/12, con la semilla pública, `src/lib/server/semilla/`, 707 docs; JSON comprimido
+con zlib de Node: gzip nivel 9 y brotli por defecto; Cloudflare suele servir brotli). Es la
+semilla, no producción: allá los tamaños absolutos serán mayores; la proporción, parecida (sin
+verificar).
+
+| Qué baja                                      | crudo   | gzip   | brotli |
+| --------------------------------------------- | ------- | ------ | ------ |
+| la primera parte (antes y ahora, igual)       | 532 KB  | 104 KB | 73 KB  |
+| la segunda parte (aparte, después)            | 491 KB  | 111 KB | 73 KB  |
+| todo el cuerpo en un solo índice (descartado) | 1003 KB | 231 KB | 135 KB |
+
+Las dos partes juntas pesan un poco más que un solo índice entero (se comprimen por separado), pero
+la primera apertura no cambia y la segunda solo baja si alguien busca. La prueba
+`src/routes/api/search-index-rest.json/semilla.test.js` pone un techo a la primera parte con la
+semilla (y que cada cuerpo quede recortado), así no crece sin que se note.
+
+Lo que se midió antes de decidir (#747; las alternativas, calculadas sobre el índice entero):
+
+| Opción                                                         | crudo   | gzip           | brotli        |
+| -------------------------------------------------------------- | ------- | -------------- | ------------- |
+| hoy (400 caracteres en eventos, 2500 en lo demás)              | 532 KB  | 104 KB         | 73 KB         |
+| todo el cuerpo                                                 | 1003 KB | 231 KB (+121%) | 135 KB (+85%) |
+| topes ×2 (800 / 5000)                                          | 698 KB  | 144 KB (+38%)  | 93 KB (+27%)  |
+| topes ×4 (1600 / 10000)                                        | 888 KB  | 197 KB (+89%)  | 117 KB (+61%) |
+| eventos en 400, lo demás entero                                | 670 KB  | 160 KB (+54%)  | 116 KB (+59%) |
+| el cuerpo de un evento solo en la primera edición que lo tiene | 736 KB  | 198 KB (+90%)  | 133 KB (+83%) |
+| el cuerpo entero como palabras sin repetir (≥3 letras)         | 724 KB  | 152 KB (+46%)  | 96 KB (+32%)  |
+
+Por tipo (solo el texto del cuerpo): eventos, 495 docs, 350 recortados, 150 KB → 476 KB entero (el
+más largo, 5197 caracteres); material, 55, 16 recortados, 45 KB → 172 KB (21 115); amigues, 30, 4
+recortados, 23 KB → 32 KB (7991); wiki, 77, ninguno recortado, 6 KB. Las ediciones de un evento
+casi nunca repiten el cuerpo palabra por palabra, así que no conviene deduplicar.
 
 ## Cómo se suma un operador
 

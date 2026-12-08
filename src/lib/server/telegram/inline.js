@@ -163,8 +163,10 @@ function recentMaterial(docs, extras) {
 export function selectInline(source, { types, text }, now) {
 	const allowed = (/** @type {SearchDoc} */ d) => !types || types.includes(d.c);
 	if (text) {
+		// Busca con los cuerpos enteros (`prepared` lleva la segunda parte del índice) pero muestra el
+		// doc del índice, con el cuerpo recortado (el mensaje enriquecido dice que sigue en el sitio).
 		return groupHits(find(source.prepared, text, { now, types }), now)
-			.flatMap((g) => g.hits.map((h) => h.doc))
+			.flatMap((g) => g.hits.map((h) => source.docs[h.i] ?? h.doc))
 			.filter(allowed)
 			.slice(0, INLINE_MAX);
 	}

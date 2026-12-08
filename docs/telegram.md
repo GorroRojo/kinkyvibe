@@ -379,7 +379,10 @@ Código: `inline.js` (la respuesta, funciones puras) e `inlineSource.js` (de dó
   armado una vez por cambio de la base y compartido con el endpoint), su mismo orden (`find` +
   `groupHits`: próximos eventos, series, material, amigues, Kinkipedia, eventos pasados) y **la
   misma sintaxis** ([buscar.md](buscar.md): frases, `-palabra`, `#etiqueta`, `@persona`, tipos,
-  `lugar:`, fechas). Buscar en el chat usa lo mismo.
+  `lugar:`, fechas). Buscar en el chat usa lo mismo. Busca en el cuerpo entero (con la segunda
+  parte del índice, `/api/search-index-rest.json`, como el sitio después de la primera búsqueda),
+  pero lo que muestra lleva el cuerpo recortado de la primera ([buscar.md](buscar.md), «Cuerpo
+  entero»).
 - **Tipos** (opcionales, en cualquier lugar de lo escrito): `evento:` (`e:`), `material:` (`m:`),
   `wiki:` o `kinkipedia:` (`w:`, con las series), `serie:` (`s:`), `amigues:` (`a:`). Con un tipo
   y nada más: todo lo de ese tipo (los eventos, solo los próximos; el material, del más nuevo),
