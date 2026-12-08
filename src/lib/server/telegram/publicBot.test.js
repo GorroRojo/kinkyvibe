@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
 import Footer from '$lib/components/Footer.svelte';
 
-const env = vi.hoisted(() => ({ /** @type {Record<string, string>} */ value: {} }));
+const env = vi.hoisted(() => ({ value: /** @type {Record<string, string>} */ ({}) }));
 vi.mock('$env/dynamic/private', () => ({ env: env.value }));
 const flag = vi.hoisted(() => ({ on: true }));
 vi.mock('$lib/server/flags.js', () => ({
