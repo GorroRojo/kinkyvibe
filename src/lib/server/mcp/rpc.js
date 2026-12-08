@@ -17,7 +17,7 @@ import { MAILS_TOOL } from './mails.js';
 import { ACCOUNTS_TOOL, ACTIVITY_TOOL } from './cuentas.js';
 import { editingOn } from './cambios.js';
 import { queueBurstAlert } from './avisoCambios.js';
-import { formsInstructions, formsOn, withForms } from './formularios.js';
+import { formsInstructions, withForms } from './formularios.js';
 
 /** Versiones del protocolo que entiende el servidor, la más nueva primero. */
 export const PROTOCOL_VERSIONS = Object.freeze(['2025-11-25', '2025-06-18', '2025-03-26']);
@@ -47,11 +47,11 @@ const EDIT_INSTRUCTIONS =
 	'lo que se mostró. `editar_objeto` cambia lo que edita el panel (eventos, material, perfiles, ' +
 	'lugares, etiquetas y la Kinkipedia), `crear_borrador` crea uno sin publicar (o una etiqueta nueva) y `deshacer` vuelve ' +
 	'un objeto a una versión anterior (también un deshacer se deshace). Nada de plata ni mails, con ' +
-	'una sola excepción: `confirmar_transferencia` confirma que llegó el pago de una transferencia ' +
+	'una sola excepción de plata: `confirmar_transferencia` confirma que llegó el pago de una transferencia ' +
 	'(como «Confirmar pago» del panel: emite las entradas y le manda el mail a quien compró), solo ' +
 	'después de mostrar su vista previa y de que la persona diga que sí, y nunca pasando un límite ' +
 	'(si hace falta pasar uno, se confirma en el panel). Todo lo demás de plata (cancelar un evento, ' +
-	'ventas, reembolsos, cambiar montos) y los envíos se hacen desde el panel. Para subir una imagen ' +
+	'ventas, reembolsos, cambiar montos) y los demás envíos se hacen desde el panel. Para subir una imagen ' +
 	'o un archivo a la biblioteca: `subir_imagen` o `subir_archivo` (los bytes en base64, hasta 1 ' +
 	'MB) o, más grande, `pedir_subida` (un PUT) y `confirmar_subida`; solo suma a la biblioteca, y ' +
 	'usarla es un cambio más (`editar_objeto` con `imagen`). El sitio nunca baja nada de otra ' +
@@ -67,11 +67,10 @@ const READ_TOOLS = {
 };
 
 /**
- * La lista de las de lectura para `tools/list`, todas marcadas como de solo lectura. Con los
- * formularios prendidos, `buscar` y `leer` los nombran (./formularios.js).
- * @param {boolean} [forms]
+ * La lista de las de lectura para `tools/list`, todas marcadas como de solo lectura. `buscar` y
+ * `leer` nombran los formularios (./formularios.js).
  */
-function readToolList(forms = false) {
+function readToolList() {
 	const [first] = toolList();
 	return [
 		...toolList(),
@@ -79,21 +78,17 @@ function readToolList(forms = false) {
 		{ ...MAILS_TOOL.definition, annotations: first.annotations },
 		{ ...ACCOUNTS_TOOL.definition, annotations: first.annotations },
 		{ ...ACTIVITY_TOOL.definition, annotations: first.annotations }
-	].map((t) => (forms ? withForms(t) : t));
+	].map(withForms);
 }
 
 /**
  * Las herramientas que se pueden usar ahora: las de lectura y, con los cambios prendidos y una
- * conexión con permiso de cambiar (`edicion` o una llave), las de cambios. `forms`: el
- * interruptor `formularios` (los formularios solo aparecen con él prendido).
+ * conexión con permiso de cambiar (`edicion` o una llave), las de cambios.
  * @param {import('./tools.js').ToolContext} ctx
  */
 async function availableTools(ctx) {
-	const [edit, forms] = await Promise.all([
-		ctx.canEdit === true && editingOn(ctx.db).catch(() => false),
-		formsOn(ctx)
-	]);
-	return { edit, forms, tools: edit ? { ...READ_TOOLS, ...EDIT_TOOLS } : READ_TOOLS };
+	const edit = ctx.canEdit === true && (await editingOn(ctx.db).catch(() => false));
+	return { edit, tools: edit ? { ...READ_TOOLS, ...EDIT_TOOLS } : READ_TOOLS };
 }
 
 /**
@@ -136,7 +131,7 @@ export async function handleMessage(msg, ctx) {
 	switch (m.method) {
 		case 'initialize': {
 			const asked = typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
-			const { edit, forms } = await availableTools(ctx);
+			const { edit } = await availableTools(ctx);
 			return rpcResult(id, {
 				protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
 				capabilities: { tools: { listChanged: false } },
@@ -146,16 +141,15 @@ export async function handleMessage(msg, ctx) {
 					version: '1.2.0'
 				},
 				instructions:
-					(edit ? INSTRUCTIONS + EDIT_INSTRUCTIONS : INSTRUCTIONS) +
-					(forms ? formsInstructions(edit) : '')
+					(edit ? INSTRUCTIONS + EDIT_INSTRUCTIONS : INSTRUCTIONS) + formsInstructions(edit)
 			});
 		}
 		case 'ping':
 			return rpcResult(id, {});
 		case 'tools/list': {
-			const { edit, forms } = await availableTools(ctx);
+			const { edit } = await availableTools(ctx);
 			return rpcResult(id, {
-				tools: edit ? [...readToolList(forms), ...editToolList(forms)] : readToolList(forms)
+				tools: edit ? [...readToolList(), ...editToolList()] : readToolList()
 			});
 		}
 		case 'tools/call':
@@ -221,12 +215,12 @@ async function callTool(params, ctx) {
 }
 
 /**
- * La lista de las de cambios para `tools/list`, cada una con sus anotaciones.
- * @param {boolean} [forms] con los formularios prendidos (./formularios.js)
+ * La lista de las de cambios para `tools/list`, cada una con sus anotaciones (y los formularios,
+ * ./formularios.js).
  */
-export function editToolList(forms = false) {
+export function editToolList() {
 	return Object.values(EDIT_TOOLS).map((t) => ({
-		...(forms ? withForms(t.definition) : t.definition),
+		...withForms(t.definition),
 		annotations: t.annotations
 	}));
 }

@@ -51,7 +51,7 @@
 	}
 	// Mismo criterio que el servidor: un monto que no se entiende no muestra total.
 	$: unit = method === 'cortesia' ? 0 : (parseAmount(String(amount)) ?? NaN);
-	/** Extras (id → cantidad; interruptor `extras`, decisión 0056). @type {Record<string, number>} */
+	/** Extras (id → cantidad; decisión 0056). @type {Record<string, number>} */
 	let extras = Object.fromEntries((data.extras ?? []).map((x) => [x.id, 0]));
 	// En una cortesía, los extras también van sin cargo.
 	$: extrasAmount =

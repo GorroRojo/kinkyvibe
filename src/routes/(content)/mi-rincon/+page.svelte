@@ -165,6 +165,38 @@
 		</section>
 	{/if}
 
+	{#if data.manageInvites?.length}
+		<!-- Las invitaciones de les admins a manejar un perfil (con o sin el permiso de perfiles). -->
+		<section class="surface-card" aria-labelledby="manejar-title">
+			<h2 id="manejar-title">Te invitamos a manejar un perfil</h2>
+			{#if form?.action === 'manejarPerfil' && form.error}
+				<p class="error" role="alert">{form.error}</p>
+			{:else if form?.action === 'manejarPerfil' && form.message}
+				<p class="ok" role="status">{form.message}</p>
+			{/if}
+			<p class="hint">Si aceptás, el perfil queda a tu cargo: lo editás vos desde Tus perfiles.</p>
+			<ul class="orders">
+				{#each data.manageInvites as inv (inv.id)}
+					<li>
+						<strong>{inv.title}</strong>
+						<span class="hint">La invitación vence el {argDateLong(inv.expiresAt)}.</span>
+						<form method="POST" action="?/manejarPerfil" class="choices">
+							<input type="hidden" name="invitacion" value={inv.id} />
+							<button class="pill-btn" type="submit" name="respuesta" value="aceptar"
+								>Aceptar</button
+							>
+							<button class="pill-btn ghost" type="submit" name="respuesta" value="no"
+								>No, gracias</button
+							>
+						</form>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{:else if form?.action === 'manejarPerfil' && form.message}
+		<p class="ok" role="status">{form.message}</p>
+	{/if}
+
 	{#if data.canHaveProfiles}
 		<section class="surface-card" aria-labelledby="perfiles-title">
 			<h2 id="perfiles-title">Tus perfiles</h2>

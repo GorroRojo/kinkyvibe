@@ -21,8 +21,8 @@
  *   `{ alcance, todes_a_la_vez }` (los tiempos de reserva son los de Ajustes). Como la meta, solo se escribe con la venta prendida
  *   y solo si cambió (una que no se entiende queda como está). Con gente anotada no se puede
  *   apagar, cambiar el alcance ni sacar el tipo (o su cupo) de una lista por tipo.
- * - `extras` (decisión 0056; la sección se ve solo con el interruptor `extras`): lo que se suma a la
- *   compra, ver ./extrasEditor.js. Como la lista de espera, solo se escribe si cambió.
+ * - `extras` (decisión 0056; la sección se ve en el editor de eventos, no en el importador): lo
+ *   que se suma a la compra, ver ./extrasEditor.js. Como la lista de espera, solo se escribe si cambió.
  * Los horarios se editan como `datetime-local` en hora de Argentina y se guardan con zona
  * (`2026-10-02T20:00-03:00`).
  * Nada del Fondo: es automático (solo en eventos con la etiqueta KinkyVibe).

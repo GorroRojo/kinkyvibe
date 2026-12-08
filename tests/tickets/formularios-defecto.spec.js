@@ -8,28 +8,7 @@ import { AGE_OK } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
 	await page.addInitScript(AGE_OK);
-	// Los formularios van con interruptor (apagado en la base de prueba): se prende para la prueba.
-	await setFormularios(page, true);
 });
-
-// Y se vuelve a apagar, para que las otras pruebas vean el panel como siempre.
-test.afterEach(async ({ page }) => {
-	await setFormularios(page, false);
-});
-
-/**
- * @param {import('@playwright/test').Page} page
- * @param {boolean} on
- */
-async function setFormularios(page, on) {
-	await page.goto('/admin/ajustes/interruptores', { waitUntil: 'networkidle' });
-	const flag = page.getByRole('switch', { name: 'Formularios', exact: true });
-	if ((await flag.isChecked()) === on) return;
-	// Un clic (no setChecked): el cambio se guarda solo y la página vuelve a dibujar el interruptor.
-	await flag.click();
-	await expect(page.getByText('Guardado ✓')).toBeVisible();
-	await expect(flag).toBeChecked({ checked: on });
-}
 
 for (const { id, n, frame } of [
 	{ id: 'defecto-encuesta', n: 0, frame: 'Vista previa del mail de la encuesta' },

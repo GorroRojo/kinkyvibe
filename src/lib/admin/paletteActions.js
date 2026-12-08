@@ -216,7 +216,7 @@ export const FORM_TEMPLATE_LINKS = Object.freeze([
 ]);
 
 /**
- * Atajos de Formularios (interruptor `formularios`): «Cómo salen por defecto» y una acción por
+ * Atajos de Formularios: «Cómo salen por defecto» y una acción por
  * plantilla. La lista y «Crear: Formulario» salen de la sección y del menú «Crear».
  * @type {readonly Command[]}
  */
@@ -256,7 +256,7 @@ export function paletteCommands({ today = [], hideSoon = false, flags = {} } = {
 	const base = [
 		...buildCommands({ today }).filter((c) => !hidden.has(c.id)),
 		...EXTRA_COMMANDS,
-		...(flags.formularios === false ? [] : FORM_COMMANDS)
+		...FORM_COMMANDS
 	];
 	return [
 		...base,

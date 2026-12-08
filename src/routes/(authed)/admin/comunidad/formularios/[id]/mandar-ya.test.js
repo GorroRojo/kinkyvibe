@@ -79,7 +79,6 @@ afterAll(async () => {
 beforeEach(async () => {
 	await resetDB(t.db);
 	for (const k of Object.keys(env.value)) if (k !== 'RESEND_API_KEY') delete env.value[k];
-	env.value.FORMULARIOS_ENABLED = '1';
 	clearFlagCache();
 	vi.clearAllMocks();
 	for (const level of /** @type {const} */ (['log', 'warn', 'error'])) {
@@ -197,7 +196,7 @@ describe('«Mandar el link a quienes tienen entrada»', () => {
 		expect(sent).toHaveLength(5);
 		expect((await sendStats(t.db, id)).sent).toBe(5);
 		// El cron, después: solo las 2 que faltaban.
-		await runFormsCron({ db: t.db, platform: t.platform, origin: ORIGIN, fetch });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch });
 		expect(sent).toHaveLength(7);
 		expect(recipients(sent)).toEqual([...emails].sort());
 		// Otro toque: nada nuevo.
@@ -218,7 +217,7 @@ describe('«Mandar el link a quienes tienen entrada»', () => {
 		const id = await ticketForm();
 		const { sent, fetch } = captureFetch();
 		await actions.send(event(id, 'send', fetch));
-		await runFormsCron({ db: t.db, platform: t.platform, origin: ORIGIN, fetch });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch });
 		expect(recipients(sent)).toEqual(['a@example.com']);
 	});
 
@@ -232,7 +231,7 @@ describe('«Mandar el link a quienes tienen entrada»', () => {
 		expect(sent).toHaveLength(0);
 		expect((await getForm(t.db, id))?.sendAt).not.toBeNull();
 		delete env.value.MAILS_PAUSED;
-		await runFormsCron({ db: t.db, platform: t.platform, origin: ORIGIN, fetch });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch });
 		expect(sent).toHaveLength(1);
 	});
 
@@ -254,7 +253,7 @@ describe('«Mandar el link a quienes tienen entrada»', () => {
 		expect(r.status).toBe(502);
 		expect(r.data.send.message).toMatch(/Resend pidió esperar/);
 		quota = false;
-		await runFormsCron({ db: t.db, platform: t.platform, origin: ORIGIN, fetch });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch });
 		expect(recipients(sent)).toEqual(['a@example.com', 'b@example.com']);
 	});
 });
@@ -277,7 +276,7 @@ describe('«Mandar ahora» de una compra', () => {
 		expect(again.status).toBe(409);
 		// Después, el botón de todes (y el cron): solo la otra.
 		await actions.send(event(id, 'send', fetch));
-		await runFormsCron({ db: t.db, platform: t.platform, origin: ORIGIN, fetch });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch });
 		expect(recipients(sent)).toEqual(['a@example.com', 'b@example.com']);
 		expectNoOtherCronWork();
 	});
@@ -337,7 +336,7 @@ describe('«Copiar link» antes del mail', () => {
 		expect((await checkInvite(t.db, form, token)).state).toBe('ok');
 		expect(sent).toHaveLength(0);
 		await actions.send(event(id, 'send', fetch));
-		await runFormsCron({ db: t.db, platform: t.platform, origin: ORIGIN, fetch });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch });
 		expect(recipients(sent)).toEqual(['a@example.com']);
 		const after = await ticketLinkRows(t.db, id, { eventSlug: 'evento-de-prueba' });
 		expect(after.map((r) => r.state)).toEqual(['sent', 'sent']);
@@ -362,14 +361,13 @@ describe('«Programar para más tarde» (Gancho Fácil, 29/11)', () => {
 		const form = /** @type {any} */ (await getForm(t.db, id));
 		expect(form.sendAt).toBeGreaterThan(Date.now() + 3600_000);
 		// Antes de la hora, el cron no lo manda.
-		await runFormsCron({ db: t.db, platform: t.platform, origin: ORIGIN, fetch });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch });
 		expect(sent).toHaveLength(0);
 		// A la hora, sí (una vez a cada compra), y la vuelta siguiente no repite.
 		const later = form.sendAt + 60_000;
-		await runFormsCron({ db: t.db, platform: t.platform, origin: ORIGIN, fetch, now: later });
+		await runFormsCron({ db: t.db, origin: ORIGIN, fetch, now: later });
 		await runFormsCron({
 			db: t.db,
-			platform: t.platform,
 			origin: ORIGIN,
 			fetch,
 			now: later + 900_000
@@ -399,7 +397,6 @@ describe('«Programar para más tarde» (Gancho Fácil, 29/11)', () => {
 		expect(r.schedule.ok).toBe(true);
 		await runFormsCron({
 			db: t.db,
-			platform: t.platform,
 			origin: ORIGIN,
 			fetch,
 			now: sendAt + 60_000

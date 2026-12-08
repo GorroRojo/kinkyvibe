@@ -19,16 +19,16 @@ export async function load({ locals, url, platform, setHeaders }) {
 	// Instagram, sin rango elegido: la agenda del mes (lo que queda de este o el que viene).
 	const range =
 		mode === 'instagram' ? instagramRange(url.searchParams) : parseRange(url.searchParams);
-	const [events, fondo] = await Promise.all([
-		agendaImpresaRows(platform, range),
-		// La placa del Fondo arranca con el porcentaje de este mes (el mismo que descuentan las
-		// entradas); si no se sabe, null y la página lo deja para escribir.
+	// La placa del Fondo arranca con el porcentaje de este mes (el mismo que descuentan las
+	// entradas); si no se sabe, null y la página lo deja para escribir. En Instagram los precios de
+	// los eventos de KinkyVibe van con ese descuento (lo que paga la gente, como en los posts).
+	const fondo =
 		mode === 'instagram'
-			? resolveFondoPercent({ db: getDB(platform) })
+			? await resolveFondoPercent({ db: getDB(platform) })
 					.then((f) => f.percent)
 					.catch(() => null)
-			: null
-	]);
+			: null;
+	const events = await agendaImpresaRows(platform, range, { fondoPercent: fondo });
 	return {
 		mode,
 		range,

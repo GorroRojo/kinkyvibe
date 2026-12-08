@@ -15,8 +15,8 @@ export async function load(event) {
 	const access = await requireOrganizer(event);
 	const [answers, forms] = await Promise.all([
 		organizerAnswers(access.db, access.event.slug, { show: true }),
-		// Los formularios de este evento (la encuesta, por ejemplo): con el interruptor `formularios`.
-		formsForOrganizer(event.platform, access.db, access.event.slug)
+		// Los formularios de este evento (la encuesta, por ejemplo).
+		formsForOrganizer(access.db, access.event.slug)
 	]);
 	await logOrganizerAccess(access.db, access, { csv: false });
 	return {

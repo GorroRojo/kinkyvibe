@@ -424,7 +424,8 @@ Sin el permiso, la cuenta **no ve nada de perfiles**:
   pendiente como cualquier otra: no se entera de si la cuenta tiene el permiso. La invitación
   queda guardada (y vence sola); si la cuenta recibe el permiso antes de que venza, la ve.
 
-Lo único de perfiles que sí ve una cuenta sin el permiso es **«¿Es tu perfil?»** en la página
+Lo único de perfiles que sí ve una cuenta sin el permiso es la invitación de les admins a manejar
+un perfil (ver «Invitar a manejar un perfil», abajo: aceptarla le da el permiso) y **«¿Es tu perfil?»** en la página
 pública de un perfil (y en Mi rincón, la tarjeta «¿Ya estás en Amigues?» que lo explica): pide
 hacerse cargo de un perfil que ya existe y une admin lo revisa; para aprobarlo, le da el permiso
 antes ([amigues.md](amigues.md)). No hay ningún texto para pedir el permiso en sí.
@@ -449,6 +450,38 @@ Al borrar una cuenta el permiso vuelve a 0.
 **Datos que ya estaban:** al aplicar la migración, todas las cuentas quedan sin permiso (también
 la que ya tenía un perfil en producción): esa cuenta deja de ver su perfil hasta que une admin le
 dé el permiso. El perfil sigue entero y se ve en el panel.
+
+### Invitar a manejar un perfil (les admins)
+
+Decisión de gorrite (Mesa, 29/11): les admins invitan a alguien de la comunidad a manejar su
+perfil público. Todo en `src/lib/server/cuentas/invitarManejar.js` (las actions del panel en
+`src/lib/server/admin/invitarManejar.js`).
+
+- **Dónde:** en Comunidad › Perfiles, cada perfil vivo lleva «Invitar a manejarlo» (con el mail de
+  sus datos ya puesto, o se escribe otro) y dice hasta cuándo vale la invitación pendiente.
+  «Invitar en tanda» (`/admin/comunidad/perfiles/invitar`) lista los perfiles que se ven en Amigues,
+  con mail en sus datos, sin ninguna cuenta que los maneje y sin invitación pendiente, cada uno con
+  su mail; todos marcados salvo los de mail no válido. Le admin desmarca los que no van y toca
+  «Mandar»: nada sale solo. Cada uno va a SU mail (el de los datos, no uno del formulario), y lo
+  que dejó de ser candidato en el medio se saltea.
+- **El mail sale ya**, tenga o no cuenta ese mail (le admin ya lo ve): asunto «Tu perfil en Kinky
+  Vibe: ¿lo querés manejar vos?», con el link a Mi rincón (texto aprobado, sin plantilla editable;
+  [mails.md](mails.md)). Si no sale, la invitación no queda y se puede volver a mandar.
+- **Las mismas invitaciones** (`profile_invites`), sin migración: las de les admins son las que
+  tienen `invited_by` NULL (les admins no son cuentas; las de los proyectos siempre llevan la cuenta
+  que invitó). Vencen a los **30 días**; mientras está pendiente, no se vuelve a mandar al mismo
+  mail para ese perfil, después sí. Si une dueñe de un proyecto invita al mismo mail, no la pisa.
+  Mi rincón → Perfiles (`myInvites`, `answerInvite`) no las muestra ni las acepta.
+- **Un perfil de persona tiene una sola cuenta:** si ya tiene quien lo maneje, no se ofrece el
+  botón, no se invita ni se acepta. Un proyecto o un lugar sí (suma otre dueñe).
+- **Aceptar, en Mi rincón** (la portada, tarjeta «Te invitamos a manejar un perfil», con o sin el
+  permiso de perfiles): la persona entra con ese mail (la cuenta se crea al entrar con el código)
+  y toca «Aceptar». En una sola tanda queda como **dueñe**, la cuenta recibe el permiso "puede
+  tener perfiles" y la invitación se borra; la lleva al perfil en Mi rincón → Perfiles. «No,
+  gracias» la saca. Una vencida, de otro mail o de un perfil borrado «ya no está».
+- **Actividad sin mails:** «Invitó a manejar «…»» (`profile.manage_invite`), «Invitó a manejar N
+  perfiles (en tanda)» (`profile.manage_invite_batch`, con los ids) y «Una cuenta aceptó manejar
+  «…»» (`profile.manage_accept`, con el id de la cuenta y si recibió el permiso).
 
 ### En el panel
 

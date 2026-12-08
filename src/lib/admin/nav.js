@@ -449,16 +449,14 @@ export const NAV = Object.freeze([
 	},
 	{
 		// Formularios propios, la encuesta de cada evento y plantillas (docs/formularios.md,
-		// decisión 0057). Con el interruptor apagado las páginas dan 404.
+		// decisión 0057).
 		id: 'formularios',
 		href: '/admin/comunidad/formularios',
 		icon: ClipboardList,
 		emoji: '📋',
 		label: 'Formularios',
 		area: 'comunidad',
-		soon: false,
-		flag: 'formularios',
-		hiddenWhenOff: true
+		soon: false
 	},
 	{
 		// Personas que la organización no admite en los eventos de Kinky Vibe (decisión 0053). Solo
@@ -829,8 +827,7 @@ export const EVENT_TABS = Object.freeze(
 				// Lista de espera (interruptor `lista_espera`): la ficha la muestra con la lista
 				// prendida, o si el evento ya tiene lista o gente anotada.
 				{ id: 'lista-espera', suffix: '/lista-espera', label: 'Lista de espera' },
-				// Gastos y reparto (prototipo, interruptor `gastos_reparto`): la ficha la muestra solo
-				// con el interruptor prendido.
+				// Gastos y reparto: la ficha la muestra en los eventos que venden entradas.
 				{ id: 'gastos', suffix: '/gastos', label: 'Gastos y reparto' }
 			]
 		},
@@ -854,8 +851,8 @@ export const EVENT_TABS = Object.freeze(
 			views: [
 				{ id: 'mail', suffix: '/mail', label: 'Mandar un aviso' },
 				{ id: 'mails', suffix: '/mails', label: 'Plantillas' },
-				// La encuesta de después del evento (interruptor `formularios`, docs/formularios.md):
-				// la ficha la muestra solo con el interruptor prendido.
+				// La encuesta de después del evento (docs/formularios.md): la ficha la muestra con base y
+				// venta de entradas.
 				{ id: 'encuesta', suffix: '/encuesta', label: 'Encuesta' }
 			]
 		},

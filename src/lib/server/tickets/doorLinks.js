@@ -18,7 +18,7 @@
  *   cada link por hora (con y sin conexión) y los mails de compra que manda cada link por hora.
  * - Nunca se loguea el token: los errores y el registro de actividad llevan el `id` del link.
  *
- * **Links de barra** (`scope: 'barra'`, migración 0077; interruptor `extras`, decisión 0056): el
+ * **Links de barra** (`scope: 'barra'`, migración 0077; decisión 0056): el
  * mismo modelo (token al azar en el fragmento, solo el hash en la base, vencimiento, revocar, cada
  * pedido mirado de nuevo) con otro alcance: abren **solo** `/barra/<evento>` (ver y entregar
  * extras), con su propia cookie (`BAR_LINK_COOKIE`, solo para `/barra`). Un link de barra no abre

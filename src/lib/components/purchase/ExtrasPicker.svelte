@@ -1,6 +1,6 @@
 <script>
 	/**
-	 * Extras de la compra (decisión 0056; interruptor `extras`): cada extra del evento con su precio,
+	 * Extras de la compra (decisión 0056): cada extra del evento con su precio,
 	 * su descripción y un stepper − n + (0 por defecto). Va en el paso «Entradas», después de las
 	 * entradas. El Fondo y los códigos son solo de las entradas: los extras van a precio de lista.
 	 * Cada cantidad viaja como `extra_<id>` (también sin JavaScript); el servidor vuelve a validar

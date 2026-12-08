@@ -202,7 +202,8 @@ export const actions = {
 				taken: await takenEventSlugs(db, takenSlugsInBundle()),
 				now: dryRun ? now : importAt,
 				dryRun,
-				allSlugs
+				allSlugs,
+				locals
 			});
 			if (!r.ok && r.status === 409) {
 				return fail(409, {

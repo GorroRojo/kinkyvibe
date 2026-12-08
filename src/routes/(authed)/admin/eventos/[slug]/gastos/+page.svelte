@@ -1,7 +1,6 @@
 <script>
 	/**
-	 * Ventas › Gastos y reparto (interruptor `gastos_reparto`; docs/tickets.md, «Gastos y
-	 * reparto»). Lo que entró sale de las órdenes del evento (el servidor); el lugar, las
+	 * Ventas › Gastos y reparto (docs/tickets.md, «Gastos y reparto»). Lo que entró sale de las órdenes del evento (el servidor); el lugar, las
 	 * contrataciones, los gastos, los otros ingresos y el reparto se cargan acá y se guardan en la
 	 * base con «Guardar». «Cerrar la cuenta» congela los números y guarda el resumen para el
 	 * resumen del año. La cuenta la hace src/lib/admin/reparto.js (la misma que en el servidor).

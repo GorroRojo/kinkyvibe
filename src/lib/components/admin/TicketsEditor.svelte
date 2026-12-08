@@ -84,9 +84,9 @@
 	export let waitlistEnabled = null;
 	/** @type {Record<string, number> | null} */
 	export let waitlistLive = null;
-	/** «Extras» (interruptor `extras`, decisión 0056): apagado, la sección no se ve. */
-	export let extrasEnabled = false;
-	/** Ofrece la meta de ganancia (interruptor `gastos_reparto`). */
+	/** Muestra «Extras» (decisión 0056): el editor de eventos sí, el importador no. */
+	export let showExtras = false;
+	/** Ofrece la meta de ganancia (Gastos y reparto): el editor de eventos sí, el importador no. */
 	export let profitGoal = false;
 	/**
 	 * Vendidos y reservados por extra (al editar; `null` = evento nuevo o sin datos). Un extra que ya
@@ -107,7 +107,7 @@
 		state.extras = (state.extras ?? []).filter((_, j) => j !== i);
 	}
 	// Borradores de antes de los extras: sin el campo.
-	$: if (extrasEnabled && !state.extras) state.extras = [];
+	$: if (showExtras && !state.extras) state.extras = [];
 	/**
 	 * Porcentaje del Fondo de hoy (`resolveFondoPercent`), para mostrar los precios con el Fondo en
 	 * los eventos KinkyVibe. `null` (no se sabe) o 0: no se muestran.
@@ -473,7 +473,7 @@
 				{idPrefix}
 			/>
 
-			{#if extrasEnabled && state.extras}
+			{#if showExtras && state.extras}
 				<!-- «Extras» (decisión 0056): lo que se suma a la compra; mismas tarjetas que los tipos. -->
 				<fieldset class="group" id="{idPrefix}-extras">
 					<legend>Extras</legend>

@@ -440,6 +440,9 @@ export async function setFormOpen(db, id, open, { by, now = Date.now() }) {
 	return res.meta.changes === 1;
 }
 
+/** Hasta cuándo se puede programar un envío (el panel y el conector): 60 días. */
+export const FORM_SCHEDULE_MAX_MS = 60 * 24 * 60 * 60 * 1000;
+
 /**
  * Pide mandar el link personal de un formulario «quienes tenían entrada» (no encuesta): desde
  * ahora (o desde `at`, si se programó para más adelante), a las órdenes aprobadas de su evento

@@ -1,7 +1,7 @@
 /**
  * Formularios en el conector de Claude (docs/conector-claude.md, «Formularios»;
- * docs/formularios.md). Solo con el interruptor `formularios` prendido, además de los del conector:
- * apagado, ni aparecen en las herramientas.
+ * docs/formularios.md). Con los interruptores del conector; los formularios ya no tienen el suyo
+ * (gorrite, 29/11): las herramientas los nombran siempre.
  *
  * - **Leer** (`buscar` y `leer` con `tipo: formulario`): la definición (nombre, dirección, texto,
  *   quién responde, evento, privacidad, quién ve las respuestas, preguntas), la dirección pública,
@@ -14,18 +14,23 @@
  * - **Sin historial**: los formularios no guardan versiones (no son objetos de
  *   `object_revisions`), así que `historial` y `deshacer` no los cubren. Sumarlos pediría una
  *   migración.
- * - Nada de mails: mandar el link a quienes tenían entrada, desde el panel.
+ * - **Mandar** el link de un formulario «quienes tenían entrada» (ya o programado) y cancelar un
+ *   envío programado: `mandar_formulario` y `cancelar_envio_formulario` (./mandarFormulario.js),
+ *   que suma {@link withForms} a `vista_previa` y `aplicar`. La encuesta de un evento
+ *   sale sola; los demás mails, desde el panel.
  */
-import { isFlagOn } from '$lib/server/flags.js';
 import { checkFormSave } from '$lib/server/formularios/admin.js';
 import { getFormDefaults } from '$lib/server/formularios/defaults.js';
+import { pendingFormCount } from '$lib/server/formularios/send.js';
 import {
 	SURVEY_OVERLAP_WARNING,
 	getForm,
 	listForms,
+	sendStats,
 	slugTaken,
 	surveyOverlap
 } from '$lib/server/formularios/store.js';
+import { argDeadline } from '$lib/utils/dates.js';
 import {
 	ACCESS_LABELS,
 	AUDIENCE_LABELS,
@@ -41,6 +46,7 @@ import {
 import { foldText } from '$lib/utils/text.js';
 import { ToolInputError, resolveEvent } from './tools.js';
 import { failMessage, runPanelAction, valueText } from './objetos.js';
+import { FORM_SEND_OPERATIONS, FORM_SEND_TEXT } from './mandarFormulario.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
 /** @typedef {import('./edicion.js').Plan} Plan */
@@ -114,18 +120,19 @@ const CLASS_OF = /** @type {Record<string, string>} */ ({
 const keyOf = (map, value) => Object.keys(map).find((k) => map[k] === value) ?? value;
 
 /**
- * Lo que se suma a la descripción de cada herramienta con los formularios prendidos.
+ * Lo que se suma a la descripción de cada herramienta por los formularios.
  * `historial` no: los formularios no tienen historial.
  */
 const TOOL_TEXT = /** @type {Record<string, string>} */ ({
 	buscar:
-		' Con los formularios prendidos, también formularios (`tipo: formulario`): nombre, dirección, si recibe respuestas y cuántas tiene.',
-	leer: ' Un formulario (`tipo: formulario`): su configuración y sus preguntas, la dirección pública, si recibe respuestas y cuántas tiene (nunca las respuestas ni quién respondió).',
+		' También formularios (`tipo: formulario`): nombre, dirección, si recibe respuestas y cuántas tiene.',
+	leer: ' Un formulario (`tipo: formulario`): su configuración y sus preguntas, la dirección pública, si recibe respuestas y cuántas tiene (nunca las respuestas ni quién respondió); uno «quienes tenían entrada», también `envio`: a cuántas compras les llegó el link, cuántas fallaron, si está programado o pedido y a cuántas les falta (nunca a quién).',
 	vista_previa:
-		' Formularios: `crear_borrador` y `editar_objeto` con `tipo: formulario`. Uno nuevo nace cerrado: abrirlo es otra edición (`abierto: true`). Los formularios no tienen historial: no se deshacen.',
-	aplicar: '',
+		' Formularios: `crear_borrador` y `editar_objeto` con `tipo: formulario`. Uno nuevo nace cerrado: abrirlo es otra edición (`abierto: true`). Los formularios no tienen historial: no se deshacen. `mandar_formulario` manda (o programa con `cuando`) el link de un formulario «quienes tenían entrada» a las compras confirmadas de su evento, y `cancelar_envio_formulario` cancela un envío programado: la vista previa dice a cuántas compras les llega y no manda nada; `aplicar` lo manda en el momento.',
+	aplicar:
+		' Con `mandar_formulario`, los mails salen apenas se aplica: aplicá solo después de que la persona vio a cuántas compras les llega y dijo que sí.',
 	mails:
-		' Con los formularios prendidos, `automaticos.formularios` trae también los links de los formularios del evento, por formulario.'
+		' `automaticos.formularios` trae también los links de los formularios del evento, por formulario, y de uno pedido o programado, `envio` (para cuándo está programado, o cuándo se pidió y a cuántas compras les falta).'
 });
 
 /** Los campos de un formulario en `cambios` (la descripción de `vista_previa` y `aplicar`). */
@@ -141,12 +148,12 @@ const CAMBIOS_TEXT =
 	'opciones, varias_opciones ninguna con «|»; numero puede llevar minimo y maximo; fecha se ' +
 	'responde aaaa-mm-dd).';
 
-/** Las instrucciones del servidor con los formularios prendidos. @param {boolean} edit */
+/** Lo que se suma a las instrucciones del servidor por los formularios. @param {boolean} edit */
 export const formsInstructions = (edit) =>
-	' Con los formularios prendidos, `buscar` y `leer` con `tipo: formulario` muestran cada ' +
+	' `buscar` y `leer` con `tipo: formulario` muestran cada ' +
 	'formulario y cuántas respuestas tiene, nunca las respuestas' +
 	(edit
-		? '; `crear_borrador` crea uno (nace cerrado) y `editar_objeto` lo cambia o lo abre. Los formularios no tienen historial ni se deshacen, y mandarlos por mail se hace desde el panel.'
+		? '; `crear_borrador` crea uno (nace cerrado) y `editar_objeto` lo cambia o lo abre. Los formularios no tienen historial ni se deshacen. La otra excepción de mails: `mandar_formulario` manda el link de un formulario «quienes tenían entrada» a las compras confirmadas de su evento (ya, o programado con `cuando`) y `cancelar_envio_formulario` cancela uno programado, siempre después de mostrar la vista previa (a cuántas compras les llega) y de que la persona diga que sí; `mails` y `leer` muestran a cuántas les llegó, nunca a quién.'
 		: '.');
 
 /**
@@ -161,18 +168,20 @@ export function withForms(definition) {
 	const props = d.inputSchema?.properties ?? {};
 	if (Array.isArray(props.tipo?.enum)) props.tipo.enum.push(FORM_TYPE);
 	if (props.cambios) props.cambios.description += CAMBIOS_TEXT;
+	// `vista_previa` y `aplicar`: mandar un formulario (./mandarFormulario.js).
+	if (Array.isArray(props.operacion?.enum)) {
+		props.operacion.enum.push(...FORM_SEND_OPERATIONS);
+		props.operacion.description +=
+			' ' + FORM_SEND_OPERATIONS.map((o) => `\`${o}\`: ${FORM_SEND_TEXT[o]}.`).join(' ');
+		props.objeto.description +=
+			' En `mandar_formulario` y `cancelar_envio_formulario`: el formulario (dirección o nombre).';
+		props.cuando = {
+			type: 'string',
+			description:
+				'En `mandar_formulario`: para programarlo, el día y la hora («AAAA-MM-DDTHH:MM», hora de Buenos Aires, hasta 60 días). Sin `cuando`, sale ya.'
+		};
+	}
 	return d;
-}
-
-/** ¿Están prendidos los formularios? @param {ToolContext} ctx */
-export const formsOn = (ctx) => isFlagOn(ctx.db, 'formularios').catch(() => false);
-
-/** Sin el interruptor `formularios`: un error claro. @param {ToolContext} ctx */
-export async function requireForms(ctx) {
-	if (!(await formsOn(ctx)))
-		throw new ToolInputError(
-			'Los formularios están apagados (Ajustes → Interruptores → «Formularios»).'
-		);
 }
 
 /** Las direcciones de un formulario. @param {Form} f */
@@ -259,6 +268,35 @@ async function eventTitle(slug) {
 }
 
 /**
+ * El envío del link de un formulario «quienes tenían entrada», en cantidades (nunca a quién): cuántos
+ * salieron, fallaron, están saliendo y se usaron, y si está programado o pedido (y a cuántas
+ * compras les falta).
+ * @param {ToolContext} ctx
+ * @param {Form} f
+ */
+async function formSendInfo(ctx, f) {
+	const stats = await sendStats(ctx.db, f.id);
+	const out = {
+		enviados: stats.sent,
+		fallaron: stats.failed,
+		saliendo: stats.pending,
+		usados: stats.used
+	};
+	if (f.sendAt == null) return { ...out, pedido: false };
+	if (f.sendAt > ctx.now)
+		return {
+			...out,
+			programado_para: new Date(f.sendAt).toISOString(),
+			programado_para_texto: `${argDeadline(f.sendAt)} (hora de Buenos Aires)`
+		};
+	return {
+		...out,
+		pedido: new Date(f.sendAt).toISOString(),
+		faltan: await pendingFormCount(ctx.db, f, { due: f.sendAt, now: ctx.now })
+	};
+}
+
+/**
  * Lo que devuelve `leer` de un formulario: la definición, la dirección pública, si recibe
  * respuestas y cuántas tiene. NUNCA las respuestas, nombres ni mails.
  * @param {ToolContext} ctx
@@ -281,6 +319,7 @@ export async function formForClaude(ctx, f) {
 		// Sin la casilla fija de «Avisame cuando haya otra edición» (un ajuste del panel).
 		preguntas: ownQuestions(f.questions).map(questionOut),
 		cantidad_de_respuestas: f.responses,
+		...(f.kind === 'form' && f.access === 'ticket' ? { envio: await formSendInfo(ctx, f) } : {}),
 		...(links.publico ? { url_publica: `${ctx.origin}${links.publico}` } : {}),
 		editado: { cuando: new Date(f.updatedAt).toISOString() },
 		enlaces: links
@@ -533,7 +572,7 @@ async function setPanelOpen(c, id, open) {
  * @param {ToolContext} ctx
  * @param {{ access: string, eventSlug?: string | null }} s
  */
-async function overlapsSurvey(ctx, s) {
+export async function overlapsSurvey(ctx, s) {
 	if (s.access !== 'ticket' || !s.eventSlug) return false;
 	try {
 		return (await surveyOverlap(ctx.db, s.eventSlug, await getFormDefaults(ctx.db))).surveyOn;
@@ -554,7 +593,6 @@ async function overlapsSurvey(ctx, s) {
  * @returns {Promise<Plan>}
  */
 export async function planFormEdit(ctx, operation, query, cambios) {
-	await requireForms(ctx);
 	const form = await findForm(ctx, query);
 	const input = await readInputs(ctx, cambios);
 	if (!Object.keys(input).length) throw new ToolInputError('No hay nada para cambiar.');
@@ -678,7 +716,6 @@ export async function planFormEdit(ctx, operation, query, cambios) {
  * @returns {Promise<Plan>}
  */
 export async function planFormCreate(ctx, cambios) {
-	await requireForms(ctx);
 	const input = await readInputs(ctx, cambios);
 	if (input.abierto === true)
 		throw new ToolInputError(

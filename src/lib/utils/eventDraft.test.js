@@ -328,6 +328,30 @@ describe('buildEventMarkdown (duplicating real events)', () => {
 		expect(formFromSource(withStatus('agotadas'), { today }).status).toBe('anunciado');
 	});
 
+	it('«¿Queda grabado?»: duplicar lo copia; cambiarlo escribe true/false; «Sin decir» borra la clave', () => {
+		const src = post('picantearla-2026-09').replace(/^status: /m, 'grabado: sí\nstatus: ');
+		const form = formFromSource(src, { today });
+		expect(form.grabado).toBe('si');
+		const dates = { startDate: '2026-10-10', endDate: '2026-10-11' };
+		// Sin cambiarlo, la línea queda como estaba.
+		expect(buildEventMarkdown(src, { ...form, ...dates })).toContain('\ngrabado: sí\n');
+		expect(meta(buildEventMarkdown(src, { ...form, ...dates, grabado: 'no' })).grabado).toBe(false);
+		const none = buildEventMarkdown(src, { ...form, ...dates, grabado: '' });
+		expect(meta(none)).not.toHaveProperty('grabado');
+		expect(none).not.toContain('grabado');
+		// Desde cero, sin decir; elegido, se escribe.
+		const blank = formFromSource(NEW_EVENT_TEMPLATE, { today, fromTemplate: true });
+		expect(blank.grabado).toBe('');
+		const fresh = buildEventMarkdown(NEW_EVENT_TEMPLATE, {
+			...blank,
+			title: 'Charla Inventada',
+			startDate: '2026-10-10',
+			endDate: '2026-10-10',
+			grabado: 'si'
+		});
+		expect(meta(fresh).grabado).toBe(true);
+	});
+
 	it('handles CRLF sources and uploaded images', () => {
 		const src = post('amichis-2024-09');
 		const form = formFromSource(src, { today });

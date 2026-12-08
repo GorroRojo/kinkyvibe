@@ -197,6 +197,76 @@ export function isOnlineEvent(meta, opts) {
 }
 
 /**
+ * Si un evento online queda grabado: la clave `grabado` del frontmatter (va en `extra`, como
+ * `modalidad`). `true` = «Queda grabado», `false` = «No queda grabado», sin la clave = no se dice.
+ * Lo escriben los editores (el select «¿Queda grabado?», solo si el evento es online) y lo
+ * muestran la página del evento y la segunda línea del lugar en los posts de Instagram, como los
+ * escribe quien arma los posts.
+ */
+export const RECORDED_KEY = 'grabado';
+
+/** Lo que dicen la página y los posts de Instagram. */
+export const RECORDED_TEXT = Object.freeze({
+	yes: 'Queda grabado',
+	no: 'No queda grabado'
+});
+
+/** Las opciones del select «¿Queda grabado?» de los editores (`''` = sin la clave). */
+export const RECORDED_OPTIONS = Object.freeze([
+	{ value: '', label: 'Sin decir' },
+	{ value: 'si', label: 'Sí, queda grabado' },
+	{ value: 'no', label: 'No queda grabado' }
+]);
+
+/**
+ * Lo que dice `grabado`: `true`, `false` o `null` (no lo dice). Acepta también lo que se puede
+ * escribir a mano en el frontmatter («sí», «no», «true», «false», «1», «0»), sin importar
+ * mayúsculas ni tildes.
+ * @param {Record<string, any> | null | undefined} meta
+ * @returns {boolean | null}
+ */
+export function recordedOf(meta) {
+	const v = meta?.[RECORDED_KEY];
+	if (typeof v === 'boolean') return v;
+	if (typeof v !== 'string' && typeof v !== 'number') return null;
+	const t = normalizePlaceText(String(v));
+	if (['true', 'si', 'yes', '1'].includes(t)) return true;
+	if (['false', 'no', '0'].includes(t)) return false;
+	return null;
+}
+
+/**
+ * «Queda grabado», «No queda grabado» o '' (no lo dice).
+ * @param {Record<string, any> | null | undefined} meta
+ */
+export function recordedLine(meta) {
+	const r = recordedOf(meta);
+	return r === null ? '' : r ? RECORDED_TEXT.yes : RECORDED_TEXT.no;
+}
+
+/**
+ * La opción del select «¿Queda grabado?» para lo que dice el evento: 'si', 'no' o ''.
+ * @param {Record<string, any> | null | undefined} meta
+ * @returns {'' | 'si' | 'no'}
+ */
+export function recordedChoice(meta) {
+	const r = recordedOf(meta);
+	return r === null ? '' : r ? 'si' : 'no';
+}
+
+/**
+ * Lo que se escribe en `grabado` para una opción del select: `true`, `false` o `null` («Sin
+ * decir»: se borra la clave).
+ * @param {unknown} choice
+ * @returns {boolean | null}
+ */
+export function recordedFromChoice(choice) {
+	if (choice === 'si') return true;
+	if (choice === 'no') return false;
+	return null;
+}
+
+/**
  * «Nombre · Dirección» (como un lugar con nombre y dirección, `venueLine`), o lo que haya de los
  * dos; el mismo texto en los dos, una sola vez. '' sin nada.
  * @param {unknown} name

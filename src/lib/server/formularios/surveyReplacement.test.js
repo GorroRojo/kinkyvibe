@@ -71,7 +71,6 @@ afterAll(async () => {
 });
 beforeEach(async () => {
 	await resetDB(t.db);
-	env.value.FORMULARIOS_ENABLED = '1';
 	clearFlagCache();
 });
 
@@ -134,12 +133,10 @@ function captureFetch() {
 	return { sent, fetch };
 }
 
-const platform = () => /** @type {any} */ ({ env: { DB: t.db } });
 const ORIGIN = 'https://kinkyvibe.example';
 
 /** @param {typeof fetch} fetch @param {number} now */
-const cron = (fetch, now) =>
-	runFormsCron({ db: t.db, platform: platform(), origin: ORIGIN, fetch, now });
+const cron = (fetch, now) => runFormsCron({ db: t.db, origin: ORIGIN, fetch, now });
 
 describe('un formulario como la encuesta del evento', () => {
 	it('con el reemplazo, no hay aviso de dos mails (#697)', async () => {

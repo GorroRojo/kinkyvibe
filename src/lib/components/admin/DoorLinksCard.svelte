@@ -5,7 +5,7 @@
 	 * se ve una sola vez, al crearlo (`result.url`); después solo su etiqueta, quién y cuándo.
 	 * Acciones `?/crearLinkPuerta` y `?/revocarLinkPuerta` del +page.server.js de la ficha.
 	 *
-	 * Con el interruptor `extras` y un evento con extras (`doorLinks.bar`), «Para» elige un link de
+	 * En un evento con extras (`doorLinks.bar`), «Para» elige un link de
 	 * puerta o un «Link de barra», que abre solo /barra/<evento>: ver y entregar extras (decisión
 	 * 0056). Los links de barra llevan la marca «Barra» en la lista.
 	 */

@@ -44,7 +44,7 @@ import {
 import { cleanAlt } from '$lib/utils/imageAlt.js';
 import { listEvents } from '$lib/server/eventos/index.js';
 import { listTicketedEvents } from '$lib/server/tickets/events.js';
-import { profitsEnabled, profitsQuery } from '$lib/server/tickets/ganancia.js';
+import { profitsQuery } from '$lib/server/tickets/ganancia.js';
 import { resolveFondoMonth } from '$lib/server/tickets/fondoMonth.js';
 import { sendOrderEmail, siteOrigin } from '$lib/server/tickets/index.js';
 import { getOrder } from '$lib/server/tickets/orders.js';
@@ -84,8 +84,6 @@ export async function load({ locals, url, platform, fetch, setHeaders }) {
 		},
 		{ failed }
 	);
-	// La ganancia (Gastos y reparto): si está prendido, va en la segunda tanda.
-	const profitsOn = profitsEnabled(platform);
 	const others = Promise.all([
 		resolveFondoMonth({ db, fetch, now }),
 		// El uso de las etiquetas (para lo que Etiquetas tiene para revisar).
@@ -128,7 +126,6 @@ export async function load({ locals, url, platform, fetch, setHeaders }) {
 
 	// fondo.kinkyvibe.ar y el uso de las etiquetas no frenan la segunda tanda: se esperan al final.
 	const s1 = await first;
-	const withProfits = await profitsOn;
 	const reminderList = s1.settings ? parseReminders(s1.settings.reminders) : [];
 	// Segunda: lo que depende de la lista de eventos o de la primera tanda (la última visita, los
 	// ajustes de los recordatorios).
@@ -150,7 +147,8 @@ export async function load({ locals, url, platform, fetch, setHeaders }) {
 			since: s1.seen
 				? sinceLastVisitQuery({ since: s1.seen.since, login: user.login, titles })
 				: noQuery(null),
-			profits: withProfits ? profitsQuery(profitSlugs) : noQuery(null),
+			// La ganancia (Gastos y reparto).
+			profits: profitsQuery(profitSlugs),
 			...Object.fromEntries(
 				focusSlugs.map((slug) => [`trend:${slug}`, eventSalesTrendQuery(slug, now)])
 			)

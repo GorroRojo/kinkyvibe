@@ -249,7 +249,7 @@
 	{/if}
 
 	{#if data.forms}
-		<!-- Formularios de este evento (interruptor `formularios`, docs/formularios.md). -->
+		<!-- Formularios de este evento (docs/formularios.md). -->
 		<Card title="Formularios de este evento">
 			{#if data.forms.length}
 				<ul class="forms">
