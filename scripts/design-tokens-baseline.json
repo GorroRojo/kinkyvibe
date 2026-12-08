@@ -1,0 +1,650 @@
+{
+	"src/lib/admin/panel.scss": {
+		"colors": 0,
+		"sizes": 3
+	},
+	"src/lib/components/CalendarHeader.svelte": {
+		"colors": 2,
+		"sizes": 1
+	},
+	"src/lib/components/CardRow.svelte": {
+		"colors": 2,
+		"sizes": 0
+	},
+	"src/lib/components/Carrousel.svelte": {
+		"colors": 0,
+		"sizes": 32
+	},
+	"src/lib/components/Footer.svelte": {
+		"colors": 1,
+		"sizes": 2
+	},
+	"src/lib/components/GlosarioItem.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/MockCheckout.svelte": {
+		"colors": 6,
+		"sizes": 0
+	},
+	"src/lib/components/PartesTaller.svelte": {
+		"colors": 2,
+		"sizes": 0
+	},
+	"src/lib/components/ParticipacionesPorRol.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/ReadingTime.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/SearchButton.svelte": {
+		"colors": 6,
+		"sizes": 0
+	},
+	"src/lib/components/SearchPalette.svelte": {
+		"colors": 10,
+		"sizes": 0
+	},
+	"src/lib/components/TagBar.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/UserMenu.svelte": {
+		"colors": 2,
+		"sizes": 0
+	},
+	"src/lib/components/admin/ChipCombobox.svelte": {
+		"colors": 6,
+		"sizes": 0
+	},
+	"src/lib/components/admin/ComboCodes.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/CopyChoices.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/lib/components/admin/DateChangeOffer.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/DayPicker.svelte": {
+		"colors": 5,
+		"sizes": 0
+	},
+	"src/lib/components/admin/DemoReload.svelte": {
+		"colors": 4,
+		"sizes": 0
+	},
+	"src/lib/components/admin/DniReveal.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/DuplicateChooser.svelte": {
+		"colors": 6,
+		"sizes": 4
+	},
+	"src/lib/components/admin/EventTagRules.svelte": {
+		"colors": 2,
+		"sizes": 0
+	},
+	"src/lib/components/admin/GeneralFieldScope.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/lib/components/admin/ImagePicker.svelte": {
+		"colors": 14,
+		"sizes": 3
+	},
+	"src/lib/components/admin/LibraryLinkPicker.svelte": {
+		"colors": 7,
+		"sizes": 0
+	},
+	"src/lib/components/admin/MailTemplateEditor.svelte": {
+		"colors": 1,
+		"sizes": 2
+	},
+	"src/lib/components/admin/PartesEditor.svelte": {
+		"colors": 0,
+		"sizes": 22
+	},
+	"src/lib/components/admin/PostEditor.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/SalesGoalField.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/TicketTiersEditor.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/TicketsEditor.svelte": {
+		"colors": 2,
+		"sizes": 0
+	},
+	"src/lib/components/admin/admin.scss": {
+		"colors": 3,
+		"sizes": 0
+	},
+	"src/lib/components/admin/agenda/AgendaSheet.svelte": {
+		"colors": 0,
+		"sizes": 3
+	},
+	"src/lib/components/admin/agenda/ConfirmDraft.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/agenda/DayNoteChip.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/agenda/DayNoteEditor.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/agenda/EventDetail.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/agenda/InstagramPosts.svelte": {
+		"colors": 2,
+		"sizes": 1
+	},
+	"src/lib/components/admin/agenda/PendingBar.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/lib/components/admin/agenda/QuickAdd.svelte": {
+		"colors": 0,
+		"sizes": 3
+	},
+	"src/lib/components/admin/agenda/SheetFilters.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/amigues/ClaimsCard.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/amigues/ProfileEditorForm.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/amigues/ProfilesTable.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/charts/Chart.svelte": {
+		"colors": 9,
+		"sizes": 2
+	},
+	"src/lib/components/admin/charts/Sparkline.svelte": {
+		"colors": 3,
+		"sizes": 0
+	},
+	"src/lib/components/admin/content/ContentEditor.svelte": {
+		"colors": 13,
+		"sizes": 0
+	},
+	"src/lib/components/admin/content/ContentList.svelte": {
+		"colors": 0,
+		"sizes": 4
+	},
+	"src/lib/components/admin/content/QuickTags.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/door/DoorGuide.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/lib/components/admin/door/DoorList.svelte": {
+		"colors": 2,
+		"sizes": 12
+	},
+	"src/lib/components/admin/door/DoorResult.svelte": {
+		"colors": 15,
+		"sizes": 6
+	},
+	"src/lib/components/admin/door/DoorScanner.svelte": {
+		"colors": 12,
+		"sizes": 0
+	},
+	"src/lib/components/admin/door/DoorScreen.svelte": {
+		"colors": 21,
+		"sizes": 20
+	},
+	"src/lib/components/admin/door/ExtrasDelivery.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/door/Sheet.svelte": {
+		"colors": 1,
+		"sizes": 3
+	},
+	"src/lib/components/admin/event-form/BodySection.svelte": {
+		"colors": 4,
+		"sizes": 2
+	},
+	"src/lib/components/admin/event-form/EventForm.svelte": {
+		"colors": 2,
+		"sizes": 0
+	},
+	"src/lib/components/admin/event-form/FieldGrid.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/event-form/FilePreview.svelte": {
+		"colors": 2,
+		"sizes": 0
+	},
+	"src/lib/components/admin/event-form/ImageSection.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/event-form/PersonasField.svelte": {
+		"colors": 7,
+		"sizes": 0
+	},
+	"src/lib/components/admin/event-form/PlaceSection.svelte": {
+		"colors": 5,
+		"sizes": 0
+	},
+	"src/lib/components/admin/event-form/SaveStatus.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/event-form/SectionIndex.svelte": {
+		"colors": 6,
+		"sizes": 4
+	},
+	"src/lib/components/admin/forms/QuestionEditor.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/inicio/ActivityFeed.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/lib/components/admin/inicio/Agenda.svelte": {
+		"colors": 0,
+		"sizes": 3
+	},
+	"src/lib/components/admin/inicio/SalesCard.svelte": {
+		"colors": 0,
+		"sizes": 5
+	},
+	"src/lib/components/admin/ordenes/AnswerList.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/lib/components/admin/ordenes/AnswersView.svelte": {
+		"colors": 2,
+		"sizes": 5
+	},
+	"src/lib/components/admin/ordenes/HolderRow.svelte": {
+		"colors": 1,
+		"sizes": 3
+	},
+	"src/lib/components/admin/ordenes/OrderBulkBar.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/ordenes/OrderCard.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/lib/components/admin/ordenes/OrderEditor.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/ordenes/OrderFilters.svelte": {
+		"colors": 0,
+		"sizes": 4
+	},
+	"src/lib/components/admin/ordenes/OrderHistory.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/ordenes/OrderMove.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/ordenes/RefundAllPanel.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/panel/CapacityBar.svelte": {
+		"colors": 2,
+		"sizes": 0
+	},
+	"src/lib/components/admin/panel/GoalProgress.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/panel/MoreAreas.svelte": {
+		"colors": 0,
+		"sizes": 5
+	},
+	"src/lib/components/admin/panel/NavShortcut.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/panel/OverrideDialog.svelte": {
+		"colors": 3,
+		"sizes": 0
+	},
+	"src/lib/components/admin/panel/PlaceLink.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/panel/SalesThermometer.svelte": {
+		"colors": 12,
+		"sizes": 3
+	},
+	"src/lib/components/admin/panel/SearchBox.svelte": {
+		"colors": 1,
+		"sizes": 4
+	},
+	"src/lib/components/admin/panel/SideNav.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/lib/components/admin/panel/Stat.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/lib/components/admin/panel/UnsavedChanges.svelte": {
+		"colors": 3,
+		"sizes": 0
+	},
+	"src/lib/components/admin/personas/Ficha.svelte": {
+		"colors": 0,
+		"sizes": 3
+	},
+	"src/lib/components/admin/stats/PeriodFilter.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/lib/components/admin/stats/Visits.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/lib/components/admin/tags/RenameChoice.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/tags/TagGraph.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/admin/tags/TagTreeNode.svelte": {
+		"colors": 0,
+		"sizes": 6
+	},
+	"src/lib/components/admin/telegram/CommandsForm.svelte": {
+		"colors": 0,
+		"sizes": 4
+	},
+	"src/lib/components/amigues/ClaimProfile.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/amigues/VenueGeocoder.svelte": {
+		"colors": 5,
+		"sizes": 4
+	},
+	"src/lib/components/amigues/VenueMap.svelte": {
+		"colors": 3,
+		"sizes": 0
+	},
+	"src/lib/components/formularios/FormQuestions.svelte": {
+		"colors": 1,
+		"sizes": 3
+	},
+	"src/lib/components/formularios/PublicForm.svelte": {
+		"colors": 1,
+		"sizes": 2
+	},
+	"src/lib/components/interactivos/DondeGolpearUnCuerpo.svelte": {
+		"colors": 4,
+		"sizes": 0
+	},
+	"src/lib/components/purchase/PurchaseSummary.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/purchase/TicketsStep.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/ui/PageHeader.svelte": {
+		"colors": 1,
+		"sizes": 2
+	},
+	"src/lib/components/ui/Sheet.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/lib/components/ui/Tabs.svelte": {
+		"colors": 4,
+		"sizes": 2
+	},
+	"src/lib/styles/style.scss": {
+		"colors": 3,
+		"sizes": 12
+	},
+	"src/routes/(authed)/admin/+layout.svelte": {
+		"colors": 1,
+		"sizes": 17
+	},
+	"src/routes/(authed)/admin/+page.svelte": {
+		"colors": 0,
+		"sizes": 5
+	},
+	"src/routes/(authed)/admin/[...section=soon]/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/ajustes/actividad/+page.svelte": {
+		"colors": 0,
+		"sizes": 3
+	},
+	"src/routes/(authed)/admin/ajustes/admins/+page.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/routes/(authed)/admin/ajustes/automatizaciones/+page.svelte": {
+		"colors": 0,
+		"sizes": 14
+	},
+	"src/routes/(authed)/admin/ajustes/carrusel/+page.svelte": {
+		"colors": 3,
+		"sizes": 9
+	},
+	"src/routes/(authed)/admin/ajustes/textos-bot/+page.svelte": {
+		"colors": 22,
+		"sizes": 35
+	},
+	"src/routes/(authed)/admin/ajustes/vistas-previas/+page.svelte": {
+		"colors": 11,
+		"sizes": 11
+	},
+	"src/routes/(authed)/admin/comunidad/avisos-de-puerta/+page.svelte": {
+		"colors": 0,
+		"sizes": 3
+	},
+	"src/routes/(authed)/admin/comunidad/cuentas/perfiles/[id]/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/comunidad/formularios/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/comunidad/formularios/[id]/respuestas/+page.svelte": {
+		"colors": 0,
+		"sizes": 4
+	},
+	"src/routes/(authed)/admin/contenido/biblioteca/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/contenido/no-listadas/+page.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/routes/(authed)/admin/estadisticas/bot/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/estadisticas/ventas/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/etiquetas/+page.svelte": {
+		"colors": 0,
+		"sizes": 8
+	},
+	"src/routes/(authed)/admin/eventos/+page.svelte": {
+		"colors": 0,
+		"sizes": 7
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/+layout.svelte": {
+		"colors": 0,
+		"sizes": 4
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/+page.svelte": {
+		"colors": 0,
+		"sizes": 3
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/codigos/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/encuesta/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/gastos/+page.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/lista-espera/+page.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/mail/+page.svelte": {
+		"colors": 4,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/mails/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/ordenes/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/ordenes/cargar/+page.svelte": {
+		"colors": 0,
+		"sizes": 3
+	},
+	"src/routes/(authed)/admin/eventos/[slug]/ventas/+page.svelte": {
+		"colors": 11,
+		"sizes": 2
+	},
+	"src/routes/(authed)/admin/eventos/agenda-impresa/+page.svelte": {
+		"colors": 13,
+		"sizes": 0
+	},
+	"src/routes/(authed)/admin/eventos/importar/+page.svelte": {
+		"colors": 10,
+		"sizes": 0
+	},
+	"src/routes/(authed)/admin/eventos/lugares/importar/+page.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/routes/(authed)/admin/eventos/lugares/vincular/+page.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/routes/(authed)/admin/eventos/nuevo/+page.svelte": {
+		"colors": 1,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/eventos/roles/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/eventos/series/+page.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/routes/(authed)/admin/mensajes/lo-que-sigo/+page.svelte": {
+		"colors": 0,
+		"sizes": 16
+	},
+	"src/routes/(authed)/admin/mensajes/plantillas/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(authed)/admin/ventas/+page.svelte": {
+		"colors": 0,
+		"sizes": 1
+	},
+	"src/routes/(content)/calendario/+page.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
+	"src/routes/(content)/calendario/[event]/compartir/+page.svelte": {
+		"colors": 2,
+		"sizes": 0
+	},
+	"src/routes/(custom)/cdh/+page.svelte": {
+		"colors": 5,
+		"sizes": 2
+	},
+	"src/routes/+error.svelte": {
+		"colors": 1,
+		"sizes": 2
+	},
+	"src/routes/+layout.svelte": {
+		"colors": 3,
+		"sizes": 0
+	},
+	"src/routes/barra/+page.svelte": {
+		"colors": 0,
+		"sizes": 2
+	},
+	"src/routes/barra/[slug]/+page.svelte": {
+		"colors": 20,
+		"sizes": 4
+	},
+	"src/routes/entradas/t/[token]/+page.svelte": {
+		"colors": 3,
+		"sizes": 2
+	},
+	"src/routes/paypal/simular/[id]/+page.svelte": {
+		"colors": 5,
+		"sizes": 0
+	},
+	"src/routes/puerta/+page.svelte": {
+		"colors": 0,
+		"sizes": 5
+	},
+	"src/routes/telegram/app/+page.svelte": {
+		"colors": 8,
+		"sizes": 11
+	},
+	"src/routes/telegram/puerta/+page.svelte": {
+		"colors": 19,
+		"sizes": 9
+	}
+}

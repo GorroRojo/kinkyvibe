@@ -8,7 +8,9 @@ El panel de admin redefine los de color y sombra para su tema oscuro en
 ## Lo que no se rompe
 
 - En los componentes no van px/rem sueltos para letra, `gap` o `padding`: usá un token. Si ningún
-  token sirve, mejor preguntar antes que inventar un tamaño.
+  token sirve, mejor preguntar antes que inventar un tamaño. Lo controla la CI con un trinquete
+  (`node scripts/design-tokens-ratchet.js`, junto con los colores sueltos; ver
+  [pruebas-y-ci.md](pruebas-y-ci.md)): el código viejo puede tener los que ya tenía, no más.
 - Pesos de letra: **400 y 700**, nada más (Lato no tiene 600; el navegador lo dibuja como 700).
 - Lato es propia (`src/lib/styles/fonts/`, los `@font-face` de `style.scss`). Las dos latin
   (400 y 700) se precargan con la opción `preload` de SvelteKit (`src/lib/server/preload.js`, en

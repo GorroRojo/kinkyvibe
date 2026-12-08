@@ -37,7 +37,7 @@ cuentan) o una herramienta de la CI que no entra al build (`scripts/vitest/`, `s
 
 | Job (nombre en GitHub)  | Pasos, en orden                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Cómo reproducirlo en tu compu                                                                    |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `unit`                  | **Lint** (`npm run lint`) → **Prettier** (`npm run format:check`)                                                                                                                                                                                                                                                                                                                                                                                                      | `npm run lint && npm run format:check`                                                           |
+| `unit`                  | **Lint** (`npm run lint`) → **Design tokens ratchet** (`node scripts/design-tokens-ratchet.js`) → **Prettier** (`npm run format:check`)                                                                                                                                                                                                                                                                                                                                | `npm run lint && npm run format:check`                                                           |
 | `tests (1/4)` … `(4/4)` | trae la caché de vitest → **Unit + content tests** repartidas en 4 máquinas por tiempo (`npx vitest run --shard=N/4 --fsModuleCache`): juntas corren todas                                                                                                                                                                                                                                                                                                             | `npx vitest run` (todas), `npx vitest run --shard=1/4` o `npm run test:related`                  |
 | `e2e`                   | trae la base sembrada de la caché, si está → **Build + seed + Chromium** en paralelo (`npm run build`, `node scripts/semilla.js` si la base no vino de la caché, y `scripts/chromium-ci.sh`) → guarda la base sembrada → **Worker bundle** (`npx wrangler deploy --dry-run --outdir .wrangler/dry-run`) → guardia del modo demo → **E2E smoke tests** (`npx playwright test`, con `PW_NO_BUILD=1`)                                                                     | `npm run build && PW_NO_BUILD=1 npm run test:e2e` (o solo `npm run test:e2e`, que compila antes) |
 | `typecheck`             | **svelte-check ratchet** (`node scripts/svelte-check-ratchet.js`)                                                                                                                                                                                                                                                                                                                                                                                                      | `node scripts/svelte-check-ratchet.js`                                                           |
@@ -458,6 +458,17 @@ cuenta **más** errores que la línea de base; el log del job `typecheck` lista 
 Si alguna vez bajan, el script pasa y pide bajar el número en el mismo PR; **nunca se sube** para
 que dé verde. `npm run check` corre svelte-check sin trinquete (lo mismo, sin comparar).
 
+### Colores y tamaños sueltos (con trinquete)
+
+`node scripts/design-tokens-ratchet.js` (en el job `unit`, después del lint) cuenta, en los
+`<style>` de los `.svelte` y en los `.scss`/`.css` de `src/`, los colores sueltos (`#hex`, `rgb()`,
+`hsl()`) y los px/rem sueltos en `font-size`, `gap` y `padding` (docs/estilo.md, «Lo que no se
+rompe»). Falla si **algún archivo** tiene más que en `scripts/design-tokens-baseline.json` (uno
+que no está ahí tiene 0). Arrancó con los que había (836 en 12/2026). `--list` muestra cada uno
+con su línea; si bajan, `--update` escribe los números nuevos (nunca sube uno) y se commitea en el
+mismo PR. Una excepción de verdad (la agenda impresa, un color que viene de los datos) lleva
+`/* token-ok: por qué */` en su línea; no es para dar verde.
+
 ## Protecciones para agentes
 
 - **Guardia de merge** (`scripts/hooks/check-merge.js`, conectado en `.claude/settings.json`):
@@ -478,6 +489,7 @@ npm run lint
 npm run test:related          # las pruebas de lo que cambiaste (la CI corre todas: npx vitest run)
 npm run build
 node scripts/svelte-check-ratchet.js
+node scripts/design-tokens-ratchet.js
 npm run format:check          # la CI lo corre (npm run format lo arregla)
 npx playwright test -c playwright.tickets.config.js  # si tocaste entradas o el panel (la CI no lo corre)
 ```
