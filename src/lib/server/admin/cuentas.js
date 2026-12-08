@@ -285,6 +285,7 @@ const ORIGIN_SQL = /** @type {Record<string, string>} */ ({
  *   rejected: boolean,
  *   legacySlug: string | null,
  *   origin: 'ficha' | 'cuenta' | 'panel',
+ *   email: string,
  *   managers: { accountId: string, email: string | null, role: 'owner' | 'manager', deleted: boolean }[]
  * }} AdminProfile
  */
@@ -342,6 +343,8 @@ export async function listProfiles(
 			rejected: Number(r.rejected) === 1,
 			legacySlug,
 			origin: profileOrigin({ imported: legacySlug !== null, createdBy: o.created_by }),
+			// El mail de los datos del perfil (el que propone «Invitar a manejarlo»).
+			email: typeof o.data?.email === 'string' ? o.data.email.trim() : '',
 			/** @type {AdminProfile['managers']} */
 			managers: []
 		};

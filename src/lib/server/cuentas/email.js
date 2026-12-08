@@ -148,3 +148,33 @@ export function buildProfileInviteEmail({ groupTitle, url, origin }) {
 	});
 	return { subject, html, text };
 }
+
+/**
+ * La invitación de les admins a manejar un perfil (Comunidad › Perfiles, «Invitar a manejarlo» e
+ * «Invitar en tanda»; src/lib/server/cuentas/invitarManejar.js). El asunto y el texto los aprobó
+ * gorrite tal cual (Mesa, 29/11); no son plantilla editable, como el aviso de los proyectos. Le
+ * llega a cualquier mail (tenga o no cuenta): con ese mail entra a Mi rincón y acepta ahí.
+ *
+ * @param {{ profileTitle: string, url: string, origin?: string }} input `url`: Mi rincón
+ * @returns {{ subject: string, html: string, text: string }}
+ */
+export function buildManageInviteEmail({ profileTitle, url, origin }) {
+	const subject = 'Tu perfil en Kinky Vibe: ¿lo querés manejar vos?';
+	const middle =
+		'Si querés, ahora lo podés editar y manejar vos: entrá con este mail y aceptá la invitación en';
+	const end = 'El link vence en 30 días. Si no te interesa, ignorá este mail.';
+	const text = [
+		`Hola: en kinkyvibe.ar está el perfil de ${profileTitle} en Amigues. ${middle} Mi rincón. ${end}`,
+		'',
+		url
+	].join('\n');
+	const html = mailLayout({
+		origin,
+		label: 'Invitación',
+		titleHtml: 'Tu perfil en Kinky Vibe',
+		contentHtml: `<p>Hola: en kinkyvibe.ar está el perfil de <strong>${escapeHtml(profileTitle)}</strong> en Amigues. ${middle} <a href="${escapeHtml(url)}" style="${MAIL_STYLES.link}">Mi rincón</a>. ${end}</p>`,
+		button: { href: url, label: 'Ir a Mi rincón' },
+		whyHtml: 'Te llega porque te invitaron a manejar un perfil en kinkyvibe.ar.'
+	});
+	return { subject, html, text };
+}
