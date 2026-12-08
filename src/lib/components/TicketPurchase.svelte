@@ -119,7 +119,7 @@
 		? Boolean(initial.rememberDni)
 		: (account?.rememberDni ?? false);
 	let code = initial.code ?? '';
-	/** Extras elegidos (id → cantidad; interruptor `extras`, decisión 0056). */
+	/** Extras elegidos (id → cantidad; decisión 0056). */
 	/** @type {Record<string, number>} */
 	let extrasChoice = Object.fromEntries(
 		(tickets.extras ?? []).map((e) => [

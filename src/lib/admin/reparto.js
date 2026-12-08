@@ -1,6 +1,5 @@
 /**
- * Gastos y reparto de un evento que vende entradas (interruptor `gastos_reparto`; docs/tickets.md,
- * «Gastos y reparto»). Funciones puras, las mismas en el servidor y en la página:
+ * Gastos y reparto de un evento que vende entradas (docs/tickets.md, «Gastos y reparto»). Funciones puras, las mismas en el servidor y en la página:
  *
  * - lo que entró, de las órdenes del evento (`eventIncome`), con el Fondo calculado orden por
  *   orden (lo que cubrió con su descuento y lo que recibió de las solidarias) y los extras de la

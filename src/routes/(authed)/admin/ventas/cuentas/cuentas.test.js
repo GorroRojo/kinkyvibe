@@ -1,16 +1,11 @@
 /**
- * Ventas › Cuentas del año: solo admins y con el interruptor `gastos_reparto`; «Lo que le tocó a
+ * Ventas › Cuentas del año: solo admins; «Lo que le tocó a
  * cada parte» sale de la foto de cada cierre y nunca en el CSV («Descargar CSV» arma las filas de
  * `events`, que no tienen partes). D1 de miniflare; eventos y personas inventados.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const flag = vi.hoisted(() => ({ on: true }));
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
-vi.mock('$lib/server/flags.js', async (importOriginal) => ({
-	.../** @type {object} */ (await importOriginal()),
-	gastosRepartoEnabled: async () => flag.on
-}));
 
 import { render } from 'svelte/server';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
@@ -36,7 +31,6 @@ afterAll(async () => {
 });
 beforeEach(async () => {
 	await resetDB(t.db);
-	flag.on = true;
 	const data = {
 		...emptyAccount(),
 		venue: { ...emptyAccount().venue, kind: 'fijo', amount: 20000 },
@@ -83,11 +77,9 @@ const call = (locals) =>
 	);
 
 describe('Cuentas del año', () => {
-	it('solo admins, y con el interruptor apagado da 404', async () => {
+	it('solo admins', async () => {
 		await expect(call(notAdmin)).rejects.toMatchObject({ status: 403 });
 		await expect(call({})).rejects.toMatchObject({ status: 303 });
-		flag.on = false;
-		await expect(call(admin)).rejects.toMatchObject({ status: 404 });
 	});
 
 	it('suma lo de cada parte y lo muestra; las filas del CSV no tienen partes', async () => {

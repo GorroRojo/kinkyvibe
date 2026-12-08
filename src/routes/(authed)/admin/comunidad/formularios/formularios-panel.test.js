@@ -60,7 +60,6 @@ afterAll(async () => {
 });
 beforeEach(async () => {
 	await resetDB(t.db);
-	env.value.FORMULARIOS_ENABLED = '1';
 	clearFlagCache();
 });
 
@@ -134,23 +133,6 @@ function save(id, values) {
 }
 
 describe('permisos', () => {
-	it('sin interruptor, 404 (también en las acciones y el CSV)', async () => {
-		env.value.FORMULARIOS_ENABLED = '0';
-		clearFlagCache();
-		expect((await thrown(() => list.load(fakeEvent())))?.status).toBe(404);
-		expect(
-			(await thrown(() => list.actions.create(fakeEvent({ form: { title: 'x' } }))))?.status
-		).toBe(404);
-		expect((await thrown(() => csv.GET(fakeEvent({ params: { id: '1' } }))))?.status).toBe(404);
-		expect((await thrown(() => encuesta.load(fakeEvent({ params: { slug: SLUG } }))))?.status).toBe(
-			404
-		);
-		expect((await thrown(() => porDefecto.load(fakeEvent())))?.status).toBe(404);
-		expect((await thrown(() => porDefecto.actions.save(fakeEvent({ form: {} }))))?.status).toBe(
-			404
-		);
-	});
-
 	it('solo admins', async () => {
 		const notAdmin = { id: 1, login: 'no-admin' };
 		expect((await thrown(() => list.load(fakeEvent({ user: notAdmin }))))?.status).toBe(403);

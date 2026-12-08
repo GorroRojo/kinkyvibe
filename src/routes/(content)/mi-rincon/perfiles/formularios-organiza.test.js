@@ -63,7 +63,6 @@ afterAll(async () => {
 });
 beforeEach(async () => {
 	await resetDB(t.db);
-	env.value.FORMULARIOS_ENABLED = '1';
 	clearFlagCache();
 });
 
@@ -183,7 +182,7 @@ describe('respuestas de formularios para les organizadores', () => {
 		]);
 	});
 
-	it('404: quien facilita, un formulario solo para admins, el interruptor apagado', async () => {
+	it('404: quien facilita, un formulario solo para admins', async () => {
 		const { organizer, facilitator, survey, adminsId } = await seed();
 		expect(
 			(
@@ -200,14 +199,5 @@ describe('respuestas de formularios para les organizadores', () => {
 		expect(
 			(await thrown(() => formPage.load(fakeEvent({ id: 999999, member: organizer }))))?.status
 		).toBe(404);
-		env.value.FORMULARIOS_ENABLED = '0';
-		clearFlagCache();
-		expect(
-			(await thrown(() => formPage.load(fakeEvent({ id: survey.id, member: organizer }))))?.status
-		).toBe(404);
-		const list = /** @type {any} */ (
-			await eventPage.load(fakeEvent({ id: '', member: organizer }))
-		);
-		expect(list.forms).toEqual([]);
 	});
 });

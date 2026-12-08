@@ -25,7 +25,6 @@ import { qrSvg } from '$lib/server/tickets/qr.js';
 import { buyerLocation } from '$lib/server/amigues/venues.js';
 import { workshopPartsList } from '$lib/server/tickets/workshopParts.js';
 import { salePlaceText } from '$lib/utils/eventPlace.js';
-import { extrasEnabled } from '$lib/server/flags.js';
 import { orderExtras } from '$lib/server/tickets/extras.js';
 import { extrasShortText } from '$lib/utils/extras.js';
 import { inPresenceWindow } from '$lib/server/tickets/presence.js';
@@ -64,13 +63,9 @@ export async function load({ params, platform, url, locals }) {
 		workshopPartsList(db, ticket.event_slug, { online: onlineP, buyer: valid }),
 		// Eventos online: el link de la transmisión (solo con la compra aprobada), sin QR.
 		onlineP.then((online) => (online && valid ? streamLinkFor(db, ticket.event_slug) : null)),
-		// Extras de la compra (interruptor `extras`, decisión 0056): «+ 2 × Trago».
-		// Sin extras en el evento, ni el interruptor ni la tabla se leen.
-		configP.then(async (c) =>
-			valid && c?.extras?.length && (await extrasEnabled(platform))
-				? orderExtras(db, ticket.order_id)
-				: []
-		)
+		// Extras de la compra (decisión 0056): «+ 2 × Trago». Sin extras en el evento, la tabla no
+		// se lee.
+		configP.then((c) => (valid && c?.extras?.length ? orderExtras(db, ticket.order_id) : []))
 	]);
 	const online = Boolean(config?.online);
 	const venue = online ? null : buyerVenue;

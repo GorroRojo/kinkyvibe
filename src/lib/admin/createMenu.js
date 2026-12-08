@@ -99,7 +99,7 @@ export const CREATE_ITEMS = Object.freeze([
 		keywords: 'nuevo crear codigo descuento cupon'
 	},
 	{
-		// Formularios (interruptor `formularios`; apagado, no aparece: su sección está oculta).
+		// Formularios (docs/formularios.md).
 		id: 'formulario',
 		label: 'Formulario',
 		hint: 'Comunidad › Formularios',
