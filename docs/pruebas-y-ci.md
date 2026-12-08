@@ -271,6 +271,17 @@ se dice; nunca para tapar una falla real):
   (`mi-link.test.js`, ~21 s en una compu cargada) es menos del 4 % del total, y mover un archivo
   ahorra menos que el arranque de una máquina. Y borrar una prueba sigue necesitando el sí de
   gorrite por cada una (`tests-auditoria` en [plan.md](plan.md)).
+- **Dónde se va el tiempo** (medido el 8/12/2026, `tests-auditoria`): con los tiempos de la CI,
+  las pruebas suman ~1070 s en 769 archivos. Lo más grande que queda es **levantar un workerd por
+  archivo**: `createTestDB` tarda ~0,65 s en un proceso nuevo con la plantilla lista (~0,4 s si
+  el proceso ya levantó uno) y ~1,7 s en los primeros archivos de cada parte, que arrancan antes de
+  que la plantilla esté y migran solos. Lo usan 334 archivos: ~200 s, cerca del 19 % del total
+  (unos 10 s por parte, en reloj). Lo segundo es la semilla entera (`loadSeed`, ~5-7 s, en
+  `pedido-consultas`, `read-una-tanda` y `semilla.test.js`): casi todo es la importación de
+  `calendario` y `material`, 570 publicaciones de a una (~2700 idas, ~14 700 sentencias); las
+  etiquetas, la wiki y les amigues tardan menos de 1 s. Ninguna de las dos se cambió todavía: la
+  primera toca el aislamiento de todas las pruebas con base y la segunda es código del importador
+  de verdad (ver el ítem en [plan.md](plan.md)).
 - **Borradas porque lo que probaban ya no existe** (gorrite, Mesa 29/11: «ya no hace falta el
   interruptor» de «Extras en la compra», «Formularios» y «Gastos y reparto»). Eran las pruebas de
   «con el interruptor apagado, X no se ve / da 404»; las de cómo anda prendido quedan:
