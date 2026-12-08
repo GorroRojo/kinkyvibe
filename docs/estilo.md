@@ -332,8 +332,10 @@ elección de gorrite sobre el prototipo «Filtros en el celu» (#283):
 - **Sin etiquetas que no cambian nada** (#17): ni la barra ni el árbol ofrecen una etiqueta que
   tienen todas las publicaciones a la vista, contando sus hijas como filtra `filterPosts` («BDSM»
   después de «seguridad», si todo lo de seguridad es de BDSM; `tagCoverage` de
-  `$lib/utils/postSearch.js`). Salvo las elegidas y, en el árbol, las hijas de una elegida y las
-  madres con hijas a la vista (abren su grupo, aunque sumarlas no cambie nada). Con un solo
+  `$lib/utils/postSearch.js`). Salvo las elegidas y, en el árbol, las hijas de una elegida. Una
+  madre que no cambiaría nada tampoco muestra su chip en el árbol: sus hijas a la vista van
+  sueltas, en la fila de su grupo (`tagsWithoutEffect`, que PostList deja en `$redundantTags` y
+  lee TagGroup; «idioma» en material, donde todo es en español o en inglés). Con un solo
   resultado, la barra sigue mostrando sus etiquetas.
 
 Lo controlan `src/lib/components/PostList.test.js`, `TagSearch.test.js`,
