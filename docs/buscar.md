@@ -80,7 +80,11 @@ propios, pero **todo lo que existe en los tres se escribe igual**.
   nombre, el barrio y la ciudad de su lugar (lo público, nunca la calle). Pesa más el título, después
   las etiquetas y les autores, después el resto (el lugar de un evento pesa como el resumen).
   **Falta hoy**: el índice corta el cuerpo (400 caracteres en eventos, 2500 en lo demás,
-  `BODY_MAX`); queda en `buscar-cuerpo-entero` (hay que medir cuánto crece el índice).
+  `BODY_MAX` en `src/lib/server/search/siteIndex.js`); queda en `buscar-cuerpo-entero`. Medido
+  (8/12, con la semilla pública): el índice baja 73 KB con brotli (104 KB con gzip); con todo el
+  cuerpo, 135 KB (+85 %; gzip +121 %). Casi todo el aumento es de eventos (350 de 495 recortados) y
+  material (16 de 55, el más largo de 21 000 caracteres). Duplicar los topes da +27 % (brotli). Las
+  opciones están en el PR de la medición; falta elegir una.
 - **Cómo saca cada buscador** (lo mismo en los tres): `-palabra` y `-"frase"` en cualquier campo
   donde se busca; `-#etiqueta` por la etiqueta (sitio, bot y los eventos del panel, con su árbol);
   `-evento:` el tipo entero; `-evento:latex` solo lo de ese tipo que dice el valor (sitio y bot: en
