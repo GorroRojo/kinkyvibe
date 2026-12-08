@@ -18,6 +18,7 @@ import { ACCOUNTS_TOOL, ACTIVITY_TOOL } from './cuentas.js';
 import { editingOn } from './cambios.js';
 import { queueBurstAlert } from './avisoCambios.js';
 import { formsInstructions, withForms } from './formularios.js';
+import { RESPONSES_TOOL } from './respuestas.js';
 
 /** Versiones del protocolo que entiende el servidor, la más nueva primero. */
 export const PROTOCOL_VERSIONS = Object.freeze(['2025-11-25', '2025-06-18', '2025-03-26']);
@@ -63,7 +64,8 @@ const READ_TOOLS = {
 	historial: HISTORY_TOOL,
 	mails: MAILS_TOOL,
 	cuentas: ACCOUNTS_TOOL,
-	actividad: ACTIVITY_TOOL
+	actividad: ACTIVITY_TOOL,
+	respuestas: RESPONSES_TOOL
 };
 
 /**
@@ -77,7 +79,8 @@ function readToolList() {
 		{ ...HISTORY_TOOL.definition, annotations: first.annotations },
 		{ ...MAILS_TOOL.definition, annotations: first.annotations },
 		{ ...ACCOUNTS_TOOL.definition, annotations: first.annotations },
-		{ ...ACTIVITY_TOOL.definition, annotations: first.annotations }
+		{ ...ACTIVITY_TOOL.definition, annotations: first.annotations },
+		{ ...RESPONSES_TOOL.definition, annotations: first.annotations }
 	].map(withForms);
 }
 

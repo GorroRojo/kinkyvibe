@@ -6,6 +6,8 @@ import { error, redirect } from '@sveltejs/kit';
 import { canHaveProfiles } from './accounts.js';
 import { ACCOUNT_VENUE_COORDINATES, ACCOUNT_VENUE_FIELDS } from './perfiles.js';
 import { mailSender, requireCuentas } from './web.js';
+import { deliverEmail } from '$lib/server/tickets/index.js';
+import { resendBackoff } from '$lib/server/tickets/email.js';
 
 /**
  * Lo que necesita `inviteManager` para mandar el aviso por mail sin demorar la respuesta: el
@@ -28,6 +30,35 @@ export function inviteNotice(event, db) {
 			const ctx = event.platform?.ctx;
 			if (ctx?.waitUntil) ctx.waitUntil(task);
 			else task.catch((e) => console.error('[perfiles] aviso de invitación:', e));
+		}
+	};
+}
+
+/**
+ * Cómo sale el mail de «Invitar a manejarlo» (invitarManejar.js): el mismo camino que los de
+ * cuentas (Resend, filtro EMAIL_ALLOWLIST de los previews, remitente de los ajustes), en el momento.
+ * Va a un mail que escribió o eligió une admin, sin confirmar: respeta «No fui yo» (`optOut`). Un
+ * «ahora no» de Resend vuelve como `stopped`, para cortar la tanda.
+ *
+ * @param {import('@sveltejs/kit').RequestEvent} event
+ * @param {import('@cloudflare/workers-types').D1Database} db
+ * @returns {import('./invitarManejar.js').ManageInviteSend}
+ */
+export function manageInviteSender(event, db) {
+	return async (to, message, log) => {
+		try {
+			return await deliverEmail({
+				db,
+				fetch: event.fetch,
+				to,
+				message,
+				log,
+				optOut: true,
+				kind: 'perfil-invitacion'
+			});
+		} catch (e) {
+			console.error('[perfiles] no se pudo mandar la invitación a manejar un perfil:', e);
+			return resendBackoff(e) ? 'stopped' : 'failed';
 		}
 	};
 }

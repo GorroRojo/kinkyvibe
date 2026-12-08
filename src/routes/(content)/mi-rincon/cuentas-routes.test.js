@@ -317,6 +317,47 @@ describe('cuentas', () => {
 		expect(odd.status).toBe(400);
 	});
 
+	it('«Te invitamos a manejar un perfil»: sin el permiso se ve; aceptar deja dueñe, da el permiso y lleva al perfil', async () => {
+		const m = await modules();
+		const { ev, account } = await signedIn(m);
+		const { makeProfile } = await import('$lib/server/amigues/testing.js');
+		const { createManageInvite } = await import('$lib/server/cuentas/invitarManejar.js');
+		const a = /** @type {any} */ (await makeProfile(t.db, { title: 'Perfil Inventado' }));
+		const b = /** @type {any} */ (await makeProfile(t.db, { title: 'Otro Inventado' }));
+		await createManageInvite(t.db, { profileId: a.id, email: EMAIL });
+		await createManageInvite(t.db, { profileId: b.id, email: EMAIL });
+		const page = /** @type {any} */ (await m.rincon.load(ev()));
+		expect(page.canHaveProfiles).toBe(false);
+		expect(page.manageInvites.map((/** @type {any} */ i) => i.title)).toEqual([
+			'Perfil Inventado',
+			'Otro Inventado'
+		]);
+		const [first, second] = page.manageInvites;
+		expect(
+			await m.rincon.actions.manejarPerfil(ev({ invitacion: second.id, respuesta: 'no' }))
+		).toEqual({ action: 'manejarPerfil', message: 'Listo: no te la mostramos más.' });
+		expect(
+			await thrown(() =>
+				m.rincon.actions.manejarPerfil(ev({ invitacion: first.id, respuesta: 'aceptar' }))
+			)
+		).toMatchObject({ status: 303, location: `/mi-rincon/perfiles/${a.slug}` });
+		const after = /** @type {any} */ (await m.rincon.load(ev()));
+		expect(after.manageInvites).toEqual([]);
+		expect(await m.accounts.canHaveProfiles(t.db, account.id)).toBe(true);
+		const audit = await t.db
+			.prepare("SELECT summary, detail FROM admin_audit WHERE action = 'profile.manage_accept'")
+			.all();
+		expect(audit.results).toHaveLength(1);
+		expect(String(audit.results[0].summary)).toBe(
+			'Una cuenta aceptó manejar «Perfil Inventado» (y recibió el permiso de perfiles)'
+		);
+		expect(JSON.stringify(audit.results)).not.toContain('@');
+		const bad = /** @type {any} */ (
+			await m.rincon.actions.manejarPerfil(ev({ invitacion: first.id, respuesta: 'aceptar' }))
+		);
+		expect(bad.status).toBe(404);
+	});
+
 	it('contraseña: sin código fresco no se pone, cambia ni saca', async () => {
 		const m = await modules();
 		const { account, ev, confirmCode } = await signedIn(m);

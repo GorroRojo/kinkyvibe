@@ -419,7 +419,7 @@ export const TOOLS = {
 			if (!nombre) throw new ToolInputError('Falta `nombre`.');
 			if (tipo === false) throw new ToolInputError(typeError());
 			if (tipo === forms.FORM_TYPE) {
-				// La definición y cuántas respuestas tiene; nunca las respuestas ni quién respondió.
+				// La definición y cuántas respuestas tiene; las respuestas, con `respuestas`.
 				const f = await forms.findForm(ctx, nombre);
 				return {
 					result: await forms.formForClaude(ctx, f),
