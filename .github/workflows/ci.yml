@@ -362,6 +362,8 @@ jobs:
   # Y migrations/ append-only (scripts/migrations-lint.js): ninguna migración de la base cambia,
   # se borra o se renombra, y no hay dos con el mismo número. Compara el merge del PR (o el push a
   # main) con su primer padre, por eso `fetch-depth: 2`.
+  # Y que las tablas de operadores de docs/buscar.md coincidan con el registro de búsqueda
+  # (scripts/buscar-doc.js --check; sin dependencias, como los otros dos).
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -375,6 +377,9 @@ jobs:
           node-version-file: .node-version
 
       - run: node scripts/plan-lint.js
+
+      - name: Tablas de docs/buscar.md = registro de búsqueda
+        run: node scripts/buscar-doc.js --check
 
       - name: Migraciones append-only
         run: node scripts/migrations-lint.js --base HEAD^1
