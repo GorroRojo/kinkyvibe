@@ -27,6 +27,7 @@ import {
 	findByNavId,
 	navId,
 	parseStartParam,
+	findTagByDeepId,
 	startLink,
 	startParam
 } from './nav.js';
@@ -836,6 +837,14 @@ async function startScreen(param, ctx, deps, message, accounts) {
 	if (target.screen === 'sigo' || target.screen === 'follow') {
 		const r = await personalScreen(target, chatId, ctx, deps, accounts);
 		return 'screen' in r ? r.screen : noticeScreen(escapeHtml(r.toast));
+	}
+	if (target.screen === 'follow_tag') {
+		// «⭐ Seguir ↗» de una búsqueda sin resultados en un grupo: la misma búsqueda (la etiqueta),
+		// acá en privado, donde sí aparece «⭐ Seguir». Sin contarla otra vez en las estadísticas.
+		const tm = await siteTags(deps);
+		const tag = tm ? findTagByDeepId(tm, target.deep) : null;
+		if (!tag || !ctx.site) return noticeScreen(htmlOf('errores.no_disponible'));
+		return siteSearchScreen(tag, 0, ctx, deps);
 	}
 	if (target.screen === 'tickets') {
 		const r = await ticketsResult(

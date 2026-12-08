@@ -86,7 +86,9 @@ Decisiones [0029](decisiones/0029-bot-de-telegram.md) y [0034](decisiones/0034-b
        Mini App en privado, la lista de próximos en un grupo.
     3. **Lo que viene**: los 3 próximos eventos del índice, con la línea de la lista de resultados.
     4. **«⭐ Seguir <etiqueta>»** si lo buscado es una etiqueta (que todavía no tiene nada público),
-       solo por chat privado y con «Lo que sigo» prendido (en un grupo no aparece). Es el mismo
+       con «Lo que sigo» prendido. En un grupo es «⭐ Seguir <etiqueta> ↗», un link al chat
+       privado (`?start=et-<etiqueta>`) que hace ahí la misma búsqueda (sin contarla de nuevo en
+       las estadísticas), con este botón; sin el usuario del bot, ni el botón ni su línea. Es el mismo
        `follow` que «Seguir» en una tarjeta (seguir.js, con sus topes y «Algo nuevo» por Telegram,
        0036). El botón (`sf:<etiqueta>:<texto>`) vuelve a buscar lo mismo y saca la etiqueta **de
        lo buscado**: uno armado a mano no puede seguir otra cosa, y si la búsqueda ya trae algo
@@ -177,7 +179,9 @@ contesta «Esa entrada ya no está acá.», lo mismo que un botón viejo. El bot
 token.
 
 **Deep links** (`t.me/<bot>?start=…`, solo `A-Za-z0-9_-`): `hoy`, `semana`, `finde`, `proximos`,
-`ev-<id>` (la tarjeta), `seguir-<id>`, `sigo`, `mis-entradas`, `fondo`, `buscar`, `inicio`
+`ev-<id>` (la tarjeta), `seguir-<id>`, `et-<etiqueta>` (buscar esa etiqueta, desde «⭐ Seguir ↗»
+de una búsqueda sin resultados en un grupo: su forma de URL, o `_<hash>` si tiene tildes o no
+entra; `tagDeepId` en nav.js), `sigo`, `mis-entradas`, `fondo`, `buscar`, `inicio`
 (`mis-entradas` y no `entradas`: 8 letras se leería como un código de vincular). El código de vincular
 (8 letras y números) sigue entrando por `?start=<código>`; un deep link conocido de 8 letras
 (`proximos`) se mira antes y no cuenta como código (los códigos nunca llevan I ni O).

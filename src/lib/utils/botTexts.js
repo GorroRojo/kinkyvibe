@@ -1713,7 +1713,7 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 			'sitio.seguir_etiqueta',
 			'sitio',
 			'line',
-			'Sin resultados: lo buscado es una etiqueta (con «Lo que sigo» prendido, por chat privado)',
+			'Sin resultados: lo buscado es una etiqueta (con «Lo que sigo» prendido; en un grupo, «Seguir» abre el chat privado)',
 			'Todavía no hay nada con «{nombre}». Seguila y te avisamos cuando aparezca algo.',
 			{ vars: [{ ...V.nombre, label: 'la etiqueta (hasta 40 letras)' }] }
 		),
