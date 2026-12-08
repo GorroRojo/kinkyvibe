@@ -39,6 +39,7 @@ import customRehype from '$lib/utils/customRehype.js';
 import { resolveMediaImports } from '$lib/server/amigues/render.js';
 import { tooDeepToRender } from '$lib/utils/htmlNesting.js';
 import { footnoteOptions, isFootnoteLabelId } from '$lib/utils/footnotes.js';
+import { parseWikiLink } from '$lib/utils/wikiLink.js';
 
 /** Elementos cuyo texto no se toca (como smartypants). */
 const SKIP_TAGS = new Set([
@@ -561,7 +562,9 @@ function rehypeSmartypants() {
 	};
 }
 
-const WIKI = /\[\[([^\]:]+)( : [^\]]+)?\]\]/g;
+// 1: las formas nuevas, con `|` o `#` ($lib/utils/wikiLink.js); 2 y 3: `[[término]]` y
+// `[[término : texto]]`, como siempre.
+const WIKI = /\[\[([^[\]\n]*[|#][^[\]\n]*)\]\]|\[\[([^\]:]+)( : [^\]]+)?\]\]/g;
 const OPEN = '\uE000';
 const CLOSE = '\uE001';
 /**
@@ -618,15 +621,20 @@ function rehypeWikiLinks() {
 				const value = String(child.value);
 				for (const m of value.matchAll(WIKI)) {
 					const at = /** @type {number} */ (m.index);
+					const link =
+						m[1] !== undefined
+							? parseWikiLink(m[1])
+							: {
+									href: '/wiki/' + m[2].trim().replaceAll(' ', '-').toLowerCase(),
+									text: m[3] ? m[3].slice(3) : m[2]
+								};
+					if (!link) continue;
 					if (at > last) out.push({ type: 'text', value: value.slice(last, at) });
 					out.push({
 						type: 'element',
 						tagName: 'a',
-						properties: {
-							className: ['wikilink'],
-							href: '/wiki/' + m[1].trim().replaceAll(' ', '-').toLowerCase()
-						},
-						children: [{ type: 'text', value: m[2] ? m[2].slice(3) : m[1] }]
+						properties: { className: ['wikilink'], href: link.href },
+						children: [{ type: 'text', value: link.text }]
 					});
 					last = at + m[0].length;
 				}

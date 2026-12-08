@@ -74,3 +74,58 @@ describe('notas al pie (GFM): `texto[^1]` y `[^1]: la nota`', () => {
 		);
 	});
 });
+
+describe('`[[a|b]]` y secciones `[[a#sección]]` (Obsidian)', () => {
+	/** @param {string} html */
+	const links = (html) =>
+		[
+			...html.matchAll(
+				/<a href="([^"]*)" class="wikilink">([^<]*)<\/a>|<a class="wikilink" href="([^"]*)">([^<]*)<\/a>/g
+			)
+		].map((m) => [m[1] ?? m[3], (m[2] ?? m[4]).replaceAll('&gt;', '>')]);
+
+	it.each(PATHS)('%s: each form, written as in enlaces.md', async (path) => {
+		const html = await render(
+			[
+				'[[Consentimiento|lo que dijimos]]',
+				'[[Consentimiento#En la práctica]]',
+				'[[Consentimiento#En la práctica|lo que dijimos]]',
+				'[[Consentimiento#En la práctica : lo que dijimos]]',
+				'[[#En la práctica]]',
+				'[[Reducción de daños#^a1b2]]',
+				'[[Consentimiento : lo que dijimos]]',
+				'[[Consentimiento]]'
+			].join('\n\n'),
+			path
+		);
+		const old = path === 'libre' ? '/wiki/consentimiento' : '/wiki/Consentimiento';
+		expect(links(html)).toEqual([
+			['/wiki/consentimiento', 'lo que dijimos'],
+			['/wiki/consentimiento#en-la-práctica', 'Consentimiento > En la práctica'],
+			['/wiki/consentimiento#en-la-práctica', 'lo que dijimos'],
+			['/wiki/consentimiento#en-la-práctica', 'lo que dijimos'],
+			['#en-la-práctica', 'En la práctica'],
+			['/wiki/reducción-de-daños', 'Reducción de daños'],
+			// The old forms, exactly as before in each path.
+			[old, 'lo que dijimos'],
+			[old, 'Consentimiento']
+		]);
+	});
+
+	it.each(PATHS)('%s: inside a table, with `\\|`', async (path) => {
+		const html = await render('| Tema |\n| --- |\n| [[Consentimiento\\|lo que dijimos]] |\n', path);
+		expect(links(html)).toEqual([['/wiki/consentimiento', 'lo que dijimos']]);
+	});
+
+	it.each(PATHS)('%s: not inside code', async (path) => {
+		const html = await render('`[[a|b]]`\n\n```\n[[a#b]]\n```\n', path);
+		expect(links(html)).toEqual([]);
+		expect(html).toContain('[[a|b]]');
+	});
+
+	// (`libre` is the superadmins' free HTML: raw HTML stays raw there, by design.)
+	it('corta: the visible text is escaped', async () => {
+		const html = await render('[[x|<img src=x onerror=alert(1)>]]', 'corta');
+		expect(html).not.toContain('<img');
+	});
+});
