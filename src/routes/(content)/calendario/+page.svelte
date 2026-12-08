@@ -302,6 +302,16 @@
 			font-weight: 700;
 		}
 	}
+	/* Discreta (decisión 0044; gorrite, Mesa 8/12): no compite con «suscribirte a este calendario». */
+	.bot-link {
+		font-size: var(--step--1);
+		color: var(--muted);
+		margin-top: -1.5em;
+		a {
+			font-weight: 400;
+			color: inherit;
+		}
+	}
 	.subscribe {
 		font-size: var(--step-1);
 		text-align: center;
