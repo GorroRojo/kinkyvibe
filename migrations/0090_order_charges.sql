@@ -1,0 +1,31 @@
+-- Migration number: 0090 	 2026-12-08T23:55:00.000Z
+-- «Cobrar la diferencia» al pasar una compra a un evento más caro (decisión 0061; plan
+-- `mover-compra-diferencia`). Número 0090: #710 usa la 0088 y #750 la 0089 (sin mergear).
+--
+-- Una fila por cobro de una diferencia: un link de pago de Mercado Pago (Checkout Pro) por
+-- exactamente ese monto, atado a la orden. El `external_reference` de la preferencia es
+-- `diferencia:<id>` y el webhook lo aplica acá (como las propinas), nunca a la orden: la compra ya
+-- está aprobada y no cambia si no se paga.
+--
+-- Solo agrega una tabla nueva: el código de `main` no la nombra, así que se puede aplicar antes del
+-- merge (decisión 0028), y el código nuevo la necesita aplicada.
+CREATE TABLE IF NOT EXISTS order_charges (
+	id TEXT PRIMARY KEY,
+	order_id TEXT NOT NULL REFERENCES orders (id),
+	amount INTEGER NOT NULL CHECK (amount > 0),
+	status TEXT NOT NULL DEFAULT 'pending'
+		CHECK (status IN ('pending', 'approved', 'rejected', 'refunded')),
+	-- La fila del historial (`order_edits`) del pase que la pidió.
+	edit_id INTEGER,
+	mp_preference_id TEXT,
+	-- El link de pago (`init_point`), para copiarlo o reenviarlo desde el panel.
+	pay_url TEXT,
+	mp_payment_id TEXT,
+	created_by TEXT NOT NULL,
+	created_at INTEGER NOT NULL,
+	updated_at INTEGER NOT NULL,
+	-- Hasta cuándo vale el link (la preferencia de MP vence entonces).
+	expires_at INTEGER NOT NULL,
+	approved_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS order_charges_order ON order_charges (order_id);

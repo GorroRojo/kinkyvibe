@@ -8,6 +8,7 @@ import {
 	inBackground,
 	sendOrderEmailResult,
 	sendDateChangeEmails,
+	sendDifferenceChargeEmail,
 	sendDifferenceRefundEmail,
 	sendRefundEmail,
 	sendStreamLinkEmails,
@@ -63,6 +64,7 @@ import {
 	requestDateChangeSend
 } from '$lib/server/tickets/dateChange.js';
 import { orderReference } from '$lib/utils/tickets.js';
+import { ensureChargeLink, getCharge } from '$lib/server/tickets/charges.js';
 import { PAUSED_REQUESTED_MESSAGE, logMailsPaused, mailsPaused } from '$lib/server/emergencia.js';
 
 /**
@@ -140,7 +142,10 @@ export async function afterRefund({
  *   moved: Extract<Awaited<ReturnType<typeof moveOrder>>, { ok: true }>,
  *   undoes?: number | null
  * }} input
- * @returns {Promise<boolean>} si salió el mail
+ * Con «Cobrar la diferencia», además crea el link de pago (`ensureChargeLink`) y se lo manda.
+ *
+ * @returns {Promise<{ sent: boolean, chargeSent: boolean | null }>} si salió el mail de las
+ *   entradas y, si se cobra la diferencia, el del link (`null` si no se cobra nada)
  */
 export async function afterMove({
 	db,
@@ -170,6 +175,7 @@ export async function afterMove({
 				...(moved.cleared ? { checkinsCleared: moved.cleared } : {}),
 				...(moved.limits.length ? { overrides: moved.limits } : {}),
 				...(moved.refunded ? { refundedDifference: moneyDetail(moved.refunded) } : {}),
+				...(moved.charge ? { chargedDifference: { amount: moved.charge.amount } } : {}),
 				...(moved.plan.extras.length
 					? {
 							extras: moved.plan.extras.map((e) => ({
@@ -231,7 +237,39 @@ export async function afterMove({
 		fetch,
 		origin: siteOrigin(url)
 	});
-	return sent;
+	/** @type {boolean | null} */
+	let chargeSent = null;
+	if (moved.charge) {
+		chargeSent = await sendChargeLink({ db, url, fetch, order: moved.order, chargeId: moved.charge.id });
+	}
+	return { sent, chargeSent };
+}
+
+/**
+ * Crea (si falta) el link de pago de la diferencia y se lo manda a quien compró. Nunca tira.
+ * @param {{ db: import('@cloudflare/workers-types').D1Database, url: URL, fetch: typeof fetch,
+ *   order: import('$lib/server/tickets/orders.js').Order, chargeId: string, resend?: number }} input
+ */
+export async function sendChargeLink({ db, url, fetch, order, chargeId, resend }) {
+	try {
+		const charge = await getCharge(db, chargeId);
+		if (!charge || charge.order_id !== order.id || charge.status !== 'pending') return false;
+		const config = await getEventTickets(order.event_slug);
+		const linked = await ensureChargeLink({
+			db,
+			charge,
+			order,
+			eventTitle: config?.title || order.event_slug,
+			origin: siteOrigin(url),
+			gateway: await getGateway(fetch)
+		});
+		if (!linked) return false;
+		return await sendDifferenceChargeEmail({ db, order, charge: linked, fetch, resend });
+	} catch (error) {
+		console.error(`[tickets] no se pudo mandar el link de la diferencia de ${order.id}:`, error);
+		return false;
+	}
+
 }
 
 /**
@@ -1001,6 +1039,60 @@ export const eventTicketActions = {
 		};
 	},
 
+	// «Reenviar link» de una diferencia pendiente (orderMove.js, decisión 0061): crea el link de
+	// pago si no se pudo al pasarla y se lo vuelve a mandar a quien compró.
+	chargeLink: async ({ locals, url, params, platform, request, fetch }) => {
+		requireAdmin(locals, url);
+		const db = getDB(platform);
+		if (!db) return fail(503, { chargeLink: { ok: false, message: 'Sin base de datos.' } });
+		const form = await request.formData();
+		const orderId = String(form.get('order') ?? '').slice(0, 64);
+		const order = await getOrder(db, orderId);
+		const charge = await getCharge(db, String(form.get('charge') ?? '').slice(0, 64));
+		if (!order || order.event_slug !== params.slug || !charge || charge.order_id !== order.id) {
+			return fail(400, {
+				chargeLink: { ok: false, order: orderId, message: 'No encontramos ese cobro.' }
+			});
+		}
+		if (charge.status !== 'pending') {
+			return fail(409, {
+				chargeLink: { ok: false, order: order.id, message: 'Esa diferencia ya no está pendiente.' }
+			});
+		}
+		const sent = await sendChargeLink({
+			db,
+			url,
+			fetch,
+			order,
+			chargeId: charge.id,
+			resend: Date.now()
+		});
+		const ref = orderReference(order.id);
+		if (!sent) {
+			return fail(502, {
+				chargeLink: {
+					ok: false,
+					order: order.id,
+					message: `No se pudo mandar el link de ${ref}: probá de nuevo en un rato.`
+				}
+			});
+		}
+		await logAdminAction(db, locals, {
+			action: 'order.charge_link',
+			targetType: 'order',
+			targetId: order.id,
+			summary: `Reenvió el link para pagar la diferencia de ${ref} (${formatARS(charge.amount)})`,
+			detail: { event: order.event_slug, amount: charge.amount }
+		}).catch((error) => console.error(`[tickets] no se pudo anotar ${order.id}:`, error));
+		return {
+			chargeLink: {
+				ok: true,
+				order: order.id,
+				message: `Le mandamos de nuevo el link a ${order.buyer_email}.`
+			}
+		};
+	},
+
 	// «Deshacer» un cambio de «Editar»: vuelve a lo que había y queda como otro cambio.
 	undoEdit: async ({ locals, url, params, platform, request, fetch }) => {
 		const admin = requireAdmin(locals, url);
@@ -1142,9 +1234,10 @@ const moneyDetail = (r) => ({ amount: r.amount, via: r.via, method: r.method });
  * Qué pasó al pasar una compra (o deshacer el pase), para le admin.
  *
  * @param {Extract<Awaited<ReturnType<typeof moveOrder>>, { ok: true }>} r
- * @param {boolean} sent si salió el mail
+ * @param {{ sent: boolean, chargeSent: boolean | null }} mails si salió el mail de las entradas y
+ *   el del link de la diferencia (`null` si no se cobra)
  */
-export function moveMessage(r, sent) {
+export function moveMessage(r, { sent, chargeSent }) {
 	const ref = orderReference(r.order.id);
 	const parts = [`${ref} ahora es de «${r.plan.to.title}».`];
 	if (r.refunded) {
@@ -1152,6 +1245,13 @@ export function moveMessage(r, sent) {
 			r.refunded.via === 'mercadopago'
 				? `Mercado Pago le devuelve ${formatARS(r.refunded.amount)}; le avisamos por mail.`
 				: `Devolvele ${formatARS(r.refunded.amount)} a mano: ya quedó anotado en la compra.`
+		);
+	}
+	if (r.charge) {
+		parts.push(
+			chargeSent
+				? `Le mandamos el link para pagar la diferencia (${formatARS(r.charge.amount)}); la compra la muestra pendiente hasta que la pague.`
+				: `La diferencia (${formatARS(r.charge.amount)}) quedó pendiente en la compra, pero el link de pago no salió: usá «Reenviar link» en la compra.`
 		);
 	}
 	const stay = r.plan.extras.filter((e) => !e.travels);

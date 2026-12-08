@@ -4,7 +4,8 @@
  * 1. Verifica `x-signature` (HMAC con MP_WEBHOOK_SECRET). Sin firma válida: 401.
  * 2. NUNCA confía en el body: con el id del pago pide el pago a la API de MP y lo aplica a la
  *    orden de su `external_reference` (chequeando monto y moneda), de forma idempotente. Si el
- *    `external_reference` es `propina:<id>`, lo aplica a esa propina (docs/propinas.md).
+ *    `external_reference` es `propina:<id>`, lo aplica a esa propina (docs/propinas.md); si es
+ *    `diferencia:<id>`, a ese cobro de la diferencia de un pase (charges.js, decisión 0061).
  * 3. Contesta 200 rápido; el email se manda en segundo plano (`waitUntil`).
  *
  * Errores transitorios (base, API de MP) devuelven 5xx para que MP reintente.
@@ -21,6 +22,10 @@ import {
 import { verifyWebhookSignature } from '$lib/server/tickets/mercadopago.js';
 import { getOrder } from '$lib/server/tickets/orders.js';
 import { applyTipPayment, isTipReference } from '$lib/server/propinas/index.js';
+import { applyChargePayment, isChargeReference } from '$lib/server/tickets/charges.js';
+import { logAdminAction } from '$lib/server/admin/audit.js';
+import { formatARS } from '$lib/utils/money.js';
+import { orderReference } from '$lib/utils/tickets.js';
 import { reportPurchaseFailure } from '$lib/server/telegram/purchaseAlerts.js';
 
 /** @type {import('./$types').RequestHandler} */
@@ -82,6 +87,29 @@ export async function POST({ request, url, platform, fetch }) {
 			return json({ ok: true, outcome: result.outcome });
 		} catch (error) {
 			logDBError('webhook apply tip payment', error);
+			return text('error', { status: 500 });
+		}
+	}
+
+	// La diferencia de un pase a otro evento: nunca toca la orden.
+	if (isChargeReference(payment.external_reference)) {
+		try {
+			const result = await applyChargePayment(db, payment);
+			if (result.outcome === 'unknown-charge') {
+				console.warn(`[tickets] pago ${payment.id} sin diferencia conocida`);
+			}
+			if (result.newlyApproved && result.charge) {
+				await logAdminAction(db, { user: { login: 'Mercado Pago' } }, {
+					action: 'order.charge_paid',
+					targetType: 'order',
+					targetId: result.charge.order_id,
+					summary: `Se pagó la diferencia de ${orderReference(result.charge.order_id)} (${formatARS(result.charge.amount)})`,
+					detail: { amount: result.charge.amount, payment: String(payment.id) }
+				});
+			}
+			return json({ ok: true, outcome: result.outcome });
+		} catch (error) {
+			logDBError('webhook apply charge payment', error);
 			return text('error', { status: 500 });
 		}
 	}

@@ -58,6 +58,7 @@ import { shortTime } from '$lib/admin/orderFormat.js';
 import { orderReference } from '$lib/utils/tickets.js';
 import { orderPaid } from '$lib/utils/extras.js';
 import { formatARS } from '$lib/utils/money.js';
+import { CHARGE_PAID_KEY, chargeStatement } from '$lib/server/tickets/charges.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/tickets/orders.js').Order} Order */
@@ -76,10 +77,17 @@ export const REFUND_KEY = 'move.refund';
  */
 export const REFUND_ONLY_KEY = 'move.refund_only';
 
+/** La clave del cambio «Diferencia a cobrar» de un pase (lleva `charge`: id y monto). */
+export const CHARGE_KEY = 'move.charge';
+
+/** Las claves del historial con plata: esas filas no se deshacen. */
+export const MONEY_KEYS = [REFUND_KEY, REFUND_ONLY_KEY, CHARGE_KEY, CHARGE_PAID_KEY];
+
 /**
- * Qué hacer con la diferencia: `none` (queda lo que se pagó, lo de siempre) o `refund` (devolverla;
- * solo si el evento nuevo sale más barato).
- * @typedef {'none' | 'refund'} MoveDifference
+ * Qué hacer con la diferencia: `none` (queda lo que se pagó, lo de siempre), `refund` (devolverla;
+ * solo si el evento nuevo sale más barato) o `charge` (cobrarla con un link de pago de MP; solo si
+ * sale más caro).
+ * @typedef {'none' | 'refund' | 'charge'} MoveDifference
  */
 
 /**
@@ -118,11 +126,12 @@ export const REFUND_ONLY_KEY = 'move.refund_only';
  * calcular). `refund`: lo que devolvería «Devolver la diferencia» (0 si no hay nada que devolver;
  * nunca más que lo que queda, `paid − refunded`) y `refundVia` cómo (`mercadopago`: por la API;
  * `manual`: a mano; `null` sin nada que devolver). `refundPending`: lo ya devuelto por MP en un
- * pase que no salió (ya sumado en `refunded`; «Devolver» solo lo anota). `capacity`: cuántas cuentan en el tipo (y el
+ * pase que no salió (ya sumado en `refunded`; «Devolver» solo lo anota). `charge`: lo que pediría
+ * «Cobrar la diferencia» (la diferencia si sale más caro, si no 0). `capacity`: cuántas cuentan en el tipo (y el
  * tramo) del evento nuevo y su cupo (`null` sin cupo). `limits`: lo que se pasaría (vacío si nada).
  * @typedef {{ from: MoveSide, to: MoveSide, quantity: number, paid: number, refunded: number,
  *   method: string, before: number, after: number | null, diff: number | null,
- *   extras: MoveExtra[], extrasBack: number, refund: number, refundPending: number,
+ *   extras: MoveExtra[], extrasBack: number, refund: number, refundPending: number, charge: number,
  *   refundVia: 'mercadopago' | 'manual' | null,
  *   capacity: { taken: number, capacity: number | null,
  *     tier: { name: string, taken: number, quantity: number | null } | null },
@@ -181,7 +190,8 @@ export function readMoveTarget(form) {
  * @returns {MoveDifference}
  */
 export function readMoveDifference(form) {
-	return form.get('difference') === 'refund' ? 'refund' : 'none';
+	const v = form.get('difference');
+	return v === 'refund' || v === 'charge' ? v : 'none';
 }
 
 /**
@@ -304,6 +314,7 @@ export async function movePlan(db, { order, to, now = Date.now() }) {
 			extrasBack,
 			refund,
 			refundPending,
+			charge: diff !== null && diff > 0 ? diff : 0,
 			refundVia: !refund
 				? null
 				: (pending?.via ??
@@ -399,7 +410,8 @@ const checkinText = (at, by) => `${shortTime(at)} · ${by}`;
  *   undoes?: number | null, restore?: MoveRecord | null, difference?: MoveDifference,
  *   gateway?: () => Promise<import('$lib/server/tickets/index.js').Gateway | null> }} input
  * @returns {Promise<{ ok: true, order: Order, plan: MovePlan, editId: number, changes: Change[],
- *     limits: ExceededLimit[], cleared: number, refunded: MoveRefund | null }
+ *     limits: ExceededLimit[], cleared: number, refunded: MoveRefund | null,
+ *     charge: { id: string, amount: number } | null }
  *   | { ok: false, status: 409, message: string, needsConfirmation: import('$lib/server/tickets/overrides.js').NeedsConfirmation, plan: MovePlan }
  *   | (MoveRefusal & { refundedOnly?: MoveRefund })>}
  */
@@ -430,6 +442,21 @@ export async function moveOrder(
 			needsConfirmation: check.needsConfirmation,
 			plan
 		};
+	}
+	/** @type {{ id: string, amount: number } | null} */
+	let charge = null;
+	if (difference === 'charge') {
+		if (undoes !== null || !plan.charge) {
+			return { ok: false, status: 400, message: 'No hay diferencia para cobrar: revisá de nuevo.' };
+		}
+		if (!order.buyer_email) {
+			return {
+				ok: false,
+				status: 409,
+				message: `${ref} no tiene mail: no hay a quién mandarle el link de pago.`
+			};
+		}
+		charge = { id: crypto.randomUUID(), amount: plan.charge };
 	}
 	/** @type {MoveRefund | null} */
 	let refunded = null;
@@ -517,6 +544,14 @@ export async function moveOrder(
 		});
 	}
 	if (refunded) changes.push(refundChange(refunded, REFUND_KEY));
+	if (charge) {
+		changes.push({
+			key: CHARGE_KEY,
+			label: 'Diferencia a cobrar',
+			before: '',
+			after: `${formatARS(charge.amount)} (link de pago de Mercado Pago)`
+		});
+	}
 	const updates = tickets.map((t, i) => {
 		const n = i + 1;
 		record.codes[t.id] = t.code ?? null;
@@ -595,7 +630,13 @@ export async function moveOrder(
 		{ ...changes[0], move: record },
 		...changes
 			.slice(1)
-			.map((c) => (c.key === REFUND_KEY && refunded ? { ...c, refund: refunded } : c))
+			.map((c) =>
+				c.key === REFUND_KEY && refunded
+					? { ...c, refund: refunded }
+					: c.key === CHARGE_KEY && charge
+						? { ...c, charge }
+						: c
+			)
 	];
 	const addRefund = refunded && !refunded.recorded ? refunded.amount : 0;
 	const deliveredNow = plan.extras.reduce((s, e) => s + e.delivered, 0);
@@ -673,6 +714,19 @@ export async function moveOrder(
 		db
 			.prepare(`DELETE FROM date_change_sends WHERE order_id = ?1 AND ${MOVED_SQL}`)
 			.bind(order.id, to.slug, now),
+		...(charge
+			? [
+					chargeStatement(db, {
+						id: charge.id,
+						orderId: order.id,
+						slug: to.slug,
+						amount: charge.amount,
+						by,
+						now,
+						when: MOVED_SQL
+					})
+				]
+			: []),
 		// El historial de la compra la sigue al evento nuevo (Órdenes lo lee por evento).
 		db
 			.prepare(`UPDATE order_edits SET event_slug = ?2 WHERE order_id = ?1 AND ${MOVED_SQL}`)
@@ -731,6 +785,12 @@ export async function moveOrder(
 		};
 	}
 	const editId = Number(/** @type {any} */ (results.at(-1))?.results?.[0]?.id ?? 0);
+	if (charge && editId) {
+		await db
+			.prepare('UPDATE order_charges SET edit_id = ?2 WHERE id = ?1')
+			.bind(charge.id, editId)
+			.run();
+	}
 	return {
 		ok: true,
 		order: fresh,
@@ -739,7 +799,8 @@ export async function moveOrder(
 		changes,
 		limits: check.limits,
 		cleared: record.checkins.length + record.parts.length,
-		refunded
+		refunded,
+		charge
 	};
 }
 
@@ -940,10 +1001,11 @@ export function moveRecordOf(json) {
 }
 
 /**
- * La diferencia devuelta en una fila del historial (un pase con «Devolver la diferencia» o un
- * reembolso cuyo pase no salió), o `null`. Esas filas no se deshacen.
+ * La plata de una fila del historial (un pase con «Devolver la diferencia» o «Cobrar la
+ * diferencia», un reembolso cuyo pase no salió, una diferencia cobrada), o `null`. Esas filas no se
+ * deshacen. `charged`: es un cobro (no una devolución).
  * @param {unknown} json
- * @returns {{ amount: number } | null}
+ * @returns {{ amount: number, charged: boolean } | null}
  */
 export function refundOf(json) {
 	let list;
@@ -952,10 +1014,11 @@ export function refundOf(json) {
 	} catch {
 		return null;
 	}
-	const c = Array.isArray(list)
-		? list.find((x) => x?.key === REFUND_KEY || x?.key === REFUND_ONLY_KEY)
-		: null;
-	return c?.refund ? { amount: Number(c.refund.amount) || 0 } : null;
+	const c = Array.isArray(list) ? list.find((x) => MONEY_KEYS.includes(x?.key)) : null;
+	if (!c) return null;
+	const charged = c.key === CHARGE_KEY || c.key === CHARGE_PAID_KEY;
+	const amount = Number(c.refund?.amount ?? c.charge?.amount ?? 0) || 0;
+	return { amount, charged };
 }
 
 /**
@@ -981,7 +1044,9 @@ export async function undoMove(db, { order, editId, by, override = '', now = Dat
 		return {
 			ok: false,
 			status: 409,
-			message: `Este cambio no se puede deshacer: se devolvió plata (${formatARS(money.amount)}). Si hace falta, pasala de nuevo con «Pasar a otro evento…».`
+			message: money.charged
+				? `Este cambio no se puede deshacer: se cobra una diferencia (${formatARS(money.amount)}). Si hace falta, pasala de nuevo con «Pasar a otro evento…».`
+				: `Este cambio no se puede deshacer: se devolvió plata (${formatARS(money.amount)}). Si hace falta, pasala de nuevo con «Pasar a otro evento…».`
 		};
 	}
 	const record = row ? moveRecordOf(row.changes) : null;

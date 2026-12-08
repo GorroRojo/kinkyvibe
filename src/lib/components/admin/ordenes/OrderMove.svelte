@@ -6,7 +6,8 @@
 	 * «Revisar» (`?/move` sin `confirm`) trae la confirmación: lo pagado, lo que costaría en el
 	 * evento nuevo y la diferencia, los extras (cuáles pasan), el cupo y, si se pasa alguno, los
 	 * límites. Si sale más barato, dos botones: «Pasar y devolver…» (`difference=refund`, decisión
-	 * 0061) y «Pasar sin devolver»; si no, uno. Confirmar reenvía con `confirm` y la clave de esos
+	 * 0061) y «Pasar sin devolver»; si sale más caro, «Cobrar la diferencia» (`difference=charge`, un
+	 * link de pago por la diferencia) y «Pasar igual, sin cobrar la diferencia»; si no, uno. Confirmar reenvía con `confirm` y la clave de esos
 	 * límites; si salió, va a Órdenes del evento nuevo, a la compra, con el aviso arriba
 	 * (`orderMoved`).
 	 *
@@ -249,11 +250,17 @@
 						{:else}
 							En «{preview.to.title}» costaría {formatARS(preview.paid + preview.diff)}:
 							<strong>{signed(preview.diff)}</strong>.
-							{#if preview.diff > 0}Se pasa igual, sin cobrar la diferencia.{:else if !preview.refund}No
-								queda nada para devolver.{/if}
+							{#if preview.diff < 0 && !preview.refund}No queda nada para devolver.{/if}
 						{/if}
 						La plata pasa al evento nuevo en Gastos y reparto.
 					</p>
+					{#if preview.charge}
+						<p>
+							«Cobrar» le manda a {o.email} un link de Mercado Pago por {formatARS(preview.charge)}:
+							la compra la muestra pendiente hasta que la pague y, si no la paga, no cambia nada más.
+							Después ese cambio no se puede deshacer.
+						</p>
+					{/if}
 					{#if preview.refund}
 						<p>
 							{#if preview.refundPending}
@@ -323,6 +330,28 @@
 									disabled={busy}
 								>
 									Pasar sin devolver
+								</button>
+							{:else if preview.charge}
+								<button
+									type="submit"
+									name="difference"
+									value="charge"
+									class="kv-btn small"
+									disabled={busy}
+									aria-busy={busy}
+								>
+									{busy
+										? 'Pasando…'
+										: `Cobrar la diferencia (${formatARS(preview.charge)})${preview.limits.length ? ' y pasar el límite' : ''}`}
+								</button>
+								<button
+									type="submit"
+									name="difference"
+									value="none"
+									class="kv-btn ghost small"
+									disabled={busy}
+								>
+									Pasar igual, sin cobrar la diferencia
 								</button>
 							{:else}
 								<button type="submit" class="kv-btn small" disabled={busy} aria-busy={busy}>

@@ -19,6 +19,9 @@
  * marca o desmarca facturadas, marca revisadas y reenvía el mail, de a tandas. `loadedAt` es
  * cuándo se leyeron las órdenes: desde ahí pregunta `ordenes/nuevas` por compras nuevas.
  *
+ * «Cobrar la diferencia» de un pase (decisión 0061): cada compra trae sus cobros (`charges`) y
+ * «Reenviar link» (`chargeLink`) vuelve a mandar el link de una pendiente.
+ *
  * DNI: la página solo trae los últimos 3 dígitos de cada orden. El completo sale de a uno con la
  * acción `dni` («Mostrar», queda en el registro de actividad) y el buscador encuentra órdenes por
  * DNI con `dniSearch` (devuelve solo ids). El CSV (`../ordenes.csv`) sí lleva el DNI completo: se
@@ -37,6 +40,7 @@ import { error } from '@sveltejs/kit';
 import { requireAdmin } from '$lib/server/auth';
 import { getDB, logDBError } from '$lib/server/db';
 import { pickActions } from '$lib/server/admin/eventActions.js';
+import { chargesByOrder } from '$lib/server/tickets/charges.js';
 import { eventOrderRows, pendingTransfers } from '$lib/server/admin/eventOrders.js';
 import { fieldsForEvent } from '$lib/server/tickets/signupFields.js';
 import { editsByOrder } from '$lib/server/admin/orderEdits.js';
@@ -58,12 +62,13 @@ export async function load({ locals, url, params, platform, setHeaders }) {
 	const db = getDB(platform);
 	if (!db) error(503, 'No hay base de datos disponible.');
 	const now = Date.now();
-	const [{ rows }, preview, prior, fields, edits] = await Promise.all([
+	const [{ rows }, preview, prior, fields, edits, charges] = await Promise.all([
 		eventOrderRows(db, params.slug, config, now),
 		config.status === 'cancelado' ? refundAllPreview(db, params.slug) : null,
 		cachedPrior(db, params.slug, platform),
 		signupFields(db, params.slug),
-		editsByOrder(db, params.slug)
+		editsByOrder(db, params.slug),
+		chargesByOrder(db, params.slug)
 	]);
 	const known = Boolean(prior?.known);
 	const waiting = new Set(pendingTransfers(rows, now).map((r) => r.id));
@@ -72,6 +77,15 @@ export async function load({ locals, url, params, platform, setHeaders }) {
 		transferPending: waiting.has(r.id),
 		// «Editar»: los cambios guardados, del más nuevo al más viejo (orderEdits.js).
 		edits: edits.get(r.id) ?? [],
+		// Las diferencias a cobrar de un pase (charges.js, decisión 0061).
+		charges: (charges.get(r.id) ?? []).map((c) => ({
+			id: c.id,
+			amount: c.amount,
+			status: c.status,
+			payUrl: c.pay_url,
+			expiresAt: c.expires_at,
+			approvedAt: c.approved_at
+		})),
 		holders: r.holders.map((h, i) => {
 			// Lo que dijo en el formulario gana; si no contestó, la historia de entradas.
 			const said = answeredFirstTime(r.answers, i, r.holders.length);
@@ -163,5 +177,6 @@ export const actions = pickActions(
 	'edit',
 	'undoEdit',
 	'move',
+	'chargeLink',
 	'bulk'
 );

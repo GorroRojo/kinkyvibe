@@ -30,6 +30,7 @@
 	import OrderEditor from './OrderEditor.svelte';
 	import OrderHistory from './OrderHistory.svelte';
 	import OrderMove from './OrderMove.svelte';
+	import OrderCharges from './OrderCharges.svelte';
 	import { announceResult } from '$lib/admin/announce.js';
 	import {
 		EMAIL_PROBLEM,
@@ -154,6 +155,7 @@
 				o.refundedAmount
 			)} (quedan {formatARS(left)})
 		</p>{/if}
+	{#if o.charges?.length}<OrderCharges {o} {form} />{/if}
 	{#if o.priceChange}<p class="admin-note">{o.priceChange}</p>{/if}
 	{#if o.note}
 		<!-- Nota de la carga a mano o de la venta en la puerta (solo en el panel). -->
