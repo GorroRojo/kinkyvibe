@@ -29,6 +29,7 @@ import { resolveFondoPercent } from '$lib/server/tickets/fondo.js';
 import { getCounts, foldText } from '$lib/server/tickets/orders.js';
 import { fondoOptionLabel } from '$lib/utils/tickets.js';
 import { orderPaid } from '$lib/utils/extras.js';
+import { EMAIL_PROBLEM } from '$lib/admin/orderFormat.js';
 import { argDeadline } from '$lib/utils/dates.js';
 import { runQuery } from '$lib/server/db/batch.js';
 import { profitsQuery } from '$lib/server/tickets/ganancia.js';
@@ -130,6 +131,21 @@ const objectType = (t) =>
 	typeof t === 'string' && OBJECT_TYPES.includes(t) ? t : t == null || t === '' ? null : false;
 
 /**
+ * Cómo le fue al mail con las entradas de una orden aprobada, con el porqué cuando no llegó
+ * (gorrite, 8/12): lo que muestra la orden en el panel («mail enviado», «mail NO enviado» o el aviso
+ * de Resend), más si no tenía a quién mandárselo (una venta en la puerta sin mail: no es un mail que
+ * falló, y el panel no la avisa en «Para revisar»).
+ * @param {{ email?: string | null, emailSent: boolean, emailProblem: string | null }} o
+ */
+export function ticketMailState(o) {
+	if (o.emailProblem) return EMAIL_PROBLEM[o.emailProblem] ?? `enviado (${o.emailProblem})`;
+	if (o.emailSent) return 'enviado';
+	if (!String(o.email ?? '').trim())
+		return 'sin mail (la compra no tiene dirección: no hay a quién mandárselo)';
+	return 'no salió (se reintenta solo durante 48 h desde que se aprobó; después, «Reenviar mail» en Ventas › Órdenes)';
+}
+
+/**
  * Una orden como la muestra el panel en Ventas › Órdenes (y Transferencias, el vencimiento): los
  * mismos datos, con los nombres en castellano. Lo vacío no va.
  * @param {Awaited<ReturnType<typeof eventOrderRows>>['rows'][number]} o
@@ -170,10 +186,7 @@ export function orderForClaude(o) {
 		ingresaron: o.checkedIn,
 		pago_mp: o.paymentId || undefined,
 		[o.status === 'cancelled' ? 'cancelada_por' : 'confirmada_por']: o.confirmedBy || undefined,
-		mail:
-			o.status === 'approved'
-				? o.emailProblem || (o.emailSent ? 'enviado' : 'no enviado')
-				: undefined,
+		mail: o.status === 'approved' ? ticketMailState(o) : undefined,
 		reembolsada:
 			o.status === 'refunded'
 				? { cuando: iso(o.refundedAt), por: o.refundedBy || 'desde Mercado Pago' }
