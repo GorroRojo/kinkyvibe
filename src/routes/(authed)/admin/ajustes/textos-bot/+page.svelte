@@ -3,9 +3,8 @@
 	import { enhance } from '$app/forms';
 	import { RotateCcw } from '@lucide/svelte';
 	import { fieldErrors } from '$lib/admin/ajustes.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { Card, PageHeader } from '$lib/components/ui';
 	import { areaBackLink } from '$lib/admin/nav.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
 	import { argDateTimeLong } from '$lib/utils/dates.js';
 	import { byteLength, isFormattedKind } from '$lib/utils/botTexts.js';
 	import {

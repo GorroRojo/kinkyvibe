@@ -9,8 +9,7 @@
 	import { Ban, Trash2 } from '@lucide/svelte';
 	import { eventHref } from '$lib/admin/nav.js';
 	import { undoneMessage } from '$lib/admin/deleteText.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card, PageHeader } from '$lib/components/ui';
 	import UndoToast from '$lib/components/admin/panel/UndoToast.svelte';
 	import PublishStatus from '$lib/components/admin/PublishStatus.svelte';
 

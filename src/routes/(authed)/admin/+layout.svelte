@@ -56,13 +56,12 @@
 	import { logoutHref as logoutLink } from '$lib/utils/authLinks.js';
 	import SearchBox from '$lib/components/admin/panel/SearchBox.svelte';
 	import ShortcutTip from '$lib/components/admin/panel/ShortcutTip.svelte';
-	import ConfirmDialog from '$lib/components/admin/panel/ConfirmDialog.svelte';
+	import { ConfirmDialog, Tabs } from '$lib/components/ui';
 	import NavIcon from '$lib/components/admin/panel/NavIcon.svelte';
 	import SideNav from '$lib/components/admin/panel/SideNav.svelte';
 	import CreateMenu from '$lib/components/admin/panel/CreateMenu.svelte';
 	import PlaceLink from '$lib/components/admin/panel/PlaceLink.svelte';
 	import MoreAreas from '$lib/components/admin/panel/MoreAreas.svelte';
-	import Tabs from '$lib/components/admin/panel/Tabs.svelte';
 	import {
 		MOBILE_TABS,
 		REVIEW_LINK,

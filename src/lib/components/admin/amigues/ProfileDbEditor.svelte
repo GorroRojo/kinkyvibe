@@ -11,9 +11,7 @@
 	import { fmtDateTime } from '$lib/admin/format.js';
 	import { profileHref } from '$lib/admin/links.js';
 	import { actorLabel } from '$lib/admin/cuentas.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card, PageHeader } from '$lib/components/ui';
 	import ProfileEditorForm from './ProfileEditorForm.svelte';
 	import PageVisitsCard from '$lib/components/admin/stats/PageVisitsCard.svelte';
 	import { typeIcon } from '$lib/admin/typeIcons.js';

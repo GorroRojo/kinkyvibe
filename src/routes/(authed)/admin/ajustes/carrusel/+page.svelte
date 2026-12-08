@@ -8,9 +8,8 @@
 	import { deserialize, enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { Palette } from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
 	import { areaBackLink } from '$lib/admin/nav.js';
-	import { Button, Card, ChoiceCard, Field, Notice } from '$lib/components/ui';
+	import { Button, Card, ChoiceCard, Field, Notice, PageHeader } from '$lib/components/ui';
 	import {
 		CARRUSEL_ESTILOS,
 		ROTAR,
