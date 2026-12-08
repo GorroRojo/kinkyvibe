@@ -133,6 +133,39 @@ prueba», [demo.md](demo.md)), se revisa, y después en producción. Antes de pr
 producción, fijate en su guía que estén aplicadas sus migraciones y hechos sus pasos previos (la
 columna «Antes de prenderlo»).
 
+## Propuesta: cuáles fijar (8/12, para que decida gorrite)
+
+Pedido de gorrite (27/10, ítem `interruptores-limpiar` del [plan](plan.md)): después de las
+auditorías, proponer qué interruptores quedan prendidos para siempre, para sacar el interruptor y
+el código del camino apagado. **Es solo una propuesta: no se tocó ningún interruptor.** Cada uno se
+saca recién con el OK de gorrite.
+
+El estado en producción sale **solo de lo que dice el repo** (el plan y las guías); nadie miró la
+base de producción. «No se sabe» quiere decir que el repo no lo dice: lo confirma gorrite en
+Ajustes → Sistema → Interruptores.
+
+| Interruptor               | ¿En producción? (según el repo)                                                                                                                                  | Propuesta                                                                                                                                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lista_espera`            | **prendido**: la línea `lista-espera-prender` del plan dice «ya prendido en producción y probado en un preview» (esta guía y tickets.md todavía dicen «apagado») | **Fijarlo** después de la primera vez que se use en un evento real (`lista-espera-prender`). Cada evento sigue eligiendo con su clave `lista_espera`, así que no cambia nada visible            |
+| `propinas_fondo`          | probablemente prendido: «Una vez» de fondo.kinkyvibe.ar lleva acá (`fondo-propinas-unicas`, hecho)                                                               | **Fijarlo** si gorrite confirma que está prendido: es una página sola, sin plata nueva (usa las propinas de siempre)                                                                            |
+| `telegram_bot`            | probablemente prendido: hay estadísticas de uso del bot y un PR abierto para mostrar el bot en el sitio (#752)                                                   | **Fijarlo** si está prendido. `TELEGRAM_WEBHOOK_SECRET` y el webhook siguen sirviendo de corte; si se quiere un corte rápido sin PR, dejarlo                                                    |
+| `telegram_puerta`         | no se sabe                                                                                                                                                       | **Fijarlo** si está prendido (solo admins con Telegram vinculado; la puerta web sigue igual)                                                                                                    |
+| `telegram_admin`          | no se sabe (probado en un preview: `bot-avisos-admin-probar`)                                                                                                    | **Fijarlo** si está prendido (solo admins; los avisos ya arrancan apagados por persona)                                                                                                         |
+| `telegram_enriquecido`    | no se sabe (probado en un preview: `bot-enriquecido-probar`)                                                                                                     | **Fijarlo** si está prendido y no hubo quejas de apps viejas                                                                                                                                    |
+| `telegram_estadisticas`   | no se sabe (`bot-estadisticas-prender`, hecho, dice «primero en un preview»)                                                                                     | **Dejarlo**: es lo que cuenta el uso de las personas; tener cómo dejar de contar sin un PR es razonable                                                                                         |
+| `lo_que_sigo`             | no se sabe                                                                                                                                                       | **Fijarlo** si está prendido (lo usan cuentas del público y manda mails; `MAILS_PAUSED` ya frena sus mails en una emergencia). Si está apagado, primero prenderlo (sus pasos en lo-que-sigo.md) |
+| `combo_codigos`           | no se sabe (apagado por defecto)                                                                                                                                 | **Dejarlo** hasta que se use en un evento; después, fijarlo                                                                                                                                     |
+| `conector_claude`         | no se sabe por el repo; las líneas del plan del conector citan pedidos del asistente (29/11), así que se usa                                                     | **Dejarlo**: es una puerta de entrada al panel desde afuera; la variable en `0` lo corta de golpe si algo sale mal                                                                              |
+| `conector_claude_edicion` | no se sabe por el repo                                                                                                                                           | **Dejarlo**, por lo mismo: cortar los cambios y dejar la lectura sin un PR                                                                                                                      |
+| `paypal`                  | **apagado**: espera las credenciales y la prueba en sandbox (`paypal-cobro`, `paypal-entradas`, espera gorrite)                                                  | **Dejarlo**                                                                                                                                                                                     |
+| `carrusel_portada`        | **apagado**: falta que gorrite revise el diseño (`inicio-carrusel`)                                                                                              | **Dejarlo** hasta prenderlo; después, fijarlo                                                                                                                                                   |
+| `lo_que_enlaza`           | **apagado** (`lo-que-enlaza`, hecho, «apagado»)                                                                                                                  | **Dejarlo** hasta que gorrite lo mire prendido en un preview                                                                                                                                    |
+| `fediverso`               | **apagado**: prototipo, falta decidir la fase 2 (`proto-indieweb-activitypub`)                                                                                   | **Dejarlo**; si la fase 2 se descarta, sacar el prototipo entero (no fijarlo)                                                                                                                   |
+
+Fijar uno es lo mismo que con `extras`, `formularios` y `gastos_reparto`: se saca de `FLAGS` y el
+camino apagado del código, sus pruebas del camino apagado y su fila de arriba, y se suma a la lista
+de abajo. Un PR por interruptor.
+
 ## Interruptores que quedaron fijos
 
 Interruptores que quedaron **prendidos para siempre** y salieron de la lista. Sus variables ya
