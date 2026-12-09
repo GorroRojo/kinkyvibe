@@ -615,6 +615,11 @@ npx vitest run src/lib/server/media src/lib/server/mcp/biblioteca.test.js src/ro
 npm run dev:admin   # el bucket MEDIA local lo simula miniflare (.wrangler/state)
 ```
 
+`tests/tickets/biblioteca.spec.js` (Playwright, `playwright.tickets.config.js`) recorre Contenido ›
+Biblioteca: subir una imagen inventada (de un color al azar: la biblioteca reconoce un archivo que
+ya tiene), buscarla, «Editar» el nombre y el texto alternativo y guardar, y «Sacar» con
+«Deshacer».
+
 ## Decisiones (confirmadas por gorrite, 5/10)
 
 Propuestas por Claude; **confirmado por gorrite (5/10)** todo lo de esta lista, salvo lo que se
