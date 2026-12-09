@@ -227,7 +227,7 @@ CI) va en la fase 0.
 - `diseno-fijar` · fase 0 · hecho · diseño · Fijar el sistema: reglas de CI (sin colores ni tamaños sueltos: trinquete `scripts/design-tokens-ratchet.js`) y sección de UI en CLAUDE.md (depende de: diseno-aprobar-componentes) · [pruebas-y-ci.md](pruebas-y-ci.md)
 - `diseno-capturas-que-frenen` · fase 0 · sigue · diseño · Que las capturas de `/estilo` frenen la CI cuando cambian sin querer (hoy el informe de impacto las fotografía, pero solo informa); solo si dan estables entre corridas (depende de: diseno-fijar) · [ui-impacto.md](ui-impacto.md)
 - `diseno-ordenar-listas` · fase 0 · hecho · diseño · Ordenar las listas del panel que no son tablas o se paginan en el servidor (Ventas › Órdenes es una lista de tarjetas; Cuentas con 500 o más): orden en el servidor o pasar a `Table` · #590, [estilo.md](estilo.md)
-- `cuentas-indice-orden` · fase 0 · sigue · datos · Índice `accounts (created_at, id)` para la lista de Comunidad › Cuentas: hoy cada orden (también el de siempre, la más nueva primero) recorre todas las cuentas y ordena aparte (`EXPLAIN QUERY PLAN`: `SCAN a` + `USE TEMP B-TREE`); necesita una migración. Ordenar por perfiles no tiene índice posible (es una cuenta)
+- `cuentas-indice-orden` · fase 0 · hecho · datos · Índice `accounts (created_at, id)` para la lista de Comunidad › Cuentas (migración 0089): ordenar por fecha (también el de siempre, la más nueva primero) lee el índice y corta en el `LIMIT`, en vez de `SCAN a` + `USE TEMP B-TREE`; el `id` desempata en la misma dirección que la fecha. Ordenar por perfiles no tiene índice posible (es una cuenta)
 
 ### Bot de Telegram
 
