@@ -154,6 +154,10 @@ Lo que no se ve pero se oye. Nada de esto cambia cómo se ve la página.
 - **Foco**: cuando lo que se tocó desaparece (un paso nuevo, un formulario que se abre), el foco
   va al primer campo nuevo (/ingresar, «¿Es tu perfil?»). Los diálogos (modal de edad, hoja «Más»
   del panel) reciben el foco, no dejan salir con Tab y lo devuelven al cerrarse.
+- **Tablas que se desplazan**: en el panel, una `.kv-table-wrap` que no entra a lo ancho se vuelve
+  sola una región con nombre que recibe el foco (`use:scrollableTables` en el layout del panel,
+  `$lib/admin/scrollableTables.js`): con el teclado se llega y se mueve con ← y →. El nombre sale
+  del `<caption>` o del título de su tarjeta; no hace falta poner nada a mano.
 - **Una sola forma de decir un estado**: un botón que cambia su texto («Seguir» / «Dejar de
   seguir») no lleva además `aria-pressed`; uno con texto fijo que se prende y se apaga, sí.
 - **Estructura**: un solo `<main>` (el del layout); cada `<nav>` con nombre; `<dl>` solo con `dt`

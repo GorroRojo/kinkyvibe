@@ -158,6 +158,7 @@ export async function ensureDemoProfiles(db, { now = Date.now(), tables }) {
 			{
 				actor,
 				now,
+				source: 'demo',
 				also: (self) => (approved ? [approveNewStatement(db, self, PROFILES_BY, now)] : [])
 			}
 		);
@@ -219,7 +220,7 @@ export async function ensureDemoProfiles(db, { now = Date.now(), tables }) {
 		await saveObject(
 			db,
 			{ id, type: 'perfil', version: Number(row?.version), edges: { es_integrante_de: [group] } },
-			{ actor: PROFILES_BY, now }
+			{ actor: PROFILES_BY, now, source: 'demo' }
 		);
 	}
 	return ids;

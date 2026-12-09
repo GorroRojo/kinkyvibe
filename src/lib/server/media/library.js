@@ -29,6 +29,11 @@ import { parseColors } from '../../utils/flyerColors.js';
 /** @typedef {import('@cloudflare/workers-types').R2Bucket} R2Bucket */
 /** @typedef {import('../objects/visibility.js').Viewer} Viewer */
 /** @typedef {import('../objects/read.js').StoredObject} StoredObject */
+/**
+ * De dónde viene un guardado, para el historial que escribe saveObject() en cada uno (por
+ * defecto 'panel'; 'cuenta' si sube una cuenta, 'claude' con quién confirmó si es el conector).
+ * @typedef {Pick<import('../objects/save.js').SaveContext, 'source' | 'confirmedBy'>} SaveFrom
+ */
 
 export const IMAGE_TYPE = 'imagen';
 /** Documentos y videos de la biblioteca (tipo hermano de `imagen`, ver types/archivo.js). */
@@ -183,16 +188,15 @@ export const LIBRARY_EDIT_CONFLICT =
  * Editar en Contenido › Biblioteca el nombre (para buscarla; en un documento o un video, el que
  * se ve en el enlace) y, en una imagen, el texto alternativo. El archivo no cambia. Va con la
  * versión que se estaba viendo (si cambió, no pisa nada) y con saveObject(), así queda en el
- * historial (`also`: la versión del historial, la pone quien llama).
+ * historial (lo escribe saveObject(); `source`/`confirmedBy`: de dónde viene, ver {@link SaveFrom}).
  *
  * @param {D1Database} db
  * @param {{ id: number, version: number, title: unknown, alt?: unknown }} input
- * @param {{ actor: string, now?: number,
- *   also?: (self: import('../objects/save.js').SavedRef) => import('@cloudflare/workers-types').D1PreparedStatement[] }} ctx
+ * @param {{ actor: string, now?: number } & SaveFrom} ctx
  * @returns {Promise<{ ok: true, item: LibraryItem, before: LibraryItem, changed: boolean }
  *   | { ok: false, status: number, error: string }>}
  */
-export async function editLibraryItem(db, input, { actor, now = Date.now(), also }) {
+export async function editLibraryItem(db, input, { actor, now = Date.now(), ...from }) {
 	const o = await findLibraryObject(db, input.id);
 	if (!o || o.deleted_at !== null) return { ok: false, status: 404, error: LIBRARY_EDIT_CONFLICT };
 	const isImage = o.type === IMAGE_TYPE;
@@ -227,7 +231,7 @@ export async function editLibraryItem(db, input, { actor, now = Date.now(), also
 				title,
 				...(isImage ? { data: { ...o.data, alt } } : {})
 			},
-			{ actor, now, ...(also ? { also } : {}) }
+			{ actor, now, ...from }
 		);
 		return { ok: true, item: libraryItem(saved), before, changed: true };
 	} catch (e) {
@@ -297,10 +301,10 @@ async function findBySlug(db, slug, type = IMAGE_TYPE) {
  * @param {{ bytes: Uint8Array, name?: string, alt?: string, title?: string, width?: number,
  *   height?: number, sourcePath?: string, copies?: { side: number, bytes: Uint8Array }[],
  *   colors?: unknown }} file
- * @param {{ actor: string, now?: number }} ctx
+ * @param {{ actor: string, now?: number } & SaveFrom} ctx
  * @returns {Promise<{ image: PublicImage, created: boolean, copies: number[] }>}
  */
-export async function storeImage(db, bucket, file, { actor, now = Date.now() }) {
+export async function storeImage(db, bucket, file, { actor, now = Date.now(), ...from }) {
 	if (!bucket) throw new ImageError(503, 'Todavía no hay dónde guardar imágenes en este sitio.');
 	if (!(file.bytes instanceof Uint8Array) || file.bytes.length === 0) {
 		throw new ImageError(400, 'No llegó ningún archivo. Volvé a elegir la imagen.');
@@ -350,7 +354,7 @@ export async function storeImage(db, bucket, file, { actor, now = Date.now() }) 
 				data: { ...d, ...(addAlt ? { alt } : {}), ...(addColors ? { colors } : {}) },
 				deleted: false
 			},
-			{ actor, now }
+			{ actor, now, ...from }
 		);
 		return { image: publicImage(saved), created: false, copies };
 	}
@@ -373,7 +377,7 @@ export async function storeImage(db, bucket, file, { actor, now = Date.now() }) 
 				...(colors ? { colors } : {})
 			}
 		},
-		{ actor, now }
+		{ actor, now, ...from }
 	);
 	return { image: publicImage(saved), created: true, copies };
 }
@@ -426,10 +430,10 @@ function smallCopyPath(key) {
  *
  * @param {D1Database} db
  * @param {readonly { id: unknown, colors: unknown }[]} items
- * @param {{ actor: string, now?: number }} ctx
+ * @param {{ actor: string, now?: number } & SaveFrom} ctx
  * @returns {Promise<{ saved: number, skipped: number }>}
  */
-export async function saveImageColors(db, items, { actor, now = Date.now() }) {
+export async function saveImageColors(db, items, { actor, now = Date.now(), ...from }) {
 	let saved = 0;
 	let skipped = 0;
 	for (const item of items) {
@@ -445,7 +449,7 @@ export async function saveImageColors(db, items, { actor, now = Date.now() }) {
 			await saveObject(
 				db,
 				{ id: o.id, type: IMAGE_TYPE, version: o.version, data: { ...d, colors } },
-				{ actor, now }
+				{ actor, now, ...from }
 			);
 			saved++;
 		} catch (e) {
@@ -520,10 +524,10 @@ export const FILE_TITLE_REQUIRED =
  * @param {D1Database} db
  * @param {R2Bucket | undefined | null} bucket
  * @param {{ bytes: Uint8Array, name?: string, title?: string, sourcePath?: string }} file
- * @param {{ actor: string, now?: number }} ctx
+ * @param {{ actor: string, now?: number } & SaveFrom} ctx
  * @returns {Promise<{ file: PublicFile, created: boolean }>}
  */
-export async function storeFile(db, bucket, file, { actor, now = Date.now() }) {
+export async function storeFile(db, bucket, file, { actor, now = Date.now(), ...from }) {
 	if (!bucket) throw new ImageError(503, 'Todavía no hay dónde guardar archivos en este sitio.');
 	const bytes = file.bytes;
 	if (!(bytes instanceof Uint8Array) || bytes.length === 0) {
@@ -560,7 +564,7 @@ export async function storeFile(db, bucket, file, { actor, now = Date.now() }) {
 		const saved = await saveObject(
 			db,
 			{ id: existing.id, type: FILE_TYPE, version: existing.version, deleted: false },
-			{ actor, now }
+			{ actor, now, ...from }
 		);
 		return { file: publicFile(saved), created: false };
 	}
@@ -579,7 +583,7 @@ export async function storeFile(db, bucket, file, { actor, now = Date.now() }) {
 				...(file.sourcePath ? { source_path: file.sourcePath } : {})
 			}
 		},
-		{ actor, now }
+		{ actor, now, ...from }
 	);
 	return { file: publicFile(saved), created: true };
 }
@@ -1124,9 +1128,9 @@ export async function servableMedia(db, key, who = {}) {
  * @param {number} objectId
  * @param {string} kind
  * @param {number | null} imageId
- * @param {{ actor: string, now?: number }} ctx
+ * @param {{ actor: string, now?: number } & SaveFrom} ctx
  */
-export async function linkImage(db, objectId, kind, imageId, { actor, now = Date.now() }) {
+export async function linkImage(db, objectId, kind, imageId, { actor, now = Date.now(), ...from }) {
 	const row = await db
 		.prepare(`SELECT ${OBJECT_COLUMNS} FROM objects WHERE id = ?1`)
 		.bind(objectId)
@@ -1143,7 +1147,7 @@ export async function linkImage(db, objectId, kind, imageId, { actor, now = Date
 	return saveObject(
 		db,
 		{ id: o.id, type: o.type, version: o.version, edges: { [kind]: after } },
-		{ actor, now }
+		{ actor, now, ...from }
 	);
 }
 
@@ -1155,17 +1159,17 @@ export async function linkImage(db, objectId, kind, imageId, { actor, now = Date
  *
  * @param {D1Database} db
  * @param {number} id
- * @param {{ actor: string, now?: number,
+ * @param {{ actor: string, now?: number } & SaveFrom & {
  *   also?: (o: StoredObject) => import('@cloudflare/workers-types').D1PreparedStatement[] }} ctx
  * @returns {Promise<boolean>} false si no existe (o ya estaba borrada)
  */
-export async function deleteImage(db, id, { actor, now = Date.now(), also }) {
+export async function deleteImage(db, id, { actor, now = Date.now(), also, ...from }) {
 	const o = await findLibraryObject(db, id);
 	if (!o || o.deleted_at !== null) return false;
 	await saveObject(
 		db,
 		{ id: o.id, type: o.type, version: o.version, deleted: true },
-		{ actor, now, ...(also ? { also: () => also(o) } : {}) }
+		{ actor, now, ...from, ...(also ? { also: () => also(o) } : {}) }
 	);
 	return true;
 }
@@ -1289,17 +1293,17 @@ export async function libraryUses(db, imageIds, viewer) {
  *
  * @param {D1Database} db
  * @param {number} id
- * @param {{ actor: string, now?: number,
+ * @param {{ actor: string, now?: number } & SaveFrom & {
  *   also?: (o: StoredObject) => import('@cloudflare/workers-types').D1PreparedStatement[] }} ctx
  * @returns {Promise<boolean>} false si no existe o no estaba borrado
  */
-export async function restoreLibraryItem(db, id, { actor, now = Date.now(), also }) {
+export async function restoreLibraryItem(db, id, { actor, now = Date.now(), also, ...from }) {
 	const o = await findLibraryObject(db, id);
 	if (!o || o.deleted_at === null) return false;
 	await saveObject(
 		db,
 		{ id: o.id, type: o.type, version: o.version, deleted: false },
-		{ actor, now, ...(also ? { also: () => also(o) } : {}) }
+		{ actor, now, ...from, ...(also ? { also: () => also(o) } : {}) }
 	);
 	return true;
 }
@@ -1333,7 +1337,7 @@ export async function deleteOwnImage(db, id, { actor, viewer, now = Date.now() }
 			usedIn
 		};
 	}
-	await deleteImage(db, id, { actor, now });
+	await deleteImage(db, id, { actor, now, source: 'cuenta' });
 	return { ok: true };
 }
 
