@@ -7,6 +7,7 @@
  *
  * Solo usa imports relativos (lo usa el cron nocturno, que no pasa por Vite).
  */
+import { arClock } from '../../utils/dates.js';
 import { MAX_HTML_NESTING, bodyNestingDepth } from '../../utils/htmlNesting.js';
 
 /**
@@ -46,7 +47,6 @@ const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Argentina, sin horario de verano desde 2009: UTC−3 todo el año. */
 const AR_OFFSET = '-03:00';
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 
 /**
  * El mismo instante escrito en hora de Argentina (`…-03:00`), como se guarda todo hoy: una fecha
@@ -59,7 +59,7 @@ const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
  */
 function inArgentina(value, ms) {
 	if (value.endsWith(AR_OFFSET)) return value;
-	const iso = new Date(ms - AR_OFFSET_MS).toISOString(); // AAAA-MM-DDTHH:MM:SS.sssZ
+	const iso = arClock(ms).toISOString(); // AAAA-MM-DDTHH:MM:SS.sssZ
 	const millis = iso.slice(19, 23) === '.000' ? '' : iso.slice(19, 23);
 	const seconds = iso.slice(16, 19) === ':00' && !millis ? '' : iso.slice(16, 19);
 	return `${iso.slice(0, 16)}${seconds}${millis}${AR_OFFSET}`;
