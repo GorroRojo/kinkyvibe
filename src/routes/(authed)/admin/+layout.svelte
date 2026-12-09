@@ -488,6 +488,7 @@
 		<slot />
 	{:else}
 		<div class="app" inert={sheetOpen || undefined}>
+			<a class="kv-skip-link" href="#contenido">Saltar al contenido</a>
 			<aside
 				class="side"
 				class:open={drawerOpen}
@@ -684,7 +685,7 @@
 					>
 				</header>
 
-				<main class="page" class:wide>
+				<main class="page" class:wide id="contenido" tabindex="-1">
 					{#if tabsHere}<Tabs label={tabsHere.label} tabs={tabsHere.tabs} menu />{/if}
 					<slot />
 				</main>

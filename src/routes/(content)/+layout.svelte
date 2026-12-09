@@ -91,6 +91,8 @@
 <AgeModal />
 <SearchLauncher />
 
+<a class="kv-skip-link" href="#contenido">Saltar al contenido</a>
+
 {#if data.demoMode && !(data.user && data.user.login)}
 	<!-- Preview deploys only (docs/demo.md): afuera del encabezado, en una esquina, así no le
 	     saca lugar (pedido de gorrite, 5/10) -->
@@ -192,7 +194,7 @@
 	</p>
 {/if}
 {#key $page.url.pathname}
-	<main in:fade={pageFade}>
+	<main id="contenido" tabindex="-1" in:fade={pageFade}>
 		<slot />
 	</main>
 {/key}
