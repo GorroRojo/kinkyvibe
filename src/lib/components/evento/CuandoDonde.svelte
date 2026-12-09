@@ -20,6 +20,7 @@
 	 * p. ej. un evento cancelado), `entradas` (true: se venden entradas en el sitio).
 	 */
 	import { CalendarDays, Clock, Globe, MapPin, Video, VideoOff } from '@lucide/svelte';
+	import HoraZona from '$lib/components/HoraZona.svelte';
 	import VenueLocation from '$lib/components/amigues/VenueLocation.svelte';
 	import VenueMap from '$lib/components/amigues/VenueMap.svelte';
 	import { googleMapsLink, showsAddress } from '$lib/utils/venues.js';
@@ -70,8 +71,10 @@
 	<h2 id="cuando-donde-titulo">Cuándo y dónde</h2>
 	<p class="linea">
 		<CalendarDays size="1.1em" aria-hidden="true" />
-		<strong
-			><time class="dt-start" datetime={meta.start}>{argDateTimeLong(meta.start)}</time></strong
+		<span
+			><strong
+				><time class="dt-start" datetime={meta.start}>{argDateTimeLong(meta.start)}</time></strong
+			><HoraZona start={meta.start} local /></span
 		>
 	</p>
 	<p class="linea">
@@ -80,7 +83,7 @@
 			>{sameDay ? 'hasta las' : 'hasta el'}
 			<time class="dt-end" datetime={toISO(end)}
 				>{sameDay ? argTime(end) : argDateTimeLong(end)}</time
-			></span
+			><HoraZona start={end} /></span
 		>
 	</p>
 	{#if venue}

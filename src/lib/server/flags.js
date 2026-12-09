@@ -228,6 +228,18 @@ export const FLAGS = Object.freeze({
 			'(docs/estilo.md, «Carrusel de la portada»). `?carrousel` lo muestra apagado solo en ' +
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
+	},
+	hora_con_zona: {
+		label: 'Hora con zona (prototipo)',
+		description:
+			'Prototipo para mirar: las horas de los eventos llevan «ART» al lado (hora de Argentina, ' +
+			'UTC−3) en las listas y en la página de cada evento. Si quien mira tiene el navegador en otra ' +
+			'zona horaria, la página del evento suma la hora de allá. Apagado, las horas se ven como ' +
+			'siempre.',
+		tech:
+			'src/lib/components/HoraZona.svelte y src/lib/utils/horaZona.js (docs/estilo.md, «Hora con ' +
+			'zona»). Solo en el sitio público (CuandoDonde y PostListItem). Sin migración.',
+		envVar: 'HORA_CON_ZONA_ENABLED'
 	}
 });
 
@@ -438,6 +450,15 @@ export function fediversoEnabled(platform) {
  */
 export function carruselPortadaEnabled(platform) {
 	return isFlagOn(getDB(platform), 'carrusel_portada');
+}
+
+/**
+ * Atajo para las rutas: ¿está prendido el prototipo de la hora con zona? (docs/estilo.md).
+ *
+ * @param {App.Platform | undefined} platform
+ */
+export function horaConZonaEnabled(platform) {
+	return isFlagOn(getDB(platform), 'hora_con_zona');
 }
 
 /**

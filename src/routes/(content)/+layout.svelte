@@ -17,6 +17,7 @@
 	import { filteredTags, togglePositiveTagFilterFn } from '$lib/utils/stores';
 	import { page } from '$app/stores';
 	import AgeModal from '$lib/components/AgeModal.svelte';
+	import { horaConZona } from '$lib/utils/horaZona.js';
 	import LoadingBar from '$lib/components/LoadingBar.svelte';
 	import SearchLauncher from '$lib/components/SearchLauncher.svelte';
 	import SearchButton from '$lib/components/SearchButton.svelte';
@@ -54,6 +55,8 @@
 		appliedMember = member;
 	}
 	$: cuentaLink = accountLink(data);
+	// Hora con zona (prototipo, interruptor `hora_con_zona`): HoraZona.svelte lo lee del store.
+	$: horaConZona.set(Boolean(data.horaConZona));
 	togglePositiveTagFilterFn.update(
 		() =>
 			function (checked, tag) {
