@@ -706,6 +706,11 @@ aprobar").
   códigos (vencimiento, intentos, límites), contraseñas, sesiones, borrado y compras por mail.
 - `tests/cuentas.spec.js` (Playwright):
   `/ingresar` se ve y el encabezado (también a 320 px) y el pie de página llevan ahí.
+- `tests/tickets/cuentas.spec.js` (juego de entradas, `vite dev`): de punta a punta, desde
+  «Seguir» en `/wiki/BDSM` sin cuenta → `/ingresar` → código por mail (lo lee de la salida de
+  `vite dev`, que `playwright.tickets.config.js` guarda en un archivo: `tests/tickets/devLog.js`)
+  → un código equivocado no entra → el bueno vuelve a la etiqueta → «Seguir» → Mi rincón → Lo que
+  sigo la muestra.
 - A mano: `npm run dev`, pedir un código en `/ingresar` y copiarlo de la
   consola.
 
