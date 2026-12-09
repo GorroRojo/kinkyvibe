@@ -44,6 +44,7 @@ import { isHttps, tgTime } from './screens.js';
 import { callTelegramApi } from './send.js';
 import { botText, botTextOverrides } from './texts.js';
 import { formatARS, formatSignedARS } from '$lib/utils/money.js';
+import { arDayKey } from '$lib/utils/dates.js';
 import { runQuery } from '$lib/server/db/batch.js';
 import { profitsQuery } from '$lib/server/tickets/ganancia.js';
 import { toTime } from '$lib/server/tickets/config.js';
@@ -63,6 +64,7 @@ import { getStreamLink } from '$lib/server/tickets/stream.js';
 import { placeLine } from '$lib/utils/eventPlace.js';
 import { hitRateLimit } from '$lib/server/db/rateLimit.js';
 import { sha256Hex } from '$lib/server/hash.js';
+import { hasBuyerEmailSql } from '$lib/server/tickets/mailAddress.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/tickets/orders.js').Order} Order */
@@ -117,12 +119,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * @param {number} now
  */
 export function argentinaDate(now) {
-	return new Intl.DateTimeFormat('en-CA', {
-		timeZone: 'America/Argentina/Buenos_Aires',
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit'
-	}).format(new Date(now));
+	return arDayKey(now);
 }
 
 /**
@@ -1218,7 +1215,7 @@ export async function notifyMailQuota({
 		.prepare(
 			`SELECT COUNT(*) AS n FROM orders
 			WHERE status = 'approved' AND email_sent_at IS NULL
-				AND buyer_email IS NOT NULL AND TRIM(buyer_email) != '' AND updated_at >= ?1`
+				AND ${hasBuyerEmailSql()} AND updated_at >= ?1`
 		)
 		.bind(now - MAIL_QUOTA_WINDOW_MS)
 		.first();

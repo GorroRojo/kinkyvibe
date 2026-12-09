@@ -78,7 +78,12 @@ async function ensureProfile(db, { title, slug, data, approved = true, actor = A
 	const saved = await saveObject(
 		db,
 		{ type: 'perfil', title, slug, data },
-		{ actor, now, also: (self) => (approved ? [approveNewStatement(db, self, ACTOR, now)] : []) }
+		{
+			actor,
+			now,
+			source: 'demo',
+			also: (self) => (approved ? [approveNewStatement(db, self, ACTOR, now)] : [])
+		}
 	);
 	return saved.id;
 }
@@ -147,7 +152,7 @@ try {
 						version: Number(ev.version),
 						edges: { lugar: [id] }
 					},
-					{ actor: ACTOR }
+					{ actor: ACTOR, source: 'demo' }
 				);
 				console.log(`lugar «${v.title}» (${v.data.venue_privacy}) → evento ${events[i]}`);
 			}
@@ -174,7 +179,7 @@ try {
 			version: Number(row?.version),
 			edges: { es_integrante_de: [group] }
 		},
-		{ actor: ACTOR }
+		{ actor: ACTOR, source: 'demo' }
 	);
 	console.log('proyecto «Colectivo Demo» con «Persona Demo Integrante»');
 

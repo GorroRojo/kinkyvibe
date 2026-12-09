@@ -30,7 +30,6 @@ import { sha256, splitMarkdown } from '../amigues/importer.js';
 import { CONTENT_CATEGORIES } from './categories.js';
 import { dataDiff } from './parity.js';
 import { reshapePersonas } from '../../utils/personasList.js';
-import { revisionStatement } from './revisions.js';
 import { contentEdgesOf, dehydrateContent, withContentEdges } from './relaciones.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -366,14 +365,14 @@ async function writeRow(db, cat, category, row, { actor, now }) {
 			{
 				actor,
 				now,
-				also: (self) => [
+				source: 'import',
+				also: () => [
 					db
 						.prepare(
 							`UPDATE content_sources SET source_hash = ?2, imported_version = ?3, updated_at = ?4
 							WHERE object_id = ?1`
 						)
-						.bind(source.objectId, row.hash, source.version + 1, now),
-					revisionStatement(db, self, 'import')
+						.bind(source.objectId, row.hash, source.version + 1, now)
 				]
 			}
 		);
@@ -392,6 +391,7 @@ async function writeRow(db, cat, category, row, { actor, now }) {
 		{
 			actor,
 			now,
+			source: 'import',
 			also: (self) => [
 				db
 					.prepare(
@@ -399,8 +399,7 @@ async function writeRow(db, cat, category, row, { actor, now }) {
 							imported_version, imported_at, updated_at)
 						SELECT id, ?3, ?4, ?5, 1, ?6, ?6 FROM objects WHERE type = ?1 AND slug = ?2`
 					)
-					.bind(self.type, self.slug, category, row.legacySlug, row.hash, now),
-				revisionStatement(db, self, 'import')
+					.bind(self.type, self.slug, category, row.legacySlug, row.hash, now)
 			]
 		}
 	);

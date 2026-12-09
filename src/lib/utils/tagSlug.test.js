@@ -17,7 +17,11 @@ const tree = () =>
 			{ id: 'Deseo & Disidencia' },
 			{ id: 'rancheadita' },
 			{ id: 'Risk-Aware Consensual Kink' },
-			{ id: 'web', aka: ['online'] }
+			{ id: 'web', aka: ['online'] },
+			{ id: 'dominación' },
+			{ id: 'año' },
+			{ id: 'sesión' },
+			{ id: 'sesion' }
 		])
 	);
 
@@ -80,6 +84,31 @@ describe('resolveTagSlug', () => {
 				expect(tagIdFromSlug(tm, segment)).toBe(id);
 			}
 		}
+	});
+});
+
+describe('resolveTagSlug sin tildes', () => {
+	it('«dominacion» llega a «dominación» (los [[wikilinks]] se escriben sin tilde)', () => {
+		const tm = tree();
+		expect(tagIdFromSlug(tm, 'dominacion')).toBe('dominación');
+		expect(tagIdFromSlug(tm, 'Dominacion')).toBe('dominación');
+		expect(tagIdFromSlug(tm, 'dominación')).toBe('dominación');
+	});
+
+	it('la eñe no se confunde con la ene', () => {
+		expect(tagIdFromSlug(tree(), 'ano')).toBeNull();
+		expect(tagIdFromSlug(tree(), 'año')).toBe('año');
+	});
+
+	it('si dos etiquetas coinciden sin tildes, la exacta gana y el resto no adivina', () => {
+		const tm = tree();
+		expect(tagIdFromSlug(tm, 'sesion')).toBe('sesion');
+		expect(tagIdFromSlug(tm, 'sesión')).toBe('sesión');
+		expect(tagIdFromSlug(tm, 'SESION')).toBe('sesion');
+	});
+
+	it('lo que no existe sigue sin existir', () => {
+		expect(tagIdFromSlug(tree(), 'zzz')).toBeNull();
 	});
 });
 

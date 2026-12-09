@@ -1,5 +1,6 @@
 <script>
 	import DeleteLink from '$lib/components/admin/panel/DeleteLink.svelte';
+	import SlugChange from '$lib/components/admin/panel/SlugChange.svelte';
 	import ProfileDbEditor from '$lib/components/admin/amigues/ProfileDbEditor.svelte';
 
 	/** @type {any} */
@@ -13,4 +14,6 @@
 {#key data.profile.id}
 	<ProfileDbEditor {data} {form} />
 {/key}
+<!-- Cambiar la dirección (url-cambiar): con su propio formulario, fuera del editor. -->
+{#await data.direccion then state}<SlugChange {state} {form} />{/await}
 <DeleteLink kind="amigues" slug={data.profile.urlSlug} />
