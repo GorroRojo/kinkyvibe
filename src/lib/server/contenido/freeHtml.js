@@ -40,6 +40,7 @@ import { resolveMediaImports } from '$lib/server/amigues/render.js';
 import { tooDeepToRender } from '$lib/utils/htmlNesting.js';
 import { footnoteOptions, isFootnoteLabelId } from '$lib/utils/footnotes.js';
 import { parseWikiLink } from '$lib/utils/wikiLink.js';
+import { rehypeMarkdownExtras } from '$lib/utils/markdownExtras.js';
 
 /** Elementos cuyo texto no se toca (como smartypants). */
 const SKIP_TAGS = new Set([
@@ -935,7 +936,9 @@ const PLUGINS = [
 				return nav;
 			}
 		}
-	]
+	],
+	// Tablas en su caja que se desliza y notas al pie al lado de su número (docs/enlaces.md).
+	rehypeMarkdownExtras
 ];
 const processor = PLUGINS.reduce(
 	(p, plugin) => (Array.isArray(plugin) ? p.use(...plugin) : p.use(plugin)),

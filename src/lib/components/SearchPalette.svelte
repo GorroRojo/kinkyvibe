@@ -8,6 +8,7 @@
 	import { argDateList, parseSiteDate } from '$lib/utils/dates.js';
 	// Qué cubre el buscador (las secciones del sitio): una sola fuente, también para el bot.
 	import { SEARCH_SCOPE } from '$lib/utils/searchScope.js';
+	import SearchGuideRows from './SearchGuideRows.svelte';
 
 	/** Resultados que se muestran por grupo antes de "Ver más". */
 	const PER_GROUP = 5;
@@ -43,6 +44,7 @@
 	let helpRows;
 	let helpIntro = '';
 	let helpTitle = '';
+	let helpPageLink = '';
 
 	/**
 	 * @typedef {{kind: 'hit', id: string, href: string, hit: import('$lib/utils/search').SearchHit}
@@ -252,6 +254,7 @@
 				const syntax = await import('$lib/utils/searchSyntax.js');
 				helpTitle = syntax.SEARCH_GUIDE_TEXT.title;
 				helpIntro = syntax.SEARCH_GUIDE_TEXT.sitio.intro;
+				helpPageLink = syntax.SEARCH_GUIDE_TEXT.sitio.pageLink;
 				helpRows = syntax.searchHelp('sitio');
 			} catch (e) {
 				console.error(e);
@@ -344,19 +347,10 @@
 					<div class="help" role="presentation">
 						<h3>{helpTitle}</h3>
 						<p>{helpIntro}</p>
-						<dl>
-							{#each helpRows as row (row.id)}
-								<div class="help-row">
-									<dt><code>{row.label}</code></dt>
-									<dd>
-										{row.help}
-										<button type="button" class="example" on:click={() => tryExample(row.example)}
-											>{row.example}</button
-										>
-									</dd>
-								</div>
-							{/each}
-						</dl>
+						<SearchGuideRows rows={helpRows} on:try={(e) => tryExample(e.detail)} />
+						<a class="help-page" href="/ayuda/buscar" on:click={() => searchOpen.set(false)}
+							>{helpPageLink}</a
+						>
 					</div>
 				{:else if error}
 					<p class="status">{error}</p>
@@ -579,39 +573,11 @@
 			font-size: 0.9em;
 			color: #555;
 		}
-		dl {
-			margin: 0;
-		}
-		.help-row {
-			display: grid;
-			grid-template-columns: minmax(8em, max-content) 1fr;
-			gap: 0.2em 0.8em;
-			padding: 0.35em 0;
-			border-top: 1px solid #eee;
-		}
-		dt code {
-			font-weight: bold;
-			color: var(--1-dark);
-		}
-		dd {
-			margin: 0;
+		.help-page {
+			display: inline-block;
+			margin-top: 0.6em;
 			font-size: 0.9em;
-		}
-		.example {
-			border: 1px solid var(--1-light);
-			background: none;
-			border-radius: var(--radius-m);
-			padding: 0 0.5em;
-			margin-left: 0.3em;
-			font: inherit;
-			font-family: monospace;
-			font-size: 0.95em;
-			color: var(--1-dark);
-			cursor: pointer;
-			&:hover,
-			&:focus-visible {
-				background: color-mix(in srgb, var(--1) 10%, white);
-			}
+			color: var(--2);
 		}
 	}
 	.results {

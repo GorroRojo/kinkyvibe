@@ -10,6 +10,7 @@
 	import { browser } from '$app/environment';
 	import { useSiteTags } from '$lib/utils/siteTags.js';
 	import { withTagDetails } from '$lib/utils/tagDetails.js';
+	import { onFootnoteClick } from '$lib/utils/footnotesClient.js';
 
 	/** @type {import('./$types').LayoutData} */
 	export let data;
@@ -44,6 +45,10 @@
 			}
 	);
 </script>
+
+<!-- Notas al pie de Markdown: tocar el número abre la nota ahí mismo (docs/enlaces.md). En captura,
+     antes que el router de SvelteKit (que si no la toma como un salto a otra parte de la página). -->
+<svelte:window on:click|capture={onFootnoteClick} />
 
 <svelte:head>
 	<link rel="icon" href="/favicon-32x32.png" />

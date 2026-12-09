@@ -23,6 +23,7 @@
  */
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { isPublicMediaUrl } from '../../utils/media.js';
+import { addInlineNotes, wrapMarkdownTables } from '$lib/utils/markdownExtras.js';
 
 const STRIP = ['script', 'style', 'template', 'noscript', 'iframe', 'object', 'svg', 'math'];
 
@@ -176,6 +177,10 @@ export function rehypeProfileLinks({ firstImageEager = false } = {}) {
 				}
 			}
 		});
+		// Tablas en su caja que se desliza y notas al pie al lado de su número (docs/enlaces.md):
+		// después de limpiar, como en el camino libre.
+		wrapMarkdownTables(tree);
+		addInlineNotes(tree);
 	};
 }
 

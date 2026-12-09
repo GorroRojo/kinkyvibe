@@ -18,7 +18,7 @@
  */
 import { getDB } from '$lib/server/db';
 import { isFlagOn } from '$lib/server/flags.js';
-import { isAdmin, partVisibleWhere, visibleWhere } from '$lib/server/objects/visibility.js';
+import { isAdminViewer, partVisibleWhere, visibleWhere } from '$lib/server/objects/visibility.js';
 import { ENLAZA_EDGE } from '$lib/server/objects/enlaces.js';
 import { shownProfileSql, viewerFor } from '$lib/server/amigues/profiles.js';
 import { tagPagePath } from '$lib/utils/series.js';
@@ -109,7 +109,7 @@ export async function linksHereFor(db, viewer, target) {
 	const vt = visibleWhere(viewer, 't');
 	const vs = visibleWhere(viewer, 's');
 	const part = partVisibleWhere(viewer, 's');
-	const unlisted = isAdmin(viewer)
+	const unlisted = isAdminViewer(viewer)
 		? ''
 		: `AND coalesce(json_extract(s.data, '$.unlisted'), 0) NOT IN (1, 'true')`;
 	const { results } = await db

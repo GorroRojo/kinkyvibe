@@ -311,7 +311,7 @@ textarea {
     color con negro, ≥ 5.5:1 sobre blanco con todos los colores del árbol) sobre blanco.
     Elegido (`.on`, `[aria-pressed='true']`, `:checked + .kv-tag`): lleno con el color oscurecido
     (`--tag-fill`) y texto blanco. El tema oscuro del panel aclara `--tag-ink` (panel.scss).
-    `<TagChip>` (src/lib/components/TagChip.svelte) lo arma a partir del id. **/
+    `<TagChip>` (src/lib/components/ui/TagChip.svelte) lo arma a partir del id. **/
 .kv-tag {
 	--tag-ink: color-mix(in srgb, var(--tag-color, var(--1)) 75%, black);
 	--tag-line: var(--tag-color, var(--1));
@@ -911,46 +911,59 @@ article.wiki {
 		max-width: 50rem;
 		height: min(1000px, 80vh);
 	}
-	/* Tablas de Markdown (docs/enlaces.md), como las tablas del sitio (`Table`, variante sitio):
-	   encabezados violetas, líneas finas y, si no entran en el celu, se deslizan de costado. Solo
-	   las que no traen clase: una `<table class="…">` escrita a mano trae su propio estilo. */
-	table:not([class]) {
-		overflow-x: auto;
-		border-collapse: collapse;
-		color: var(--ink);
-		th,
-		td {
-			text-align: left;
-			padding: var(--space-3xs) var(--space-2xs);
-			border-bottom: 1px solid var(--line);
-			vertical-align: top;
-		}
-		th {
-			font-size: var(--text-sm);
-			color: var(--2-dark);
-			font-weight: 700;
-		}
-		[align='center'] {
-			text-align: center;
-		}
-		[align='right'] {
-			text-align: right;
-		}
-	}
-	* + table:not([class]) {
-		margin-top: 1em;
-	}
-	/* Notas al pie de Markdown (`texto[^1]`, docs/enlaces.md): al final del texto, separadas por
-	   una línea, en letra más chica; el número del texto lleva a la nota y «↩» vuelve. */
+	/* Notas al pie de Markdown (`texto[^1]`, docs/enlaces.md). Cada número lleva al lado una copia
+	   de su nota (`.nota-al-lado`, $lib/utils/markdownExtras.js), como las notas a mano de «La
+	   necesidad del exceso», que van debajo de su párrafo: en el celu está cerrada y tocar el
+	   número la abre ahí mismo ($lib/utils/footnotesClient.js); en pantallas anchas va en el
+	   margen, al lado de su línea (más abajo). La lista del final queda: sin JS, al imprimir y para
+	   quien prefiera leerlas juntas; el número lleva ahí y «↩» vuelve. */
 	sup > a[data-footnote-ref] {
 		text-decoration: none;
 		padding-inline: 0.1em;
+		border-radius: 0.25em;
+		&[aria-expanded='true'] {
+			background: var(--2-dark);
+			color: var(--surface);
+		}
+	}
+	.nota-al-lado {
+		display: none;
+		font-size: var(--text-sm);
+		font-weight: normal;
+		font-style: normal;
+		line-height: 1.45;
+		text-align: start;
+		text-indent: 0;
+		color: var(--ink);
+		&.nota-abierta {
+			display: block;
+			margin-block: 0.4em 0.6em;
+			padding: 0.6em 0.8em;
+			border: 1px solid var(--line);
+			border-radius: var(--round-sm);
+			background: var(--surface);
+		}
+	}
+	.nota-al-lado-n {
+		font-weight: 700;
+		color: var(--2-dark);
+	}
+	.nota-al-lado-p + .nota-al-lado-p {
+		display: block;
+		margin-top: 0.4em;
 	}
 	.footnotes {
 		margin-top: 2em;
 		padding-top: 0.5em;
 		border-top: 1px solid var(--line);
 		font-size: var(--text-sm);
+		/* El título «Notas» es solo para lectores de pantalla: la regla de h2 del texto le ganaba
+		   a .visually-hidden (position y márgenes) y dejaba ~53 px vacíos arriba de la lista. */
+		> h2.visually-hidden {
+			position: absolute;
+			margin: 0;
+			padding: 0;
+		}
 		ol {
 			margin-block: 0;
 			padding-left: 1.5em;
@@ -1175,5 +1188,87 @@ button {
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
 		scroll-behavior: auto !important;
+	}
+}
+
+/* Notas al pie de Markdown en pantallas anchas: la copia de la nota va en el margen derecho, al
+   lado de la línea de su número (como una nota al margen). Solo en el texto de material y de la
+   Kinkipedia (`.content > .kv-texto-libre`, 40 × --step-0 de ancho, centrado), que a partir de
+   este ancho deja lugar al costado; abajo de eso, y en los eventos (`.content.texto`, que tienen
+   su columna al lado), se abre tocando el número. */
+@media screen and (min-width: 80rem) {
+	.content:not(.texto) > .kv-texto-libre .nota-al-lado {
+		display: block;
+		float: right;
+		clear: right;
+		position: relative;
+		width: 10.5rem;
+		margin: 0.3em -12rem 0.6em 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		font-size: var(--step--1);
+		&.nota-resaltada {
+			animation: nota-resaltada 1.6s ease-out;
+		}
+	}
+}
+@keyframes nota-resaltada {
+	from {
+		background: color-mix(in srgb, var(--2-light) 45%, transparent);
+	}
+	to {
+		background: transparent;
+	}
+}
+@media print {
+	/* Al imprimir, las notas van solo en la lista del final. */
+	.nota-al-lado {
+		display: none !important;
+	}
+}
+
+/* Tablas de Markdown (docs/enlaces.md), cada una en su `<div class="tabla-md">`
+   ($lib/utils/markdownExtras.js): encabezados violetas, líneas finas, todas las celdas con el
+   mismo relleno y arriba, cada encabezado alineado como su columna (`:--`, `:-:`, `--:`), números
+   del mismo ancho y, si no entra en el celu, se desliza de costado adentro de su caja (nunca la
+   página). En una capa (`@layer`): cualquier regla sin capa le gana, así que lo que un texto se
+   pone en su propio <style> (`td { padding: 1em }`…) sigue mandando. */
+@layer textos-markdown {
+	.content .tabla-md {
+		overflow-x: auto;
+		margin-block: 1em;
+		> table {
+			width: 100%;
+			border-collapse: collapse;
+			color: var(--ink);
+			font-variant-numeric: tabular-nums;
+		}
+		th,
+		td {
+			text-align: start;
+			vertical-align: top;
+			padding: 0.4rem 0.75rem;
+			border-bottom: 1px solid var(--line);
+		}
+		th {
+			vertical-align: bottom;
+			font-weight: 700;
+			color: var(--2-dark);
+		}
+	}
+}
+/* La alineación que pide la tabla misma (`:--`, `:-:`, `--:`) va fuera de la capa: le gana a un
+   `td { text-align: … }` general del <style> del texto, porque es lo que se escribió para esa
+   columna (encabezado incluido). */
+.content .tabla-md {
+	[align='left'] {
+		text-align: left;
+	}
+	[align='center'] {
+		text-align: center;
+	}
+	[align='right'] {
+		text-align: right;
 	}
 }

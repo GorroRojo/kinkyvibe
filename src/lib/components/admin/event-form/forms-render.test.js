@@ -330,7 +330,7 @@ Texto.
  * Contenido en la base (decisión 0032): ningún texto de los formularios habla de GitHub ni de
  * esperar minutos. Y la barra de guardar usa SaveButton (la ruedita y «Guardando…» mientras guarda).
  */
-describe('textos según adónde se guarda (savesToDb)', () => {
+describe('textos de guardar (todo va a la base)', () => {
 	const MATERIAL = `---
 title: Guía de prueba
 summary: Un material inventado
@@ -344,16 +344,14 @@ authors:
 
 Texto.
 `;
-	/** @param {boolean | undefined} savesToDb */
-	const editBody = (savesToDb) =>
+	const editBody = () =>
 		render(PostEditor, {
 			props: {
 				data: {
 					...common,
 					post: { raw: EVENT, sha: 'sha-de-prueba', path: 'src/lib/posts/calendario/fiesta.md' },
 					image: null,
-					sales: null,
-					savesToDb
+					sales: null
 				},
 				form: null,
 				category: 'calendario',
@@ -361,8 +359,7 @@ Texto.
 				embedded: true
 			}
 		}).body;
-	/** @param {boolean | undefined} savesToDb */
-	const newBody = (savesToDb) =>
+	const newBody = () =>
 		render(NewEvent, {
 			props: {
 				data: /** @type {any} */ ({
@@ -374,14 +371,12 @@ Texto.
 					prefill: { date: '', startTime: '', endTime: '' },
 					duplicables: [],
 					takenSlugs: [],
-					mock: false,
-					savesToDb
+					mock: false
 				}),
 				form: null
 			}
 		}).body;
-	/** @param {boolean | undefined} savesToDb */
-	const contentBody = (savesToDb) =>
+	const contentBody = () =>
 		render(ContentEditor, {
 			props: {
 				data: /** @type {any} */ ({
@@ -396,8 +391,7 @@ Texto.
 					taken: [],
 					imageUrl: null,
 					today: '2026-10-02',
-					mock: false,
-					savesToDb
+					mock: false
 				}),
 				form: null
 			}
@@ -414,11 +408,11 @@ Texto.
 			.split(/\s+/)
 			.join(' ');
 
-	describe('prendido (la base): sin GitHub ni minutos de espera', () => {
+	describe('sin GitHub ni minutos de espera', () => {
 		const NOT_GITHUB = /GitHub|pruebas automáticas|deploy|Si pasa más tiempo/;
 
 		it('Editar', () => {
-			const t = text(editBody(true));
+			const t = text(editBody());
 			expect(t).toContain(
 				'Al guardar, el cambio se ve enseguida en el sitio y queda en el historial.'
 			);
@@ -428,14 +422,14 @@ Texto.
 		});
 
 		it('Crear', () => {
-			const t = text(newBody(true));
+			const t = text(newBody());
 			expect(t).toContain('Ver los datos que se van a guardar');
 			expect(t).not.toMatch(NOT_GITHUB);
 			expect(t).not.toContain('unos minutos');
 		});
 
 		it('Material', () => {
-			const t = text(contentBody(true));
+			const t = text(contentBody());
 			expect(t).toContain('Los cambios se ven enseguida en el sitio');
 			expect(t).toContain('Ver los datos que se van a guardar');
 			expect(t).not.toMatch(NOT_GITHUB);
@@ -445,23 +439,20 @@ Texto.
 
 	it('la barra de guardar usa SaveButton en los tres (mismos ids)', () => {
 		for (const [body, id] of /** @type {const} */ ([
-			[editBody(true), 'save'],
-			[contentBody(true), 'save'],
-			[newBody(true), 'to-preview'],
-			[newBody(true), 'save-draft'],
-			[editBody(false), 'save'],
-			[contentBody(false), 'save'],
-			[newBody(false), 'save-draft']
+			[editBody(), 'save'],
+			[contentBody(), 'save'],
+			[newBody(), 'to-preview'],
+			[newBody(), 'save-draft']
 		])) {
 			expect(body, id).toMatch(new RegExp(`<button[^>]*id="${id}"[^>]*class="[^"]*save-button`));
 		}
 		// Sin guardar todavía: ni ruedita ni confirmación.
-		expect(editBody(true)).not.toContain('aria-busy');
-		expect(editBody(true)).not.toContain('id="save-status"');
+		expect(editBody()).not.toContain('aria-busy');
+		expect(editBody()).not.toContain('id="save-status"');
 	});
 });
 
-describe('después de guardar: la confirmación según adónde se guardó', () => {
+describe('después de guardar: la confirmación', () => {
 	/** @param {any} form */
 	const editSaved = (form) =>
 		render(PostEditor, {
@@ -470,8 +461,7 @@ describe('después de guardar: la confirmación según adónde se guardó', () =
 					...common,
 					post: { raw: EVENT, sha: 'sha-de-prueba', path: 'src/lib/posts/calendario/fiesta.md' },
 					image: null,
-					sales: null,
-					savesToDb: Boolean(form.savedToDb)
+					sales: null
 				},
 				form,
 				category: 'calendario',
@@ -481,7 +471,7 @@ describe('después de guardar: la confirmación según adónde se guardó', () =
 		}).body;
 
 	it('Editar, en la base: «Guardado. Se ve enseguida en el sitio.» en la barra', () => {
-		const body = editSaved({ save: 'Guardado', publish: null, savedToDb: true });
+		const body = editSaved({ save: 'Guardado', publish: null });
 		expect(body).toMatch(/id="save-status"[\s\S]*Guardado\. Se ve enseguida en el sitio\./);
 		// el aviso verde compartido (Notice), sin «✅»
 		expect(body).toMatch(
@@ -504,8 +494,7 @@ describe('después de guardar: la confirmación según adónde se guardó', () =
 					prefill: { date: '', startTime: '', endTime: '' },
 					duplicables: [],
 					takenSlugs: [],
-					mock: false,
-					savesToDb: Boolean(form.savedToDb)
+					mock: false
 				}),
 				form: {
 					success: true,
@@ -521,21 +510,10 @@ describe('después de guardar: la confirmación según adónde se guardó', () =
 		}).body;
 
 	it('Crear, en la base: ya está en el sitio, sin GitHub', () => {
-		const body = newDone({ savedToDb: true, publish: null, commitUrl: '/calendario/x' }).replace(
-			/\s+/g,
-			' '
-		);
+		const body = newDone({ publish: null, commitUrl: '/calendario/x' }).replace(/\s+/g, ' ');
 		expect(body).toContain('Ya está en');
 		expect(body).toContain('Ya se ve en el sitio.');
 		expect(body).toContain('Guardado en la base, con historial');
 		expect(body).not.toMatch(/GitHub|ver el commit|tarda unos minutos/);
-	});
-
-	it('Crear, con GitHub: el texto de siempre', () => {
-		const body = newDone({ savedToDb: false, publish: null }).replace(/\s+/g, ' ');
-		expect(body).toContain('Va a estar en');
-		expect(body).toContain('El sitio tarda unos minutos');
-		expect(body).toContain('Cambio guardado en GitHub');
-		expect(body).not.toContain('Guardado en la base');
 	});
 });
