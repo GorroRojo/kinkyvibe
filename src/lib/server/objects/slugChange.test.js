@@ -5,6 +5,7 @@ import { saveObject } from './save.js';
 import {
 	BLOCKED_EVENT,
 	BLOCKED_LEGACY,
+	BLOCKED_TIPS,
 	EVENT_SLUG_TABLES,
 	changeObjectSlug,
 	redirectPath,
@@ -200,5 +201,84 @@ describe('slugChangeBlock', () => {
 			}
 		}
 		expect(missing).toEqual([]);
+	});
+});
+
+describe('url-cambiar: más casos del aviso y de la redirección', () => {
+	it('un evento con una venta no se cambia', async () => {
+		const ev = await newEvent('fiesta-con-venta');
+		await t.db
+			.prepare(
+				`INSERT INTO orders (id, event_slug, ticket_type, quantity, unit_price, subtotal, total,
+					buyer_name, buyer_email, status, created_at, updated_at, expires_at)
+				VALUES ('00000000-0000-4000-9000-000000000001', ?1, 'general', 1, 10000, 10000, 10000,
+					'Persona Inventada', 'persona@example.com', 'approved', 0, 0, 0)`
+			)
+			.bind('fiesta-con-venta')
+			.run();
+		expect(await slugChangeBlock(t.db, ev)).toBe(BLOCKED_EVENT);
+		const e = await caught(() =>
+			changeObjectSlug(t.db, { type: 'evento', id: ev.id, newSlug: 'otra-fiesta', actor: 'x' })
+		);
+		expect(e.code).toBe('slug_locked');
+		expect(e.status).toBe(409);
+		expect(await redirectPath(t.db, 'evento', 'fiesta-con-venta')).toBeNull();
+	});
+
+	it('un material o un evento con propinas no se cambia', async () => {
+		const m = await newMaterial('guia-con-propinas');
+		const ev = await newEvent('fiesta-con-propinas');
+		const tip = (category, slug) =>
+			t.db
+				.prepare(
+					`INSERT INTO tips (id, amount, status, post_category, post_slug, created_at, updated_at,
+						destination, source, provider)
+					VALUES (?1, 1000, 'approved', ?2, ?3, 0, 0, 'fondo', 'post', 'mp')`
+				)
+				.bind(crypto.randomUUID(), category, slug)
+				.run();
+		// Una propina desde otra página con la misma dirección no cuenta.
+		await tip('calendario', 'guia-con-propinas');
+		expect(await slugChangeBlock(t.db, m)).toBeNull();
+		await tip('material', 'guia-con-propinas');
+		await tip('calendario', 'fiesta-con-propinas');
+		expect(await slugChangeBlock(t.db, m)).toBe(BLOCKED_TIPS);
+		expect(await slugChangeBlock(t.db, ev)).toBe(BLOCKED_TIPS);
+	});
+
+	it('un evento y un perfil: la vieja lleva a la nueva; borrado, ya no', async () => {
+		const ev = await newEvent('fiesta-vieja');
+		await changeObjectSlug(t.db, {
+			type: 'evento',
+			id: ev.id,
+			newSlug: 'fiesta-nueva',
+			actor: 'x'
+		});
+		expect(await redirectPath(t.db, 'evento', 'fiesta-vieja')).toBe('/calendario/fiesta-nueva');
+
+		const p = await saveObject(
+			t.db,
+			{ type: 'perfil', title: 'Café Inventado', slug: 'cafe-viejo', data: { kind: 'lugar' } },
+			ctx
+		);
+		await changeObjectSlug(t.db, { type: 'perfil', id: p.id, newSlug: 'cafe-nuevo', actor: 'x' });
+		expect(await redirectPath(t.db, 'perfil', 'cafe-viejo')).toBe('/amigues/cafe-nuevo');
+
+		await t.db
+			.prepare('UPDATE objects SET deleted_at = 1, version = version + 1 WHERE id = ?1')
+			.bind(p.id)
+			.run();
+		expect(await redirectPath(t.db, 'perfil', 'cafe-viejo')).toBeNull();
+	});
+
+	it('sin la tabla (migración sin aplicar) la página sigue con su 404', async () => {
+		const broken = /** @type {any} */ ({
+			prepare: () => {
+				throw new Error('no such table: slug_redirects');
+			}
+		});
+		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		expect(await redirectPath(broken, 'material', 'algo')).toBeNull();
+		spy.mockRestore();
 	});
 });

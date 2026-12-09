@@ -1010,6 +1010,16 @@ sacado de `https://api.github.com/users/<login>` (no tipeado a mano). Ajustes �
 muestra. Ahí mismo cada admin vincula y desvincula su Telegram para la puerta por Telegram
 («Vincular Telegram», con el interruptor `telegram_puerta`; ver [`telegram.md`](telegram.md)).
 
+**Cambiar la dirección de una página** (ítem `url-cambiar`). En el editor de un material, un
+perfil (también un lugar) o un evento, «Dirección de la página» (plegada, `SlugChange.svelte`,
+acción `?/direccion` de `src/lib/server/admin/slugChangeRoutes.js`) cambia la dirección pública y
+la vieja contesta 301 a la nueva (tabla `slug_redirects`, migración 0088; detalle y límites en
+[objetos.md](objetos.md)). Si no se puede todavía (un evento con entradas, ventas, mails o
+formularios; algo con propinas; lo importado de un `.md`), en vez del campo sale el aviso de por qué,
+y la acción lo vuelve a mirar antes de guardar. Queda en Actividad como «Cambió la dirección de …».
+Esto es la dirección pública de un objeto; la regla de «Mover una URL» (arriba) es para las
+páginas del panel. Sin la migración aplicada, el editor no muestra el campo.
+
 **Ver quién hizo algo.** Ajustes › Sistema › Actividad (filtros y CSV).
 
 **Recuperar lo borrado** (Ajustes › Sistema › Actividad, «Borrados que podés recuperar»). Todo
