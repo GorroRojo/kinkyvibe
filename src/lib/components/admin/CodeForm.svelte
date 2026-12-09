@@ -15,6 +15,8 @@
 	 */
 	import '$lib/admin/panel-forms.scss';
 	import { onMount } from 'svelte';
+	import { get } from 'svelte/store';
+	import { page } from '$app/stores';
 	import { enhance } from '$app/forms';
 
 	/** Lo que devolvió la action `create` (`form?.create`). @type {any} */
@@ -56,7 +58,8 @@
 		codeInput?.focus({ preventScroll: true });
 	}
 	onMount(() => {
-		if (location.hash === '#nuevo') focusCode();
+		// Al llegar navegando (sin recargar), `location` puede seguir con la dirección de antes.
+		if ((get(page).url.hash || location.hash) === '#nuevo') focusCode();
 	});
 </script>
 

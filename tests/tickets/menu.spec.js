@@ -418,6 +418,8 @@ test('«+ Crear ▾»: un menú con todo lo que se crea, con teclado, Escape y e
 	await menu.getByRole('menuitem', { name: /Código de descuento/ }).click();
 	await expect(page).toHaveURL(/\/admin\/ventas\/codigos#nuevo$/);
 	await expect(menu).toBeHidden();
+	// …y el cursor queda en «Código» del formulario (auditoría del panel 2026-12, H4).
+	await expect(page.getByRole('textbox', { name: /^Código/ })).toBeFocused();
 	// «Serie de eventos» abre el formulario de crear serie.
 	await button.click();
 	await menu.getByRole('menuitem', { name: /Serie de eventos/ }).click();
