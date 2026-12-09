@@ -96,11 +96,15 @@ function incomeOut(income) {
 			entradas: r.tickets,
 			cobrado: r.amount,
 			...(r.extras ? { extras: r.extras } : {}),
-			...(r.mpFee ? { recargo_mp: r.mpFee } : {})
+			...(r.mpFee ? { comision_mp: r.mpFee } : {})
 		})),
 		entradas: income.tickets,
 		cobrado_por_entradas: income.gross,
-		recargo_mp: income.mpFee,
+		// La que cobró MP de verdad (o el recargo si no la informó; decisión 0065).
+		comision_mp: income.mpFee,
+		...(income.mpFeeEstimated
+			? { comision_mp_estimada_con_el_recargo: income.mpFeeEstimated }
+			: {}),
 		preventa: income.presale,
 		puerta: income.door,
 		cubrio_el_fondo: income.fondoUsed,

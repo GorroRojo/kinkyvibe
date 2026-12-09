@@ -10,6 +10,7 @@ import {
 	emptyAccount,
 	eventIncome,
 	extraIncomeText,
+	feeNote,
 	fondoLine,
 	fondoNet,
 	newPart,
@@ -64,6 +65,66 @@ describe('eventIncome', () => {
 		expect(income.refunded).toEqual({ orders: 1, amount: 10000 });
 		expect(income.awaiting).toEqual({ orders: 1, amount: 10000 });
 		expect(income.rows.map((r) => r.key)).toEqual(['mercadopago', 'puerta-efectivo', 'manual']);
+	});
+});
+
+describe('eventIncome con la comisión real de MP (decisión 0065)', () => {
+	it('resta la comisión que cobró MP o PayPal; el recargo solo si el pago no la informó', () => {
+		const income = eventIncome([
+			// Recargo 600, pero MP cobró 750 de verdad: se restan 750.
+			order({ total: 10600, surcharge_amount: 600, mp_fee_amount: 750 }),
+			// Sin la comisión informada (compra vieja): el recargo, «estimada».
+			order({ total: 10600, surcharge_amount: 600 }),
+			// PayPal: no tiene recargo; su comisión, pasada a pesos.
+			order({ payment_method: 'paypal', total: 10000, mp_fee_amount: 500 }),
+			// Transferencia: sin comisión aunque tuviera algo guardado.
+			order({ payment_method: 'transferencia', total: 10000, mp_fee_amount: 99 })
+		]);
+		expect(income.mpFee).toBe(750 + 600 + 500);
+		expect(income.mpFeeEstimated).toBe(600);
+		expect(income.presale).toBe(10600 - 750 + 10600 - 600 + 10000 - 500 + 10000);
+		expect(income.rows.find((r) => r.key === 'mercadopago')?.mpFee).toBe(1350);
+		expect(income.rows.find((r) => r.key === 'paypal')?.mpFee).toBe(500);
+	});
+
+	it('los ingresos bajan lo que MP cobró de más; la comisión de los extras va una sola vez', () => {
+		// 10.000 de entrada + 4.000 de extras, recargo 840 sobre todo; MP cobró 1.000.
+		const real = eventIncome([
+			order({
+				id: 'a',
+				total: 10840,
+				surcharge_amount: 840,
+				mp_fee_amount: 1000,
+				extras_amount: 4000
+			})
+		]);
+		const old = eventIncome([
+			order({ id: 'a', total: 10840, surcharge_amount: 840, extras_amount: 4000 })
+		]);
+		expect(real.presale).toBe(9840);
+		expect(old.presale).toBe(10000);
+		expect(real.extras).toBe(4000);
+		const data = emptyAccount();
+		expect(computeAccount(real, data).totalIncome).toBe(
+			computeAccount(old, data).totalIncome - 160
+		);
+	});
+
+	it('una foto de antes (sin mpFeeEstimated) es todo recargo', () => {
+		const old = cleanIncome({ rows: [], mpFee: 840, gross: 10840 });
+		expect(old?.mpFeeEstimated).toBe(840);
+		const now = cleanIncome({ rows: [], mpFee: 1000, mpFeeEstimated: 0, gross: 10840 });
+		expect(now?.mpFeeEstimated).toBe(0);
+	});
+
+	it('feeNote dice si es la comisión real, en parte el recargo o todo el recargo', () => {
+		expect(feeNote(1000, 0, fmt)).toBe('Sin la comisión que cobró Mercado Pago ($ 1.000).');
+		expect(feeNote(1000, 600, fmt)).toBe(
+			'Sin la comisión que cobró Mercado Pago ($ 1.000; $ 600 es el recargo de las compras en las que MP no la informó).'
+		);
+		expect(feeNote(840, 840, fmt)).toBe(
+			'Sin el recargo de Mercado Pago ($ 840): lo pagó quien compró y se lo quedó MP.'
+		);
 	});
 });
 

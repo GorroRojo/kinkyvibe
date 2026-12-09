@@ -880,8 +880,16 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
   y **Ventas › Cuentas del año** (`/admin/ventas/cuentas`, el botón está en Ventas).
 - **Lo que entró** sale de las órdenes del evento (`eventIncome` en `src/lib/admin/reparto.js`):
   solo las aprobadas, por fuente (MP online, transferencias online, la puerta por medio de pago, lo
-  cargado a mano), con **preventa** (online y a mano) y **puerta** sin el recargo de MP (lo pagó
-  quien compró y se lo quedó MP) ni los aportes al Fondo. Las reembolsadas y las transferencias sin
+  cargado a mano), con **preventa** (online y a mano) y **puerta** sin la **comisión de MP** ni los
+  aportes al Fondo. La comisión es **la que cobró Mercado Pago (o PayPal) de verdad** en cada pago
+  (`mp_fee_amount`, la que guarda el aviso de MP desde la migración 0069), la misma de la meta neta
+  (`orderMpFee`); si el pago no la informó (compras de antes de la 0069, o un aviso sin
+  `fee_details`), el recargo que pagó quien compró (`surcharge_amount`), como antes. La página lo
+  dice: «Sin la comisión que cobró Mercado Pago ($ X)», con la parte que es recargo si la hay; si
+  es todo recargo, la frase de antes. Hasta el 9/12/2026 se restaba siempre el recargo (gorrite,
+  Mesa 9/12: «pasamos a la real»; [decisión 0065](decisiones/0065-comision-real-en-gastos.md)).
+  Las **cuentas cerradas** no cambian: su ganancia, «Cuentas del año» y lo que muestra la página
+  salen de la foto del cierre; si se reabre, se vuelve a calcular con la comisión real. Las reembolsadas y las transferencias sin
   confirmar no cuentan (se dice cuántas son). Lo devuelto de una compra que sigue aprobada
   (`refunded_amount`: un reembolso parcial de MP o la diferencia de un pase a otro evento) se resta
   de lo de las entradas (aunque sea de un extra; tope `total`, como «Recaudado») y la página dice cuánto: «Ya se restaron
@@ -898,9 +906,9 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
   online, vendidos en la puerta, con el link de puerta o cargados a mano), a precio de lista. Es un
   renglón propio de Ingresos («Extras», con el detalle por extra de `order_extras`: «2 × Trago
   $ 4.000»; las cortesías a $ 0 no suman) y entran en «Ingresos». **No se cuentan dos veces:**
-  `total` es lo de las entradas con el recargo de MP de **todo** (entradas y extras), así que
-  preventa y puerta siguen siendo `total − recargo − aporte`, y los extras se suman aparte, sin
-  recargo. La plata de los extras entró con el mismo pago: la tiene quien tiene esa fuente (la
+  `total` es lo de las entradas con el recargo de MP de **todo** (entradas y extras) y la comisión
+  de MP es de todo el pago, así que preventa y puerta son `total − comisión − aporte` y los extras
+  se suman aparte, a precio de lista. La plata de los extras entró con el mismo pago: la tiene quien tiene esa fuente (la
   cuenta de MP, la caja de la puerta…); la tabla de Ingresos la suma en «Cobrado» y la página dice
   cuánto de cada fuente es de extras. Lo entregado (en la puerta o en la barra) no cambia nada:
   cuenta lo pagado. Las reembolsadas y las transferencias sin confirmar no cuentan, con sus extras.
@@ -999,7 +1007,7 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
   `src/lib/admin/ganancia.js`.
   - **Cuenta cerrada:** la ganancia del cierre, «Ganancia».
   - **Cuenta abierta o sin empezar:** «Ganancia estimada» = la misma cuenta de esta página
-    (`computeAccount`) con lo que entró hasta ahora (`eventIncome`: sin el recargo de MP, el Fondo
+    (`computeAccount`) con lo que entró hasta ahora (`eventIncome`: sin la comisión de MP, el Fondo
     orden por orden, los extras) y **lo guardado** de la cuenta (lugar, contrataciones, otros
     gastos, otros ingresos). Sin nada guardado, **lo mismo que muestra esta página** para una
     cuenta sin guardar (`shownAccount` en `reparto.js`: la regla por defecto del lugar del evento
