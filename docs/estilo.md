@@ -490,8 +490,11 @@ Los envoltorios viejos (`admin/panel/Card.svelte`, `Badge`, `EmptyState`, `PageH
 `ConfirmDialog` aceptan `surface="sitio"` (como `Button`): el mismo componente, sin `.kv-panel`
 alrededor, con los tokens del sitio (`--ink`, `--muted`, `--line`, `--hover`, `--2-dark`, los
 `-tint` con sus `-ink` y `--error`). Sin `surface`, el del panel de siempre. Se ven lado a lado
-con las del panel en `/estilo`, sección «Sitio público» (`/estilo?grupo=sitio-publico`). Todavía
-no las usa ninguna página pública: adoptarlas es otra decisión (plan `diseno-versiones-publicas`).
+con las del panel en `/estilo`, sección «Sitio público» (`/estilo?grupo=sitio-publico`). Las usan
+los avisos del sitio (compartir un evento, el formulario público, la puerta del link de la
+entrada), las casillas de «Opciones» de compartir y las del perfil en Mi rincón, y los
+interruptores del calendario en «Lo que sigo» (se guardan al instante: `Switch`). Falta la compra
+(plan `diseno-versiones-publicas`).
 
 - **Contraste.** Texto: 5:1 o más en todos los pares nuevos (avisos 5.4–6:1 sobre su fondo; badges
   llenas, blanco sobre el tono oscuro de cada color, 6:1 o más, porque blanco sobre `--1` da
