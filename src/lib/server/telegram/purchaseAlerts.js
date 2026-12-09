@@ -51,6 +51,8 @@ export const PURCHASE_FAILURES = Object.freeze({
 	paypal_cotizacion:
 		'no hay cotización del dólar de los últimos 5 días: PayPal no se ofrece (Ajustes › PayPal)',
 	pago: 'no se pudo aplicar un pago a su orden',
+	conciliacion:
+		'la conciliación con Mercado Pago falló (los pagos cuyo aviso no llegó); se reintenta en la próxima corrida',
 	pago_no_coincide: 'un pago no coincide con su orden (monto o medio de pago)',
 	gratis: 'no se pudieron emitir entradas gratis',
 	mail_entradas: 'no salió el mail con las entradas de una compra aprobada',
