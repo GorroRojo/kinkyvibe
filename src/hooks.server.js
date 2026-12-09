@@ -42,7 +42,7 @@ async function siteHandle({ event, resolve: resolvePage }) {
 	// $lib/server/analyticsBeacon.js).
 	// Con el interruptor «Más contraste y toques de 24 px», la clase `kv-aa` en el <html>
 	// ($lib/server/contrasteAa.js).
-	const resolve = withContrasteAa(withoutBeacon(withPreload(resolvePage)));
+	const resolve = withoutBeacon(withContrasteAa(withPreload(resolvePage)));
 	// La base donde el cliente del repo lee y guarda los eventos y el material (es la misma para
 	// todo el isolate, como la del modo demo).
 	setContentDB(getDB(event.platform));
