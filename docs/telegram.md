@@ -941,7 +941,9 @@ hoy: entradas aprobadas o transferencias nuevas. Sin movimiento, no sale nada. L
   órdenes para revisar y la lista de espera (lo mismo que «📊 Estado»).
 
 «Desde ayer» se cuenta con `updated_at` de las órdenes aprobadas (la tabla no guarda aparte cuándo
-se aprobó): es cuando se aprobó, salvo que algo la haya vuelto a tocar después.
+se aprobó): es cuando se aprobó, salvo que algo la haya vuelto a tocar después. Marcarla para
+revisar (un cobro doble o un pago tardío) o sacarle la marca no lo tocan (auditoría de plata
+2026-12, R3); pasarla a otro evento sí (ver `docs/auditorias/plata-2026-12.md`).
 
 **El día después de un evento** («🌙 Ayer · <evento>»; Mesa 24/11, Gastos y reparto): en la misma corrida y a las mismas personas que el resumen diario, uno por cada
 evento con entradas que fue ayer (día de Argentina) y vendió algo (o tiene la cuenta cerrada): las
