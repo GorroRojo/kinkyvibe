@@ -410,6 +410,10 @@
 		font-size: var(--text-xs);
 		opacity: 0.8;
 	}
+	/* Interruptor «Más contraste y toques de 24 px»: sin transparencia (era 2,75:1). */
+	:global(html.kv-aa) .chip .n {
+		opacity: 1;
+	}
 	.search {
 		display: flex;
 		align-items: center;

@@ -1123,3 +1123,23 @@ button {
 		scroll-behavior: auto !important;
 	}
 }
+
+/** Interruptor «Más contraste y toques de 24 px» (`contraste_aa`, apagado por defecto;
+    src/lib/server/contrasteAa.js pone la clase `kv-aa` en el <html>). docs/estilo.md, «Contraste
+    AA». Mismo tono, menos luz: el rosa como texto y el blanco sobre rosa llegan a 4,5:1 (antes
+    3,35:1 sobre blanco y 2,89:1 sobre --bg). `--1-dark` baja también para que el hover siga
+    siendo un paso más oscuro. Los componentes con estilos propios cuelgan de `:global(html.kv-aa)`. **/
+html.kv-aa {
+	--1: hsl(319, 90%, 42%); /* era 60 %: 5,28:1 sobre blanco, 4,55:1 sobre --bg */
+	--1-dark: hsl(319, 100%, 34%); /* era 40 %: 6,91:1 sobre blanco */
+
+	/* Pronombres (@menciones y encabezados): sin transparencia (era 2,47:1). */
+	.content small.p-pronoun {
+		opacity: 1;
+	}
+	/* 24 px de alto como mínimo para tocar (WCAG 2.2, 2.5.8): los chips en las listas medían
+	   ~22 px. */
+	.kv-tag {
+		min-height: 1.5rem;
+	}
+}

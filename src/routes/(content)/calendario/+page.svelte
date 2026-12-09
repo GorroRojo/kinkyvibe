@@ -464,6 +464,26 @@
 		background-repeat: repeat;
 		background-size: cover;
 	}
+	/* Interruptor «Más contraste y toques de 24 px» (docs/estilo.md, «Contraste AA»): los números
+	   de la grilla en --muted y sin transparencia (eran 2,66:1; pasados, 1,5:1); lo pasado se
+	   distingue por el fondo gris y la imagen desaturada, no por la transparencia. Las barras de
+	   evento, de 24 px para tocar (medían 23,4 px por el `scale: 0.9` del día). */
+	:global(html.kv-aa) {
+		.day,
+		.day.past {
+			opacity: 1 !important;
+		}
+		.day.past {
+			background-color: var(--bg);
+			filter: grayscale(0.7);
+		}
+		.day .date {
+			color: var(--muted);
+		}
+		.day .bar {
+			min-height: 1.7rem;
+		}
+	}
 	@media (min-width: 1200px) {
 		#container {
 			display: grid;

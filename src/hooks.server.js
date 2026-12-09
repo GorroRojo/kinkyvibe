@@ -13,6 +13,7 @@ import { resolveAsPanelAuthor } from '$lib/server/contenido/author.js';
 import { startRequest } from '$lib/server/adelantarPedido.js';
 import { withPreload } from '$lib/server/preload.js';
 import { withoutBeacon } from '$lib/server/analyticsBeacon.js';
+import { withContrasteAa } from '$lib/server/contrasteAa.js';
 import { offSiteRedirectResponse, wwwRedirectResponse } from '$lib/server/canonicalHost.js';
 import { countServerErrors } from '$lib/server/vigilancia/avisos.js';
 
@@ -39,7 +40,9 @@ async function siteHandle({ event, resolve: resolvePage }) {
 	// Precarga, además del JS y el CSS, las dos Lato latin ($lib/server/preload.js).
 	// En la puerta con link, sin el beacon de analytics (el token va en el fragmento;
 	// $lib/server/analyticsBeacon.js).
-	const resolve = withoutBeacon(withPreload(resolvePage));
+	// Con el interruptor «Más contraste y toques de 24 px», la clase `kv-aa` en el <html>
+	// ($lib/server/contrasteAa.js).
+	const resolve = withoutBeacon(withContrasteAa(withPreload(resolvePage)));
 	// La base donde el cliente del repo lee y guarda los eventos y el material (es la misma para
 	// todo el isolate, como la del modo demo).
 	setContentDB(getDB(event.platform));

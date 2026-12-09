@@ -130,6 +130,10 @@
 		color: var(--post-color, var(--2));
 		text-decoration: none;
 	}
+	/* Interruptor «Más contraste y toques de 24 px» (docs/estilo.md, «Contraste AA»). */
+	:global(html.kv-aa) .p-pronouns {
+		opacity: 1;
+	}
 	/* same fade as past items in the list view */
 	.card.past {
 		opacity: 0.5;

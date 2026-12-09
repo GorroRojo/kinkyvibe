@@ -63,6 +63,10 @@
 			background: var(--accent);
 			border-color: var(--accent);
 		}
+		/* Interruptor «Más contraste y toques de 24 px»: sin transparencia (era 2,98:1). */
+		:global(html.kv-aa) .kv-nav-sc {
+			opacity: 1;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.kv-nav-sc {
