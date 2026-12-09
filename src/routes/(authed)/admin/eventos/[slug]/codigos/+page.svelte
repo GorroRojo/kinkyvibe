@@ -1,5 +1,12 @@
 <script>
+	/**
+	 * Pestaña Códigos de la ficha del evento: los códigos propios del evento (y los de todos los
+	 * eventos que también valen), «Nuevo código para este evento» al costado en la compu (abajo en
+	 * el celu, con el mismo formulario que Ventas › Códigos: `CodeForm`) y los combos.
+	 */
+	import '$lib/admin/panel-forms.scss';
 	import { enhance } from '$app/forms';
+	import CodeForm from '$lib/components/admin/CodeForm.svelte';
 	import { TicketPercent } from '@lucide/svelte';
 	import { Badge, Card, EmptyState } from '$lib/components/ui';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
@@ -14,12 +21,6 @@
 	export let form;
 
 	$: e = data.event;
-	let kind = 'percent';
-	/** @type {Record<string, string>} */
-	$: values = form?.create && 'values' in form.create ? form.create.values : {};
-	/** @type {Record<string, string>} */
-	$: errors = form?.create && 'errors' in form.create ? form.create.errors : {};
-
 	/** @typedef {(typeof data.codes)[number]} Code */
 	/** @param {Code} c */
 	function codeState(c) {
@@ -49,13 +50,13 @@
 <svelte:head><title>Códigos · {e.title} · Panel</title></svelte:head>
 
 {#if !data.dbAvailable}
-	<p class="flash error">No hay base de datos disponible.</p>
+	<p class="kv-flash bad">No hay base de datos disponible.</p>
 {/if}
 {#if form?.toggle}
-	<p class="flash" class:error={!form.toggle.ok} role="status">{form.toggle.message}</p>
+	<p class="kv-flash" class:bad={!form.toggle.ok} role="status">{form.toggle.message}</p>
 {/if}
 
-<div class="grid">
+<div class="codes-layout">
 	<Card title="Códigos de este evento">
 		<svelte:fragment slot="actions">
 			<CsvButton rows={data.codes} {columns} filename="codigos-{e.slug}.csv" />
@@ -64,7 +65,7 @@
 			<EmptyState
 				icon={TicketPercent}
 				title="Este evento no tiene códigos propios"
-				text="Creá uno acá al lado."
+				text="Creá uno en «Nuevo código para este evento»."
 			/>
 		{:else}
 			<div class="kv-table-wrap">
@@ -122,123 +123,36 @@
 	</Card>
 
 	<Card title="Nuevo código para este evento">
-		{#if form?.create && 'ok' in form.create}
-			<p class="flash" role="status">{form.create.message}</p>
-		{:else if form?.create && 'error' in form.create}
-			<p class="flash error" role="alert">{form.create.error}</p>
-		{/if}
-		<form method="POST" action="?/create" use:enhance class="new">
-			<label class="field">
-				<span>Código</span>
-				<input
-					name="code"
-					required
-					maxlength="32"
-					autocomplete="off"
-					autocapitalize="characters"
-					placeholder="Ej.: AMIGUES20"
-					value={values.code ?? ''}
-				/>
-				<small>3 a 32 letras, números, - o _. No distingue mayúsculas.</small>
-				{#if errors.code}<small class="error">{errors.code}</small>{/if}
-			</label>
-			<fieldset class="field">
-				<legend>Tipo de descuento</legend>
-				<label class="radio">
-					<input type="radio" name="kind" value="percent" bind:group={kind} /> Porcentaje del total
-				</label>
-				<label class="radio">
-					<input type="radio" name="kind" value="fixed" bind:group={kind} /> Monto fijo en pesos (por
-					compra)
-				</label>
-				{#if errors.kind}<small class="error">{errors.kind}</small>{/if}
-			</fieldset>
-			<label class="field">
-				<span>{kind === 'percent' ? 'Porcentaje (1 a 100)' : 'Monto a descontar ($)'}</span>
-				<input
-					name="value"
-					type="number"
-					required
-					min="1"
-					max={kind === 'percent' ? 100 : undefined}
-					step="1"
-					inputmode="numeric"
-					value={values.value ?? ''}
-				/>
-				{#if kind === 'percent'}<small
-						>100 = compra sin cargo (todas las entradas de esa compra).</small
-					>{/if}
-				{#if errors.value}<small class="error">{errors.value}</small>{/if}
-			</label>
-			<div class="row">
-				<label class="field">
-					<span>Válido desde (opcional)</span>
-					<input name="starts_at" type="datetime-local" value={values.starts_at ?? ''} />
-					{#if errors.starts_at}<small class="error">{errors.starts_at}</small>{/if}
-				</label>
-				<label class="field">
-					<span>Válido hasta (opcional)</span>
-					<input name="ends_at" type="datetime-local" value={values.ends_at ?? ''} />
-					{#if errors.ends_at}<small class="error">{errors.ends_at}</small>{/if}
-				</label>
-			</div>
-			<label class="field">
-				<span>Usos máximos (opcional)</span>
-				<input
-					name="max_uses"
-					type="number"
-					min="1"
-					step="1"
-					inputmode="numeric"
-					value={values.max_uses ?? ''}
-				/>
-				<small>Un uso es una compra (no una entrada). Vacío: sin límite.</small>
-				{#if errors.max_uses}<small class="error">{errors.max_uses}</small>{/if}
-			</label>
-			<label class="field">
-				<span>Entradas por compra (opcional)</span>
-				<input
-					name="max_tickets"
-					type="number"
-					min="1"
-					step="1"
-					inputmode="numeric"
-					value={values.max_tickets ?? ''}
-				/>
-				<small>Cuántas entradas puede cubrir el código en una compra. Vacío: sin límite.</small>
-				{#if errors.max_tickets}<small class="error">{errors.max_tickets}</small>{/if}
-			</label>
-			<button type="submit" class="kv-btn">Crear código</button>
-		</form>
+		<CodeForm result={form?.create} />
 	</Card>
-
-	{#if data.combos}
-		<ComboCodes
-			eventTitle={e.title}
-			combos={data.combos}
-			targets={data.comboTargets}
-			result={form?.combo}
-			toggleResult={form?.comboToggle}
-		/>
-	{/if}
 </div>
 
+{#if data.combos}
+	<ComboCodes
+		eventTitle={e.title}
+		combos={data.combos}
+		targets={data.comboTargets}
+		result={form?.combo}
+		toggleResult={form?.comboToggle}
+	/>
+{/if}
+
 <style>
-	.grid {
+	/* La lista primero y «Nuevo código…» al costado en la compu (abajo en el celu), como en Ventas
+	   › Códigos. */
+	.codes-layout {
 		display: grid;
 		gap: var(--space-xs);
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 		align-items: start;
+		margin-bottom: var(--space-xs);
 	}
-	.flash {
-		background: var(--ok-bg);
-		padding: var(--space-2xs) var(--space-xs);
-		border-radius: var(--radius-m);
-		margin: 0 0 1rem;
+	@media (min-width: 1100px) {
+		.codes-layout {
+			grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+		}
 	}
-	.flash.error {
-		background: var(--error-bg);
-		color: var(--error);
+	.kv-flash {
+		margin: 0 0 var(--space-xs);
 	}
 	.small {
 		font-size: var(--text-xs);
@@ -250,56 +164,5 @@
 	button.small {
 		padding: var(--space-3xs) var(--space-2xs);
 		font-size: var(--text-xs);
-	}
-	.new {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-xs);
-	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3xs);
-		border: 0;
-		padding: 0;
-		margin: 0;
-		min-width: 0;
-	}
-	.field > span,
-	.field > legend {
-		font-weight: 700;
-		padding: 0;
-	}
-	.field small {
-		color: var(--muted);
-	}
-	.field .error {
-		color: var(--bad);
-	}
-	.field input:not([type='radio']) {
-		padding: var(--space-2xs) var(--space-xs);
-		min-height: 2.75rem;
-		box-sizing: border-box;
-		border-radius: 3em;
-		border: 1px solid var(--field);
-		background: var(--surface);
-		min-width: 0;
-	}
-	.radio {
-		display: flex;
-		gap: 0.4rem;
-		align-items: center;
-		min-height: 2rem;
-	}
-	.radio input {
-		accent-color: var(--accent);
-	}
-	.row {
-		display: grid;
-		gap: var(--space-xs);
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-	}
-	.new .kv-btn {
-		align-self: flex-start;
 	}
 </style>

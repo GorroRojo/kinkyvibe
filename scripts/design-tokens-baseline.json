@@ -527,10 +527,6 @@
 		"colors": 0,
 		"sizes": 3
 	},
-	"src/routes/(authed)/admin/eventos/[slug]/codigos/+page.svelte": {
-		"colors": 0,
-		"sizes": 1
-	},
 	"src/routes/(authed)/admin/eventos/[slug]/encuesta/+page.svelte": {
 		"colors": 0,
 		"sizes": 1
