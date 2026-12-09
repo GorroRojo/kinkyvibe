@@ -434,8 +434,8 @@ Repaso del 28/10 (ítem `objetos-pendientes` del plan), mirado en el código:
   panel, las importaciones, Cuentas), las imágenes y archivos (`media/library.js`), las etiquetas
   (editor, importador, deshacer un borrado) y los scripts de demo. gorrite decidió (Mesa 9/12)
   que los perfiles llevan historial y que, al borrar la cuenta, se borran todas las versiones
-  viejas de sus perfiles de persona. Sin migración. Falta (ítem `historial-imagenes-conector`):
-  que `historial` y `deshacer` del conector acepten imágenes; perfiles y etiquetas ya estaban.
+  viejas de sus perfiles de persona. Sin migración. `historial` y `deshacer` del conector también
+  aceptan imágenes (ítem `historial-imagenes-conector`).
   - **`admin_audit` dentro de la tanda**: hoy lo escribe cada acción del panel aparte
     (`admin/audit.js`), después de guardar. Pasarlo adentro necesitaría saber la acción y le
     admin en `saveObject()` (los guardados de cuentas no son de admins): queda para después del
