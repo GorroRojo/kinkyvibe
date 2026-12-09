@@ -72,7 +72,7 @@
 
 <style>
 	.slug-change {
-		margin-top: var(--space-s, 1rem);
+		margin-top: var(--space-s);
 	}
 	summary {
 		cursor: pointer;
@@ -85,7 +85,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-2xs);
 	}
 	.row input {
 		flex: 1 1 12rem;
