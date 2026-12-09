@@ -93,9 +93,10 @@ async function endpoint() {
 		);
 		return {
 			...actual,
-			buildSearchIndex: (/** @type {any} */ input) => {
+			// Lo que arma publicIndex.js: las dos partes del índice, juntas.
+			buildSearchIndexParts: (/** @type {any} */ input) => {
 				builds.count++;
-				return actual.buildSearchIndex(input);
+				return actual.buildSearchIndexParts(input);
 			}
 		};
 	});

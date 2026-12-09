@@ -30,7 +30,9 @@ import { foldText } from '$lib/utils/text.js';
  *   `help`, `low`/`high` y `min`/`max`: lo propio de cada tipo (para «Editar», que dibuja las
  *   preguntas como la compra)
  * @typedef {{ name: string, pronouns: string, checkedIn?: boolean, firstTime?: boolean | null,
- *   firstFrom?: string | null }} ViewHolder
+ *   firstFrom?: string | null, issued?: boolean, email?: string, passed?: boolean }} ViewHolder
+ *   `issued`: la entrada ya se emitió; `passed`/`email`: se pasó a otra persona y su mail
+ *   («Pasar la entrada», src/lib/server/tickets/pass.js).
  * @typedef {{ id: string, reference: string, name: string, email: string, pronouns: string,
  *   status: string, quantity: number, typeId?: string, note?: string, toInvoice?: boolean,
  *   invoicedAt?: number | null, fondo?: number | null, contribution?: number | null,

@@ -35,7 +35,7 @@
  * de tokens del conector de Claude (`/mcp/token`, src/lib/server/mcp/tokenPost.js).
  *
  * Clave de caché (src/lib/server/cacheKey.js): los GET a las rutas públicas cacheables que no leen
- * el query (`/media/`, `/og/`, `/api/posts`, `/api/search-index.json`, los `.ics` públicos) le
+ * el query (`/media/`, `/og/`, `/api/posts`, `/api/search-index.json` y su segunda parte, los `.ics` públicos) le
  * llegan al adapter sin query y sin `cache-control`, así caen siempre en la misma entrada de su
  * caché. Las visitas se anotan con el pedido original.
  */

@@ -62,14 +62,18 @@ lo guarda y lo dibuja el sitio.
   Código: `src/lib/utils/markdownExtras.js` (lo que se suma al HTML), `footnotes.js` (los textos
   de las notas) y `footnotesClient.js` (el toque en el número); estilos en `style.scss`.
   - **Tablas:** cada tabla de Markdown va en su `<div class="tabla-md">`, que se desliza de
-    costado si no entra en el celu (nunca la página). Encabezados violetas, líneas finas, todas
-    las celdas con el mismo relleno y arriba, números del mismo ancho y cada encabezado alineado
-    como su columna (`:--`, `:-:`, `--:`). Ese estilo va en una capa de CSS (`@layer
-textos-markdown`): lo que un texto se pone en su propio `<style>` (`td { padding: 1em }`,
-    `td:first-child { text-align: center }`) le gana, así que un texto que ya estilaba su tabla
-    se sigue viendo como antes (con el encabezado violeta). La alineación escrita en la tabla
-    sí le gana a un `td { text-align }` general del texto. Una `<table>` escrita a mano en HTML
-    libre queda como está, sin la caja ni este estilo.
+    costado si no entra en el celu (nunca la página). Encabezados violetas y centrados, líneas
+    finas, todas las celdas con el mismo relleno y centradas en alto, números del mismo ancho; las
+    celdas siguen la alineación escrita en la tabla (`:--`, `:-:`, `--:`). La tabla mide lo que
+    pide su contenido (una tabla chica no se estira) y va centrada en la columna del texto. En
+    material y en la Kinkipedia, si su contenido lo pide, puede pasarse del ancho del texto (hasta
+    64rem, sin pasarse de la pantalla), salvo en un texto con notas al margen (el margen es de
+    ellas); en los eventos, que tienen su columna al costado, nunca. Ese estilo va en una capa de
+    CSS (`@layer textos-markdown`): lo que un texto se pone en su propio `<style>`
+    (`td { padding: 1em }`, `td:first-child { text-align: center }`) le gana, así que un texto
+    que ya estilaba su tabla se sigue viendo como antes (con el encabezado violeta). La alineación
+    escrita en la tabla sí le gana a un `td { text-align }` general del texto. Una `<table>`
+    escrita a mano en HTML libre queda como está, sin la caja ni este estilo.
   - **Notas al pie:** en el espíritu de las notas a mano de «La necesidad del exceso» (un
     `<small class="footnote">` debajo del párrafo), para leer la nota sin bajar hasta el final.
     Al armar el HTML, al lado de cada número (`<sup><a data-footnote-ref>`) va una copia de su

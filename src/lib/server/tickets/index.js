@@ -17,6 +17,7 @@ import {
 } from '$lib/utils/tickets.js';
 import {
 	buildDateChangeEmail,
+	buildDifferenceRefundEmail,
 	buildRefundEmail,
 	buildReminderEmail,
 	buildStreamLinkEmail,
@@ -36,7 +37,13 @@ import { isPreviewDeploy } from '../deploy.js';
 import { sha256Hex } from '../hash.js';
 import { trackFunnel } from '../analytics/track.js';
 import { createPreference, findPaymentByOrder, getPayment, refundPayment } from './mercadopago.js';
-import { applyPayment, getOrderTickets, markEmailSent, markEmailUndeliverable } from './orders.js';
+import {
+	applyPayment,
+	buyerTickets,
+	getOrderTickets,
+	markEmailSent,
+	markEmailUndeliverable
+} from './orders.js';
 import {
 	DEFAULT_FROM_EMAIL,
 	DEFAULT_REPLY_TO,
@@ -80,7 +87,7 @@ const DEV_MOCK_WEBHOOK_SECRET = 'dev-mock-webhook-secret';
  *   createPreference: (preference: ReturnType<typeof import('./mercadopago.js').checkoutProPreference>, idempotencyKey: string) => Promise<{ id: string, init_point: string }>,
  *   getPayment: (id: string) => Promise<import('./orders.js').MPPayment>,
  *   findPaymentByOrder: (orderId: string) => Promise<import('./orders.js').MPPayment | null>,
- *   refundPayment: (paymentId: string, idempotencyKey: string) => Promise<{ id: number | string, status?: string }>
+ *   refundPayment: (paymentId: string, idempotencyKey: string, amount?: number) => Promise<{ id: number | string, status?: string }>
  * }} Gateway
  */
 
@@ -111,7 +118,7 @@ export async function getGateway(fetchFn) {
 		createPreference: (pref, key) => createPreference(client, pref, key),
 		getPayment: (id) => getPayment(client, id),
 		findPaymentByOrder: (orderId) => findPaymentByOrder(client, orderId),
-		refundPayment: (id, key) => refundPayment(client, id, key)
+		refundPayment: (id, key, amount) => refundPayment(client, id, key, amount)
 	};
 }
 
@@ -609,7 +616,11 @@ export async function sendOrderEmailResult({
 			// Ni `simulated`: el reintento del cron marcaría la orden como enviada y borraría el rebote.
 			return 'undeliverable';
 		}
-		const list = tickets?.length ? tickets : await getOrderTickets(db, order.id);
+		// Las entradas que se pasaron a otra persona no van (pass.js): su QR es de quien la tiene.
+		// Si se pasaron todas, no sale (no queda nada de quien compró).
+		const all = tickets?.length ? tickets : await getOrderTickets(db, order.id);
+		const list = buyerTickets(all);
+		if (all.length && !list.length) return 'simulated';
 		const config = await getEventTickets(order.event_slug);
 		const typeName =
 			config?.types.find((t) => t.id === order.ticket_type)?.name ?? order.ticket_type;
@@ -619,39 +630,17 @@ export async function sendOrderEmailResult({
 		if (streamLink && (await claimStreamLinkSend(db, { orderId: order.id, link: streamLink }))) {
 			claimedLink = streamLink;
 		}
-		// Si el evento tiene lugar, quien compró recibe la
-		// dirección completa, aunque en el sitio no se muestre (docs/amigues.md).
-		const venue = await buyerLocation(db, order.event_slug);
-		// «Cómo llegar» y «Accesibilidad»: solo si la página del evento se los muestra a cualquiera.
-		const notes = await venueNotesForMail(db, order.event_slug);
+		const event = await ticketMailEvent(db, order, config, {
+			linkInfo,
+			// Versión del .ics: la misma en los reintentos; «Reenviar» (sin clave), ahora.
+			now: idempotent ? null : Date.now()
+		});
 		const message = buildTicketEmail({
 			order,
 			tickets: list,
 			// Entradas gratis: el pie lleva «¿No pediste vos estas entradas?» (email/suppressions.js).
 			optOutUrl: isFreeOrder(order) ? await optOutUrl(db, origin, order.buyer_email) : null,
-			event: {
-				// Con el slug, el mail lleva adjunto el .ics del evento (calendarFile.js).
-				slug: order.event_slug,
-				title: config?.title || order.event_slug,
-				start: config?.start,
-				end: config?.end,
-				status: config?.status,
-				// Versión del .ics: la misma en los reintentos; «Reenviar» (sin clave), ahora.
-				stamp: calendarStamp({
-					orderCreatedAt: order.created_at,
-					linkUpdatedAt: linkInfo?.updatedAt,
-					dateChangedAt: await dateChangeVersionFor(db, order.event_slug),
-					now: idempotent ? null : Date.now()
-				}),
-				location: venue ? venue.location : config?.location,
-				location_name: venue ? venue.location_name : config?.location_name,
-				howTo: notes?.howTo,
-				accessibility: notes?.accessibility,
-				online,
-				streamLink,
-				// Taller en varias partes con una sola entrada: la fecha y el lugar de cada parte.
-				parts: await workshopPartsList(db, order.event_slug, { online })
-			},
+			event,
 			typeName,
 			origin,
 			contactEmail: contactEmail(),
@@ -698,6 +687,107 @@ export async function sendOrderEmailResult({
 			await reportPurchaseFailure({ db, code: 'mail_entradas', order, origin, fetch: fetchFn });
 		}
 		return backoff ?? 'failed';
+	}
+}
+
+/**
+ * El evento como lo lleva el mail de una entrada (`buildTicketEmail`): fecha, lugar completo (quien
+ * tiene entrada recibe la dirección aunque en el sitio no se muestre, docs/amigues.md), «Cómo
+ * llegar» y «Accesibilidad» si la página se los muestra a cualquiera, el link de la transmisión,
+ * las partes de un taller y la versión del .ics (`calendarStamp`; `now: null`, la de la compra).
+ *
+ * @param {import('@cloudflare/workers-types').D1Database} db
+ * @param {import('./orders.js').Order} order
+ * @param {Awaited<ReturnType<typeof getEventTickets>>} config
+ * @param {{ linkInfo: { link: string, updatedAt: number | null } | null, now: number | null }} opts
+ */
+async function ticketMailEvent(db, order, config, { linkInfo, now }) {
+	const online = Boolean(config?.online);
+	const venue = await buyerLocation(db, order.event_slug);
+	const notes = await venueNotesForMail(db, order.event_slug);
+	return {
+		// Con el slug, el mail lleva adjunto el .ics del evento (calendarFile.js).
+		slug: order.event_slug,
+		title: config?.title || order.event_slug,
+		start: config?.start,
+		end: config?.end,
+		status: config?.status,
+		stamp: calendarStamp({
+			orderCreatedAt: order.created_at,
+			linkUpdatedAt: linkInfo?.updatedAt,
+			dateChangedAt: await dateChangeVersionFor(db, order.event_slug),
+			now
+		}),
+		location: venue ? venue.location : config?.location,
+		location_name: venue ? venue.location_name : config?.location_name,
+		howTo: notes?.howTo,
+		accessibility: notes?.accessibility,
+		online,
+		streamLink: linkInfo?.link ?? null,
+		// Taller en varias partes con una sola entrada: la fecha y el lugar de cada parte.
+		parts: await workshopPartsList(db, order.event_slug, { online })
+	};
+}
+
+/**
+ * ¿Recibe correo el dominio de este mail? Sin RESEND_API_KEY (dev, pruebas) no se consulta: sí.
+ * Lo usa «Pasar la entrada» antes de cambiar nada (un tipeo como gmail.con no deja la entrada sin
+ * QR que llegue).
+ *
+ * @param {string} email
+ */
+export async function mailDomainOk(email) {
+	if (!env.RESEND_API_KEY) return true;
+	return domainAcceptsMail(email, { salt: env.RESEND_API_KEY });
+}
+
+/**
+ * «Pasar la entrada» (pass.js): le manda a la persona nueva (`ticket.holder_email`) su entrada, ya
+ * con el QR y el código nuevos, con la plantilla `pass` y, en «Antes del evento», `links` (las
+ * preguntas de inscripción y los formularios). Sale en el momento: lo pide un botón. Va por
+ * `deliver()` (en un preview, solo a EMAIL_ALLOWLIST) con una clave por entrada y versión, así un
+ * reintento no la manda dos veces y otra pasada sí sale.
+ *
+ * @param {{
+ *   db: import('@cloudflare/workers-types').D1Database,
+ *   order: import('./orders.js').Order,
+ *   ticket: import('./orders.js').Ticket,
+ *   links: { label: string, href: string }[],
+ *   origin: string,
+ *   fetch: typeof fetch
+ * }} input
+ * @returns {Promise<'sent' | 'simulated' | 'failed' | 'quota' | 'rate' | 'server'>}
+ */
+export async function sendPassEmail({ db, order, ticket, links, origin, fetch: fetchFn }) {
+	try {
+		if (!ticket.holder_email) return 'failed';
+		const config = await getEventTickets(order.event_slug);
+		const typeName =
+			config?.types.find((t) => t.id === ticket.ticket_type)?.name ?? ticket.ticket_type;
+		const linkInfo = config?.online ? await streamLinkInfoFor(db, order.event_slug) : null;
+		const message = buildTicketEmail({
+			order: { ...order, buyer_name: ticket.holder_name },
+			tickets: [ticket],
+			event: await ticketMailEvent(db, order, config, { linkInfo, now: Date.now() }),
+			typeName,
+			origin,
+			contactEmail: contactEmail(),
+			template: await resolveTemplate(db, order.event_slug, 'pass'),
+			pass: { links }
+		});
+		return await deliver({
+			db,
+			fetch: fetchFn,
+			to: ticket.holder_email,
+			message,
+			idempotencyKey: `pass-${ticket.id}-${ticket.link_version ?? 0}`,
+			kind: 'entrada_pasada',
+			// Nunca el token completo: con él se entra al evento.
+			log: `  ${origin}/entradas/t/${ticket.token.slice(0, 6)}… (${ticket.code ?? 'sin código'})\n${links.map((l) => `  ${l.label}`).join('\n')}`
+		});
+	} catch (error) {
+		console.error(`[tickets] no se pudo mandar la entrada pasada ${ticket.id}:`, error);
+		return resendBackoff(error) ?? 'failed';
 	}
 }
 
@@ -765,7 +855,11 @@ export async function sendStreamLinkEmails({
 		now,
 		limit: limit ?? mailBatchSize((await getSalesSettings(db)).mail_batch_size),
 		send: async (order) => {
-			const tickets = await getOrderTickets(db, order.id);
+			// Las entradas que se pasaron a otra persona no van en los mails de quien compró (pass.js);
+			// si se pasaron todas, a quien compró no le sale.
+			const all = await getOrderTickets(db, order.id);
+			const tickets = buyerTickets(all);
+			if (all.length && !tickets.length) return true;
 			const message = buildStreamLinkEmail({
 				order,
 				tickets,
@@ -840,7 +934,11 @@ export async function sendDateChangeEmails({
 		now,
 		limit: limit ?? mailBatchSize((await getSalesSettings(db)).mail_batch_size),
 		send: async (order) => {
-			const tickets = await getOrderTickets(db, order.id);
+			// Las entradas que se pasaron a otra persona no van en los mails de quien compró (pass.js);
+			// si se pasaron todas, a quien compró no le sale.
+			const all = await getOrderTickets(db, order.id);
+			const tickets = buyerTickets(all);
+			if (all.length && !tickets.length) return true;
 			const message = buildDateChangeEmail({
 				order,
 				tickets,
@@ -987,6 +1085,39 @@ export async function sendRefundEmail({ db, order: plainOrder, fetch: fetchFn })
 }
 
 /**
+ * Avisa por mail que le devolvimos la diferencia al pasar su compra a otro evento (decisión 0062).
+ * Idempotente del lado de Resend por reembolso (`key`, la misma clave que el reembolso de MP).
+ *
+ * @param {{ db: import('@cloudflare/workers-types').D1Database, order: import('./orders.js').Order,
+ *   amount: number, key: string, fetch: typeof fetch }} input `order`: ya en el evento nuevo
+ */
+export async function sendDifferenceRefundEmail({ db, order, amount, key, fetch: fetchFn }) {
+	if (!order.buyer_email) return false;
+	try {
+		const config = await getEventTickets(order.event_slug);
+		const message = buildDifferenceRefundEmail({
+			order,
+			event: { title: config?.title || order.event_slug },
+			amount,
+			contactEmail: contactEmail()
+		});
+		const result = await deliver({
+			db,
+			fetch: fetchFn,
+			to: order.buyer_email,
+			message,
+			idempotencyKey: `refund-${key}`,
+			kind: 'reembolso',
+			optOut: false
+		});
+		return result !== 'failed';
+	} catch (error) {
+		console.error(`[tickets] no se pudo mandar el aviso de la diferencia de ${order.id}:`, error);
+		return false;
+	}
+}
+
+/**
  * Manda una tanda de los recordatorios que tocan ahora (como mucho `limit` mails; por defecto,
  * el "de a cuántos" de los ajustes). Ver reminders.js: idempotente, solo órdenes aprobadas de
  * eventos que no empezaron.
@@ -1075,7 +1206,11 @@ export async function sendReminderEmails({ db, origin, fetch: fetchFn, now = Dat
 			}
 			const linkInfo = config.online ? (links.get(e.slug) ?? null) : null;
 			if (!dateChanges.has(e.slug)) dateChanges.set(e.slug, await dateChangeVersionFor(db, e.slug));
-			const tickets = await getOrderTickets(db, order.id);
+			// Las entradas que se pasaron a otra persona no van en los mails de quien compró (pass.js);
+			// si se pasaron todas, a quien compró no le sale.
+			const all = await getOrderTickets(db, order.id);
+			const tickets = buyerTickets(all);
+			if (all.length && !tickets.length) return true;
 			if (!venues.has(where)) venues.set(where, await buyerLocation(db, where));
 			const venue = venues.get(where);
 			if (!venueNotes.has(where)) venueNotes.set(where, await venueNotesForMail(db, where));
