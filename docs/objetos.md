@@ -432,7 +432,7 @@ Repaso del 28/10 (ítem `objetos-pendientes` del plan), mirado en el código:
   guardado deja su versión (regla 1, arriba; decisión
   [0061](decisiones/0061-historial-en-todo-guardado.md)): también los perfiles (Mi rincón, el
   panel, las importaciones, Cuentas), las imágenes y archivos (`media/library.js`), las etiquetas
-  (editor, importador, deshacer un borrado) y los scripts de demo. Gorrite decidió (Mesa 9/12)
+  (editor, importador, deshacer un borrado) y los scripts de demo. gorrite decidió (Mesa 9/12)
   que los perfiles llevan historial y que, al borrar la cuenta, se borran todas las versiones
   viejas de sus perfiles de persona. Sin migración. Falta (ítem `historial-imagenes-conector`):
   que `historial` y `deshacer` del conector acepten imágenes; perfiles y etiquetas ya estaban.
