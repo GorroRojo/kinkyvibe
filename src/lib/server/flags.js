@@ -229,6 +229,17 @@ export const FLAGS = Object.freeze({
 			'(docs/estilo.md, «Carrusel de la portada»). `?carrousel` lo muestra apagado solo en ' +
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
+	},
+	perfil_cv: {
+		label: 'Perfiles: trayectoria (prototipo)',
+		description:
+			'Prototipo para mirar: el editor de perfiles suma «Trayectoria» (afiliación, formación, ' +
+			'experiencia y habilidades) y la página del perfil la muestra. Apagado, no se ve ni se ' +
+			'edita (lo ya cargado queda guardado).',
+		tech:
+			'Campos affiliation, education, experience y skills del tipo perfil (sin migración), con ' +
+			'microformato h-resume (p-affiliation, p-education, p-experience, p-skill). docs/amigues.md.',
+		envVar: 'PERFIL_CV_ENABLED'
 	}
 });
 
@@ -439,6 +450,15 @@ export function fediversoEnabled(platform) {
  */
 export function carruselPortadaEnabled(platform) {
 	return isFlagOn(getDB(platform), 'carrusel_portada');
+}
+
+/**
+ * Atajo para las rutas: ¿está prendido el prototipo de la trayectoria en los perfiles?
+ *
+ * @param {App.Platform | undefined} platform
+ */
+export function perfilCvEnabled(platform) {
+	return isFlagOn(getDB(platform), 'perfil_cv');
 }
 
 /**

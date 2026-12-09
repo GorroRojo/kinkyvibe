@@ -398,7 +398,7 @@ CI) va en la fase 0.
 - `url-cambiar` · fase 2 · sigue · panel · Cambiar la dirección (URL) de un evento u otro objeto desde el panel, con redirección 301 desde la vieja (necesita migración). Un evento que ya tiene ventas también se puede cambiar, con una advertencia («ya tiene ventas…») y una redirección temporal que vence 30 días después de que termina el evento, para que no queden reglas para siempre (gorrite, Mesa `chica-536-direccion-con-ventas`)
 - `borrar-para-siempre` · fase 2 · algún día · panel · Purga definitiva de lo borrado, por une superadmin
 - `grafo-objetos` · fase 2 · algún día · contenido · Vista de grafo de los objetos, estilo Obsidian
-- `perfil-campos-cv` · fase 2 · algún día · contenido · Campos de perfil: afiliación, formación, experiencia, habilidades (TODO en `types.d.js`; microformato `h-resume`)
+- `perfil-campos-cv` · fase 2 · algún día · contenido · Campos de perfil: afiliación, formación, experiencia, habilidades (microformato `h-resume`); prototipo para mirar y decidir (interruptor `perfil_cv`, apagado; solo el editor del panel)
 - `datos-1` · fase 2 · sigue · datos · ver Mesa
 - `datos-2-chequeo-por-pedido` · fase 2 · hecho · datos · El «¿cambió algo?» de la caché una sola vez por pedido, y caché para `/amigues` · #324
 - `datos-3-estados-entradas` · fase 2 · hecho · datos · Los estados de entradas de las listas en una sola tanda · #324

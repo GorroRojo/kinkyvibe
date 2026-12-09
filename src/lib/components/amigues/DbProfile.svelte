@@ -31,6 +31,12 @@
 	$: contact = contactItems(p, { skipFirstLink: true });
 	// Para la h-card: todo el contacto público, con el primer link (el botón).
 	$: hcardContact = contactItems(p);
+	// Trayectoria (prototipo `perfil_cv`): clave, título y clase de h-resume.
+	const CV_GROUPS = /** @type {const} */ ([
+		['education', 'Formación', 'p-education'],
+		['experience', 'Experiencia', 'p-experience'],
+		['skills', 'Habilidades', 'p-skill']
+	]);
 </script>
 
 <!-- «No aparecer en buscadores» (data.noindex): `noindex` y una vista previa reducida, sin la foto
@@ -112,6 +118,23 @@
 			>
 		{/if}
 	</div>
+	{#if data.cv}
+		<!-- Trayectoria (prototipo, interruptor `perfil_cv`), con microformato h-resume. -->
+		<section class="content cv">
+			<h2 class="like-h3">Trayectoria</h2>
+			{#if data.cv.affiliation}
+				<p>Afiliación: <span class="p-affiliation">{data.cv.affiliation}</span></p>
+			{/if}
+			{#each CV_GROUPS as [key, label, mf] (key)}
+				{#if data.cv[key].length}
+					<h3>{label}</h3>
+					<ul>
+						{#each data.cv[key] as item, i (i)}<li class={mf}>{item}</li>{/each}
+					</ul>
+				{/if}
+			{/each}
+		</section>
+	{/if}
 	{#if contact.length}
 		<section class="content contact">
 			<h2 class="like-h3">Contacto</h2>
@@ -168,6 +191,10 @@
 />
 
 <style lang="scss">
+	/* Trayectoria (prototipo `perfil_cv`): los subtítulos, un escalón abajo de «Trayectoria» */
+	.cv h3 {
+		font-size: var(--text-lg);
+	}
 	.kind {
 		text-align: center;
 		font-size: var(--step--1);

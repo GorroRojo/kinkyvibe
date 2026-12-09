@@ -8,7 +8,13 @@ import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { ANON } from '$lib/server/objects/index.js';
 import { memberViewer } from '$lib/server/cuentas/perfiles.js';
 import { saveObject } from '../objects/save.js';
-import { findPublicProfile, groupMembers, listPublicProfiles, publicProfile } from './profiles.js';
+import {
+	cvOf,
+	findPublicProfile,
+	groupMembers,
+	listPublicProfiles,
+	publicProfile
+} from './profiles.js';
 import { approveProfile, unapproveProfile } from './approvals.js';
 import { addManager, makeAccount, makeProfile } from './testing.js';
 
@@ -207,5 +213,24 @@ describe('integrantes de un proyecto', () => {
 		const hiddenMembers = /** @type {any} */ (await findPublicProfile(t.db, group.slug, ANON))
 			.object;
 		expect(await groupMembers(t.db, hiddenMembers, ANON)).toBeNull();
+	});
+});
+
+describe('cvOf (trayectoria, prototipo perfil_cv)', () => {
+	it('una cosa por línea, sin líneas vacías; null sin nada cargado', () => {
+		expect(
+			cvOf({
+				affiliation: ' Colectiva Ejemplo ',
+				education: 'Taller de cuerdas, 2024\n\n  Curso de primeros auxilios ',
+				skills: 'Shibari'
+			})
+		).toEqual({
+			affiliation: 'Colectiva Ejemplo',
+			education: ['Taller de cuerdas, 2024', 'Curso de primeros auxilios'],
+			experience: [],
+			skills: ['Shibari']
+		});
+		expect(cvOf({ affiliation: '  ', education: '\n' })).toBeNull();
+		expect(cvOf({ education: 3 })).toBeNull();
 	});
 });

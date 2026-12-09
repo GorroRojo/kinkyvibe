@@ -110,6 +110,7 @@
 			image={data.image ?? null}
 			draftKey={draftKey('perfil', String(p.id))}
 			saved={Boolean(form?.perfil?.ok)}
+			cv={Boolean(data.perfilCv)}
 		/>
 	</Card>
 

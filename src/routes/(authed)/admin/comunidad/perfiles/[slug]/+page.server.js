@@ -7,6 +7,7 @@ import {
 	saveProfileAction
 } from '$lib/server/admin/amiguesRoutes.js';
 import { objectPageVisits } from '$lib/server/admin/pageVisits.js';
+import { perfilCvEnabled } from '$lib/server/flags.js';
 
 /**
  * El editor de un perfil, solo en la base («solo base»: publica al toque, con control de versión):
@@ -22,6 +23,8 @@ export async function load(event) {
 	if (!data) error(404, NOT_IN_DB);
 	return {
 		...data,
+		// La trayectoria en el editor (prototipo, interruptor `perfil_cv`).
+		perfilCv: await perfilCvEnabled(event.platform),
 		visits: objectPageVisits(event.platform, {
 			kind: 'perfil',
 			slugs: [data.profile.urlSlug, data.profile.slug, event.params.slug]

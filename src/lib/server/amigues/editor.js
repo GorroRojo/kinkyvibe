@@ -41,6 +41,12 @@ export const EDITOR_TEXT_FIELDS = Object.freeze([
 	'bday',
 	'gender_identity',
 	'job_title',
+	// Trayectoria (prototipo `perfil_cv`): con el interruptor apagado van como campos ocultos, así
+	// guardar no borra lo cargado.
+	'affiliation',
+	'education',
+	'experience',
+	'skills',
 	'address',
 	'area',
 	'city',

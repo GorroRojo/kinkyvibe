@@ -470,3 +470,29 @@ export function profileAsPost(p) {
 		})
 	);
 }
+
+/**
+ * La trayectoria de un perfil (prototipo, interruptor `perfil_cv`): afiliación y, una por línea,
+ * formación, experiencia y habilidades. `null` si no tiene nada cargado.
+ *
+ * @param {Record<string, unknown>} d los datos del objeto
+ * @returns {{ affiliation: string | null, education: string[], experience: string[], skills: string[] } | null}
+ */
+export function cvOf(d) {
+	/** @param {unknown} v */
+	const lines = (v) =>
+		typeof v === 'string'
+			? v
+					.split('\n')
+					.map((l) => l.trim())
+					.filter(Boolean)
+			: [];
+	const affiliation = typeof d.affiliation === 'string' ? d.affiliation.trim() || null : null;
+	const cv = {
+		affiliation,
+		education: lines(d.education),
+		experience: lines(d.experience),
+		skills: lines(d.skills)
+	};
+	return affiliation || cv.education.length || cv.experience.length || cv.skills.length ? cv : null;
+}
