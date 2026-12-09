@@ -1558,13 +1558,13 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.75rem;
-		padding: 0.5rem 16px;
-		border-bottom: 1px solid var(--line, rgb(128 128 128 / 0.3));
+		gap: var(--space-2xs);
+		padding: var(--space-3xs) var(--space-xs);
+		border-bottom: 1px solid var(--line);
 	}
 	.org-top .brand {
 		flex-direction: row;
-		gap: 0.5rem;
+		gap: var(--space-3xs);
 		padding: 0;
 		img {
 			width: 2.5rem;
@@ -1574,20 +1574,20 @@
 	.org-links {
 		display: flex;
 		align-items: center;
-		gap: 0.9rem;
-		font-size: 0.95rem;
+		gap: var(--space-2xs);
+		font-size: var(--text-sm);
 	}
 	.org-theme {
 		display: inline-flex;
 		background: none;
 		border: 0;
-		padding: 0.25rem;
+		padding: var(--space-3xs);
 		color: inherit;
 		cursor: pointer;
 	}
 	.org-main {
 		max-width: 72rem;
 		margin-inline: auto;
-		padding: 1rem 16px 3rem;
+		padding: var(--space-s) var(--space-xs) var(--space-xl);
 	}
 </style>

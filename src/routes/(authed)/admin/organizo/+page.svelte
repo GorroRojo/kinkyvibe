@@ -47,7 +47,7 @@
 	.links {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.5rem;
+		gap: var(--space-2xs);
 		margin-top: 0.75rem;
 	}
 </style>
