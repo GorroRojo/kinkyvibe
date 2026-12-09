@@ -911,6 +911,73 @@ article.wiki {
 		max-width: 50rem;
 		height: min(1000px, 80vh);
 	}
+	/* Notas al pie de Markdown (`texto[^1]`, docs/enlaces.md). Cada número lleva al lado una copia
+	   de su nota (`.nota-al-lado`, $lib/utils/markdownExtras.js), como las notas a mano de «La
+	   necesidad del exceso», que van debajo de su párrafo: en el celu está cerrada y tocar el
+	   número la abre ahí mismo ($lib/utils/footnotesClient.js); en pantallas anchas va en el
+	   margen, al lado de su línea (más abajo). La lista del final queda: sin JS, al imprimir y para
+	   quien prefiera leerlas juntas; el número lleva ahí y «↩» vuelve. */
+	sup > a[data-footnote-ref] {
+		text-decoration: none;
+		padding-inline: 0.1em;
+		border-radius: 0.25em;
+		&[aria-expanded='true'] {
+			background: var(--2-dark);
+			color: var(--surface);
+		}
+	}
+	.nota-al-lado {
+		display: none;
+		font-size: var(--text-sm);
+		font-weight: normal;
+		font-style: normal;
+		line-height: 1.45;
+		text-align: start;
+		text-indent: 0;
+		color: var(--ink);
+		&.nota-abierta {
+			display: block;
+			margin-block: 0.4em 0.6em;
+			padding: 0.6em 0.8em;
+			border: 1px solid var(--line);
+			border-radius: var(--round-sm);
+			background: var(--surface);
+		}
+	}
+	.nota-al-lado-n {
+		font-weight: 700;
+		color: var(--2-dark);
+	}
+	.nota-al-lado-p + .nota-al-lado-p {
+		display: block;
+		margin-top: 0.4em;
+	}
+	.footnotes {
+		margin-top: 2em;
+		padding-top: 0.5em;
+		border-top: 1px solid var(--line);
+		font-size: var(--text-sm);
+		/* El título «Notas» es solo para lectores de pantalla: la regla de h2 del texto le ganaba
+		   a .visually-hidden (position y márgenes) y dejaba ~53 px vacíos arriba de la lista. */
+		> h2.visually-hidden {
+			position: absolute;
+			margin: 0;
+			padding: 0;
+		}
+		ol {
+			margin-block: 0;
+			padding-left: 1.5em;
+		}
+		li {
+			scroll-margin-top: 4rem;
+		}
+		p {
+			margin-block: 0.25em;
+		}
+		a[data-footnote-backref] {
+			text-decoration: none;
+		}
+	}
 	/* Notas al pie de textos viejos: `<small class="footnote">`, una debajo de la otra. El propio
 	   texto les pone borde y relleno en su <style>; como <small> es inline, las cajas se pisaban
 	   entre sí y con el texto. */
@@ -1121,5 +1188,100 @@ button {
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
 		scroll-behavior: auto !important;
+	}
+}
+
+/* Notas al pie de Markdown en pantallas anchas: la copia de la nota va en el margen derecho, al
+   lado de la línea de su número (como una nota al margen). Solo en el texto de material y de la
+   Kinkipedia (`.content > .kv-texto-libre`, 40 × --step-0 de ancho, centrado), que a partir de
+   este ancho deja lugar al costado; abajo de eso, y en los eventos (`.content.texto`, que tienen
+   su columna al lado), se abre tocando el número. */
+@media screen and (min-width: 80rem) {
+	.content:not(.texto) > .kv-texto-libre .nota-al-lado {
+		display: block;
+		float: right;
+		clear: right;
+		position: relative;
+		width: 10.5rem;
+		margin: 0.3em -12rem 0.6em 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		font-size: var(--step--1);
+		&.nota-resaltada {
+			animation: nota-resaltada 1.6s ease-out;
+		}
+	}
+}
+@keyframes nota-resaltada {
+	from {
+		background: color-mix(in srgb, var(--2-light) 45%, transparent);
+	}
+	to {
+		background: transparent;
+	}
+}
+@media print {
+	/* Al imprimir, las notas van solo en la lista del final. */
+	.nota-al-lado {
+		display: none !important;
+	}
+}
+
+/* Tablas de Markdown (docs/enlaces.md), cada una en su `<div class="tabla-md">`
+   ($lib/utils/markdownExtras.js): encabezados violetas y centrados, líneas finas, todas las
+   celdas con el mismo relleno y centradas en alto, números del mismo ancho. La tabla mide lo que
+   pide su contenido (una tabla chica no se estira) y va centrada en la columna del texto; en la
+   compu, si su contenido lo pide, puede ser más ancha que el texto (hasta 64rem, sin pasarse de
+   la pantalla). Si no entra (el celu), se desliza de costado adentro de su caja, nunca la página.
+   En una capa (`@layer`): cualquier regla sin capa le gana, así que lo que un texto se pone en su
+   propio <style> (`td { padding: 1em }`…) sigue mandando. */
+@layer textos-markdown {
+	.content .tabla-md {
+		/* El ancho de la caja: el del texto, o más en material y la Kinkipedia (abajo). */
+		--tabla-ancho: 100%;
+		width: var(--tabla-ancho);
+		margin-block: 1em;
+		margin-inline: calc((100% - var(--tabla-ancho)) / 2);
+		overflow-x: auto;
+		> table {
+			margin-inline: auto;
+			border-collapse: collapse;
+			color: var(--ink);
+			font-variant-numeric: tabular-nums;
+		}
+		th,
+		td {
+			text-align: start;
+			vertical-align: middle;
+			padding: var(--space-3xs) var(--space-xs);
+			border-bottom: 1px solid var(--line);
+		}
+		th {
+			text-align: center;
+			font-weight: 700;
+			color: var(--2-dark);
+		}
+	}
+	/* Material y Kinkipedia (el texto centrado, con lugar a los costados): la caja puede pasarse
+	   del texto, centrada en él. Los eventos tienen su columna al costado: ahí, el ancho del texto.
+	   Tampoco en un texto con notas al pie: el margen es de las notas (.nota-al-lado) y una tabla
+	   ancha les quedaría encima. */
+	.content:not(.texto) > .kv-texto-libre:not(:has(.nota-al-lado)) .tabla-md {
+		--tabla-ancho: max(100%, min(100vw - 2 * var(--space-m), 64rem));
+	}
+}
+/* La alineación que pide la tabla misma para sus celdas (`:--`, `:-:`, `--:`) va fuera de la
+   capa: le gana a un `td { text-align: … }` general del <style> del texto, porque es lo que se
+   escribió para esa columna. Los encabezados van siempre centrados. */
+.content .tabla-md {
+	td[align='left'] {
+		text-align: left;
+	}
+	td[align='center'] {
+		text-align: center;
+	}
+	td[align='right'] {
+		text-align: right;
 	}
 }

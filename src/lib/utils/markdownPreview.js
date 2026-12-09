@@ -11,6 +11,7 @@
  */
 import { micromark } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
+import { footnoteOptions } from './footnotes.js';
 
 /** @param {string} s */
 const escapeHtml = (s) =>
@@ -69,12 +70,14 @@ export function stripScriptAndStyle(text) {
 /**
  * Markdown body → HTML for the preview (not sanitized yet, see sanitizePreview).
  * @param {string} body
+ * @param {{ clobberPrefix?: string }} [opts] the prefix of the footnotes' ids (./footnotes.js):
+ *   the server's sanitizer adds its own, so it passes `''`
  */
-export function renderPreviewHtml(body) {
+export function renderPreviewHtml(body, { clobberPrefix } = {}) {
 	const md = wikiLinksToMarkdown(stripScriptAndStyle(String(body ?? '').replace(/\r\n?/g, '\n')));
 	return micromark(md, {
 		allowDangerousHtml: true,
 		extensions: [gfm()],
-		htmlExtensions: [gfmHtml()]
+		htmlExtensions: [gfmHtml(footnoteOptions({ clobberPrefix }))]
 	});
 }
