@@ -359,6 +359,7 @@ CI) va en la fase 0.
 - `perf-estado-compra` · fase 1 · hecho · infra · Página de estado de una compra: después de leer la orden, lo demás se lee junto (8 olas a D1 en vez de 11 con un taller en partes, 5 en vez de 8 esperando la transferencia), y el sondeo mientras se espera el pago recarga solo la orden (no las etiquetas del layout), cada vez más espaciado (5, 10, 20 y 30 s; 8 veces en vez de 24) · [tickets.md](tickets.md) · #401
 - `perf-series-ssr` · fase 1 · hecho · infra · La wiki y los perfiles reciben las series y «Seguir» con la página, sin pedirlos al cargar (la página no se mueve) · #422
 - `perf-pasados-mes` · fase 1 · hecho · infra · «Mostrar pasados» en /calendario trae los eventos pasados de a un mes (de 81 KB a 1–3 KB) · #426
+- `perf-calendario-grilla` · fase 1 · hecho · infra · La grilla del mes de /calendario usa de fondo de cada día la copia de 360 px de la imagen y no el original (en escritorio, de ~1,2 MB de imágenes a ~0,17 MB; se ve igual) · [imagenes.md](imagenes.md#copias-chicas-para-las-tarjetas)
 - `perf-barra-carga` · fase 1 · hecho · infra · Una barrita arriba mientras carga la página siguiente al navegar, solo si tarda más de 150 ms · #429
 - `perf-fuente-respaldo` · fase 1 · hecho · infra · Fuente de respaldo con las medidas de Lato, para que la página no salte cuando llega la fuente · #433
 - `perf-codemirror-lazy` · fase 1 · hecho · infra · El editor de código del panel se baja recién al abrirlo · #434
@@ -370,6 +371,7 @@ CI) va en la fase 0.
 - `perf-tagsearch-propio` · fase 1 · hecho · infra · El buscador de etiquetas y el glosario sin @melt-ui, iguales en teclado, mouse y capturas (23 KB gz menos por página con lista) · #437
 - `perf-layout-etiquetas` · fase 1 · hecho · infra · Menos datos de etiquetas y wiki en el layout de todas las páginas (12,3 → 6,2 KB gz), sin romper el buscador · #428
 - `perf-archivos-r2` · fase 1 · hecho · infra · Los ~55 MB de PDF, MP4 y ODT viejos ya estaban en la biblioteca (R2, `subir-archivos`): el PR los sacó del build (gorrite, 25/10) · #444
+- `auditoria-rendimiento-2026-12` · fase 1 · hecho · infra · Auditoría de rendimiento de diciembre: Lighthouse (celu y escritorio) de las páginas públicas, JS y CSS por ruta, imágenes, fuentes, caché y `EXPLAIN` de las consultas públicas (todas con índice: sin migraciones); arreglos en `perf-calendario-grilla` y `perf-inicio-hcard`, y lo que queda propuesto (la imagen principal del inicio en celu) · [auditorias/rendimiento-2026-12.md](auditorias/rendimiento-2026-12.md)
 
 ## Fase 2
 
