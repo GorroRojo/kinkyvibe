@@ -706,6 +706,9 @@ aprobar").
   códigos (vencimiento, intentos, límites), contraseñas, sesiones, borrado y compras por mail.
 - `tests/cuentas.spec.js` (Playwright):
   `/ingresar` se ve y el encabezado (también a 320 px) y el pie de página llevan ahí.
+- `tests/tickets/cuentas-lista.spec.js` (Playwright, `playwright.tickets.config.js`): Comunidad ›
+  Cuentas ordenada por mail y por fecha (`?orden=`), la búsqueda por mail que conserva el orden,
+  «Ver todas» y la fila que lleva a la ficha, con cuentas inventadas que agrega a la base local.
 - A mano: `npm run dev`, pedir un código en `/ingresar` y copiarlo de la
   consola.
 
