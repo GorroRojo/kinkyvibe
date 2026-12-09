@@ -4,7 +4,7 @@
  */
 
 /**
- * @typedef {'invalid' | 'unknown_type' | 'not_found' | 'slug_taken' | 'version_conflict' | 'invalid_reference'} ObjectErrorCode
+ * @typedef {'invalid' | 'unknown_type' | 'not_found' | 'slug_taken' | 'version_conflict' | 'invalid_reference' | 'slug_locked'} ObjectErrorCode
  */
 
 export class ObjectError extends Error {

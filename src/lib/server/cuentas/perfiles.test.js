@@ -7,6 +7,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
+import { saveObject } from '$lib/server/objects/save.js';
 import { ANON, getEdges, getObject, searchObjects } from '$lib/server/objects/index.js';
 import {
 	deleteAccount,
@@ -1341,6 +1342,83 @@ describe('al borrar una cuenta', () => {
 			.first();
 		expect(row?.email).toBeNull();
 		expect(row?.deleted_at).not.toBeNull();
+	});
+
+	it('borra todo el historial de sus perfiles de persona (privacidad) y les saca la imagen', async () => {
+		const a = await account('dueñe-inventade');
+		const p = await create(a.id, { kind: 'persona', title: 'Nombre Inventado' });
+		const img = await saveObject(
+			t.db,
+			{
+				type: 'imagen',
+				slug: 'a'.repeat(64),
+				title: 'foto inventada',
+				data: { key: `img/${'a'.repeat(64)}.webp`, mime: 'image/webp', size: 100 }
+			},
+			{ actor: 'admin-inventade', now: NOW }
+		);
+		// Una versión desde Mi rincón (con la imagen) y otra desde el panel.
+		ok(
+			await updateProfile(
+				t.db,
+				a.id,
+				p.slug,
+				{
+					title: 'Nombre Inventado',
+					bio: 'presentación zanahoria',
+					version: p.version,
+					avatar: img.id
+				},
+				opts
+			)
+		);
+		await saveObject(
+			t.db,
+			{
+				id: p.id,
+				type: 'perfil',
+				version: p.version + 1,
+				data: { kind: 'persona', bio: 'zanahoria 2' }
+			},
+			{ actor: 'admin-inventade', now: NOW, source: 'panel' }
+		);
+		// Un proyecto propio guarda su historial (no es de la persona).
+		const g = await create(a.id, { kind: 'proyecto', title: 'Proyecto Propio' });
+		const historyOf = async (/** @type {number} */ id) =>
+			(
+				await t.db
+					.prepare(
+						'SELECT version, title, data, saved_by, source, edges FROM object_revisions WHERE object_id = ?1 ORDER BY version'
+					)
+					.bind(id)
+					.all()
+			).results;
+		expect((await historyOf(p.id)).map((r) => r.source)).toEqual(['cuenta', 'cuenta', 'panel']);
+
+		expect(await closeAccount(t.db, a.id, opts)).toBe(true);
+		// Queda solo la versión vacía de ahora, sin la imagen ni quién era.
+		expect(await historyOf(p.id)).toEqual([
+			{
+				version: p.version + 3,
+				title: DELETED_TITLE,
+				data: JSON.stringify({ kind: 'persona' }),
+				saved_by: DELETED_ACTOR,
+				source: 'cuenta',
+				edges: '[]'
+			}
+		]);
+		expect(await count('SELECT COUNT(*) AS n FROM edges WHERE from_id = ?1', [p.id])).toBe(0);
+		expect(
+			await count(
+				`SELECT COUNT(*) AS n FROM object_revisions WHERE instr(data, 'zanahoria') > 0 OR instr(edges, ?1) > 0`,
+				[img.slug]
+			)
+		).toBe(0);
+		// La imagen sigue en la biblioteca y el proyecto, con su historial.
+		expect(
+			await getObject(t.db, { id: img.id }, { role: 'admin', id: 'admin-inventade' })
+		).not.toBeNull();
+		expect((await historyOf(g.id)).length).toBeGreaterThan(0);
 	});
 
 	it('vacía los perfiles de persona (también los ya borrados) y los desvincula de la cuenta', async () => {

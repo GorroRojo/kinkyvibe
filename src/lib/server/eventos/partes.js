@@ -22,7 +22,6 @@
 import { ANON, canSee, visibleWhere } from '../objects/visibility.js';
 import { ObjectError, VersionConflictError } from '../objects/errors.js';
 import { saveObject } from '../objects/save.js';
-import { revisionStatement } from '../contenido/revisions.js';
 import {
 	OCULTAR_PARTES_KEY,
 	PARTE_EDGE,
@@ -373,7 +372,8 @@ async function saveWorkshop(db, slug, build, { by, now, keepImported }) {
 			await saveObject(db, input, {
 				actor: by,
 				now,
-				also: (self) => [
+				source: 'partes',
+				also: () => [
 					...(keepImported
 						? [
 								db
@@ -383,8 +383,7 @@ async function saveWorkshop(db, slug, build, { by, now, keepImported }) {
 									)
 									.bind(row.id, row.version, row.version + 1)
 							]
-						: []),
-					revisionStatement(db, self, 'partes')
+						: [])
 				]
 			});
 			return { ok: true };
@@ -606,7 +605,7 @@ export async function createWorkshopPart(db, { eventSlug, start, end, by, now = 
 				edges,
 				visibility: /** @type {any} */ (workshop.visibility)
 			},
-			{ actor: by, now, also: (self) => [revisionStatement(db, self, 'partes')] }
+			{ actor: by, now, source: 'partes' }
 		);
 	} catch (e) {
 		if (e instanceof ObjectError) {
