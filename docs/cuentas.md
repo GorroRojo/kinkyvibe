@@ -303,7 +303,9 @@ lo que la cuenta tiene guardado, y la persona elige qué se guarda.
   `src/lib/utils/ticketBuyer.js` y `normalizeDni`); lo guardado se vuelve a limpiar al leerlo.
 - **Privacidad del DNI:** solo lo ve la propia cuenta (la página de compra y Mi rincón, las dos con
   `cache-control: private, no-store`). Nunca se loguea (los errores se registran sin el detalle),
-  nunca va en mails, y el panel de cuentas no lee `preferences`. Les admins siguen viendo el DNI
+  nunca va en mails, y el panel de cuentas no lee `preferences`. La única otra lectura es
+  «¿Es esta persona?» de la Puerta ([tickets.md](tickets.md#es-esta-persona)): solo el nombre y
+  los pronombres guardados, para sugerir a la persona en una venta en la puerta (y completar sus pronombres); nunca el DNI (el DNI que la Puerta completa sale de sus compras, no de la cuenta). Les admins siguen viendo el DNI
   solo donde ya lo veían: en las órdenes.
 - Código: `src/lib/utils/savedBuyer.js` (reglas puras: qué completar, qué guardar o sacar, editar,
   tapar el DNI) y `src/lib/server/cuentas/savedBuyer.js` (leer, guardar, lo que necesita la página

@@ -2,7 +2,8 @@
 	/**
 	 * Lo que se cambió con «Editar» en una compra (Ventas › Órdenes): «Editado por X el dd/mm» y,
 	 * al abrirlo, cada cambio (quién, cuándo, cada dato: antes → después) con «Deshacer» en los que
-	 * todavía no se deshicieron (`undoEdit`, $lib/server/admin/orderEdits.js).
+	 * todavía no se deshicieron (`undoEdit`, $lib/server/admin/orderEdits.js). «Pasar la entrada»
+	 * (`passed`) queda con sus datos y la marca «entrada pasada», sin «Deshacer».
 	 *
 	 * Un pase a otro evento («Pasar a otro evento…», orderMove.js) también se deshace acá: vuelve al
 	 * evento de antes con los mismos controles; si pasa un límite, pregunta con `dialog` (el
@@ -72,7 +73,10 @@
 				<li class:undone={e.undone}>
 					<div class="when">
 						{shortTime(e.at)} · {e.by}{#if e.undoes}{' '}· deshizo un cambio{/if}
-						{#if e.undone}
+						{#if e.passed}
+							<!-- «Pasar la entrada» no se deshace (pass.js). -->
+							<span class="tag">entrada pasada</span>
+						{:else if e.undone}
 							<span class="tag">deshecho</span>
 						{:else if e.changes.some((c) => c.key === 'move.refund' || c.key === 'move.refund_only')}
 							<span class="tag">se devolvió plata: no se deshace</span>
@@ -85,7 +89,7 @@
 						{/if}
 					</div>
 					<ul>
-						{#each e.changes as c (c.key)}
+						{#each e.changes.filter((c) => !c.key.startsWith('pass.')) as c (c.key)}
 							<li>
 								<span class="label">{withColon(c.label)}</span>
 								<del>{shown(c, c.before)}</del> → <ins>{shown(c, c.after)}</ins>
