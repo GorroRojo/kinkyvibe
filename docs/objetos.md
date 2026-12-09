@@ -440,8 +440,23 @@ Repaso del 28/10 (ítem `objetos-pendientes` del plan), mirado en el código:
     (`admin/audit.js`), después de guardar. Pasarlo adentro necesitaría saber la acción y le
     admin en `saveObject()` (los guardados de cuentas no son de admins): queda para después del
     historial, si hace falta.
-- Redirecciones 301 al cambiar un slug (P6.4): sigue pendiente (ítem `url-cambiar`, necesita
-  migración).
+- Redirecciones 301 al cambiar un slug (P6.4, ítem `url-cambiar`): hecho para lo que no tiene
+  ventas (opción C del PR #764). En el editor de un material, un perfil o un evento, «Dirección
+  de la página» cambia `objects.slug` (`changeObjectSlug`, `src/lib/server/objects/slugChange.js`)
+  y, en la misma tanda, deja la vieja en `slug_redirects` (migración 0091) apuntando al id: la
+  página pública vieja contesta 301 a la de hoy (`redirectPath`), sin cadenas aunque se cambie
+  varias veces. Todavía no se cambia (`slugChangeBlock`, con el aviso en el panel):
+  - lo importado de un `.md` (su dirección es `legacy_slug` de `content_sources` o
+    `profile_sources`, que no se tocan);
+  - un evento con una fila en alguna tabla que lo nombra por su dirección (`EVENT_SLUG_TABLES`:
+    ventas, entradas, configuración, mails, formularios, lista de espera, puerta, cuentas, avisos
+    de series y de «Lo que sigo»), con propinas, o que es parte de un taller; un material con
+    propinas. Una prueba (`slugChange.test.js`) falla si una tabla nueva tiene una columna `*slug*`
+    que no está en la lista. Lo que sigue es el ítem `eventos-clave-id` (las tablas por id).
+  - Las series ya se renombran como etiquetas (Etiquetas › renombrar, el nombre viejo queda como
+    alias) y los lugares no tienen página propia (la de un lugar es su perfil).
+  - Las `@menciones` y los `[[…]]` con la dirección vieja no se resuelven al objeto (el link
+    igual anda por el 301): el edge `enlaza` del que menciona se pierde en su próximo guardado.
 - Purga definitiva de lo borrado: sigue pendiente (ítem `borrar-para-siempre`).
 - Campos extra y tipos simples desde el panel (`object_types.origin = 'panel'`): sigue pendiente
   (ítem `campos-propios-tipos`, falta diseño).
