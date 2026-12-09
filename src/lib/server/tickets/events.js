@@ -5,6 +5,7 @@
 import { dev } from '$app/environment';
 import { getRequestEvent } from '$app/server';
 import { env } from '$env/dynamic/private';
+import { arDayKey } from '$lib/utils/dates.js';
 import { isKinkyVibeEvent, parseTicketConfig } from './config.js';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,199}$/i;
@@ -110,8 +111,7 @@ function devTodayCookie() {
 }
 
 /** La fecha de hoy en Argentina, `AAAA-MM-DD`. */
-const todayInArgentina = () =>
-	new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+const todayInArgentina = () => arDayKey(Date.now());
 
 /** @typedef {Map<string, Record<string, any> | null>} DbMetas */
 

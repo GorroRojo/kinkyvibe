@@ -3,7 +3,7 @@
  * hora de Argentina, no sale nada. Lo pendiente sale en la primera corrida del cron desde las 9.
  */
 
-const TIME_ZONE = 'America/Argentina/Buenos_Aires';
+import { arClock } from '$lib/utils/dates.js';
 
 /** Desde qué hora no se manda (incluida). */
 export const QUIET_FROM_HOUR = 23;
@@ -16,12 +16,7 @@ export const QUIET_UNTIL_HOUR = 9;
  * @param {number} now milisegundos
  */
 export function argentinaHour(now) {
-	const hour = new Intl.DateTimeFormat('es-AR', {
-		timeZone: TIME_ZONE,
-		hour: 'numeric',
-		hourCycle: 'h23'
-	}).format(new Date(now));
-	return Number(hour);
+	return arClock(now).getUTCHours();
 }
 
 /**

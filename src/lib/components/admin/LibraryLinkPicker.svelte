@@ -310,7 +310,7 @@
 		border: 2px solid var(--accent, var(--1, #8a3ea0));
 		border-radius: 2em;
 		background: var(--surface, white);
-		color: var(--accent-dark, var(--1-dark, #6b2a7a));
+		color: var(--accent-text, var(--1-ink));
 		font-weight: 700;
 	}
 	.file-input:focus-visible + .file-button,
