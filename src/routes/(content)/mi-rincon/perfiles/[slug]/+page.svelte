@@ -7,6 +7,7 @@
 	import VenueCoordinates from '$lib/components/amigues/VenueCoordinates.svelte';
 	import VenueGeocoder from '$lib/components/amigues/VenueGeocoder.svelte';
 	import ImagePicker from '$lib/components/admin/ImagePicker.svelte';
+	import Checkbox from '$lib/components/ui/Checkbox.svelte';
 
 	export let data;
 	export let form;
@@ -243,11 +244,10 @@
 					<legend>Buscadores</legend>
 					<!-- Avisa que el formulario trae la casilla (apagada no se manda). -->
 					<input type="hidden" name="buscadores" value="1" />
-					<label class="choice">
-						<input type="checkbox" name="noindex" checked={values.noindex} />
+					<Checkbox surface="sitio" name="noindex" checked={values.noindex}>
 						<span>No aparecer en buscadores <small class="hint">(Google, Bing y otros)</small></span
 						>
-					</label>
+					</Checkbox>
 					<p class="hint">
 						Tu perfil se sigue viendo en el sitio igual que ahora: sale en Amigues y se abre con el
 						link. Lo que cambia: les pedimos a los buscadores que no lo muestren, no va en la lista
@@ -393,14 +393,13 @@
 				</fieldset>
 			{/if}
 			{#if group}
-				<label class="choice">
-					<input type="checkbox" name="show_members" checked={values.show_members} />
+				<Checkbox surface="sitio" name="show_members" checked={values.show_members}>
 					<span
 						>Mostrar integrantes <small class="hint"
 							>(las personas que aceptaron la invitación; quienes gestionan no se muestran nunca)</small
 						></span
 					>
-				</label>
+				</Checkbox>
 			{/if}
 			<button class="pill-btn" type="submit">Guardar</button>
 		</form>

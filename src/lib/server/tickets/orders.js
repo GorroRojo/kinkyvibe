@@ -70,10 +70,14 @@ export { TICKET_CODE_LENGTH, normalizeTicketCode };
  * (docs/paypal.md): `paypal_capture_id` es el cobro, como `mp_payment_id` en las de MP.
  */
 /**
+ * `holder_email` y `link_version` (migración 0088): el mail de quien la tiene si se pasó a otra
+ * persona («Pasar la entrada», pass.js) y cuántas veces se pasó (opcionales en el tipo: las filas
+ * armadas a mano en pruebas y vistas previas no los traen).
  * @typedef {{
  *   id: string, order_id: string, event_slug: string, ticket_type: string, holder_name: string,
  *   holder_pronouns: string | null, code: string | null,
- *   token: string, checked_in_at: number | null, checked_in_by: string | null
+ *   token: string, checked_in_at: number | null, checked_in_by: string | null,
+ *   holder_email?: string | null, link_version?: number
  * }} Ticket
  */
 
@@ -1335,6 +1339,19 @@ export async function getOrderTickets(db, orderId) {
 		.bind(orderId)
 		.all();
 	return /** @type {Ticket[]} */ (results);
+}
+
+/**
+ * Las entradas que siguen siendo de quien compró: sin las que se pasaron a otra persona
+ * (`holder_email`, «Pasar la entrada», pass.js). Los mails y las páginas de quien compró muestran
+ * solo estas: el QR de una entrada pasada es de quien la recibió.
+ *
+ * @template {{ holder_email?: string | null }} T
+ * @param {readonly T[]} tickets
+ * @returns {T[]}
+ */
+export function buyerTickets(tickets) {
+	return tickets.filter((t) => !t.holder_email);
 }
 
 /**
