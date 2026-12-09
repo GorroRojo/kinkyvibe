@@ -93,11 +93,10 @@ export function focusedSlug(days, param) {
  *   initData: unknown, slug: unknown, token: string, origin: string, now?: number,
  *   source: () => Promise<InlineSource | null>,
  *   events?: (metas: Record<string, any>[]) => Promise<Map<string, InlineEventInfo>>,
- *   botUsername?: string | null, rich?: boolean,
+ *   botUsername?: string | null,
  *   allow?: (telegramUserId: number) => Promise<boolean>,
  *   call: ShareCall
- * }} input `rich`: probar primero la tarjeta enriquecida (si Telegram la rechaza, la de siempre).
- *   `allow`: el tope por persona.
+ * }} input `allow`: el tope por persona. Manda la misma tarjeta compacta del modo inline.
  * @returns {Promise<{ status: number, body: Record<string, unknown> }>}
  */
 export async function prepareShare({
@@ -109,7 +108,6 @@ export async function prepareShare({
 	source,
 	events,
 	botUsername = null,
-	rich = false,
 	allow,
 	call
 }) {
@@ -142,23 +140,20 @@ export async function prepareShare({
 		}
 	}
 
-	for (const useRich of rich ? [true, false] : [false]) {
-		const result = inlineArticle('compartir', doc, extra, info, {
-			origin,
-			now,
-			...(useRich ? { rich: true } : {}),
-			...(botUsername ? { botUsername } : {})
-		});
-		const r = await call('savePreparedInlineMessage', {
-			user_id: v.user.id,
-			result,
-			allow_user_chats: true,
-			allow_group_chats: true,
-			allow_channel_chats: true
-		});
-		const id = r.ok ? /** @type {any} */ (r.result)?.id : null;
-		if (typeof id === 'string' && id) return { status: 200, body: { id } };
-		if (r.status === 429) break;
-	}
+	const result = inlineArticle('compartir', doc, extra, info, {
+		origin,
+		now,
+		tagNames: src.prepared.tags,
+		...(botUsername ? { botUsername } : {})
+	});
+	const r = await call('savePreparedInlineMessage', {
+		user_id: v.user.id,
+		result,
+		allow_user_chats: true,
+		allow_group_chats: true,
+		allow_channel_chats: true
+	});
+	const id = r.ok ? /** @type {any} */ (r.result)?.id : null;
+	if (typeof id === 'string' && id) return { status: 200, body: { id } };
 	return { status: 502, body: { error: 'telegram' } };
 }

@@ -23,6 +23,7 @@
  */
 
 import { SEARCH_SCOPE } from './searchScope.js';
+import { arDayKey } from './dates.js';
 import { foldText } from './text.js';
 
 /** @typedef {'sitio' | 'bot' | 'panel'} Engine */
@@ -345,12 +346,10 @@ export function parseWhen(v) {
 	return null;
 }
 
-/** Desfase de Argentina (UTC−3, sin horario de verano). */
-const AR_OFFSET_MS = -3 * 60 * 60 * 1000;
 const DAY_MS = 86_400_000;
 
 /** El día (Argentina, `YYYY-MM-DD`) de un momento. @param {number} ms */
-export const arDay = (ms) => new Date(ms + AR_OFFSET_MS).toISOString().slice(0, 10);
+export const arDay = arDayKey;
 
 /** @param {number} y @param {number} m 1–12 @param {number} d */
 const ymd = (y, m, d) =>
