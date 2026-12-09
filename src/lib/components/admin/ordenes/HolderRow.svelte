@@ -11,7 +11,7 @@
 	 * ({ orderId, form } o `null`).
 	 */
 	import { CircleCheck } from '@lucide/svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge } from '$lib/components/ui';
 	import AnswerList from './AnswerList.svelte';
 	import PassTicketForm from './PassTicketForm.svelte';
 

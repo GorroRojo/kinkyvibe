@@ -86,11 +86,11 @@
 	.done {
 		margin: 0;
 		font-weight: 700;
-		color: var(--ok, #1d6b3a);
+		color: var(--ok, var(--3-ink));
 	}
 	.error {
 		margin: 0;
 		font-weight: 700;
-		color: var(--bad, #a01515);
+		color: var(--bad, var(--error));
 	}
 </style>

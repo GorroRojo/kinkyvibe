@@ -24,6 +24,7 @@
 		extrasFromSections
 	} from '$lib/utils/shareImage.js';
 	import { renderShareImage, loadImage, canvasToBlob } from '$lib/utils/shareDraw.js';
+	import Checkbox from '$lib/components/ui/Checkbox.svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import { paletteFromImage, pickRoles, derivePalette, isHex } from '$lib/utils/palette.js';
 	export let data;
@@ -278,7 +279,7 @@
 		<h1>Compartir como imagen</h1>
 		<p class="subtitle"><a href={data.path}>{data.meta.title}</a></p>
 		{#if info.ended}
-			<Notice tone="warn" role={null}>Ojo: este evento ya pasó.</Notice>
+			<Notice surface="sitio" tone="warn" role={null}>Ojo: este evento ya pasó.</Notice>
 		{/if}
 	</header>
 
@@ -429,14 +430,17 @@
 
 			<fieldset class="options">
 				<legend>Opciones</legend>
-				<label class="toggle">
-					<input type="checkbox" bind:checked={useQR} disabled={!qr} />
-					Código QR al evento (en la ficha y la vertical)
-				</label>
-				<label class="toggle">
-					<input type="checkbox" bind:checked={censor} />
-					Disimular palabras sensibles para los filtros de las redes (ER0TIC4, BD$M)
-				</label>
+				<Checkbox
+					surface="sitio"
+					bind:checked={useQR}
+					disabled={!qr}
+					label="Código QR al evento (en la ficha y la vertical)"
+				/>
+				<Checkbox
+					surface="sitio"
+					bind:checked={censor}
+					label="Disimular palabras sensibles para los filtros de las redes (ER0TIC4, BD$M)"
+				/>
 			</fieldset>
 
 			<fieldset class="texts">
@@ -732,14 +736,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.5em;
-	}
-	.toggle {
-		display: flex;
-		gap: 0.5em;
-		align-items: flex-start;
-		input {
-			margin-top: 0.25em;
-		}
 	}
 	.texts {
 		display: flex;

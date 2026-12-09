@@ -15,7 +15,7 @@
 	import { VISIBILITY_LABELS } from '$lib/admin/cuentas.js';
 	import { PROFILE_ORIGINS, profileRowHref } from '$lib/admin/perfiles.js';
 	import { KIND_LABELS, ROLE_LABELS } from '$lib/utils/perfiles.js';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge } from '$lib/components/ui';
 
 	/** @type {any[]} */
 	export let profiles;

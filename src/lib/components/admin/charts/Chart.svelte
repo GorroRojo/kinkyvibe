@@ -22,7 +22,7 @@
 	import { csvFilename } from '$lib/admin/csv.js';
 	import { barPath, formatCount, labelEvery, niceTicks } from '$lib/admin/chartSeries.js';
 	import CsvButton from '../panel/CsvButton.svelte';
-	import Segmented from './Segmented.svelte';
+	import { Segmented } from '$lib/components/ui';
 
 	/** @type {string} */
 	export let title;

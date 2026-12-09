@@ -6,10 +6,8 @@
 	 */
 	import '$lib/admin/panel-forms.scss';
 	import { formatARS } from '$lib/utils/money.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { Badge, Card, PageHeader } from '$lib/components/ui';
 	import { areaBackLink } from '$lib/admin/nav.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
 	import { enhance } from '$app/forms';
 	import { dayLabel, formatRate, formatUSD } from '$lib/utils/paypal.js';
 

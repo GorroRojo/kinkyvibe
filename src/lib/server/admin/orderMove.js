@@ -3,10 +3,17 @@
  * pasa a otro evento (tipo y tramo a elección) sin reembolsar ni cobrar nada. Nada de esto es
  * público: ni el sitio ni los mails ni las políticas lo ofrecen.
  *
- * - La plata queda como se pagó (`orders` no toca montos): si el evento nuevo sale más caro no se
- *   cobra la diferencia y si sale más barato no se devuelve. Como Gastos y reparto y la ganancia
+ * - La plata: por defecto queda como se pagó (`orders` no toca montos). Si el evento nuevo sale
+ *   más barato, une admin puede elegir «Devolver la diferencia» (decisión 0062): con Mercado Pago,
+ *   un reembolso PARCIAL por la API (antes de pasarla; si MP no acepta, no cambia nada); con
+ *   transferencia, efectivo u otro medio, el panel dice cuánto devolver a mano. En los dos casos
+ *   queda en `orders.refunded_amount` (lo reembolsado de una orden que sigue aprobada, el mismo
+ *   campo de los reembolsos parciales de MP) y en el historial. Como Gastos y reparto y la ganancia
  *   suman por `orders.event_slug`, la plata pasa entera al evento nuevo. Por eso no se puede si la
  *   cuenta de alguno de los dos eventos está cerrada (`event_account_closings`).
+ * - La diferencia ({@link movePlan}): precio de lista de las entradas en el evento nuevo menos el
+ *   que se pagó (Fondo, aporte, descuento y recargo quedan como se pagaron), menos los extras sin
+ *   entregar que no pasan. Nunca se devuelve más de lo que queda de la compra.
  * - Cupo: el del tipo y el del tramo del evento nuevo, en la MISMA sentencia que pasa la orden (como
  *   `reserveOrder`). Si no alcanza, se puede pasar igual con «Pasar límites» (overrides.js), que
  *   queda en Actividad (`tickets.override`). Moverla libera un lugar en el evento de antes: quien
@@ -17,14 +24,18 @@
  *   entrar al evento nuevo, y queda en el historial de la compra.
  * - Se borran los recordatorios y avisos de cambio de fecha ya mandados a la orden
  *   (`reminder_sends`, `date_change_sends`): si no, el evento nuevo no le mandaría los suyos.
- * - No se puede con extras (`order_extras` son del evento de antes; por ahora).
+ * - Extras: los que el evento nuevo también tiene (mismo id) y le alcanza el tope, pasan con la
+ *   compra (`order_extras.event_slug`, con lo entregado). Los demás quedan en el evento de antes
+ *   (ya no se pueden canjear: la entrada es de otro evento) y lo que no se entregó entra en la
+ *   diferencia. Deshacer los vuelve.
  * - Las respuestas a las preguntas de inscripción quedan como estaban; los reembolsos de MP van
  *   por el id de la orden y siguen andando.
  * - El historial es el de «Editar» (`order_edits`, sin migración): una fila con el evento, el
  *   tipo, los códigos cambiados y los ingresos borrados (lo que hace falta para volver va en
  *   `move`, que el historial no muestra). Las filas de la orden pasan al evento nuevo, así la
  *   tarjeta las sigue mostrando. «Deshacer» la vuelve al evento de antes con los mismos controles
- *   y devuelve los ingresos y códigos que tenía (si el código sigue libre).
+ *   y devuelve los ingresos y códigos que tenía (si el código sigue libre). Un pase en el que se
+ *   devolvió la diferencia NO se deshace (la plata ya salió): se pasa de nuevo a mano.
  */
 import { getEventTickets, listTicketedEvents } from '$lib/server/tickets/events.js';
 import {
@@ -42,8 +53,11 @@ import {
 } from '$lib/server/tickets/overrides.js';
 import { withTier } from '$lib/server/tickets/config.js';
 import { HOLDING } from '$lib/server/tickets/holding.js';
+import { extrasTaken } from '$lib/server/tickets/extras.js';
 import { shortTime } from '$lib/admin/orderFormat.js';
 import { orderReference } from '$lib/utils/tickets.js';
+import { orderPaid } from '$lib/utils/extras.js';
+import { formatARS } from '$lib/utils/money.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/tickets/orders.js').Order} Order */
@@ -52,6 +66,28 @@ import { orderReference } from '$lib/utils/tickets.js';
 
 /** La clave del primer cambio de un pase en `order_edits` (lleva `move` con lo de volver). */
 export const MOVE_KEY = 'move.event';
+
+/** La clave del cambio «Diferencia devuelta» de un pase (lleva `refund`: monto, clave, medio). */
+export const REFUND_KEY = 'move.refund';
+
+/**
+ * La clave de un reembolso de la diferencia que salió pero la compra no se pudo pasar (otra cosa
+ * cambió en el medio): queda anotado en la orden y en su historial, así no se devuelve dos veces.
+ */
+export const REFUND_ONLY_KEY = 'move.refund_only';
+
+/**
+ * Qué hacer con la diferencia: `none` (queda lo que se pagó, lo de siempre) o `refund` (devolverla;
+ * solo si el evento nuevo sale más barato).
+ * @typedef {'none' | 'refund'} MoveDifference
+ */
+
+/**
+ * Un extra de la compra en el pase. `travels`: pasa al evento nuevo; si no, queda en el de antes y
+ * lo que no se entregó (`quantity − delivered`) entra en la diferencia.
+ * @typedef {{ id: string, name: string, unit: number, quantity: number, delivered: number,
+ *   travels: boolean }} MoveExtra
+ */
 
 /**
  * Adónde va (o de dónde viene) una compra: evento, tipo y tramo (`''` sin tramo).
@@ -78,12 +114,20 @@ export const MOVE_KEY = 'move.event';
  */
 
 /**
- * Lo que muestra la confirmación. `paid`: lo que se pagó (queda igual). `before` / `after`: el
- * precio de lista de la compra en cada evento (`after` `null` a la gorra) y `diff` la diferencia
- * (`null` si no se puede calcular). `capacity`: cuántas cuentan en el tipo (y el tramo) del evento
- * nuevo y su cupo (`null` sin cupo). `limits`: lo que se pasaría (vacío si nada).
- * @typedef {{ from: MoveSide, to: MoveSide, quantity: number, paid: number,
- *   before: number, after: number | null, diff: number | null,
+ * Lo que muestra la confirmación. `paid`: lo que se pagó (entradas y extras) y `refunded` lo que
+ * ya se le devolvió. `before` / `after`: el precio de lista de las entradas en cada evento
+ * (`after` `null` a la gorra). `extras`: los de la compra (los que pasan y los que no) y
+ * `extrasBack` lo que no se entregó de los que no pasan. `diff`: cuánto más (o menos, negativo)
+ * costaría la compra en el evento nuevo: `after − before − extrasBack` (`null` si no se puede
+ * calcular). `refund`: lo que devolvería «Devolver la diferencia» (0 si no hay nada que devolver;
+ * nunca más que lo que queda, `paid − refunded`) y `refundVia` cómo (`mercadopago`: por la API;
+ * `manual`: a mano; `null` sin nada que devolver). `refundPending`: lo ya devuelto por MP en un
+ * pase que no salió (ya sumado en `refunded`; «Devolver» solo lo anota). `capacity`: cuántas cuentan en el tipo (y el
+ * tramo) del evento nuevo y su cupo (`null` sin cupo). `limits`: lo que se pasaría (vacío si nada).
+ * @typedef {{ from: MoveSide, to: MoveSide, quantity: number, paid: number, refunded: number,
+ *   method: string, before: number, after: number | null, diff: number | null,
+ *   extras: MoveExtra[], extrasBack: number, refund: number, refundPending: number,
+ *   refundVia: 'mercadopago' | 'manual' | null,
  *   capacity: { taken: number, capacity: number | null,
  *     tier: { name: string, taken: number, quantity: number | null } | null },
  *   limits: ExceededLimit[] }} MovePlan
@@ -136,6 +180,15 @@ export function readMoveTarget(form) {
 }
 
 /**
+ * Lee del formulario qué hacer con la diferencia (`difference`): `refund` o, si no, `none`.
+ * @param {FormData} form
+ * @returns {MoveDifference}
+ */
+export function readMoveDifference(form) {
+	return form.get('difference') === 'refund' ? 'refund' : 'none';
+}
+
+/**
  * ¿Están cerradas las cuentas (Gastos y reparto) de estos eventos? Los títulos de las cerradas.
  * @param {D1Database} db
  * @param {string[]} slugs
@@ -168,17 +221,6 @@ export async function movePlan(db, { order, to, now = Date.now() }) {
 	}
 	if (!to.slug || to.slug === order.event_slug) {
 		return { ok: false, status: 400, message: 'Elegí otro evento.' };
-	}
-	const extras = await db
-		.prepare('SELECT 1 AS ok FROM order_extras WHERE order_id = ?1 LIMIT 1')
-		.bind(order.id)
-		.first();
-	if (extras) {
-		return {
-			ok: false,
-			status: 409,
-			message: `${ref} tiene extras: por ahora una compra con extras no se puede pasar a otro evento.`
-		};
 	}
 	const [fromConfig, toConfig] = await Promise.all([
 		getEventTickets(order.event_slug),
@@ -221,6 +263,32 @@ export async function movePlan(db, { order, to, now = Date.now() }) {
 	const unit = type.gorra ? null : effective.price;
 	const before = order.unit_price * quantity;
 	const after = unit === null ? null : unit * quantity;
+	const extras = await moveExtras(db, { order, to: to.slug, config: toConfig.extras ?? [], now });
+	const extrasBack = extras
+		.filter((e) => !e.travels)
+		.reduce((s, e) => s + (e.quantity - e.delivered) * e.unit, 0);
+	// Lo que de verdad se pagó por las entradas: sin el recargo (de MP) ni el aporte (es del Fondo).
+	// Con un código o el descuento del Fondo puede ser menos que la diferencia de lista: la parte de
+	// las entradas nunca devuelve más que eso (ni el aporte al Fondo, ni el recargo).
+	const ticketsPaid = Math.max(
+		0,
+		Number(order.total) -
+			Number(order.surcharge_amount ?? 0) -
+			Number(order.fondo_contribution ?? 0)
+	);
+	const diff = after === null ? null : Math.max(after - before, -ticketsPaid) - extrasBack;
+	const paid = orderPaid(order);
+	const refunded = Number(order.refunded_amount ?? 0);
+	// Una diferencia ya devuelta por MP en un pase que no salió (misma clave): ya está en `refunded`
+	// y «Devolver» solo la anota en este pase.
+	const pending = await refundOnly(db, order.id, await refundKeyFor(db, order.id));
+	const refundPending = pending?.amount ?? 0;
+	// Nunca más de lo que se puede anotar: `refunded_amount` tiene tope en `total` (como el aviso de
+	// MP, `recordPaymentAmounts`), así no sale plata que las cuentas no ven.
+	const refund =
+		diff !== null && diff < 0
+			? Math.max(0, Math.min(-diff, Number(order.total) - refunded + refundPending))
+			: 0;
 	return {
 		ok: true,
 		plan: {
@@ -243,10 +311,22 @@ export async function movePlan(db, { order, to, now = Date.now() }) {
 				unit
 			},
 			quantity,
-			paid: order.total,
+			paid,
+			refunded,
+			method: order.payment_method,
 			before,
 			after,
-			diff: after === null ? null : after - before,
+			diff,
+			extras,
+			extrasBack,
+			refund,
+			refundPending,
+			refundVia: !refund
+				? null
+				: (pending?.via ??
+					(order.payment_method === 'mercadopago' && order.mp_payment_id
+						? 'mercadopago'
+						: 'manual')),
 			capacity: {
 				taken,
 				capacity: type.capacity ?? null,
@@ -255,6 +335,44 @@ export async function movePlan(db, { order, to, now = Date.now() }) {
 			limits
 		}
 	};
+}
+
+/**
+ * Los extras de la compra y si pasan al evento `to`: pasan si ese evento tiene un extra con el
+ * mismo id y le alcanza el tope (aprobadas + reservas vigentes, como al comprar). Los que ya son de
+ * `to` (al deshacer, los que se habían quedado) cuentan como que pasan: no se tocan.
+ *
+ * @param {D1Database} db
+ * @param {{ order: Order, to: string, config: import('$lib/utils/extras.js').Extra[], now: number }} input
+ * @returns {Promise<MoveExtra[]>}
+ */
+async function moveExtras(db, { order, to, config, now }) {
+	const { results } = await db
+		.prepare(
+			`SELECT extra_id, name, unit_price, quantity, delivered, event_slug FROM order_extras
+			WHERE order_id = ?1 ORDER BY rowid`
+		)
+		.bind(order.id)
+		.all();
+	if (!results.length) return [];
+	const taken = config.some((e) => e.capacity !== null)
+		? await extrasTaken(db, to, now)
+		: new Map();
+	return results.map((r) => {
+		const id = String(r.extra_id);
+		const quantity = Number(r.quantity);
+		const there = config.find((e) => e.id === id);
+		const fits =
+			!!there && (there.capacity === null || (taken.get(id) ?? 0) + quantity <= there.capacity);
+		return {
+			id,
+			name: String(r.name),
+			unit: Number(r.unit_price),
+			quantity,
+			delivered: Number(r.delivered),
+			travels: String(r.event_slug) === to || fits
+		};
+	});
 }
 
 /**
@@ -285,17 +403,36 @@ const checkinText = (at, by) => `${shortTime(at)} · ${by}`;
  *
  * `restore` (solo al deshacer un pase): los códigos y los ingresos que tenía en este evento.
  *
+ * `difference: 'refund'` («Devolver la diferencia», solo si `plan.refund > 0`): con Mercado Pago,
+ * primero el reembolso parcial por la API (clave de idempotencia {@link refundKeyFor}: la misma
+ * hasta que el pase sale, así reintentar no devuelve dos veces); si MP no acepta, no cambia nada.
+ * Después, la tanda de siempre, que además suma la diferencia a `refunded_amount`. Si la tanda no
+ * pasa (algo cambió en el medio) con la plata ya devuelta, se anota igual en la orden y en su
+ * historial ({@link REFUND_ONLY_KEY}) y se avisa: la compra queda donde estaba. A mano
+ * (transferencia, efectivo, otro), solo se anota en la misma tanda.
+ *
  * @param {D1Database} db
  * @param {{ order: Order, to: MoveSpot, by: string, override?: string, now?: number,
- *   undoes?: number | null, restore?: MoveRecord | null }} input
+ *   undoes?: number | null, restore?: MoveRecord | null, difference?: MoveDifference,
+ *   gateway?: () => Promise<import('$lib/server/tickets/index.js').Gateway | null> }} input
  * @returns {Promise<{ ok: true, order: Order, plan: MovePlan, editId: number, changes: Change[],
- *     limits: ExceededLimit[], cleared: number }
+ *     limits: ExceededLimit[], cleared: number, refunded: MoveRefund | null }
  *   | { ok: false, status: 409, message: string, needsConfirmation: import('$lib/server/tickets/overrides.js').NeedsConfirmation, plan: MovePlan }
- *   | MoveRefusal>}
+ *   | (MoveRefusal & { refundedOnly?: MoveRefund })>}
  */
 export async function moveOrder(
 	db,
-	{ order, to, by, override = '', now = Date.now(), undoes = null, restore = null }
+	{
+		order,
+		to,
+		by,
+		override = '',
+		now = Date.now(),
+		undoes = null,
+		restore = null,
+		difference = 'none',
+		gateway
+	}
 ) {
 	const ref = orderReference(order.id);
 	const planned = await movePlan(db, { order, to, now });
@@ -310,6 +447,35 @@ export async function moveOrder(
 			needsConfirmation: check.needsConfirmation,
 			plan
 		};
+	}
+	/** @type {MoveRefund | null} */
+	let refunded = null;
+	if (difference === 'refund') {
+		const key = undoes === null ? await refundKeyFor(db, order.id) : '';
+		const before = key ? await refundOnly(db, order.id, key) : null;
+		const amount = plan.refund;
+		if (!key || !amount || !plan.refundVia) {
+			return {
+				ok: false,
+				status: 400,
+				message: 'No hay diferencia para devolver: revisá de nuevo.'
+			};
+		}
+		if (before && before.amount !== amount) {
+			return {
+				ok: false,
+				status: 409,
+				message: `Ya se devolvieron ${formatARS(before.amount)} de ${ref} en un pase que no salió: pasala a un evento con esa misma diferencia o sin devolver nada.`
+			};
+		}
+		const via = plan.refundVia;
+		refunded = { amount, key, via, method: order.payment_method };
+		if (via === 'mercadopago' && !before) {
+			const done = await refundAtMp({ order, amount, key, gateway });
+			if (!done.ok) return { ok: false, status: 502, message: done.message };
+		}
+		// Si ya estaba anotado (un pase anterior que no salió), la plata no se vuelve a sumar.
+		if (before) refunded = { ...refunded, recorded: true };
 	}
 	// Pasar el cupo solo si lo confirmado incluía un límite de lugar (confirmar «evento cancelado»
 	// no saltea el control del cupo).
@@ -358,6 +524,20 @@ export async function moveOrder(
 		{ key: MOVE_KEY, label: 'Evento', before: plan.from.title, after: plan.to.title },
 		{ key: 'move.type', label: 'Entrada', before: typeLabel(plan.from), after: typeLabel(plan.to) }
 	];
+	// Los extras que pasan (los que ya eran del evento nuevo no cambian) y los que se quedan.
+	const travel = plan.extras.filter((e) => e.travels).map((e) => e.id);
+	for (const e of plan.extras) {
+		const pending = e.quantity - e.delivered;
+		changes.push({
+			key: `move.extra.${e.id}`,
+			label: `Extra «${e.name}» (${e.quantity}${e.delivered ? `, ${e.delivered} entregado${e.delivered === 1 ? '' : 's'}` : ''})`,
+			before: plan.from.title,
+			after: e.travels
+				? plan.to.title
+				: `se queda en «${plan.from.title}»${pending ? ` (${pending} sin entregar: ${formatARS(pending * e.unit)})` : ''}`
+		});
+	}
+	if (refunded) changes.push(refundChange(refunded, REFUND_KEY));
 	const updates = tickets.map((t, i) => {
 		const n = i + 1;
 		record.codes[t.id] = t.code ?? null;
@@ -436,15 +616,25 @@ export async function moveOrder(
 		});
 	}
 	// Lo que hace falta para volver, en el primer cambio (el historial no lo muestra).
-	const stored = [{ ...changes[0], move: record }, ...changes.slice(1)];
+	const stored = [
+		{ ...changes[0], move: record },
+		...changes
+			.slice(1)
+			.map((c) => (c.key === REFUND_KEY && refunded ? { ...c, refund: refunded } : c))
+	];
+	const addRefund = refunded && !refunded.recorded ? refunded.amount : 0;
+	const deliveredNow = plan.extras.reduce((s, e) => s + e.delivered, 0);
 	/** @type {import('@cloudflare/workers-types').D1PreparedStatement[]} */
 	const statements = [
 		db
 			.prepare(
-				`UPDATE orders SET event_slug = ?2, ticket_type = ?3, ticket_tier = ?4, updated_at = ?5
+				`UPDATE orders SET event_slug = ?2, ticket_type = ?3, ticket_tier = ?4, updated_at = ?5,
+					refunded_amount = CASE WHEN ?12 > 0 THEN MIN(?13 + ?12, total) ELSE refunded_amount END
 				WHERE id = ?1 AND status = 'approved' AND event_slug = ?6 AND ticket_type = ?7
 					AND ticket_tier IS ?8
-					AND NOT EXISTS (SELECT 1 FROM order_extras WHERE order_id = ?1)
+					AND COALESCE(refunded_amount, 0) IN (?13, MIN(?13 + ?12, total))
+					AND (SELECT COALESCE(SUM(delivered), 0) FROM order_extras WHERE order_id = ?1) = ?14
+					AND (SELECT COUNT(*) FROM order_extras WHERE order_id = ?1) = ?15
 					AND NOT EXISTS (SELECT 1 FROM event_account_closings WHERE event_slug IN (?2, ?6))
 					AND (?9 = 1 OR (
 						(?10 IS NULL OR (
@@ -471,9 +661,24 @@ export async function moveOrder(
 				order.ticket_tier ?? null,
 				placeOverride ? 1 : 0,
 				plan.capacity.capacity,
-				plan.capacity.tier?.quantity ?? null
+				plan.capacity.tier?.quantity ?? null,
+				addRefund,
+				// Lo que se vio al revisar: si cambió (otro reembolso, una entrega), no se pasa. Con lo
+				// devuelto ya sumado también vale: el aviso de MP del reembolso parcial
+				// (`recordPaymentAmounts`) puede llegar antes que esta tanda y anota el total de MP. Por
+				// eso `refunded_amount` queda en lo visto + la diferencia (no se suma dos veces).
+				plan.refunded,
+				deliveredNow,
+				plan.extras.length
 			),
 		...updates,
+		db
+			.prepare(
+				`UPDATE order_extras SET event_slug = ?2, updated_at = ?3
+				WHERE order_id = ?1 AND event_slug != ?2 AND extra_id IN (SELECT value FROM json_each(?4))
+					AND ${MOVED_SQL}`
+			)
+			.bind(order.id, to.slug, now, JSON.stringify(travel)),
 		db
 			.prepare(
 				`DELETE FROM ticket_part_checkins
@@ -528,13 +733,28 @@ export async function moveOrder(
 		await db.prepare('SELECT * FROM orders WHERE id = ?1').bind(order.id).first()
 	);
 	if (results[0].meta.changes !== 1 || !fresh) {
+		// La plata ya salió por MP y el pase no: se anota igual (una sola vez), así no se devuelve
+		// de nuevo y la orden muestra lo devuelto.
+		const only =
+			refunded && refunded.via === 'mercadopago' && !refunded.recorded
+				? await recordRefundOnly(db, { order, refunded, base: plan.refunded, by, now })
+				: null;
+		const money = only
+			? ` Ojo: la diferencia (${formatARS(only.amount)}) ya se devolvió por Mercado Pago y quedó anotada en la compra.`
+			: '';
 		if (fresh?.event_slug === to.slug) {
-			return { ok: false, status: 409, message: `${ref} ya está en «${plan.to.title}».` };
+			return {
+				ok: false,
+				status: 409,
+				message: `${ref} ya está en «${plan.to.title}».${money}`,
+				...(only ? { refundedOnly: only } : {})
+			};
 		}
 		return {
 			ok: false,
 			status: 409,
-			message: `Algo cambió mientras tanto (el cupo, el estado o la cuenta): revisá de nuevo antes de pasar ${ref}.`
+			message: `Algo cambió mientras tanto (el cupo, el estado, la cuenta, un reembolso o un extra entregado): revisá de nuevo antes de pasar ${ref}.${money}`,
+			...(only ? { refundedOnly: only } : {})
 		};
 	}
 	const editId = Number(/** @type {any} */ (results.at(-1))?.results?.[0]?.id ?? 0);
@@ -545,8 +765,176 @@ export async function moveOrder(
 		editId,
 		changes,
 		limits: check.limits,
-		cleared: record.checkins.length + record.parts.length
+		cleared: record.checkins.length + record.parts.length,
+		refunded
 	};
+}
+
+/**
+ * Una diferencia devuelta: `amount` (pesos), `key` (la clave de idempotencia del reembolso de MP,
+ * que también marca la fila del historial), `via` (`mercadopago` o `manual`), `method` (el medio de
+ * pago de la orden). `recorded`: ya estaba anotada de un pase anterior que no salió.
+ * @typedef {{ amount: number, key: string, via: 'mercadopago' | 'manual', method: string,
+ *   recorded?: boolean }} MoveRefund
+ */
+
+/** Cómo se lee el medio de pago en el historial. @type {Record<string, string>} */
+const METHOD_TEXT = {
+	transferencia: 'transferencia',
+	efectivo: 'efectivo',
+	paypal: 'PayPal',
+	otro: 'otro medio',
+	gratis: 'sin cargo'
+};
+
+/**
+ * El cambio «Diferencia devuelta» del historial.
+ * @param {MoveRefund} r
+ * @param {string} key
+ * @returns {Change}
+ */
+function refundChange(r, key) {
+	return {
+		key,
+		// A mano, el panel solo lo anota: se debe hasta que le admin lo devuelve, y así lo dice.
+		label:
+			key !== REFUND_KEY
+				? 'Diferencia devuelta (el pase no salió)'
+				: r.via === 'mercadopago'
+					? 'Diferencia devuelta'
+					: 'Diferencia para devolver a mano',
+		before: '',
+		after:
+			r.via === 'mercadopago'
+				? `${formatARS(r.amount)} por Mercado Pago`
+				: `${formatARS(r.amount)} (${METHOD_TEXT[r.method] ?? r.method})`
+	};
+}
+
+/**
+ * La clave de idempotencia del reembolso de la diferencia: la orden y cuántos pases tuvo. Es la
+ * misma mientras el pase no salga (reintentar con MP da el mismo reembolso) y cambia después.
+ * @param {D1Database} db
+ * @param {string} orderId
+ */
+export async function refundKeyFor(db, orderId) {
+	const row = await db
+		.prepare(
+			`SELECT COUNT(*) AS n FROM order_edits
+			WHERE order_id = ?1 AND json_extract(changes, '$[0].key') = ?2`
+		)
+		.bind(orderId, MOVE_KEY)
+		.first();
+	return `move-diff-${orderId}-${Number(row?.n ?? 0)}`;
+}
+
+/**
+ * Lo devuelto con esta clave en un pase que no salió ({@link REFUND_ONLY_KEY}), o `null`.
+ * @param {D1Database} db
+ * @param {string} orderId
+ * @param {string} key
+ * @returns {Promise<MoveRefund | null>}
+ */
+async function refundOnly(db, orderId, key) {
+	const { results } = await db
+		.prepare(
+			`SELECT changes FROM order_edits WHERE order_id = ?1
+				AND json_extract(changes, '$[0].key') = ?2 AND json_extract(changes, '$[0].refund.key') = ?3`
+		)
+		.bind(orderId, REFUND_ONLY_KEY, key)
+		.all();
+	const r = results.length ? JSON.parse(String(results[0].changes))[0]?.refund : null;
+	return r ? { ...r, amount: Number(r.amount) } : null;
+}
+
+/**
+ * Anota en la orden una diferencia devuelta por MP cuyo pase no salió: suma a `refunded_amount` y
+ * deja una fila en el historial, en una tanda y una sola vez por clave (si el pase de otre admin
+ * con la misma clave salió, ya está anotada ahí y no se hace nada). `null` si no anotó nada.
+ * @param {D1Database} db
+ * `base`: lo devuelto que se vio al revisar. Queda `base + amount` (o lo que ya hubiera, si es más):
+ * el aviso de MP del reembolso parcial puede haberlo anotado antes, y no se suma dos veces.
+ * @param {{ order: Order, refunded: MoveRefund, base: number, by: string, now: number }} input
+ * @returns {Promise<MoveRefund | null>}
+ */
+async function recordRefundOnly(db, { order, refunded, base, by, now }) {
+	const change = { ...refundChange(refunded, REFUND_ONLY_KEY), refund: refunded };
+	const fresh = /** @type {Order | null} */ (
+		await db.prepare('SELECT * FROM orders WHERE id = ?1').bind(order.id).first()
+	);
+	if (!fresh) return null;
+	// Las filas del historial de la orden con esta clave (la del pase que salió o la de acá).
+	const WITH_KEY = `(SELECT COUNT(*) FROM order_edits e, json_each(e.changes) j
+		WHERE e.order_id = ?1 AND json_extract(j.value, '$.refund.key') = ?2)`;
+	try {
+		const results = await db.batch([
+			db
+				.prepare(
+					`INSERT INTO order_edits (order_id, event_slug, at, by, changes)
+					SELECT ?1, ?3, ?4, ?5, ?6 WHERE ${WITH_KEY} = 0`
+				)
+				.bind(order.id, refunded.key, fresh.event_slug, now, by, JSON.stringify([change])),
+			db
+				.prepare(
+					`UPDATE orders SET refunded_amount = MAX(COALESCE(refunded_amount, 0), MIN(?7 + ?3, total))
+					WHERE id = ?1 AND ${WITH_KEY} = 1 AND EXISTS (SELECT 1 FROM order_edits
+						WHERE order_id = ?1 AND at = ?4 AND by = ?5
+							AND json_extract(changes, '$[0].key') = ?6
+							AND json_extract(changes, '$[0].refund.key') = ?2)`
+				)
+				.bind(order.id, refunded.key, refunded.amount, now, by, REFUND_ONLY_KEY, base)
+		]);
+		return results[0].meta.changes === 1 ? refunded : null;
+	} catch (error) {
+		console.error(
+			`[tickets] se devolvió la diferencia de ${order.id} por MP pero no se pudo anotar:`,
+			error
+		);
+		return null;
+	}
+}
+
+/**
+ * El reembolso parcial de la diferencia por Mercado Pago, con la clave de idempotencia. Si MP da
+ * error, le pregunta por el pago: si lo reembolsado ya incluye este monto (el pedido salió aunque
+ * la respuesta no llegó), cuenta como hecho.
+ *
+ * @param {{ order: Order, amount: number, key: string,
+ *   gateway?: () => Promise<import('$lib/server/tickets/index.js').Gateway | null> }} input
+ * @returns {Promise<{ ok: true } | { ok: false, message: string }>}
+ */
+async function refundAtMp({ order, amount, key, gateway }) {
+	const ref = orderReference(order.id);
+	const gw = gateway ? await gateway() : null;
+	if (!gw || !order.mp_payment_id) {
+		return {
+			ok: false,
+			message: `Mercado Pago no está disponible (o ${ref} no tiene pago): no se cambió nada.`
+		};
+	}
+	const id = String(order.mp_payment_id);
+	/** @param {any} p */
+	const refundedOf = (p) => Number(p?.transaction_amount_refunded ?? 0) || 0;
+	let base = null;
+	try {
+		base = refundedOf(await gw.getPayment(id));
+	} catch (error) {
+		console.error(`[tickets] no se pudo consultar el pago de ${order.id} en MP:`, error);
+	}
+	try {
+		await gw.refundPayment(id, key, amount);
+		return { ok: true };
+	} catch (error) {
+		console.error(`[tickets] reembolso de la diferencia de ${order.id} rechazado por MP:`, error);
+		if (base !== null) {
+			const after = await gw.getPayment(id).catch(() => null);
+			if (after && refundedOf(after) >= base + amount) return { ok: true };
+		}
+		return {
+			ok: false,
+			message: `Mercado Pago no aceptó devolver la diferencia (${formatARS(amount)}): no se cambió nada y la compra sigue en su evento. Antes de devolverla a mano, revisá el pago en Mercado Pago.`
+		};
+	}
 }
 
 /**
@@ -588,6 +976,25 @@ export function moveRecordOf(json) {
 }
 
 /**
+ * La diferencia devuelta en una fila del historial (un pase con «Devolver la diferencia» o un
+ * reembolso cuyo pase no salió), o `null`. Esas filas no se deshacen.
+ * @param {unknown} json
+ * @returns {{ amount: number } | null}
+ */
+export function refundOf(json) {
+	let list;
+	try {
+		list = typeof json === 'string' ? JSON.parse(json) : json;
+	} catch {
+		return null;
+	}
+	const c = Array.isArray(list)
+		? list.find((x) => x?.key === REFUND_KEY || x?.key === REFUND_ONLY_KEY)
+		: null;
+	return c?.refund ? { amount: Number(c.refund.amount) || 0 } : null;
+}
+
+/**
  * «Deshacer» un pase: lo vuelve al evento, tipo y tramo de antes con los mismos controles que
  * `moveOrder` (cupo, cuentas cerradas, extras) y le devuelve los ingresos y los códigos que tenía.
  * `null` si esa fila del historial no es un pase (quien llama sigue con `undoOrderEdit`).
@@ -605,6 +1012,14 @@ export async function undoMove(db, { order, editId, by, override = '', now = Dat
 		)
 		.bind(editId, order.id, order.event_slug)
 		.first();
+	const money = row ? refundOf(row.changes) : null;
+	if (money) {
+		return {
+			ok: false,
+			status: 409,
+			message: `Este cambio no se puede deshacer: se devolvió plata (${formatARS(money.amount)}). Si hace falta, pasala de nuevo con «Pasar a otro evento…».`
+		};
+	}
 	const record = row ? moveRecordOf(row.changes) : null;
 	if (!row || !record) return null;
 	if (row.undone) return { ok: false, status: 409, message: 'Ese cambio ya se deshizo.' };

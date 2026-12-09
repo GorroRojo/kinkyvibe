@@ -10,6 +10,7 @@ import {
 	sendOrderEmailResult,
 	sendPassEmail,
 	sendDateChangeEmails,
+	sendDifferenceRefundEmail,
 	sendRefundEmail,
 	sendStreamLinkEmails,
 	siteOrigin
@@ -31,6 +32,7 @@ import {
 	movePlan,
 	movePreview,
 	moveOrder,
+	readMoveDifference,
 	readMoveTarget,
 	undoMove
 } from '$lib/server/admin/orderMove.js';
@@ -174,7 +176,18 @@ export async function afterMove({
 				edit: moved.editId,
 				...(undoes ? { undoes } : {}),
 				...(moved.cleared ? { checkinsCleared: moved.cleared } : {}),
-				...(moved.limits.length ? { overrides: moved.limits } : {})
+				...(moved.limits.length ? { overrides: moved.limits } : {}),
+				...(moved.refunded ? { refundedDifference: moneyDetail(moved.refunded) } : {}),
+				...(moved.plan.extras.length
+					? {
+							extras: moved.plan.extras.map((e) => ({
+								id: e.id,
+								quantity: e.quantity,
+								delivered: e.delivered,
+								travels: e.travels
+							}))
+						}
+					: {})
 			}
 		});
 		await logOverride(db, locals, {
@@ -198,6 +211,26 @@ export async function afterMove({
 			})) === 'sent';
 	} catch (error) {
 		console.error(`[tickets] no se pudo mandar el mail del pase de ${before.id}:`, error);
+	}
+	// La diferencia devuelta por Mercado Pago: su propio mail (a mano, lo avisa le admin).
+	if (moved.refunded?.via === 'mercadopago') {
+		try {
+			await inBackground(
+				sendDifferenceRefundEmail({
+					db,
+					order: moved.order,
+					amount: moved.refunded.amount,
+					key: moved.refunded.key,
+					fetch
+				}),
+				platform
+			);
+		} catch (error) {
+			console.error(
+				`[tickets] no se pudo mandar el aviso de la diferencia de ${before.id}:`,
+				error
+			);
+		}
 	}
 	queueWaitlistAdvance({
 		platform,
@@ -1001,7 +1034,24 @@ export const eventTicketActions = {
 				orderMove: { ok: true, order: order.id, message: '', preview: movePreview(r.plan) }
 			};
 		}
-		const r = await moveOrder(db, { order, to, by: admin.login, override: readOverride(form) });
+		const r = await moveOrder(db, {
+			order,
+			to,
+			by: admin.login,
+			override: readOverride(form),
+			difference: readMoveDifference(form),
+			gateway: () => getGateway(fetch)
+		});
+		if (!r.ok && 'refundedOnly' in r && r.refundedOnly) {
+			// La diferencia salió por MP pero el pase no: queda en Actividad.
+			await logAdminAction(db, locals, {
+				action: 'order.move_refund',
+				targetType: 'order',
+				targetId: order.id,
+				summary: `Devolvió la diferencia de ${orderReference(order.id)} (${formatARS(r.refundedOnly.amount)}) pero no se pudo pasar`,
+				detail: { event: order.event_slug, to: to.slug, ...moneyDetail(r.refundedOnly) }
+			}).catch((error) => console.error(`[tickets] no se pudo anotar ${order.id}:`, error));
+		}
 		if (!r.ok) {
 			return fail(r.status, {
 				orderMove: {
@@ -1159,6 +1209,12 @@ export function dateChangeSendMessage(r, who) {
 }
 
 /**
+ * La diferencia devuelta, para Actividad (sin la clave de idempotencia).
+ * @param {import('$lib/server/admin/orderMove.js').MoveRefund} r
+ */
+const moneyDetail = (r) => ({ amount: r.amount, via: r.via, method: r.method });
+
+/**
  * Qué pasó al pasar una compra (o deshacer el pase), para le admin.
  *
  * @param {Extract<Awaited<ReturnType<typeof moveOrder>>, { ok: true }>} r
@@ -1167,6 +1223,19 @@ export function dateChangeSendMessage(r, who) {
 export function moveMessage(r, sent) {
 	const ref = orderReference(r.order.id);
 	const parts = [`${ref} ahora es de «${r.plan.to.title}».`];
+	if (r.refunded) {
+		parts.push(
+			r.refunded.via === 'mercadopago'
+				? `Mercado Pago le devuelve ${formatARS(r.refunded.amount)}; le avisamos por mail.`
+				: `Devolvele ${formatARS(r.refunded.amount)} a mano: ya quedó anotado en la compra.`
+		);
+	}
+	const stay = r.plan.extras.filter((e) => !e.travels);
+	if (stay.length) {
+		parts.push(
+			`${stay.length === 1 ? 'Un extra no pasó' : `${stay.length} extras no pasaron`} (el evento nuevo no lo${stay.length === 1 ? '' : 's'} tiene o no le alcanza el tope): quedó en el historial.`
+		);
+	}
 	if (r.cleared) {
 		parts.push(
 			r.cleared === 1

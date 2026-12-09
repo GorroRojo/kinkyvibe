@@ -19,12 +19,10 @@
 		parsePeriod,
 		periodText
 	} from '$lib/admin/statsPeriod.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card, EmptyState, PageHeader } from '$lib/components/ui';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
 	import BarList from '$lib/components/admin/panel/BarList.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import Chart from '$lib/components/admin/charts/Chart.svelte';
 	import PeriodFilter from '$lib/components/admin/stats/PeriodFilter.svelte';
 

@@ -134,7 +134,7 @@
 	label {
 		display: flex;
 		flex-direction: column;
-		gap: 0.2rem;
+		gap: var(--space-3xs);
 		flex: 1 1 10rem;
 		min-width: 0;
 	}

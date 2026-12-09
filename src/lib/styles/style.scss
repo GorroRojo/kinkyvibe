@@ -311,7 +311,7 @@ textarea {
     color con negro, ≥ 5.5:1 sobre blanco con todos los colores del árbol) sobre blanco.
     Elegido (`.on`, `[aria-pressed='true']`, `:checked + .kv-tag`): lleno con el color oscurecido
     (`--tag-fill`) y texto blanco. El tema oscuro del panel aclara `--tag-ink` (panel.scss).
-    `<TagChip>` (src/lib/components/TagChip.svelte) lo arma a partir del id. **/
+    `<TagChip>` (src/lib/components/ui/TagChip.svelte) lo arma a partir del id. **/
 .kv-tag {
 	--tag-ink: color-mix(in srgb, var(--tag-color, var(--1)) 75%, black);
 	--tag-line: var(--tag-color, var(--1));

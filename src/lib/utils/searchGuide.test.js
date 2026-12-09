@@ -16,6 +16,8 @@ import { SEARCH_SCOPE, SEARCH_SCOPE_BEYOND_WIKI } from './searchScope.js';
 /** Los archivos que muestran las guías (y el de los textos del bot). */
 const RENDERERS = [
 	'src/lib/components/SearchPalette.svelte',
+	'src/lib/components/SearchGuideRows.svelte',
+	'src/routes/(content)/ayuda/buscar/+page.svelte',
 	'src/lib/components/admin/panel/SearchBox.svelte',
 	'src/lib/admin/paletteActions.js',
 	'src/lib/server/telegram/screens.js',
@@ -103,6 +105,10 @@ describe('las guías «Cómo buscar» salen del registro', () => {
 		];
 		const phrases = [
 			SEARCH_GUIDE_TEXT.sitio.intro,
+			SEARCH_GUIDE_TEXT.sitio.pageLink,
+			SEARCH_GUIDE_TEXT.pagina.lead,
+			SEARCH_GUIDE_TEXT.pagina.open,
+			SEARCH_GUIDE_TEXT.pagina.description,
 			SEARCH_GUIDE_TEXT.panel.intro,
 			SEARCH_GUIDE_TEXT.panel.outro,
 			SEARCH_GUIDE_TEXT.panel.combined,

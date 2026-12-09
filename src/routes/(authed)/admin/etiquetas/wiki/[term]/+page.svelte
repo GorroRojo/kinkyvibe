@@ -9,9 +9,7 @@
 	import { fmtDateTime } from '$lib/admin/format.js';
 	import { actorLabel } from '$lib/admin/cuentas.js';
 	import { askConfirm } from '$lib/admin/confirm.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card, PageHeader } from '$lib/components/ui';
 	import PageVisitsCard from '$lib/components/admin/stats/PageVisitsCard.svelte';
 
 	/** @type {any} */

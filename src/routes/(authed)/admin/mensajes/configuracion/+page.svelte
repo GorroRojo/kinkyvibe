@@ -3,9 +3,8 @@
 	import { enhance } from '$app/forms';
 	import { Mail, Trash2 } from '@lucide/svelte';
 	import { fieldErrors, fieldValue } from '$lib/admin/ajustes.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { Card, PageHeader } from '$lib/components/ui';
 	import { areaBackLink } from '$lib/admin/nav.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
 
 	export let data;
 	export let form;

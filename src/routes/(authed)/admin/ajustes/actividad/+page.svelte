@@ -1,11 +1,8 @@
 <script>
 	import { argDateLog } from '$lib/utils/dates.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { Badge, Card, EmptyState, PageHeader } from '$lib/components/ui';
 	import { areaBackLink } from '$lib/admin/nav.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import RecoverableDeletions from '$lib/components/admin/panel/RecoverableDeletions.svelte';
 	import { ChevronRight, ChevronsLeft, Filter, ScrollText, Unplug, X } from '@lucide/svelte';
 
