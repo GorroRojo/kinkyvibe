@@ -951,6 +951,13 @@ article.wiki {
 		padding-top: 0.5em;
 		border-top: 1px solid var(--line);
 		font-size: var(--text-sm);
+		/* El título «Notas» es solo para lectores de pantalla: la regla de h2 del texto le ganaba
+		   a .visually-hidden (position y márgenes) y dejaba ~53 px vacíos arriba de la lista. */
+		> h2.visually-hidden {
+			position: absolute;
+			margin: 0;
+			padding: 0;
+		}
 		ol {
 			margin-block: 0;
 			padding-left: 1.5em;
