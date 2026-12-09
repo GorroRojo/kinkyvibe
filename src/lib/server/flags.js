@@ -228,6 +228,19 @@ export const FLAGS = Object.freeze({
 			'(docs/estilo.md, «Carrusel de la portada»). `?carrousel` lo muestra apagado solo en ' +
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
+	},
+	lectura_ajustes: {
+		label: 'Ajustes de lectura (prototipo)',
+		description:
+			'Prototipo para mirar: en cada página de material, eventos, perfiles y la Kinkipedia, un ' +
+			'botón «Aa» arriba a la derecha abre los ajustes de lectura: el tamaño de la letra y el ' +
+			'tema (claro, sepia u oscuro). Se guardan en ese navegador. Apagado, no se ve el botón y ' +
+			'el sitio se ve como siempre.',
+		tech:
+			'src/lib/components/LecturaAjustes.svelte y src/lib/utils/lectura.js (docs/estilo.md, ' +
+			'«Ajustes de lectura»). Los temas cambian los tokens del sitio (--bg, --surface, --ink…) en ' +
+			'style.scss. Sin migración.',
+		envVar: 'LECTURA_AJUSTES_ENABLED'
 	}
 });
 
@@ -438,6 +451,15 @@ export function fediversoEnabled(platform) {
  */
 export function carruselPortadaEnabled(platform) {
 	return isFlagOn(getDB(platform), 'carrusel_portada');
+}
+
+/**
+ * Atajo para las rutas: ¿está prendido el prototipo de ajustes de lectura? (docs/estilo.md).
+ *
+ * @param {App.Platform | undefined} platform
+ */
+export function lecturaAjustesEnabled(platform) {
+	return isFlagOn(getDB(platform), 'lectura_ajustes');
 }
 
 /**

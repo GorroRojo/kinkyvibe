@@ -431,6 +431,21 @@ sin guardarlo).
   vienen con el árbol de etiquetas, que el layout ya leyó (recordado 30 s por isolate). Nada de
   mirar imágenes en cada visita.
 
+## Ajustes de lectura (prototipo)
+
+Interruptor `lectura_ajustes` (apagado; [interruptores.md](interruptores.md)). En las páginas de un
+post (material, eventos, perfiles, Kinkipedia), un botón «Aa» a la derecha de las migas abre el
+tamaño de la letra (A−, A, A+, A++) y el tema (claro, sepia, oscuro). Se guarda en el navegador
+(`kv-lectura`, `src/lib/utils/lectura.js`) y se aplica como `data-lectura-tamano` y
+`data-lectura-tema` en `<html>`:
+
+- **Tamaño**: cambia el `font-size` de `html` (90 %, 112,5 %, 125 %), así que crece todo el sitio
+  junto, como el zoom del navegador (los pasos de Utopia son en rem).
+- **Tema**: redefine los tokens (`--bg`, `--surface`, `--ink`, `--muted`, `--line`, `--hover`, los
+  `-tint` y `-ink`, `--2-dark`) en `style.scss`. Lo que no usa tokens no cambia (en oscuro, algunas
+  etiquetas con color propio quedan con poco contraste).
+- Se aplica después de cargar la página: con un tema guardado, se ve un instante el claro.
+
 ## Componentes
 
 Un componente por concepto, en [`src/lib/components/ui/`](../src/lib/components/ui/), con un solo

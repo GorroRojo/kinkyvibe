@@ -222,6 +222,46 @@ body {
 html {
 	overflow-x: hidden;
 }
+
+/** Ajustes de lectura (prototipo, interruptor `lectura_ajustes`; src/lib/utils/lectura.js y
+    docs/estilo.md, «Ajustes de lectura»). Sin el atributo (lo de siempre), nada de esto aplica.
+    El tamaño escala el rem: todo el sitio crece junto, como el zoom del navegador. **/
+html[data-lectura-tamano='chica'] {
+	font-size: 90%;
+}
+html[data-lectura-tamano='grande'] {
+	font-size: 112.5%;
+}
+html[data-lectura-tamano='enorme'] {
+	font-size: 125%;
+}
+html[data-lectura-tema='sepia'] {
+	--bg: #efe6d2;
+	--surface: #fbf4e4;
+	--ink: #3b2f22;
+	--muted: #6a5a47;
+	--line: #e3d5b8;
+	--hover: #f3e9d2;
+}
+html[data-lectura-tema='oscuro'] {
+	color-scheme: dark;
+	--bg: #141117;
+	--surface: #211d25;
+	--ink: #ebe6ef;
+	--muted: #b2a9ba;
+	--line: #3a3440;
+	--hover: #2b2630;
+	--placeholder: #9a93a1;
+	--1-tint: hsl(319, 35%, 22%);
+	--2-tint: hsl(262, 35%, 24%);
+	--3-tint: hsl(165, 35%, 18%);
+	--4-tint: hsl(50, 35%, 18%);
+	--1-ink: hsl(319, 100%, 78%);
+	--3-ink: hsl(165, 84%, 65%);
+	--4-ink: hsl(50, 100%, 70%);
+	--2-dark: hsl(262, 100%, 80%);
+	--error-bg: hsl(0, 40%, 20%);
+}
 html,
 body,
 * {

@@ -17,6 +17,7 @@
 	import { filteredTags, togglePositiveTagFilterFn } from '$lib/utils/stores';
 	import { page } from '$app/stores';
 	import AgeModal from '$lib/components/AgeModal.svelte';
+	import LecturaAjustes from '$lib/components/LecturaAjustes.svelte';
 	import LoadingBar from '$lib/components/LoadingBar.svelte';
 	import SearchLauncher from '$lib/components/SearchLauncher.svelte';
 	import SearchButton from '$lib/components/SearchButton.svelte';
@@ -69,6 +70,8 @@
 	$: section = sectionFromRouteId($page.route?.id);
 	$: onPost = Boolean(section);
 	$: crumb = sectionCrumb(section);
+	// Ajustes de lectura (prototipo, interruptor `lectura_ajustes`): solo en las páginas de un post.
+	$: lectura = Boolean(data.lecturaAjustes) && onPost;
 	// «Salir» (Mi rincón o el encabezado) vuelve al inicio con ?salida=1: un aviso corto.
 	let closedNotice = false;
 	$: loggedOut = !closedNotice && !data.member && $page.url.searchParams.get('salida') === '1';
@@ -168,7 +171,7 @@
 </header>
 {#if $page.url.pathname != '/' && !ownBackLink($page.url.pathname)}
 	<!-- «Inicio › Calendario» (la flecha apunta hacia adentro, como se lee). -->
-	<nav class="breadcrumbs" aria-label="Migas de pan">
+	<nav class="breadcrumbs" class:con-lectura={lectura} aria-label="Migas de pan">
 		<a href={'/'}>
 			{#if !onPost}
 				<ArrowLeft size="20" aria-hidden="true" />
@@ -182,6 +185,10 @@
 			{/if}
 			<ChevronRight size="20" aria-hidden="true" />
 			<a href={crumb.path}>{crumb.name}</a>
+		{/if}
+		{#if lectura}
+			<!-- Prototipo (interruptor `lectura_ajustes`): tamaño de letra y tema. -->
+			<LecturaAjustes />
 		{/if}
 	</nav>
 {/if}
@@ -221,6 +228,10 @@
 		width: 100%;
 		max-height: 10rem;
 		text-decoration: none;
+	}
+	.breadcrumbs.con-lectura {
+		position: relative;
+		padding-inline-end: calc(var(--tap) + var(--space-xs));
 	}
 	.breadcrumbs {
 		display: flex;
