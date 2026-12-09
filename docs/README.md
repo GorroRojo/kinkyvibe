@@ -50,6 +50,8 @@ Otras guías sueltas:
 
 - [`README.md`](../README.md) de la raíz: qué es el sitio y cómo arrancar.
 - [`CLAUDE.md`](../CLAUDE.md): reglas para los agentes (también valen para humanes).
+- [auditorias/errores-2026-12.md](auditorias/errores-2026-12.md): auditoría del manejo de errores
+  y los registros del servidor (diciembre 2026), con lo pendiente.
 
 ## Cómo mantener esto
 
