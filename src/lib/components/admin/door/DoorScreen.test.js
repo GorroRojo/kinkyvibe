@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { render } from 'svelte/server';
 import DoorScreen from './DoorScreen.svelte';
+import DoorList from './DoorList.svelte';
 
 /** @param {Record<string, unknown>} extra */
 const data = (extra) => ({
@@ -45,6 +46,22 @@ describe('DoorScreen', () => {
 		expect(out).toContain('Cargar entradas a mano');
 		expect(out).toContain('Vender igual (pasa un límite)');
 		expect(out).not.toContain('Cerrar la puerta en este celu');
+	});
+
+	it('es el <main> de la página, con la lista de la compu adentro (a11y B10)', () => {
+		// Ni el panel en modo puerta (`bare`) ni /puerta/[slug] ponen un <main> alrededor.
+		for (const extra of [{}, { doorBase: '/puerta/fiesta-inventada', doorLink: { label: 'x' } }]) {
+			const out = html(extra);
+			expect(out.match(/<main\b/g)).toHaveLength(1);
+			expect(out).toMatch(/^(<!--[^>]*-->)*<main class="door-root/);
+			expect(out.trimEnd()).toMatch(/<\/main>(<!--[^>]*-->)*$/);
+		}
+	});
+
+	it('la lista de la compu va adentro de ese <main>: una sección con nombre, no un <aside>', () => {
+		const out = render(DoorList, { props: { list: [] } }).body;
+		expect(out).toMatch(/<section class="door-list[^"]*" aria-label="Entradas del evento"/);
+		expect(out).not.toContain('<aside');
 	});
 
 	it('con un link de puerta: ningún link al panel, sin pasar límites y con su vencimiento', () => {

@@ -115,7 +115,7 @@
 		flex-direction: column;
 		align-items: center;
 		line-height: 1.05;
-		color: var(--accent-dark);
+		color: var(--accent-text);
 	}
 	.date b {
 		font-size: var(--text-lg);

@@ -97,7 +97,9 @@ describe('deleteDbProfile + undoDeletion', () => {
 		expect(r).toMatchObject({ publish: null, commit: null });
 
 		expect(await objectRow(p.id)).toMatchObject({ version: p.version + 1, deleted_at: NOW });
+		// La creación (saveObject() deja versión en todo guardado) y el borrado.
 		expect(await revisions(p.id)).toEqual([
+			{ version: p.version, deleted_at: null, source: 'panel' },
 			{ version: p.version + 1, deleted_at: NOW, source: 'panel' }
 		]);
 		const d = await getDeletion(t.db, r.id);
@@ -122,7 +124,7 @@ describe('deleteDbProfile + undoDeletion', () => {
 		});
 		expect(undo).toMatchObject({ mode: 'restored', publish: null, immediate: true });
 		expect(await objectRow(p.id)).toMatchObject({ version: p.version + 2, deleted_at: null });
-		expect((await revisions(p.id)).map((x) => x.source)).toEqual(['panel', 'deshacer']);
+		expect((await revisions(p.id)).map((x) => x.source)).toEqual(['panel', 'panel', 'deshacer']);
 		expect((await getDeletion(t.db, r.id))?.status).toBe('recuperado');
 		expect(await listRecoverable(t.db)).toEqual([]);
 		expect((await listAudit(t.db))[0].action).toBe('profile.restore');
