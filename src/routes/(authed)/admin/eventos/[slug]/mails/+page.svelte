@@ -7,8 +7,7 @@
 	import { ChevronRight, Mail } from '@lucide/svelte';
 	import { page } from '$app/stores';
 	import { fmtDateTime } from '$lib/admin/format.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card } from '$lib/components/ui';
 
 	export let data;
 

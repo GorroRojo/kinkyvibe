@@ -6,23 +6,9 @@ import {
 	tagCommitMessage,
 	touchesPosts
 } from './tagEditor.js';
-import { planTagChange } from '$lib/utils/tagConfig.js';
-import { gitBlobSha } from './posts.js';
+import { describeOp, postRenamePairs, renameTagsInPosts } from '$lib/utils/tagConfig.js';
 
-// El árbol, con la forma del viejo archivo de etiquetas (planTagChange lo sigue sabiendo leer;
-// el archivo ya no existe, decisión 0032).
-const TAGS_PATH = 'etiquetas.js';
-
-const SRC = `export const hardcodedTags = [
-	{ id: 'root', children: ['bondage'] },
-	{ id: 'bondage', children: ['shibari'] },
-	{ id: 'bdsm', aliasOf: 'BDSM' }
-];
-export default hardcodedTags;
-`;
-
-/** @param {{source?: string | null}} [opts] */
-function fakeClient({ source = SRC } = {}) {
+function fakeClient() {
 	/** @type {any[]} */
 	const commits = [];
 	/** @type {string[]} */
@@ -30,17 +16,14 @@ function fakeClient({ source = SRC } = {}) {
 	const client = {
 		commits,
 		dirReads,
-		/** @param {string} _t @param {string} path */
-		getFile: async (_t, path) => (path === TAGS_PATH ? source : null),
 		/** @param {string} token @param {any[]} ops */
-		plan: async (token, ops) =>
-			planTagChange({
-				source: /** @type {string} */ (source),
-				sourceSha: await gitBlobSha(/** @type {string} */ (source)),
-				sourcePath: TAGS_PATH,
-				posts: touchesPosts(ops) ? await readPostFiles(/** @type {any} */ (client), token) : [],
-				ops
-			}),
+		plan: async (token, ops) => ({
+			files: renameTagsInPosts(
+				touchesPosts(ops) ? await readPostFiles(/** @type {any} */ (client), token) : [],
+				postRenamePairs(ops)
+			),
+			summary: ops.map(describeOp)
+		}),
 		/** @param {string} _t @param {string} dir */
 		getDirTexts: async (_t, dir) => {
 			dirReads.push(dir);
@@ -66,20 +49,17 @@ describe('readPostFiles / commitTagEdit', () => {
 		const client = fakeClient();
 		const move = await client.plan('t', [{ type: 'create', id: 'x', parent: 'root' }]);
 		expect(client.dirReads).toEqual([]);
-		expect(move.files.map((f) => f.path)).toEqual([TAGS_PATH]);
+		expect(move.files).toEqual([]);
 		expect(touchesPosts([{ type: 'merge', from: 'a', into: 'b' }])).toBe(true);
 
 		const plan = await client.plan('t', [{ type: 'rename', from: 'bondage', to: 'cuerdas' }]);
 		expect(client.dirReads).toHaveLength(4);
-		expect(plan.files.map((f) => f.path)).toEqual([TAGS_PATH, 'src/lib/posts/material/a.md']);
+		expect(plan.files.map((f) => f.path)).toEqual(['src/lib/posts/material/a.md']);
 		await commitTagEdit(/** @type {any} */ (client), 't', plan, 'gorrite');
 		const c = client.commits[0];
-		expect(c.files).toHaveLength(2);
-		expect(c.files[1].content).toBe('---\ntags:\n  - cuerdas\n---\n');
-		expect(c.unchanged).toEqual([
-			{ path: TAGS_PATH, sha: await gitBlobSha(SRC) },
-			{ path: 'src/lib/posts/material/a.md', sha: 'sa' }
-		]);
+		expect(c.files).toHaveLength(1);
+		expect(c.files[0].content).toBe('---\ntags:\n  - cuerdas\n---\n');
+		expect(c.unchanged).toEqual([{ path: 'src/lib/posts/material/a.md', sha: 'sa' }]);
 		expect(c.message.split('\n')[0]).toBe(
 			'[admin] gorrite: etiquetas: Renombrar «bondage» a «cuerdas» (el nombre viejo queda como alias)'
 		);
@@ -95,14 +75,14 @@ describe('previewOf / tagCommitMessage', () => {
 	it('summarizes diffs per file', async () => {
 		const plan = await fakeClient().plan('t', [{ type: 'rename', from: 'bondage', to: 'cuerdas' }]);
 		const p = previewOf(plan);
-		expect(p.total).toBe(2);
-		expect(p.files[1]).toMatchObject({
+		expect(p.total).toBe(1);
+		expect(p.files[0]).toMatchObject({
 			path: 'src/lib/posts/material/a.md',
 			added: 1,
 			removed: 1,
 			more: 0
 		});
-		expect(previewOf(plan, { maxFiles: 1 }).files).toHaveLength(1);
+		expect(previewOf(plan, { maxFiles: 0 }).files).toHaveLength(0);
 	});
 	it('lists every operation', () => {
 		expect(tagCommitMessage('x', ['A', 'B'], 3)).toBe(

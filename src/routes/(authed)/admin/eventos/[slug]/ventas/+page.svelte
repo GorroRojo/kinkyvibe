@@ -1,11 +1,10 @@
 <script>
 	import { Download, Mail, Plus, ReceiptText } from '@lucide/svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card, EmptyState } from '$lib/components/ui';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
 	import CapacityBar from '$lib/components/admin/panel/CapacityBar.svelte';
 	import GoalProgress from '$lib/components/admin/panel/GoalProgress.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import SalesThermometer from '$lib/components/admin/panel/SalesThermometer.svelte';
 	import { eventHref } from '$lib/admin/nav.js';
 	import { formatARS, formatSignedARS } from '$lib/utils/money.js';

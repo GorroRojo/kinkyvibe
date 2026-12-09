@@ -335,7 +335,7 @@ describe('planInlineQuery', () => {
 		expect(r.description).toBe('Uno <a href="x">y</a> & otro');
 		expect(r.input_message_content.parse_mode).toBe('HTML');
 		expect(r.input_message_content.message_text).toBe(
-			'<b>Cuerdas &lt;b&gt;&amp; &quot;nudos&quot;&lt;/b&gt;</b>\n' +
+			'<b>Cuerdas &lt;b&gt;&amp; &quot;nudos&quot;&lt;/b&gt;</b>\n📚 Material\n\n' +
 				'Uno &lt;a href=&quot;x&quot;&gt;y&lt;/a&gt; &amp; otro'
 		);
 		expect(r.reply_markup.inline_keyboard).toEqual([

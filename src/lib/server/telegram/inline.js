@@ -1,8 +1,8 @@
 /**
  * El modo inline del bot (docs/telegram.md, «Modo inline»): en cualquier chat, `@<bot> <texto>`
  * muestra lo que coincide de **todo lo público del sitio** (eventos, material, la Kinkipedia,
- * amigues y series), y elegir un resultado manda una tarjeta compacta con «Ver en el sitio» (y
- * «Entradas» si el evento vende acá).
+ * amigues y series), y elegir un resultado manda una tarjeta compacta, como un ítem de las listas
+ * del sitio (compact.js), con «Ver en el sitio» (y «Entradas» si el evento vende acá).
  *
  * Sin reglas propias de visibilidad: lo único que puede salir es lo que está en el índice público
  * de la búsqueda (`publicSearchIndex`, el mismo de /api/search-index.json, que ya deja afuera lo
@@ -19,11 +19,11 @@ import { KIND_LABELS } from '$lib/utils/perfiles.js';
 import { isMediaPath, isPublicMediaUrl } from '$lib/utils/media.js';
 import { PRODUCTION_HOST } from '$lib/utils/seo.js';
 import { escapeHtml, formatWhen } from './format.js';
+import { compactParts, compactText } from './compact.js';
 import { truncate } from './keyboards.js';
-import { followUpButton, isHttps, tgTime } from './screens.js';
+import { followUpButton, isHttps } from './screens.js';
 import { botText } from './texts.js';
 import { startLink, startParam } from './nav.js';
-import { richDocMessage } from './rich.js';
 import { suggestSearches } from './searchSuggest.js';
 
 /** @typedef {import('$lib/utils/search').SearchDoc} SearchDoc */
@@ -76,10 +76,10 @@ import { suggestSearches } from './searchSuggest.js';
  *   botUsername?: string | null
  * }} InlineDeps `events`: el lugar y la venta de los eventos de la página (events.js). `tags`:
  *   el árbol de etiquetas del sitio, para lo que se ofrece cuando no hay resultados
- *   (noResults.js: madres, hijas y relacionadas, y «Seguir»). `rich`: con
- *   `telegram_enriquecido` prendido (y el token, para poder volver a la tarjeta de siempre), los
- *   resultados van como mensajes enriquecidos (rich.js). `botUsername`: con el interruptor
- *   prendido, los eventos suman «📅 Abrir en el calendario» (la Mini App en ese evento).
+ *   (noResults.js: madres, hijas y relacionadas, y «Seguir»). `rich`: `telegram_enriquecido`
+ *   prendido; solo cambia la tarjeta de Buscar en el chat (siteScreens.js): el modo inline manda
+ *   siempre la tarjeta compacta. `botUsername`: con el interruptor prendido, los eventos suman
+ *   «📅 Abrir en el calendario» (la Mini App en ese evento).
  */
 
 /**
@@ -271,27 +271,26 @@ export function inlineDescription(doc, extra, event, now, max = 120) {
 export const titleOf = (doc) => truncate(`${doc.i ? `${doc.i} ` : ''}${doc.t}`, 200);
 
 /**
- * La tarjeta que se manda al elegir un resultado: título, una o dos líneas y los botones. Para un
- * evento, como la tarjeta del bot (screens.js): la fecha con `tg-time`, el lugar como lo muestra la
- * página y el estado de la venta si no se puede comprar.
+ * La tarjeta que se manda al elegir un resultado: la tarjeta compacta (compact.js, como un ítem de
+ * las listas del sitio: título, qué es, la fecha y el lugar de un evento, el resumen y las
+ * etiquetas; nunca el texto de la página) y los botones. La venta de un evento, como su tarjeta
+ * del bot: el estado si no se puede comprar.
  *
  * @param {SearchDoc} doc
  * @param {InlineExtra | undefined} extra
  * @param {InlineEventInfo | undefined} event
- * @param {{ origin: string, now: number }} ctx
+ * @param {{ origin: string, now: number, tagNames?: Readonly<Record<string, readonly string[]>> }} ctx
+ *   `tagNames`: los nombres visibles de las etiquetas (`prepared.tags` del índice)
  * @returns {{ text: string, keyboard: Button[][] }}
  */
 export function inlineCard(doc, extra, event, ctx) {
 	const url = `${ctx.origin}${doc.h}`;
-	const lines = [`<b>${escapeHtml(titleOf(doc))}</b>`];
-	if (doc.c === 'calendario') {
-		const when = doc.d ? tgTime(doc.d, ctx.now) : '';
-		if (when) lines.push(`📅 ${when}`);
-		if (event?.place) lines.push(`📍 ${escapeHtml(truncate(event.place, 200))}`);
-		if (event?.ticket?.kind === 'note') lines.push(`🎟 ${escapeHtml(event.ticket.text)}`);
-	} else {
-		lines.push(escapeHtml(inlineDescription(doc, extra, event, ctx.now)));
-	}
+	const parts = compactParts(doc, extra, event, {
+		now: ctx.now,
+		title: titleOf(doc),
+		tagNames: ctx.tagNames
+	});
+	const lines = [compactText(parts)];
 	/** @type {Button[][]} */
 	const keyboard = [];
 	if (isHttps(ctx.origin)) {
@@ -300,22 +299,23 @@ export function inlineCard(doc, extra, event, ctx) {
 		if (up) keyboard.push([up]);
 	} else {
 		// Sin https Telegram no acepta botones con link: el link va en el texto.
-		lines.push(`<a href="${escapeHtml(url)}">${escapeHtml(botText('sitio.boton_ver'))}</a>`);
+		lines.push('', `<a href="${escapeHtml(url)}">${escapeHtml(botText('sitio.boton_ver'))}</a>`);
 	}
 	return { text: lines.join('\n'), keyboard };
 }
 
 /**
- * Un resultado (`InlineQueryResultArticle`). Con `rich`, el mensaje que se manda es enriquecido
- * (`InputRichMessageContent`, Bot API 10.1: el contenido se lee adentro del chat, sin imágenes por
- * URL); sin `rich`, o si no hay nada más que el título, la tarjeta de siempre. Con `botUsername`,
- * un evento suma «📅 Abrir en el calendario».
+ * Un resultado (`InlineQueryResultArticle`): manda la tarjeta compacta ({@link inlineCard}) con la
+ * vista previa chica del link. Nunca el texto entero de la página (gorrite, 8/12: antes, con
+ * `telegram_enriquecido`, iba como mensaje enriquecido con el texto). Con `botUsername`, un evento
+ * suma «📅 Abrir en el calendario».
  *
  * @param {string} id
  * @param {SearchDoc} doc
  * @param {InlineExtra | undefined} extra
  * @param {InlineEventInfo | undefined} event
- * @param {{ origin: string, now: number, rich?: boolean, botUsername?: string | null }} ctx
+ * @param {{ origin: string, now: number, botUsername?: string | null,
+ *   tagNames?: Readonly<Record<string, readonly string[]>> }} ctx
  */
 export function inlineArticle(id, doc, extra, event, ctx) {
 	const card = inlineCard(doc, extra, event, ctx);
@@ -323,7 +323,6 @@ export function inlineArticle(id, doc, extra, event, ctx) {
 	const calendar = slug && isHttps(ctx.origin) ? miniAppEventLink(ctx.botUsername, slug) : null;
 	if (calendar)
 		card.keyboard.push([{ text: botText('compartir.boton_calendario'), url: calendar }]);
-	const rich = ctx.rich ? richDocMessage(doc, { title: titleOf(doc), now: ctx.now, event }) : null;
 	const thumb = inlineThumbUrl(extra?.image, ctx.origin);
 	// La vista previa del link (la imagen para compartir de la página) arriba del texto, así el
 	// mensaje mandado también lleva foto (gorrite, 11/10), pero chica, al costado, como cuando une
@@ -337,9 +336,11 @@ export function inlineArticle(id, doc, extra, event, ctx) {
 		id,
 		title: titleOf(doc),
 		description: inlineDescription(doc, extra, event, ctx.now),
-		input_message_content: rich
-			? { rich_message: rich }
-			: { message_text: card.text, parse_mode: 'HTML', link_preview_options: preview },
+		input_message_content: {
+			message_text: card.text,
+			parse_mode: 'HTML',
+			link_preview_options: preview
+		},
 		...(card.keyboard.length ? { reply_markup: { inline_keyboard: card.keyboard } } : {}),
 		...(thumb
 			? { thumbnail_url: thumb, thumbnail_width: THUMB_SIZE, thumbnail_height: THUMB_SIZE }
@@ -441,52 +442,46 @@ export async function planInlineQuery(inlineQuery, deps) {
 			);
 		}
 	}
-	/** @param {boolean} rich */
-	const answerWith = (rich) => {
-		const ctx = {
-			origin: deps.origin,
-			now,
-			...(rich ? { rich: true } : {}),
-			...(deps.botUsername ? { botUsername: deps.botUsername } : {})
-		};
-		const results = page.map((doc, i) => {
-			const slug = eventSlugOf(doc);
-			return inlineArticle(
-				String(offset + i),
-				doc,
-				source.extras.get(doc.h),
-				slug ? events.get(slug) : undefined,
-				ctx
-			);
-		});
-		/** @type {Record<string, unknown>} */
-		const answer = {
-			method: 'answerInlineQuery',
-			inline_query_id: id,
-			results,
-			cache_time: INLINE_CACHE_SECONDS,
-			is_personal: false,
-			next_offset: next
-		};
-		if (similar && offset === 0) {
-			answer.button = {
-				text: botText('sitio.inline_sugerencia', {
-					busqueda: truncate(query.text, 16),
-					sugerencia: truncate(similar.query, 16)
-				}),
-				start_parameter: SEARCH_START
-			};
-		} else if (offset === 0 && results.length === 0) {
-			answer.button = {
-				text: botText(
-					query.text || query.types ? 'sitio.inline_sin_resultados' : 'sitio.inline_vacio'
-				),
-				start_parameter: SEARCH_START
-			};
-		}
-		return /** @type {import('./deliver.js').BotMethod} */ (answer);
+	const ctx = {
+		origin: deps.origin,
+		now,
+		tagNames: source.prepared.tags,
+		...(deps.botUsername ? { botUsername: deps.botUsername } : {})
 	};
-	// Enriquecidos: si Telegram rechaza la respuesta, la misma con las tarjetas de siempre.
-	if (deps.rich) return { steps: [answerWith(true)], fallback: [answerWith(false)] };
-	return { steps: [answerWith(false)] };
+	const results = page.map((doc, i) => {
+		const slug = eventSlugOf(doc);
+		return inlineArticle(
+			String(offset + i),
+			doc,
+			source.extras.get(doc.h),
+			slug ? events.get(slug) : undefined,
+			ctx
+		);
+	});
+	/** @type {Record<string, unknown>} */
+	const answer = {
+		method: 'answerInlineQuery',
+		inline_query_id: id,
+		results,
+		cache_time: INLINE_CACHE_SECONDS,
+		is_personal: false,
+		next_offset: next
+	};
+	if (similar && offset === 0) {
+		answer.button = {
+			text: botText('sitio.inline_sugerencia', {
+				busqueda: truncate(query.text, 16),
+				sugerencia: truncate(similar.query, 16)
+			}),
+			start_parameter: SEARCH_START
+		};
+	} else if (offset === 0 && results.length === 0) {
+		answer.button = {
+			text: botText(
+				query.text || query.types ? 'sitio.inline_sin_resultados' : 'sitio.inline_vacio'
+			),
+			start_parameter: SEARCH_START
+		};
+	}
+	return { steps: [/** @type {import('./deliver.js').BotMethod} */ (answer)] };
 }

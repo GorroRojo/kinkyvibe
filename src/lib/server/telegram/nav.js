@@ -40,6 +40,7 @@
  * También se entienden los botones de antes (`ev:<id>` y `ls`, keyboards.js).
  */
 import { parseCallbackData as parseLegacy } from './keyboards.js';
+import { resolveTagSlug, tagSlug } from '$lib/utils/tagSlug.js';
 
 /** @typedef {import('./format.js').BotEvent} BotEvent */
 /** @typedef {'d' | 'w' | 'f' | 'p'} ListView */
@@ -355,14 +356,46 @@ function deepId(slug, room) {
 }
 
 /**
+ * Una etiqueta en un deep link (solo `A-Za-z0-9_-`): su forma de URL (`tagSlug`) si sirve y entra;
+ * si no (tildes, eñes, emojis), `_<hash>` del id (ninguna forma de URL empieza con `_`).
+ *
+ * @param {string} id el id de la etiqueta
+ */
+export function tagDeepId(id) {
+	return deepId(tagSlug(id), START_PARAM_MAX - 3);
+}
+
+/**
+ * La etiqueta (no huérfana) de un deep link `et-<id>` (`tagDeepId`), o `null`.
+ *
+ * @param {TagManager} tm
+ * @param {string} deep
+ * @returns {string | null} su id
+ */
+export function findTagByDeepId(tm, deep) {
+	if (deep.startsWith('_')) {
+		const td = tm
+			.tagsData()
+			.find((t) => t?.id && t.id !== 'root' && !t.orphan && tagDeepId(t.id) === deep);
+		return td?.id ?? null;
+	}
+	const tag = resolveTagSlug(tm, deep);
+	return tag?.id && tag.id !== 'root' ? tag.id : null;
+}
+
+/**
  * El parámetro de `?start=` para abrir algo por chat privado: una lista, el detalle de un evento
- * (`ev-<id>`) o «Seguir» de un evento (`seguir-<id>`).
+ * (`ev-<id>`), «Seguir» de un evento (`seguir-<id>`) o buscar una etiqueta para seguirla
+ * (`et-<id>`, desde una búsqueda sin resultados en un grupo).
  *
  * @param {{ screen: 'list', view: ListView } | { screen: 'event' | 'follow', slug: string }
+ *   | { screen: 'follow_tag', tag: string }
  *   | { screen: 'sigo' | 'fondo' | 'search' | 'home' | 'tickets' }} target
  */
 export function startParam(target) {
 	switch (target.screen) {
+		case 'follow_tag':
+			return `et-${tagDeepId(target.tag)}`;
 		case 'list':
 			return LIST_VIEWS[target.view];
 		case 'event':
@@ -389,7 +422,8 @@ export function startParam(target) {
  *
  * @param {string} param
  * @returns {{ screen: 'list', view: ListView } | { screen: 'event', deep: string }
- *   | { screen: 'follow', deep: string } | { screen: 'sigo' } | { screen: 'tickets' }
+ *   | { screen: 'follow', deep: string } | { screen: 'follow_tag', deep: string }
+ *   | { screen: 'sigo' } | { screen: 'tickets' }
  *   | { screen: 'fondo' | 'search' | 'home' } | null}
  */
 export function parseStartParam(param) {
@@ -402,8 +436,9 @@ export function parseStartParam(param) {
 	if (param === 'fondo') return { screen: 'fondo' };
 	if (param === 'buscar') return { screen: 'search' };
 	if (param === 'inicio') return { screen: 'home' };
-	const m = /^(ev|seguir)-([A-Za-z0-9_-]{1,61})$/.exec(param);
+	const m = /^(ev|seguir|et)-([A-Za-z0-9_-]{1,61})$/.exec(param);
 	if (!m) return null;
+	if (m[1] === 'et') return { screen: 'follow_tag', deep: m[2] };
 	return m[1] === 'ev' ? { screen: 'event', deep: m[2] } : { screen: 'follow', deep: m[2] };
 }
 

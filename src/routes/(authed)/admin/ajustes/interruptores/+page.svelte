@@ -2,10 +2,8 @@
 	import '$lib/admin/panel-forms.scss';
 	import { enhance } from '$app/forms';
 	import { fmtDateTime } from '$lib/admin/format.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { Badge, Card, PageHeader } from '$lib/components/ui';
 	import { areaBackLink } from '$lib/admin/nav.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
 	import { Lock } from '@lucide/svelte';
 
 	export let data;

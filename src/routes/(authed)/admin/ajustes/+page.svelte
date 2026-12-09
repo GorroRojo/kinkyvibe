@@ -5,7 +5,7 @@
 	 * una línea de estado (`data.status`, de $lib/server/admin/ajustesStatus.js). Cada sección
 	 * vuelve acá con «← Ajustes» (`areaBackLink`).
 	 */
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { PageHeader } from '$lib/components/ui';
 	import NavIcon from '$lib/components/admin/panel/NavIcon.svelte';
 	import { navAreaSections, navState } from '$lib/admin/nav.js';
 
