@@ -36,7 +36,6 @@ import { CONTENT_CATEGORIES } from './categories.js';
 import { EVENT_CATEGORY, normalizeBody } from './eventos.js';
 import { panelAuthor } from './author.js';
 import { markdownToPost, postToMarkdown } from './markdown.js';
-import { revisionStatement } from './revisions.js';
 import { personaEdgesColumn, personaEdgesFromColumn } from './personasEdges.js';
 import { linkedTagKeysOf, tagEdgesColumn, tagEdgesFromColumn } from './etiquetasEdges.js';
 import { contentEdgesFrom, dehydrateContent, withContentEdges } from './relaciones.js';
@@ -841,18 +840,17 @@ export function bodyHtmlFor(existing, body, superadmin) {
  */
 async function writePost(db, w, actor, claude = null) {
 	const type = CONTENT_CATEGORIES[w.category].type;
-	const also = (/** @type {import('$lib/server/objects/save.js').SavedRef} */ self) => [
-		claude
-			? revisionStatement(db, self, 'claude', claude.confirmedBy)
-			: revisionStatement(db, self, 'panel')
-	];
+	// El historial lo escribe saveObject(): acá solo de dónde viene.
+	const from = claude
+		? { source: /** @type {const} */ ('claude'), confirmedBy: claude.confirmedBy }
+		: { source: /** @type {const} */ ('panel') };
 	if (w.remove) {
 		const e = /** @type {DbPostFile} */ (w.existing);
 		if (e.deleted) return e.object;
 		return saveObject(
 			db,
 			{ id: e.object.id, type, version: e.object.version, deleted: true },
-			{ actor, also }
+			{ actor, ...from }
 		);
 	}
 	// Los perfiles de `personas` y las etiquetas van como edges, no en `data` (./relaciones.js).
@@ -876,7 +874,7 @@ async function writePost(db, w, actor, claude = null) {
 				// Volver a crear un post borrado es deshacer el borrado.
 				...(w.existing.deleted ? { deleted: false } : {})
 			},
-			{ actor, also }
+			{ actor, ...from }
 		);
 	}
 	return saveObject(
@@ -889,7 +887,7 @@ async function writePost(db, w, actor, claude = null) {
 			edges: { ...edges, ...w.edges },
 			visibility: w.visibility
 		},
-		{ actor, also }
+		{ actor, ...from }
 	);
 }
 

@@ -30,6 +30,21 @@ cuentas, ver abajo y [cuentas.md](cuentas.md)). Los eventos siguen siendo archiv
    sobre `objects`, `edges` u `object_types`). Si una falla, no se guarda nada.
    `created_by` no cambia al editar; la única excepción es la opción `createdBy`, que usa el
    borrado de una cuenta para dejar sus perfiles con un autore neutro (`cuenta:borrada`).
+   **Todo guardado deja su versión en el historial** (`object_revisions`; decisión
+   [0061](decisiones/0061-historial-en-todo-guardado.md)): `saveObject()` la agrega al final de la
+   tanda (después de `also`, así lee la fila y sus edges como quedaron), para todo tipo (eventos,
+   material, perfiles, imágenes, archivos, etiquetas) y quien sea que llame. Quien llama solo dice
+   de dónde viene con `source` (uno de `REVISION_SOURCES` en `objects/revisions.js`; por defecto
+   `panel`; con `claude`, también `confirmedBy`; el panel usa `panelSource()` de
+   `contenido/author.js`, que pasa a `claude` si el pedido es del conector). Nadie más escribe
+   la revisión (quedarían dos filas por versión y choca `UNIQUE (object_id, version)`):
+   `writePath.test.js` también lo controla. **Sin inundar la tabla**: un guardado deja una fila,
+   nunca más; los importadores solo guardan lo que cambió; la única excepción es `revision:
+false`, que usa el importador de etiquetas en su primer paso (crea cada etiqueta solo con el
+   nombre y el segundo paso la completa: queda una versión por etiqueta). El modo demo deja las
+   suyas con `source = 'demo'` (solo en el preview). **Privacidad**: al borrar una cuenta, sus
+   perfiles de persona se vacían y se borran todas sus versiones viejas
+   ([cuentas.md](cuentas.md)).
    `saveObjects()` (en el mismo archivo) guarda varios en una sola tanda, con las mismas
    validaciones y sentencias que `saveObject()` de a uno (cada uno con su `also`): para las
    importaciones grandes. Si uno no pasa, tira sin escribir nada y quien llama vuelve a guardar de
@@ -413,30 +428,14 @@ Repaso del 28/10 (ítem `objetos-pendientes` del plan), mirado en el código:
 - ~~Migrar los eventos desde los `.md` (P6.2: eventos primero).~~ Hecho: todo el contenido vive
   en la base ([0032](decisiones/0032-borrar-los-md.md)). La importación de `.md`
   (`contenido/importer.js`, `runImport`) ya solo la usa la semilla local y de E2E.
-- **Historial dentro de `saveObject()`**: sigue pendiente (ítem `objetos-historial-todos`). Hoy
-  el historial (`object_revisions`, migración 0031) lo escribe **quien llama**, con
-  `revisionStatement()` (`contenido/revisions.js`) en la opción `also`, en la misma tanda. Así lo
-  tienen los eventos y el material (panel, importar, deshacer, lugar, partes, demo), las fichas
-  (`contenido/fichas.js`), el texto de la wiki de una etiqueta (`wikiEditor.js`) y borrar o
-  deshacer el borrado de un perfil desde el panel (`admin/deletions.js`). **No** lo tienen: los
-  perfiles (`cuentas/perfiles.js`, `amigues/editor.js`, `amigues/importer.js`,
-  `amigues/venueImport.js`, `admin/cuentas.js`), las imágenes y los archivos
-  (`media/library.js`), las etiquetas (`etiquetas/editor.js`, `etiquetas/importer.js` con
-  `saveObjects()`, deshacer el borrado de una etiqueta en `deletions.js`) y los scripts de demo.
-  No se hizo en este repaso porque no es solo mover código:
-  - **Perfiles: decisión de privacidad.** Al borrar una cuenta, sus perfiles de persona se vacían
-    ([cuentas.md](cuentas.md), `releaseAccountProfiles()`); con historial, las versiones viejas
-    con la presentación, los links y la imagen quedarían en `object_revisions`, que «nunca se
-    edita ni se borra». Antes hay que decidir (gorrite) si los perfiles llevan historial y, si
-    sí, si vaciar un perfil borra o vacía también sus revisiones.
-  - **Plan cuando esté decidido** (sin migración: la tabla ya existe): `SaveContext` suma
-    `source` (uno de `REVISION_SOURCES`, con los que falten: `perfil`, `imagen`, `etiqueta`…);
-    `planSave()` agrega `revisionStatement()` al final de la tanda (después de `also`, así lee la
-    fila escrita), también en `saveObjects()`; se sacan las `revisionStatement()` de los que
-    llaman (si no, quedan dos filas por versión y choca `UNIQUE (object_id, version)`); el modo
-    demo deja de chequear si la tabla existe (`seedEvents.js`); y `writePath.test.js` o una prueba
-    de `save.js` controla que todo guardado deja su revisión. Choca con cualquier PR abierto que
-    toque `planSave()` (por ejemplo los edges del cuerpo, #564): va después, en su propio PR.
+- ~~**Historial dentro de `saveObject()`**~~ (ítem `objetos-historial-todos`): hecho. Todo
+  guardado deja su versión (regla 1, arriba; decisión
+  [0061](decisiones/0061-historial-en-todo-guardado.md)): también los perfiles (Mi rincón, el
+  panel, las importaciones, Cuentas), las imágenes y archivos (`media/library.js`), las etiquetas
+  (editor, importador, deshacer un borrado) y los scripts de demo. Gorrite decidió (Mesa 9/12)
+  que los perfiles llevan historial y que, al borrar la cuenta, se borran todas las versiones
+  viejas de sus perfiles de persona. Sin migración. Falta (ítem `historial-imagenes-conector`):
+  que `historial` y `deshacer` del conector acepten imágenes; perfiles y etiquetas ya estaban.
   - **`admin_audit` dentro de la tanda**: hoy lo escribe cada acción del panel aparte
     (`admin/audit.js`), después de guardar. Pasarlo adentro necesitaría saber la acción y le
     admin en `saveObject()` (los guardados de cuentas no son de admins): queda para después del

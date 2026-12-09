@@ -325,11 +325,11 @@ el control de que nadie guardó en el medio y lo que sigue a un guardado). Lo qu
   como están, y la vista previa lo avisa. La `0073` agrega la versión actual de cada evento,
   material, perfil y etiqueta con sus relaciones, así lo primero que se cambie después se puede
   deshacer.
-- **Historial en todos los editores**: el editor de perfiles y el de etiquetas guardaban sin
-  historial; ahora dejan su versión como los eventos (decisión 0004, «historial: todo»). Lo que pide
-  el conector queda como «Claude, confirmado por …» también en la Kinkipedia, el lugar de un
-  evento, los perfiles y las etiquetas (`panelRevisionStatement` en
-  `src/lib/server/contenido/author.js`).
+- **Historial en todo guardado**: `saveObject()` deja la versión de todo guardado de todo objeto
+  (decisión [0061](decisiones/0061-historial-en-todo-guardado.md)). Lo que pide el conector queda
+  como «Claude, confirmado por …» también en la Kinkipedia, el lugar de un evento, los perfiles, las
+  etiquetas y la biblioteca (`panelSource()` en `src/lib/server/contenido/author.js`). Lo guardado
+  desde Mi rincón sale con origen «Mi rincón».
 - **Lo mismo que una edición**: deshacer hasta un evento cancelado, o cambiar el cupo o el estado
   con gente en la lista de espera, tampoco se hace (ver abajo).
 
