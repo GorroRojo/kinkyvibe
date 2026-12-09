@@ -14,6 +14,7 @@
 	import { onMount } from 'svelte';
 	import { defaultDoorSlug, doorEventWhen } from '$lib/utils/doorEvents.js';
 	import { DOOR_NOTICE_TEXT } from '$lib/utils/doorNotices.js';
+	import { announceNow } from '$lib/admin/announce.js';
 
 	/** @type {import('./$types').PageData} */
 	export let data;
@@ -110,6 +111,9 @@
 			last = { tone: 'error', text: 'No hay conexión: no se marcó. Probá de nuevo.' };
 		} finally {
 			tg.HapticFeedback?.notificationOccurred?.(last?.tone === 'ok' ? 'success' : 'error');
+			// El resultado nace con su texto (antes se borraba y volvía): se lee aparte, también si es
+			// igual al anterior (announce.js).
+			if (last) announceNow(last.notice ? `${DOOR_NOTICE_TEXT}. ${last.text}` : last.text);
 			busy = false;
 		}
 	}
@@ -183,9 +187,9 @@
 		{/if}
 		<button type="button" on:click={scan} disabled={busy || !slug}>📷 Escanear entrada</button>
 		{#if last}
-			<p class="result {last.tone}" role="status">{last.text}</p>
+			<p class="result {last.tone}">{last.text}</p>
 			{#if last.notice}
-				<p class="result notice" role="alert">⚠️ {DOOR_NOTICE_TEXT}</p>
+				<p class="result notice">⚠️ {DOOR_NOTICE_TEXT}</p>
 			{/if}
 		{/if}
 	{/if}

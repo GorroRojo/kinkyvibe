@@ -157,18 +157,21 @@ export async function importTags(
 	 */
 	const trySaveAll = async (items) => {
 		try {
-			return await saveObjects(db, items, { actor, now });
+			return await saveObjects(db, items, { actor, now, source: 'import' });
 		} catch {
 			return null;
 		}
 	};
 
-	// Paso 1: crear las que faltan, solo con su nombre.
+	// Paso 1: crear las que faltan, solo con su nombre. Sin versión en el historial: es un paso
+	// intermedio que el paso 2 completa (el historial empieza con la etiqueta completa, así una
+	// importación no deja dos filas por etiqueta).
 	/** @type {Set<string>} */
 	const createdNow = new Set();
 	/** @param {TagRecord} r @param {string} slug */
 	const createInput = (r, slug) => ({
 		input: { type: TAG_TYPE, title: r.key, slug, data: { key: r.key } },
+		revision: /** @type {const} */ (false),
 		/** @param {import('../objects/save.js').SavedRef} self */
 		also: (self) => [
 			db
@@ -198,8 +201,8 @@ export async function importTags(
 	const createOne = async (r) => {
 		const slug = freeTagSlug(r.key, state.slugs);
 		try {
-			const { input, also } = createInput(r, slug);
-			created(r, await saveObject(db, input, { actor, now, also }));
+			const { input, also, revision } = createInput(r, slug);
+			created(r, await saveObject(db, input, { actor, now, source: 'import', also, revision }));
 		} catch (error) {
 			report(r, 'error', { message: describeError(error) });
 		}
@@ -287,7 +290,7 @@ export async function importTags(
 	const updateOne = async (u) => {
 		try {
 			const { input, also } = updateInput(u);
-			updated(u, await saveObject(db, input, { actor, now, also }));
+			updated(u, await saveObject(db, input, { actor, now, source: 'import', also }));
 		} catch (error) {
 			report(u.r, 'error', { ...u.base, message: describeError(error) });
 		}

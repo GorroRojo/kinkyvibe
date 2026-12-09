@@ -47,8 +47,10 @@ import {
 
 /**
  * Un dato cambiado. `key`: `buyer.name`, `buyer.pronouns`, `buyer.email`, `holder.<n>.name`,
- * `holder.<n>.pronouns` (n desde 0), `answer.<pregunta>` o `answer.<pregunta>.<entrada>` (desde
- * 1, como en `order_answers`). `label`: cómo se muestra en el historial. `question`: en una
+ * `holder.<n>.pronouns`, `holder.<n>.email` (n desde 0; el mail solo lo pone «Pasar la entrada»),
+ * `answer.<pregunta>` o `answer.<pregunta>.<entrada>` (desde 1, como en `order_answers`), o
+ * `pass.<n>`: la marca de que la entrada n se pasó a otra persona (src/lib/server/tickets/pass.js;
+ * sin valores, no cambia nada al aplicarse). `label`: cómo se muestra en el historial. `question`: en una
  * respuesta, el texto de la pregunta (lo que se guarda con la respuesta). `kind`: en una respuesta
  * de los tipos nuevos, su tipo (se guarda con la respuesta, como en la compra, y el historial
  * muestra un número o una fecha como se leen). `''` es vacío.
@@ -57,16 +59,19 @@ import {
  */
 
 /**
- * Un cambio guardado, para el historial de la tarjeta. `undone`: ya se deshizo.
+ * Un cambio guardado, para el historial de la tarjeta. `undone`: ya se deshizo. `passed`: es
+ * «Pasar la entrada» (no se deshace: ver {@link undoOrderEdit}).
  * @typedef {{ id: number, at: number, by: string, changes: Change[], undoes: number | null,
- *   undone: boolean }} OrderEdit
+ *   undone: boolean, passed: boolean }} OrderEdit
  */
 
 /**
  * Lo que tiene hoy una compra: quien compró, cada entrada (de `tickets` si ya se emitieron, con
  * su id; si no, del JSON de la orden) y las respuestas.
  * @typedef {{ buyer: { name: string, pronouns: string, email: string },
- *   holders: { name: string, pronouns: string }[], ticketIds: string[], answers: Answer[] }} EditState
+ *   holders: { name: string, pronouns: string, email?: string }[], ticketIds: string[],
+ *   answers: Answer[] }} EditState
+ *   `email` de una entrada: el de quien la tiene si se pasó (`tickets.holder_email`).
  */
 
 /**
@@ -98,7 +103,11 @@ export async function readEditState(db, order) {
 			email: order.buyer_email ?? ''
 		},
 		holders: tickets.length
-			? tickets.map((t) => ({ name: t.holder_name ?? '', pronouns: t.holder_pronouns ?? '' }))
+			? tickets.map((t) => ({
+					name: t.holder_name ?? '',
+					pronouns: t.holder_pronouns ?? '',
+					email: t.holder_email ?? ''
+				}))
 			: orderHolders(order),
 		ticketIds: tickets.map((t) => t.id),
 		answers
@@ -196,10 +205,17 @@ function sameFormValue(sent, now) {
 	return a.length === b.length && a.every((v) => b.includes(v));
 }
 
-/** ¿Dos valores de un dato son el mismo? (El mail, sin mayúsculas ni espacios.) */
+/** ¿Dos valores de un dato son el mismo? (Un mail, sin mayúsculas ni espacios.) */
 function sameValue(/** @type {string} */ key, /** @type {string} */ a, /** @type {string} */ b) {
-	return key === 'buyer.email' ? a.trim().toLowerCase() === b.trim().toLowerCase() : a === b;
+	return key.endsWith('.email') ? a.trim().toLowerCase() === b.trim().toLowerCase() : a === b;
 }
+
+/** La columna de `tickets` de cada dato de una entrada. */
+const HOLDER_COLUMNS = Object.freeze({
+	name: 'holder_name',
+	pronouns: 'holder_pronouns',
+	email: 'holder_email'
+});
 
 /**
  * Qué cambia el formulario y si está bien: compara cada campo con lo que hay y valida solo lo
@@ -360,13 +376,11 @@ function applyStatements(db, order, state, changes) {
 		for (const c of holderChanges) {
 			const [, n, field] = c.key.split('.');
 			const id = state.ticketIds[Number(n)];
-			if (!id) continue;
+			const column = HOLDER_COLUMNS[/** @type {keyof typeof HOLDER_COLUMNS} */ (field)];
+			if (!id || !column) continue;
 			out.push(
 				db
-					.prepare(
-						`UPDATE tickets SET ${field === 'name' ? 'holder_name' : 'holder_pronouns'} = ?3
-						WHERE id = ?1 AND order_id = ?2`
-					)
+					.prepare(`UPDATE tickets SET ${column} = ?3 WHERE id = ?1 AND order_id = ?2`)
 					.bind(id, order.id, field === 'name' ? c.after : c.after || null)
 			);
 		}
@@ -387,65 +401,100 @@ function applyStatements(db, order, state, changes) {
 	// Las respuestas: la lista entera, con cada una cambiada en su lugar (o sumada al final).
 	const answerChanges = changes.filter((c) => c.key.startsWith('answer.'));
 	if (answerChanges.length) {
-		/** @type {Answer[]} */
-		let answers = state.answers.map((a) => ({ ...a }));
-		for (const c of answerChanges) {
-			const k = answerKey(c.key);
-			if (!k) continue;
-			const found = findAnswer(answers, k.id, k.ticket);
-			if (!c.after) answers = answers.filter((a) => a !== found);
-			else if (found) {
-				found.value = c.after;
-				if (c.kind) found.kind = c.kind;
-			} else
-				answers.push({
-					id: k.id,
-					label: c.question || c.label,
-					value: c.after,
-					...(k.ticket ? { ticket: k.ticket } : {}),
-					...answerKindTag(c.kind)
-				});
-		}
-		out.push(
-			db
-				.prepare(
-					`INSERT INTO order_answers (order_id, answers, created_at) VALUES (?1, ?2, ?3)
-					ON CONFLICT (order_id) DO UPDATE SET answers = excluded.answers`
-				)
-				.bind(
-					order.id,
-					JSON.stringify(
-						// Como las guarda la compra: `ticket` y `kind` solo si hay.
-						answers.map(({ id, label, value, ticket, kind }) => ({
-							id,
-							label,
-							value,
-							...(ticket ? { ticket } : {}),
-							...answerKindTag(kind)
-						}))
-					),
-					order.created_at
-				)
-		);
+		out.push(answersUpsert(db, order, applyAnswerChanges(state.answers, answerChanges)));
 	}
 	return out;
 }
 
 /**
- * La fila del historial, para la misma tanda.
- * @param {D1Database} db
- * @param {Order} order
+ * Las respuestas con cada cambio (`answer.…`) en su lugar: cambiada, sacada (vacía) o sumada al
+ * final.
+ *
+ * @param {readonly Answer[]} current
  * @param {readonly Change[]} changes
- * @param {{ by: string, now: number, undoes?: number | null }} opts
+ * @returns {Answer[]}
  */
-function recordStatement(db, order, changes, { by, now, undoes = null }) {
+export function applyAnswerChanges(current, changes) {
+	/** @type {Answer[]} */
+	let answers = current.map((a) => ({ ...a }));
+	for (const c of changes) {
+		const k = answerKey(c.key);
+		if (!k) continue;
+		const found = findAnswer(answers, k.id, k.ticket);
+		if (!c.after) answers = answers.filter((a) => a !== found);
+		else if (found) {
+			found.value = c.after;
+			if (c.kind) found.kind = c.kind;
+		} else
+			answers.push({
+				id: k.id,
+				label: c.question || c.label,
+				value: c.after,
+				...(k.ticket ? { ticket: k.ticket } : {}),
+				...answerKindTag(c.kind)
+			});
+	}
+	return answers;
+}
+
+/**
+ * Guarda la lista entera de respuestas de una compra (como la compra: `ticket` y `kind` solo si
+ * hay). `when`: una sentencia SQL extra que tiene que ser cierta (con sus parámetros desde `?4`),
+ * para condicionarla a otra de la misma tanda.
+ *
+ * @param {D1Database} db
+ * @param {Pick<Order, 'id' | 'created_at'>} order
+ * @param {readonly Answer[]} answers
+ * @param {{ sql: string, args: unknown[] }} [when]
+ * @returns {D1PreparedStatement}
+ */
+export function answersUpsert(db, order, answers, when) {
+	const json = JSON.stringify(
+		answers.map(({ id, label, value, ticket, kind }) => ({
+			id,
+			label,
+			value,
+			...(ticket ? { ticket } : {}),
+			...answerKindTag(kind)
+		}))
+	);
+	return db
+		.prepare(
+			`INSERT INTO order_answers (order_id, answers, created_at) SELECT ?1, ?2, ?3
+			WHERE ${when ? when.sql : 'true'}
+			ON CONFLICT (order_id) DO UPDATE SET answers = excluded.answers`
+		)
+		.bind(order.id, json, order.created_at, ...(when?.args ?? []));
+}
+
+/**
+ * La fila del historial, para la misma tanda. `when`: como en {@link answersUpsert} (parámetros
+ * desde `?7`).
+ * @param {D1Database} db
+ * @param {Pick<Order, 'id' | 'event_slug'>} order
+ * @param {readonly Change[]} changes
+ * @param {{ by: string, now: number, undoes?: number | null,
+ *   when?: { sql: string, args: unknown[] } }} opts
+ */
+export function recordStatement(db, order, changes, { by, now, undoes = null, when }) {
 	return db
 		.prepare(
 			`INSERT INTO order_edits (order_id, event_slug, at, by, changes, undoes)
-			VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id`
+			SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE ${when ? when.sql : 'true'} RETURNING id`
 		)
-		.bind(order.id, order.event_slug, now, by, JSON.stringify(changes), undoes);
+		.bind(
+			order.id,
+			order.event_slug,
+			now,
+			by,
+			JSON.stringify(changes),
+			undoes,
+			...(when?.args ?? [])
+		);
 }
+
+/** ¿Es la marca de «Pasar la entrada»? @param {Pick<Change, 'key'>} c */
+export const isPassMark = (c) => c.key.startsWith('pass.');
 
 /** El último cambio de una orden (0 si no tiene). */
 async function lastEditId(/** @type {D1Database} */ db, /** @type {string} */ orderId) {
@@ -520,6 +569,15 @@ export async function undoOrderEdit(db, { order, editId, by, now = Date.now() })
 	if (!row) return { ok: false, status: 404, message: 'No encontramos ese cambio.' };
 	if (row.undone) return { ok: false, status: 409, message: 'Ese cambio ya se deshizo.' };
 	const done = parseChanges(row.changes);
+	// «Pasar la entrada» no se deshace: el QR de antes ya no anda y a la persona nueva ya le llegó
+	// el suyo. Volver los datos dejaría la entrada a nombre de alguien que no tiene el QR que vale.
+	if (done.some(isPassMark)) {
+		return {
+			ok: false,
+			status: 409,
+			message: 'Pasar una entrada no se deshace: si hace falta, pasala de nuevo.'
+		};
+	}
 	const state = await readEditState(db, order);
 	if (done.some((c) => !sameValue(c.key, stateValue(state, c.key), c.after))) {
 		return {
@@ -593,13 +651,15 @@ export async function editsByOrder(db, slug) {
 		const undone = new Set(results.filter((r) => r.undoes != null).map((r) => Number(r.undoes)));
 		for (const r of results) {
 			const list = out.get(String(r.order_id)) ?? [];
+			const changes = parseChanges(r.changes);
 			list.push({
 				id: Number(r.id),
 				at: Number(r.at),
 				by: String(r.by),
-				changes: parseChanges(r.changes),
+				changes,
 				undoes: r.undoes == null ? null : Number(r.undoes),
-				undone: undone.has(Number(r.id))
+				undone: undone.has(Number(r.id)),
+				passed: changes.some(isPassMark)
 			});
 			out.set(String(r.order_id), list);
 		}

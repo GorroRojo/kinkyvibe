@@ -50,7 +50,11 @@ Otras guías sueltas:
 
 - [`README.md`](../README.md) de la raíz: qué es el sitio y cómo arrancar.
 - [`CLAUDE.md`](../CLAUDE.md): reglas para los agentes (también valen para humanes).
-- [`auditorias/`](auditorias/dependencias-2026-12.md): auditorías puntuales (dependencias, diciembre 2026).
+- [`auditorias/`](auditorias/rendimiento-2026-12.md): auditorías con sus mediciones (rendimiento,
+  diciembre de 2026).
+- [auditorias/a11y-2026-12.md](auditorias/a11y-2026-12.md): auditoría de accesibilidad (WCAG 2.1 AA)
+  de diciembre de 2026: método, hallazgos y qué sigue abierto.
+- [auditorias/dependencias-2026-12.md](auditorias/dependencias-2026-12.md): auditorías puntuales (dependencias, diciembre 2026).
 
 ## Cómo mantener esto
 

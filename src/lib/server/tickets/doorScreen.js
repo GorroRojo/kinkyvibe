@@ -121,6 +121,8 @@ import {
 	validateExtrasChoice
 } from '$lib/utils/extras.js';
 
+import { personSuggestAllowed, resolvePersonRef, suggestPeople } from './doorPerson.js';
+
 /** @typedef {import('./doorLinks.js').DoorActor} DoorActor */
 
 /** Cuántas sugerencias como máximo en «Buscar persona». */
@@ -276,6 +278,8 @@ export async function doorLoad(event, actor) {
 		// Se abrió solo desde /admin/checkin (era el único evento de hoy): muestra «Otro evento».
 		autoOpened: !actor.link && event.url.searchParams.has(DOOR_AUTO_PARAM),
 		login: actor.by,
+		// «¿Es esta persona?» en «Vender en puerta»: solo une admin del panel (doorPerson.js).
+		personSuggest: !actor.link,
 		counts,
 		waitlist,
 		fondoEnabled: config.fondoEnabled,
@@ -628,6 +632,16 @@ export function doorActions(getActor) {
 			// Con un link, otro precio (o sin cargo) en un tipo con precio lo carga une admin.
 			const priceProblem = actor.link ? linkSalePriceProblem(type, unitPrice) : null;
 			if (priceProblem) return bad(priceProblem);
+			// «¿Es esta persona?» (solo une admin del panel): la persona elegida pone su mail y su
+			// cuenta en la orden y, si el DNI quedó vacío, el que ya tenemos. Si quien vende escribió
+			// un mail, manda ese (y no se usa la persona); un DNI escrito manda. Ver doorPerson.js.
+			const personRef = actor.link || buyer.email ? null : form.get('person');
+			const person = personRef ? await resolvePersonRef(db, personRef) : null;
+			const personLost = Boolean(personRef) && !person;
+			const saleBuyer = person
+				? { ...buyer, email: person.email, dni: buyer.dni || person.dni || null }
+				: buyer;
+			const sendEmail = person ? form.get('send_email') === 'on' : parsed.sale.sendEmail;
 
 			// Límites (solo anticipadas, cupo, máximo por venta): une admin los puede pasar si confirmó
 			// en el diálogo exactamente estos (la clave viene en `override`). Con un link, nunca.
@@ -650,12 +664,13 @@ export function doorActions(getActor) {
 				type,
 				quantity,
 				holders,
-				buyer,
+				buyer: saleBuyer,
 				method,
 				option,
 				unitPrice,
 				note,
 				fondoPercent: config.fondoPercent,
+				accountId: person?.accountId ?? null,
 				...(extras.lines.length ? { extras: extras.lines } : {}),
 				by: actor.by
 			});
@@ -677,7 +692,7 @@ export function doorActions(getActor) {
 				action: 'order.door_sale',
 				targetType: 'order',
 				targetId: r.order.id,
-				summary: `Vendió en la puerta ${quantity} × ${type.name} (${orderRef(r.order.id)}, ${r.order.payment_method}${doorSaleAuditSuffix(r.order)})${actor.link ? ' con un link de puerta' : ''}`,
+				summary: `Vendió en la puerta ${quantity} × ${type.name} (${orderRef(r.order.id)}, ${r.order.payment_method}${doorSaleAuditSuffix(r.order)}${person ? '; persona sugerida' : ''})${actor.link ? ' con un link de puerta' : ''}`,
 				detail: {
 					event: slug,
 					type: type.id,
@@ -688,6 +703,7 @@ export function doorActions(getActor) {
 						? { extras: extras.lines.map((l) => ({ id: l.id, quantity: l.quantity })) }
 						: {}),
 					...doorSaleAuditExtra(r.order),
+					...(person ? { personMatch: person.source } : {}),
 					...(check.limits.length ? { overrides: check.limits } : {}),
 					...linkDetail(actor)
 				}
@@ -699,8 +715,7 @@ export function doorActions(getActor) {
 				limits: check.limits
 			});
 			// Con un link, los mails de compra tienen tope por hora: pasado el tope, la venta queda igual.
-			const mailOk =
-				parsed.sale.sendEmail && (!actor.link || (await takeDoorLinkEmail(db, actor.link)));
+			const mailOk = sendEmail && (!actor.link || (await takeDoorLinkEmail(db, actor.link)));
 			if (mailOk) {
 				await inBackground(
 					sendOrderEmail({
@@ -720,11 +735,11 @@ export function doorActions(getActor) {
 				const full = await ticketWithBuyer(db, { id: t.id });
 				if (full) cards.push(await doorCard(actor, full, { typeNames, prior, notices }));
 			}
-			const mailSkipped = parsed.sale.sendEmail && !mailOk;
+			const mailSkipped = sendEmail && !mailOk;
 			return {
 				sale: {
 					ok: true,
-					message: `Listo: ${quantity} × ${type.name}${extras.lines.length ? ` ${extrasShortText(extras.lines)}` : ''} (${orderRef(r.order.id)}), ya adentro.${mailSkipped ? ' No se mandó el mail: este link llegó al tope de mails por hora.' : ''}`,
+					message: `Listo: ${quantity} × ${type.name}${extras.lines.length ? ` ${extrasShortText(extras.lines)}` : ''} (${orderRef(r.order.id)}), ya adentro.${mailSkipped ? ' No se mandó el mail: este link llegó al tope de mails por hora.' : ''}${personLost ? ' No se encontró a la persona elegida: la venta quedó sin mail.' : ''}`,
 					total: orderPaid(r.order),
 					method: r.order.payment_method,
 					// Para el resultado de la venta: la nota es interna del panel (con un link, no va).
@@ -770,6 +785,24 @@ export async function doorSearch(event, actor) {
 			})
 		: found;
 	return json({ q, results: hideLogins(actor, results, 'checkedInBy') }, { headers: NO_STORE });
+}
+
+/**
+ * «¿Es esta persona?» de «Vender en puerta»: JSON con hasta 5 personas que ya compraron o tienen
+ * cuenta con ese nombre (sin mail, teléfono ni DNI; ver doorPerson.js). Solo une admin del panel
+ * (con un link: 403) y con tope por minuto (429).
+ *
+ * @param {any} event
+ * @param {DoorActor} actor ya verificado por la ruta
+ */
+export async function doorPeople(event, actor) {
+	if (actor.link) return json({ results: [] }, { status: 403, headers: NO_STORE });
+	const { db } = await doorContext(event);
+	if (!(await personSuggestAllowed(db, actor.by))) {
+		return json({ results: [] }, { status: 429, headers: NO_STORE });
+	}
+	const q = String(event.url.searchParams.get('q') ?? '').slice(0, 80);
+	return json({ q, results: await suggestPeople(db, q) }, { headers: NO_STORE });
 }
 
 /**

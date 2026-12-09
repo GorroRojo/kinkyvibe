@@ -96,10 +96,14 @@ export const REFUND_ONLY_KEY = 'move.refund_only';
 
 /**
  * Lo que guarda un pase para poder volver: de dónde y adónde, los códigos de antes (por id de
- * entrada) y los ingresos que se borraron.
+ * entrada), los ingresos que se borraron y `versions`: el `link_version` de cada entrada (cuántas
+ * veces se pasó a otra persona, src/lib/server/tickets/pass.js). Al volver, una entrada que se
+ * pasó a otra persona después no recupera el código ni los ingresos de antes (eran de la persona
+ * de antes). Un pase guardado sin `versions` cuenta como 0.
  * @typedef {{ from: MoveSpot, to: MoveSpot, codes: Record<string, string | null>,
  *   checkins: { ticket: string, at: number, by: string }[],
- *   parts: { ticket: string, part: string, at: number, by: string }[] }} MoveRecord
+ *   parts: { ticket: string, part: string, at: number, by: string }[],
+ *   versions?: Record<string, number> }} MoveRecord
  */
 
 /**
@@ -508,9 +512,13 @@ export async function moveOrder(
 		to: { slug: to.slug, type: to.type, tier: to.tier },
 		codes: {},
 		checkins: [],
-		parts: []
+		parts: [],
+		versions: {}
 	};
 	const back = restore && restore.from.slug === to.slug ? restore : null;
+	/** ¿La entrada sigue en manos de quien la tenía cuando se pasó la compra? */
+	const sameHolder = (/** @type {{ id: string, link_version?: number }} */ t) =>
+		Number(t.link_version ?? 0) === Number(back?.versions?.[t.id] ?? 0);
 	/** @type {Change[]} */
 	const changes = [
 		{ key: MOVE_KEY, label: 'Evento', before: plan.from.title, after: plan.to.title },
@@ -533,7 +541,8 @@ export async function moveOrder(
 	const updates = tickets.map((t, i) => {
 		const n = i + 1;
 		record.codes[t.id] = t.code ?? null;
-		const code = freeCode(back ? (back.codes[t.id] ?? t.code) : t.code);
+		/** @type {Record<string, number>} */ (record.versions)[t.id] = Number(t.link_version ?? 0);
+		const code = freeCode(back && sameHolder(t) ? (back.codes[t.id] ?? t.code) : t.code);
 		if (code) used.add(code);
 		if (code !== (t.code ?? null)) {
 			changes.push({
@@ -554,7 +563,8 @@ export async function moveOrder(
 				after: ''
 			});
 		}
-		const again = back?.checkins.find((c) => c.ticket === t.id) ?? null;
+		const again =
+			back && sameHolder(t) ? (back.checkins.find((c) => c.ticket === t.id) ?? null) : null;
 		if (again) {
 			changes.push({
 				key: `move.checkin_back.${n}`,
@@ -593,7 +603,9 @@ export async function moveOrder(
 			after: ''
 		});
 	}
-	const partsBack = (back?.parts ?? []).filter((p) => tickets.some((t) => t.id === p.ticket));
+	const partsBack = (back?.parts ?? []).filter((p) =>
+		tickets.some((t) => t.id === p.ticket && sameHolder(t))
+	);
 	for (const p of partsBack) {
 		const n = tickets.findIndex((t) => t.id === p.ticket) + 1;
 		changes.push({
@@ -958,7 +970,8 @@ export function moveRecordOf(json) {
 		to: spot(m.to),
 		codes: m.codes && typeof m.codes === 'object' ? m.codes : {},
 		checkins: Array.isArray(m.checkins) ? m.checkins : [],
-		parts: Array.isArray(m.parts) ? m.parts : []
+		parts: Array.isArray(m.parts) ? m.parts : [],
+		versions: m.versions && typeof m.versions === 'object' ? m.versions : {}
 	};
 }
 
