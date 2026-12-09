@@ -153,6 +153,7 @@
 			{#if form?.checkin}
 				{@const r = form.checkin}
 				<Notice
+					surface="sitio"
 					tone={r.result === 'ok' ? 'ok' : r.result === 'already' ? 'warn' : 'error'}
 					role="alert"
 				>

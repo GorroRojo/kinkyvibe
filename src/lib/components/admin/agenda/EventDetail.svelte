@@ -18,7 +18,7 @@
 		Undo2
 	} from '@lucide/svelte';
 	import Sheet from '$lib/components/admin/door/Sheet.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge } from '$lib/components/ui';
 	import ConfirmDraft from './ConfirmDraft.svelte';
 	import { eventLink, editEventHref } from '$lib/admin/links.js';
 	import { dayLabel } from '$lib/admin/eventFormat.js';

@@ -23,7 +23,7 @@
 		templateKeys,
 		unknownVariables
 	} from '$lib/utils/emailTemplates.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card } from '$lib/components/ui';
 
 	/** @typedef {import('$lib/utils/emailTemplates.js').TemplateKey} TemplateKey */
 

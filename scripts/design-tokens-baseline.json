@@ -43,8 +43,12 @@
 		"colors": 6,
 		"sizes": 0
 	},
+	"src/lib/components/SearchGuideRows.svelte": {
+		"colors": 1,
+		"sizes": 0
+	},
 	"src/lib/components/SearchPalette.svelte": {
-		"colors": 10,
+		"colors": 9,
 		"sizes": 0
 	},
 	"src/lib/components/TagBar.svelte": {
