@@ -17,11 +17,8 @@
 		profilesHref
 	} from '$lib/admin/perfiles.js';
 	import { csvFilename } from '$lib/admin/csv.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card, EmptyState, PageHeader, Tabs } from '$lib/components/ui';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
-	import Tabs from '$lib/components/admin/panel/Tabs.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
 	import ProfilesTable from '$lib/components/admin/amigues/ProfilesTable.svelte';
 	import ProfileFilters from '$lib/components/admin/amigues/ProfileFilters.svelte';

@@ -11,6 +11,7 @@
  * campo roto no se lleva puestos a los demás.
  */
 
+import { AR_UTC_OFFSET_MS, arClock } from '$lib/utils/dates.js';
 import { mailTextError } from './email.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -26,8 +27,6 @@ export const SURVEY_DELAY_DAYS_MAX = 14;
 /** Una hora «HH:MM» de 00:00 a 23:59. */
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-/** Argentina no tiene horario de verano: UTC−3 todo el año. */
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 /**
  * Un evento que termina antes de esta hora (Buenos Aires) cuenta como de la noche anterior: «al
  * día siguiente» de una fiesta que termina el sábado a la 1:00 es el sábado (gorrite, Mesa 29/11).
@@ -242,7 +241,7 @@ export function surveyDueAfter(end, d) {
 	if (d.surveyDelayDays === 0) return end;
 	const m = TIME_RE.exec(d.surveyTime ?? '');
 	if (!m) return end + surveyDelayMs(d);
-	const local = new Date(end - AR_OFFSET_MS);
+	const local = arClock(end);
 	// De madrugada, el día del evento es el anterior (la noche que empezó).
 	const night = local.getUTCHours() < NIGHT_ENDS_HOUR ? 1 : 0;
 	const at = (/** @type {number} */ extra) =>
@@ -252,7 +251,7 @@ export function surveyDueAfter(end, d) {
 			local.getUTCDate() + d.surveyDelayDays - night + extra,
 			Number(m[1]),
 			Number(m[2])
-		) + AR_OFFSET_MS;
+		) - AR_UTC_OFFSET_MS;
 	// Nunca antes de que termine (termina a las 5:30 y la hora es 5:00: al otro día).
 	return at(0) > end ? at(0) : at(1);
 }

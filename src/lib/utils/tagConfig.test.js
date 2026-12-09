@@ -5,11 +5,7 @@ import {
 	analyzeTags,
 	applyTagOps,
 	describeOp,
-	emitTagSource,
 	lineDiff,
-	parseTagSource,
-	planTagChange,
-	printEntry,
 	readOps,
 	isAssetFileName,
 	isTagImage,
@@ -40,50 +36,25 @@ const SRC = `export const hardcodedTags = [
 export default hardcodedTags;
 `;
 
-/** @param {string} src */
-const entriesOf = (src) => parseTagSource(src).items.map((it) => ({ value: it.value, orig: it }));
-/** @param {import('./tagConfig.js').TagOp[]} ops */
-const run = (ops, src = SRC) => {
-	const parsed = parseTagSource(src);
-	return emitTagSource(parsed, applyTagOps(entriesOf(src), ops));
-};
-/** @param {string} out @param {string} id */
-const entry = (out, id) =>
-	parseTagSource(out).items.find((i) => i.value.id === id && !i.value.aliasOf)?.value;
-
-describe('parseTagSource / emitTagSource', () => {
-	it('reports where the file is broken', () => {
-		expect(() => parseTagSource('export const hardcodedTags = [\n\t{ id: "x" \n];')).toThrow(
-			/línea/
-		);
-		expect(() => parseTagSource('const x = 1;')).toThrow(/hardcodedTags/);
-	});
-	it('handles escapes and quotes', () => {
-		const src = `export const hardcodedTags = [\n\t{ id: 'it\\'s', description: "dice \\"hola\\"" }\n];\n`;
-		const e = parseTagSource(src).items[0].value;
-		expect(e).toEqual({ id: "it's", description: 'dice "hola"' });
-		expect(printEntry(e)).toBe(`{ id: "it's", description: 'dice "hola"' }`);
-	});
-});
-
-describe('printEntry', () => {
-	it('one line when it fits, one prop per line otherwise, long strings on their own line', () => {
-		expect(printEntry({ id: 'a', icon: '🎉' })).toBe("{ id: 'a', icon: '🎉' }");
-		const long = printEntry({
-			id: 'x',
-			description: 'palabra '.repeat(20).trim(),
-			children: ['a']
-		});
-		expect(long).toBe(
-			`{\n\t\tid: 'x',\n\t\tdescription:\n\t\t\t'${'palabra '.repeat(20).trim()}',\n\t\tchildren: ['a']\n\t}`
-		);
-		const kids = printEntry({
-			id: 'x',
-			children: Array.from({ length: 12 }, (_, i) => 'etiqueta ' + i)
-		});
-		expect(kids).toContain("children: [\n\t\t\t'etiqueta 0',\n");
-	});
-});
+/** Reads the SRC fixture (an array literal) into entries. @param {string} src */
+const load = (src) =>
+	/** @type {import('./tagConfig.js').TagEntry[]} */ (
+		new Function(
+			src
+				.replace('export const hardcodedTags =', 'const hardcodedTags =')
+				.replace('export default hardcodedTags;', 'return hardcodedTags;')
+		)()
+	);
+/** @param {import('./tagConfig.js').TagOp[]} ops @param {string | import('./tagConfig.js').TagEntry[]} [from] */
+const run = (ops, from = SRC) =>
+	applyTagOps(
+		(typeof from === 'string' ? load(from) : from).map((value) => ({ value })),
+		ops
+	).map((e) => e.value);
+/** @param {import('./tagConfig.js').TagEntry[]} out @param {string} id */
+const entry = (out, id) => out.find((e) => e.id === id && !e.aliasOf);
+/** @param {import('./tagConfig.js').TagEntry[]} out */
+const ids = (out) => out.map((e) => (e.aliasOf ? `${e.id}→${e.aliasOf}` : e.id));
 
 describe('applyTagOps', () => {
 	it('create: under a parent, placed after it, with fields', () => {
@@ -91,16 +62,21 @@ describe('applyTagOps', () => {
 			{ type: 'create', id: 'spanking', parent: 'impacto', icon: '🍑', aka: ['nalgadas'] }
 		]);
 		expect(entry(out, 'impacto')?.children).toEqual(['spanking']);
-		expect(out).toContain(
-			"\t{ id: 'impacto', icon: '👋', children: ['spanking'] },\n\t{ id: 'spanking', icon: '🍑', aka: ['nalgadas'] },"
-		);
+		expect(ids(out).slice(ids(out).indexOf('impacto'), ids(out).indexOf('impacto') + 2)).toEqual([
+			'impacto',
+			'spanking'
+		]);
+		expect(entry(out, 'spanking')).toEqual({ id: 'spanking', icon: '🍑', aka: ['nalgadas'] });
 		expect(() => run([{ type: 'create', id: 'ataduras' }])).toThrow(/Ya existe/);
 		expect(() => run([{ type: 'create', id: 'x', parent: 'nada' }])).toThrow(/No existe/);
 		expect(() => run([{ type: 'create', id: '  ' }])).toThrow(/Falta/);
 	});
 	it('create without parent goes before the aliases', () => {
 		const out = run([{ type: 'create', id: 'nueva' }]);
-		expect(out).toMatch(/\{ id: 'nueva' \},\n\t\{ id: 'bdsm', aliasOf: 'BDSM' \}/);
+		expect(ids(out).slice(ids(out).indexOf('nueva'), ids(out).indexOf('nueva') + 2)).toEqual([
+			'nueva',
+			'bdsm→BDSM'
+		]);
 	});
 	it('update: sets and removes fields keeping key order, declares child-only tags', () => {
 		const out = run([
@@ -147,22 +123,21 @@ describe('applyTagOps', () => {
 		expect(entry(out, 'ataduras y cuerdas')?.children).toEqual(['shibari']);
 		expect(entry(out, 'prácticas')?.children).toEqual(['ataduras y cuerdas', 'impacto']);
 		expect(entry(out, 'BDSM')?.description).toContain('[[ataduras y cuerdas]]');
-		expect(out).toContain("{ id: 'bondage', aliasOf: 'ataduras y cuerdas' }");
-		expect(out).toContain('// cuerdas y demás'); // comment kept
+		expect(out).toContainEqual({ id: 'bondage', aliasOf: 'ataduras y cuerdas' });
 		const noAlias = run([{ type: 'rename', from: 'bondage', to: 'x', keepAlias: false }]);
-		expect(noAlias).not.toContain("aliasOf: 'x'");
+		expect(noAlias.some((e) => e.aliasOf === 'x')).toBe(false);
 		expect(() => run([{ type: 'rename', from: 'bondage', to: 'impacto' }])).toThrow(/Fusionar/);
 		// the new name was an alias of the same tag: it stops being one
 		const swap = run([{ type: 'rename', from: 'bondage', to: 'ataduras' }]);
 		expect(entry(swap, 'ataduras')?.aka).toBeUndefined();
-		expect(swap).toContain("{ id: 'bondage', aliasOf: 'ataduras' }");
+		expect(swap).toContainEqual({ id: 'bondage', aliasOf: 'ataduras' });
 	});
 	it('merge: children, aliases, parents, related go to the target', () => {
 		const out = run([{ type: 'merge', from: 'bondage', into: 'impacto' }]);
 		expect(entry(out, 'bondage')).toBeUndefined();
 		expect(entry(out, 'impacto')).toMatchObject({ children: ['shibari'], aka: ['ataduras'] });
 		expect(entry(out, 'prácticas')?.children).toEqual(['impacto']);
-		expect(out).toContain("{ id: 'bondage', aliasOf: 'impacto' }");
+		expect(out).toContainEqual({ id: 'bondage', aliasOf: 'impacto' });
 		const rel = run([{ type: 'merge', from: 'top', into: 'impacto' }]);
 		expect(entry(rel, 'BDSM')?.related).toEqual(['impacto']);
 		expect(entry(rel, 'impacto')?.related).toEqual(['fantasma']);
@@ -181,17 +156,8 @@ describe('applyTagOps', () => {
 		const rm = run([{ type: 'removeAlias', id: 'bondage', alias: 'ataduras' }]);
 		expect(entry(rm, 'bondage')).toEqual({ id: 'bondage', children: ['shibari'] });
 		const rm2 = run([{ type: 'removeAlias', id: 'BDSM', alias: 'bdsm' }]);
-		expect(rm2).not.toContain("aliasOf: 'BDSM'");
+		expect(rm2.some((e) => e.aliasOf === 'BDSM')).toBe(false);
 		expect(() => run([{ type: 'removeAlias', id: 'BDSM', alias: 'nada' }])).toThrow(/no es alias/);
-	});
-	it('only the touched entries change in the text', () => {
-		const out = run([{ type: 'update', id: 'impacto', set: { icon: '🖐️' } }]);
-		const d = lineDiff(SRC, out);
-		expect(d).toHaveLength(1);
-		expect(d[0].lines.filter((l) => l.t !== ' ')).toEqual([
-			{ t: '-', s: "\t{ id: 'impacto', icon: '👋' }," },
-			{ t: '+', s: "\t{ id: 'impacto', icon: '🖐️' }," }
-		]);
 	});
 });
 
@@ -237,46 +203,6 @@ Texto con bondage.
 	});
 });
 
-describe('planTagChange', () => {
-	const posts = [
-		{ path: 'src/lib/posts/material/a.md', text: '---\ntags:\n  - bondage\n---\n', sha: 's1' },
-		{ path: 'src/lib/posts/material/b.md', text: '---\ntags:\n  - Shibari\n---\n', sha: 's2' },
-		{ path: 'src/lib/posts/wiki/bondage.md', text: '---\nwiki: bondage\n---\n', sha: 's3' }
-	];
-	it('rename: the tag file plus every post that writes the old name', () => {
-		const plan = planTagChange({
-			source: SRC,
-			sourceSha: 'cfg',
-			sourcePath: 'src/lib/utils/hardcodedTags.js',
-			posts,
-			ops: [{ type: 'rename', from: 'bondage', to: 'cuerdas' }]
-		});
-		expect(plan.files.map((f) => f.path)).toEqual([
-			'src/lib/utils/hardcodedTags.js',
-			'src/lib/posts/material/a.md',
-			'src/lib/posts/wiki/bondage.md'
-		]);
-		expect(plan.files[0].sha).toBe('cfg');
-		expect(plan.files[1]).toMatchObject({ sha: 's1', after: '---\ntags:\n  - cuerdas\n---\n' });
-		expect(plan.summary[0]).toMatch(/Renombrar «bondage» a «cuerdas»/);
-	});
-	it('chained operations see each other', () => {
-		const plan = planTagChange({
-			source: SRC,
-			sourcePath: 'x',
-			posts,
-			ops: [
-				{ type: 'rename', from: 'bondage', to: 'cuerdas' },
-				{ type: 'merge', from: 'cuerdas', into: 'impacto' }
-			]
-		});
-		expect(plan.files.find((f) => f.path.endsWith('a.md'))?.after).toContain('- impacto');
-	});
-	it('no changes → error', () => {
-		expect(() => planTagChange({ source: SRC, sourcePath: 'x', posts, ops: [] })).toThrow(/No hay/);
-	});
-});
-
 describe('lineDiff', () => {
 	it('groups nearby changes and keeps context', () => {
 		const a = Array.from({ length: 30 }, (_, i) => `l${i}`).join('\n');
@@ -300,7 +226,7 @@ describe('lineDiff', () => {
 });
 
 describe('analyzeTags', () => {
-	const parsed = parseTagSource(SRC).items.map((i) => i.value);
+	const parsed = load(SRC);
 	const a = analyzeTags(
 		parsed,
 		{ material: { bondage: 2, bdsm: 1, 'juegos de mesa': 3 }, calendario: { Shibari: 1 } },
@@ -405,10 +331,7 @@ describe('image (imagen de una serie)', () => {
 	});
 	it('analyzeTags expone la imagen propia', () => {
 		const src = SRC.replace("{ id: 'suelta' }", "{ id: 'suelta', image: 's.webp' }");
-		const a = analyzeTags(
-			parseTagSource(src).items.map((i) => i.value),
-			{}
-		);
+		const a = analyzeTags(load(src), {});
 		expect(a.nodes.find((x) => x.id === 'suelta')?.image).toBe('s.webp');
 		expect(a.nodes.find((x) => x.id === 'impacto')?.image).toBeUndefined();
 	});

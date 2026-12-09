@@ -8,7 +8,9 @@ El panel de admin redefine los de color y sombra para su tema oscuro en
 ## Lo que no se rompe
 
 - En los componentes no van px/rem sueltos para letra, `gap` o `padding`: usá un token. Si ningún
-  token sirve, mejor preguntar antes que inventar un tamaño.
+  token sirve, mejor preguntar antes que inventar un tamaño. Lo controla la CI con un trinquete
+  (`node scripts/design-tokens-ratchet.js`, junto con los colores sueltos; ver
+  [pruebas-y-ci.md](pruebas-y-ci.md)): el código viejo puede tener los que ya tenía, no más.
 - Pesos de letra: **400 y 700**, nada más (Lato no tiene 600; el navegador lo dibuja como 700).
 - Lato es propia (`src/lib/styles/fonts/`, los `@font-face` de `style.scss`). Las dos latin
   (400 y 700) se precargan con la opción `preload` de SvelteKit (`src/lib/server/preload.js`, en
@@ -185,7 +187,7 @@ armar una variante nueva en un componente.
 | Campo de texto       | `.kv-input` o `<label class="kv-field">`: rectángulo neutro (borde `--field`, `--radius-s`), 44px, letra de 16px. Con foco, borde rosa. Píldora solo en buscadores (`type="search"`). Grande (~54px, `.large`) solo en el flujo de compra.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Casilla              | `<input type="checkbox">` ya sale con el estilo del sitio (`style.scss`). Va cuando hay un botón Guardar.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Interruptor          | `<input type="checkbox" role="switch">`: para prender/apagar al instante, sin Guardar (como Ajustes › Interruptores). Feedback: «Guardando…» → «Guardado ✓».                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Uno de N             | `.kv-segmented` (como «Mostrar \| Ocultar» del sitio, más grande, en minúscula normal, 44px). `.kv-segmented.small`: a la escala de los chips (2rem, `--text-xs`), con `.icon-only` para un botón con solo un ícono (y su `aria-label`). El elegido queda lleno también con el mouse encima (en el celu el hover queda pegado después de tocar). En el panel: `charts/Segmented.svelte`. Si cada opción lleva descripción: tarjetas con radio (`.kv-choice`).                                                                                                                                                                                                                                           |
+| Uno de N             | `.kv-segmented` (como «Mostrar \| Ocultar» del sitio, más grande, en minúscula normal, 44px). `.kv-segmented.small`: a la escala de los chips (2rem, `--text-xs`), con `.icon-only` para un botón con solo un ícono (y su `aria-label`). El elegido queda lleno también con el mouse encima (en el celu el hover queda pegado después de tocar). En el panel: `Segmented` de `$lib/components/ui`. Si cada opción lleva descripción: tarjetas con radio (`.kv-choice`).                                                                                                                                                                                                                                 |
 | «Estás acá»          | Pestañas (las del evento y las de sección, `Tabs.svelte`): la actual es una **tarjeta blanca** (`--surface` con `--shadow-1`) sobre el fondo gris, con texto violeta (`--link`); decisión de gorrite, 4/10. Menú lateral y menú del sitio: violeta sobre lila (`--link` sobre `--link-bg`; en el sitio `--2-dark` sobre `--2-tint`). El índice «En esta página» del editor (`SectionIndex.svelte`) usa la tarjeta blanca de las pestañas, con íconos de Lucide grises en las otras secciones (gorrite, 9/10).                                                                                                                                                                                           |
 | Tarjeta              | `Card.svelte`: blanca lisa. `status` pone un borde de color a la izquierda (solo si hay un estado); `filled` la llena de color para destacar. La entrada conserva su borde punteado.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Badge                | `Badge.svelte`: **siempre con ícono** (si no pasás `icon`, va el del tono). Muchas para comparar: el color dice qué significa; pocas: que combine con el componente.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -332,8 +334,10 @@ elección de gorrite sobre el prototipo «Filtros en el celu» (#283):
 - **Sin etiquetas que no cambian nada** (#17): ni la barra ni el árbol ofrecen una etiqueta que
   tienen todas las publicaciones a la vista, contando sus hijas como filtra `filterPosts` («BDSM»
   después de «seguridad», si todo lo de seguridad es de BDSM; `tagCoverage` de
-  `$lib/utils/postSearch.js`). Salvo las elegidas y, en el árbol, las hijas de una elegida y las
-  madres con hijas a la vista (abren su grupo, aunque sumarlas no cambie nada). Con un solo
+  `$lib/utils/postSearch.js`). Salvo las elegidas y, en el árbol, las hijas de una elegida. Una
+  madre que no cambiaría nada tampoco muestra su chip en el árbol: sus hijas a la vista van
+  sueltas, en la fila de su grupo (`tagsWithoutEffect`, que PostList deja en `$redundantTags` y
+  lee TagGroup; «idioma» en material, donde todo es en español o en inglés). Con un solo
   resultado, la barra sigue mostrando sus etiquetas.
 
 Lo controlan `src/lib/components/PostList.test.js`, `TagSearch.test.js`,
@@ -479,12 +483,10 @@ El ícono grande de cada tipo para `PageHeader` (sin imagen) sale de `typeIcon` 
 `$lib/admin/typeIcons.js`: lo usan la ficha de un perfil (persona, proyecto o lugar), la de un
 material y, en Eventos › Series, la tarjeta de una serie sin imagen.
 
-Los imports viejos (`$lib/components/admin/panel/Card.svelte`, `Badge`, `EmptyState`,
-`PageHeader`, `Tabs`, `ConfirmDialog`, `$lib/components/TagChip.svelte` y
-`$lib/components/admin/charts/Segmented.svelte`) siguen andando: son envoltorios del de `ui/`. En
-código nuevo, importá de `$lib/components/ui`. **Pendiente** (gorrite, 5/10: quiere limpiarlos):
-un PR aparte pasa los imports viejos y borra los envoltorios, después del rediseño de la página del
-evento.
+Importá de `$lib/components/ui` (`import { Card, Badge } from '$lib/components/ui'`; en las páginas
+públicas, cada uno por su archivo, como pide el lint).
+Los envoltorios viejos (`admin/panel/Card.svelte`, `Badge`, `EmptyState`, `PageHeader`, `Tabs`,
+`ConfirmDialog`, `components/TagChip.svelte` y `admin/charts/Segmented.svelte`) ya no existen.
 
 ### Versiones para el sitio público
 
@@ -492,8 +494,11 @@ evento.
 `ConfirmDialog` aceptan `surface="sitio"` (como `Button`): el mismo componente, sin `.kv-panel`
 alrededor, con los tokens del sitio (`--ink`, `--muted`, `--line`, `--hover`, `--2-dark`, los
 `-tint` con sus `-ink` y `--error`). Sin `surface`, el del panel de siempre. Se ven lado a lado
-con las del panel en `/estilo`, sección «Sitio público» (`/estilo?grupo=sitio-publico`). Todavía
-no las usa ninguna página pública: adoptarlas es otra decisión (plan `diseno-versiones-publicas`).
+con las del panel en `/estilo`, sección «Sitio público» (`/estilo?grupo=sitio-publico`). Las usan
+los avisos del sitio (compartir un evento, el formulario público, la puerta del link de la
+entrada), las casillas de «Opciones» de compartir y las del perfil en Mi rincón, y los
+interruptores del calendario en «Lo que sigo» (se guardan al instante: `Switch`). Falta la compra
+(plan `diseno-versiones-publicas`).
 
 - **Contraste.** Texto: 5:1 o más en todos los pares nuevos (avisos 5.4–6:1 sobre su fondo; badges
   llenas, blanco sobre el tono oscuro de cada color, 6:1 o más, porque blanco sobre `--1` da

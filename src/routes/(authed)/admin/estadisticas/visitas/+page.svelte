@@ -11,7 +11,7 @@
 		parsePeriod,
 		periodText
 	} from '$lib/admin/statsPeriod.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { PageHeader } from '$lib/components/ui';
 	import PeriodFilter from '$lib/components/admin/stats/PeriodFilter.svelte';
 	import Visits from '$lib/components/admin/stats/Visits.svelte';
 	import PageVisitsCard from '$lib/components/admin/stats/PageVisitsCard.svelte';

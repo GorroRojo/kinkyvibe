@@ -13,7 +13,7 @@
 	import { RotateCcw } from '@lucide/svelte';
 	import { csvFilename } from '$lib/admin/csv.js';
 	import { deletionLabel, deletionLink, undoneMessage } from '$lib/admin/deleteText.js';
-	import Card from './Card.svelte';
+	import { Card } from '$lib/components/ui';
 	import CsvButton from './CsvButton.svelte';
 	import UndoToast from './UndoToast.svelte';
 	import PublishStatus from '../PublishStatus.svelte';

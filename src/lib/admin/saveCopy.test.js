@@ -3,7 +3,7 @@ import { saveCopy, savedSummary } from './saveCopy.js';
 
 describe('saveCopy', () => {
 	it('la base: ningún texto habla de GitHub, PRs, deploys ni de esperar minutos', () => {
-		const c = saveCopy(true);
+		const c = saveCopy();
 		expect(c.askGorrite).toBe(false);
 		expect(c.editHelp).toContain('enseguida');
 		expect(c.contentSaved).toBe('Guardado. Ya se ve en el sitio.');
@@ -20,6 +20,6 @@ describe('saveCopy', () => {
 
 describe('savedSummary', () => {
 	it('en la base: se ve enseguida', () => {
-		expect(savedSummary({ savedToDb: true })).toBe('Guardado. Se ve enseguida en el sitio.');
+		expect(savedSummary()).toBe('Guardado. Se ve enseguida en el sitio.');
 	});
 });

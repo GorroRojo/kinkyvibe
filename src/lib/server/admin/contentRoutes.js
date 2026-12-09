@@ -240,8 +240,6 @@ export function newLoad(category) {
 			image,
 			today: todayInArgentina(),
 			maxImageBytes: MAX_IMAGE_BYTES,
-			// Todo se guarda en la base (decisión 0032); la clave queda mientras el formulario la lea.
-			savesToDb: true,
 			mock: isMockMode(),
 			...editor,
 			personas
@@ -307,8 +305,6 @@ export function editLoad(category) {
 					: null,
 			today: todayInArgentina(),
 			maxImageBytes: MAX_IMAGE_BYTES,
-			// Todo se guarda en la base (decisión 0032); la clave queda mientras el formulario la lea.
-			savesToDb: true,
 			mock: isMockMode(),
 			...editor,
 			personas
@@ -456,9 +452,7 @@ export function editorActions(category) {
 						content: r.content,
 						imagePath: null,
 						commit: r.commit.url,
-						publish: r.commit.pr ?? null,
-						// Todo se guarda en la base (ya se ve).
-						savedToDb: true
+						publish: r.commit.pr ?? null
 					}
 				};
 			} catch (e) {

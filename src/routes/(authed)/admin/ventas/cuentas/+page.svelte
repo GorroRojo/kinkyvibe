@@ -3,10 +3,9 @@
 	 * Ventas › Cuentas del año: por mes y en total, con las cuentas
 	 * cerradas de cada evento (Ventas › Gastos y reparto de su ficha).
 	 */
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import { Card, EmptyState, Notice } from '$lib/components/ui';
+	import { Card, EmptyState, Notice, PageHeader } from '$lib/components/ui';
 	import { CLOSINGS_CSV_COLUMNS } from '$lib/admin/reparto.js';
 	import { csvFilename } from '$lib/admin/csv.js';
 	import { eventHref } from '$lib/admin/nav.js';

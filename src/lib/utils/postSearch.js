@@ -127,6 +127,20 @@ export function tagCoverage(posts, tm) {
 }
 
 /**
+ * Las etiquetas (ids del árbol, madres incluidas) que tienen todas las publicaciones, ellas o una
+ * hija: sumarlas al filtro no cambiaría nada. Vacío sin publicaciones.
+ * @param {{ meta: { tags?: string[] } }[]} posts
+ * @param {TagManager} tm
+ * @returns {Set<string>}
+ */
+export function tagsWithoutEffect(posts, tm) {
+	const res = new Set();
+	if (posts.length == 0) return res;
+	for (const [tag, n] of tagCoverage(posts, tm)) if (n >= posts.length) res.add(tag);
+	return res;
+}
+
+/**
  * Filters posts by selected tags (AND, hierarchy-aware, alias-aware) and
  * free text (every word must appear in title, summary, authors or tag names).
  * @template {{meta: {tags?: string[], title?: string, summary?: string, authors?: string[]}}} P

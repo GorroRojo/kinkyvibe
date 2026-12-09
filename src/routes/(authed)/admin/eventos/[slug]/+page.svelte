@@ -3,7 +3,7 @@
 	import { askConfirm } from '$lib/admin/confirm.js';
 	import { enhance } from '$app/forms';
 	import { Check, ClipboardList, Send, X } from '@lucide/svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card } from '$lib/components/ui';
 	import DoorLinksCard from '$lib/components/admin/DoorLinksCard.svelte';
 	import PageVisitsCard from '$lib/components/admin/stats/PageVisitsCard.svelte';
 	import DeleteLink from '$lib/components/admin/panel/DeleteLink.svelte';

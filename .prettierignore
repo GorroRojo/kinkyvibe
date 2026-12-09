@@ -29,8 +29,3 @@ yarn.lock
 # Informe de impacto visual (npm run ui:impacto, docs/ui-impacto.md)
 /ui-impacto
 
-# TEMPORAL: archivos sin formatear que tocan PRs abiertos. Se dejaron afuera para no generarles
-# conflictos; cuando esos PRs entren a main, corré `npx prettier --write` sobre cada uno y sacalo
-# de esta lista.
-/src/app.html
-/src/lib/utils/customRehype.test.js
