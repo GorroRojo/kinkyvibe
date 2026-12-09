@@ -18,7 +18,7 @@
 - Por eso cambiar la dirección de un evento con ventas obliga a reescribir filas de plata y mails
   (opción B del #764) o a separar «la clave» de «la dirección» a mano (opción A). El #764 hizo la
   opción C: se cambia la dirección de lo que no tiene ventas, con un 301 (`slug_redirects`,
-  migración 0088), y el resto muestra «Esta dirección no se puede cambiar todavía».
+  migración 0091), y el resto muestra «Esta dirección no se puede cambiar todavía».
 - Una tabla nueva con `event_slug` que se olvide en un cambio de dirección deja filas huérfanas
   sin avisar. La prueba de `slugChange.test.js` (falla si aparece una columna `*slug*` fuera de la
   lista) lo frena hoy; esta propuesta lo saca de raíz.
