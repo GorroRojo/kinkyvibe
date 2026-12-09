@@ -158,6 +158,27 @@ export function orderRevenue(order) {
 }
 
 /**
+ * Lo que queda por devolver de una orden, en SQL: lo que se pagó entero (las entradas y los
+ * extras, `orderPaid` de ./extras.js) menos el reembolso parcial ya hecho en Mercado Pago. Es lo
+ * que devuelve un reembolso TOTAL del pago en MP (que cobró entradas y extras juntos) y lo que hay
+ * que devolver a mano. No es «Recaudado» ({@link REVENUE_SQL}, que es lo de las entradas).
+ */
+export const LEFT_TO_REFUND_SQL = `MAX(0, total + COALESCE(extras_amount, 0) - COALESCE(refunded_amount, 0))`;
+
+/**
+ * Lo mismo que {@link LEFT_TO_REFUND_SQL}, sobre una orden ya leída.
+ * @param {{ total: number, extras_amount?: number | null, refunded_amount?: number | null }} order
+ */
+export function orderLeftToRefund(order) {
+	return Math.max(
+		0,
+		(Number(order.total) || 0) +
+			(Number(order.extras_amount) || 0) -
+			(Number(order.refunded_amount) || 0)
+	);
+}
+
+/**
  * La comisión de Mercado Pago de una orden, en SQL (sobre una fila de `orders`), 0 si no se pagó
  * con Mercado Pago (transferencia, puerta, manual y sin cargo no tienen comisión):
  * - la que **cobró MP** (`mp_fee_amount`, migración 0069), si el pago la informó

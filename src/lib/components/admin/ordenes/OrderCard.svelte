@@ -41,6 +41,7 @@
 	} from '$lib/admin/orderFormat.js';
 	import { orderAnswerGroups } from '$lib/admin/ordersView.js';
 	import { formatARS } from '$lib/utils/money.js';
+	import { orderLeftToRefund } from '$lib/utils/salesGoal.js';
 	import { formatUSD } from '$lib/utils/paypal.js';
 
 	/** @type {any} */
@@ -67,7 +68,12 @@
 
 	$: money = orderMoneyLines(o);
 	$: groups = orderAnswerGroups(o, fields);
-	$: left = Math.max(0, o.total - o.refundedAmount);
+	// Lo que queda por devolver: lo pagado (entradas y extras) menos el reembolso parcial de MP.
+	$: left = orderLeftToRefund({
+		total: o.total,
+		extras_amount: o.extrasAmount,
+		refunded_amount: o.refundedAmount
+	});
 	// «Deshacer rechazo»: una transferencia cancelada a mano (por une admin, no vencida sola).
 	$: canReopen = o.method === 'transferencia' && o.status === 'cancelled' && Boolean(o.confirmedBy);
 	$: confirming = o.transferPending && !result?.ok;
@@ -281,6 +287,9 @@
 								{:else if o.method === 'transferencia'}
 									No hay devolución automática: primero devolvé la transferencia a mano, después
 									marcala acá.
+								{:else if left > 0}
+									No hay devolución automática: primero devolvé la plata a mano, después marcala
+									acá.
 								{:else}
 									Compra sin cargo: solo se anulan las entradas.
 								{/if}
@@ -301,7 +310,9 @@
 											? `Confirmar reembolso de ${formatARS(left)}`
 											: o.method === 'transferencia'
 												? 'Marcar como reembolsada (transferencia devuelta a mano)'
-												: 'Anular las entradas'}
+												: left > 0
+													? `Marcar como reembolsada (${formatARS(left)} devueltos a mano)`
+													: 'Anular las entradas'}
 								</button>
 							</form>
 						</div>
