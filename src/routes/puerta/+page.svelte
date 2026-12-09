@@ -21,7 +21,7 @@
 	const doorHref = (slug) => `/puerta/${encodeURIComponent(slug)}`;
 
 	/**
-	 * Lo que quedó en este celu de una puerta con link que ya no anda: las ventas sin mandar (las
+	 * Lo que quedó en este dispositivo de una puerta con link que ya no anda: las ventas sin mandar (las
 	 * carga une admin; nunca se borran solas, decisión 0035).
 	 * @type {ReturnType<typeof forgetAllLinkDoors>}
 	 */
@@ -37,7 +37,7 @@
 
 	/** @param {string} slug */
 	function dropLeft(slug) {
-		if (!confirm('¿Une admin ya cargó estas ventas? Se borran de este celu.')) return;
+		if (!confirm('¿Une admin ya cargó estas ventas? Se borran de este dispositivo.')) return;
 		dropLinkDoor(store(), slug);
 		left = left.filter((l) => l.slug !== slug);
 	}
@@ -92,8 +92,8 @@
 	{#if state !== 'checking'}
 		{#if data.current}
 			<p>
-				Este celu tiene abierta la puerta de <strong>{data.current.title}</strong> (el link anda
-				hasta el {argDateLog(data.current.expiresAt)}).
+				Este dispositivo tiene abierta la puerta de <strong>{data.current.title}</strong> (el link
+				anda hasta el {argDateLog(data.current.expiresAt)}).
 			</p>
 			<a class="kv-btn" href={doorHref(data.current.slug)}>Abrir la puerta</a>
 		{:else if state === 'idle'}

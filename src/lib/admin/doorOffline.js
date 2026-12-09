@@ -603,19 +603,19 @@ export function doorConnectionNote({ online, saved, savedAt, canSell = true }) {
 		return {
 			kind: 'ready',
 			title: 'Listo para sin conexión.',
-			detail: `La lista quedó guardada en este celu${savedAt ? ` (${savedAt})` : ''}: si se corta internet, podés seguir validando.`
+			detail: `La lista quedó guardada en este dispositivo${savedAt ? ` (${savedAt})` : ''}: si se corta internet, podés seguir validando.`
 		};
 	}
 	const keep = 'No cierres ni recargues esta pestaña: sin conexión no vuelve a cargar.';
 	const selling = canSell
-		? ' Podés vender en la puerta: las ventas quedan en este celu y se mandan solas cuando vuelve.'
+		? ' Podés vender en la puerta: las ventas quedan en este dispositivo y se mandan solas cuando vuelve.'
 		: '';
 	if (!saved)
 		return {
 			kind: 'offline',
 			title: 'Sin conexión.',
 			keep,
-			detail: `No hay lista guardada en este celu, así que no se puede validar. Cuando vuelva la conexión se baja sola.${selling}`
+			detail: `No hay lista guardada en este dispositivo, así que no se puede validar. Cuando vuelva la conexión se baja sola.${selling}`
 		};
 	const list = savedAt ? ` (${savedAt})` : '';
 	return {
