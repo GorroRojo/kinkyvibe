@@ -66,7 +66,10 @@ import { comboCodesForOrder } from './combos.js';
 import { isFlagOn } from '../flags.js';
 import { logMailsPaused, mailsPaused } from '../emergencia.js';
 import { queueOrderNotice } from '$lib/server/telegram/adminNotify.js';
-import { reportPurchaseFailure } from '$lib/server/telegram/purchaseAlerts.js';
+import {
+	paymentReviewFailure,
+	reportPurchaseFailure
+} from '$lib/server/telegram/purchaseAlerts.js';
 
 /** Secreto fijo del webhook para el checkout simulado en dev (no sirve para nada en producción). */
 const DEV_MOCK_WEBHOOK_SECRET = 'dev-mock-webhook-secret';
@@ -307,6 +310,18 @@ export async function processPayment({ db, payment, origin, fetch: fetchFn, plat
 			db,
 			platform,
 			code: 'pago_no_coincide',
+			order: result.order,
+			origin,
+			fetch: fetchFn
+		});
+	}
+	// Cupo pasado o posible cobro doble (quedó en «Para revisar»): «Fallas en compras» por Telegram.
+	const review = paymentReviewFailure(result);
+	if (review) {
+		await reportPurchaseFailure({
+			db,
+			platform,
+			code: review,
 			order: result.order,
 			origin,
 			fetch: fetchFn
