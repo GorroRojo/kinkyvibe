@@ -15,9 +15,18 @@ describe('tablas (GFM)', () => {
 
 	it.each(PATHS)('%s: a plain <table> with its header and alignment', async (path) => {
 		const html = await render(md, path);
-		expect(html).toContain('<table>');
+		// In its own box, which scrolls sideways on a phone (never the page).
+		expect(html).toContain('<div class="tabla-md"><table>');
 		expect(html).toMatch(/<th align="left">Nudo<\/th>\s*<th align="right">Uso<\/th>/);
 		expect(html).toMatch(/<td align="left">ballestrinque<\/td>/);
+	});
+});
+
+describe('tablas escritas a mano', () => {
+	it('libre: a hand-written <table> stays as written (its own styles), without the box', async () => {
+		const html = await render('<table class="mia"><tr><td>a</td></tr></table>', 'libre');
+		expect(html).not.toContain('tabla-md');
+		expect(html).toContain('<table class="mia">');
 	});
 });
 
@@ -73,4 +82,38 @@ describe('notas al pie (GFM): `texto[^1]` y `[^1]: la nota`', () => {
 			'<section class=""><h2 class="">T</h2><a href="#x" data-footnote-ref="" class="">y</a></section>'
 		);
 	});
+
+	it.each(PATHS)(
+		'%s: a copy of the note next to its number, for reading it in place',
+		async (path) => {
+			const html = await render(
+				'Texto[^1] y otra vez[^1].\n\n[^1]: la **nota** [link](https://x.org)\n',
+				path
+			);
+			const p = 'user-content-';
+			// Right after the number (inside the paragraph), tied to it with aria-controls.
+			expect(html).toContain(
+				`aria-controls="${p}fnref-1-nota">1</a></sup><span class="nota-al-lado" id="${p}fnref-1-nota" role="note"><span class="nota-al-lado-n">1</span> <span class="nota-al-lado-p">la <strong>nota</strong> <a href="https://x.org"`
+			);
+			// Once per reference, each with its own id; no «volver» and no repeated ids in the copy.
+			expect(html).toContain(`id="${p}fnref-1-2-nota"`);
+			const copy = html.slice(html.indexOf('<span class="nota-al-lado"'), html.indexOf('</p>'));
+			expect(copy).not.toMatch(/data-footnote-backref|id="user-content-fn-/);
+			// The list at the end is still there.
+			expect(html).toContain(`<li id="${p}fn-1">`);
+		}
+	);
+
+	it.each(PATHS)(
+		'%s: no copy where it would not fit (a note with a list, a ref in a table)',
+		async (path) => {
+			const html = await render(
+				'Texto[^a].\n\n| A |\n| - |\n| x[^b] |\n\n[^a]: lista:\n\n    - uno\n\n[^b]: nota\n',
+				path
+			);
+			expect(html).not.toContain('nota-al-lado');
+			expect(html).not.toContain('aria-controls');
+			expect(html).toContain('data-footnote-ref');
+		}
+	);
 });
