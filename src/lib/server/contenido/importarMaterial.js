@@ -25,7 +25,6 @@
  */
 import { mdToMaterial, MATERIAL_CATEGORY, MATERIAL_TYPE } from './material.js';
 import { dehydrateContent } from './relaciones.js';
-import { revisionStatement } from './revisions.js';
 import { saveObject } from '../objects/save.js';
 import { ObjectError } from '../objects/errors.js';
 import { coreTypes, validateData } from '../objects/types/index.js';
@@ -365,7 +364,7 @@ export async function importMaterialPackage(
 						db,
 						bucket,
 						{ bytes: /** @type {Uint8Array} */ (cover), name, alt },
-						{ actor, now }
+						{ actor, now, source: 'import' }
 					);
 					imageId = image.id;
 				}
@@ -384,7 +383,7 @@ export async function importMaterialPackage(
 						edges: { ...edges, ...(imageId ? { portada: [imageId] } : {}) },
 						visibility: mapped.visibility
 					},
-					{ actor, now, also: (self) => [revisionStatement(db, self, 'import')] }
+					{ actor, now, source: 'import' }
 				);
 			}
 			summary.created.push({ slug, title: mapped.title, date, portada: withCover, notes });

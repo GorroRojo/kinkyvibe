@@ -1324,6 +1324,10 @@ export async function buyAction(event) {
 			preference,
 			order.id
 		);
+		// Solo a Mercado Pago (o a este sitio, el checkout simulado), como PayPal y las propinas.
+		if (!created?.id || !isSafeCheckoutUrl(created.init_point, origin)) {
+			throw new Error('Mercado Pago devolvió un link de pago inesperado');
+		}
 		await setPreference(db, order.id, created.id);
 		checkoutUrl = created.init_point;
 	} catch (error) {

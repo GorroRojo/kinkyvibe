@@ -295,15 +295,19 @@ function describeError(error) {
  *   actor: string,
  *   now?: number,
  *   onDelete?: (tag: StoredTag, now: number) => Promise<import('@cloudflare/workers-types').D1PreparedStatement[]>,
- *   revision?: (self: import('../objects/save.js').SavedRef) => import('@cloudflare/workers-types').D1PreparedStatement
+ *   source?: import('../objects/save.js').SaveContext['source'],
+ *   confirmedBy?: string | null
  * }} ctx
- *   `revision`: la versión del historial de cada etiqueta que se crea, se renombra o cambia (en la
- *   misma tanda; el panel la pasa, ver ./panel.js). Sin pasar, sin historial (como antes).
+ *   `source`/`confirmedBy`: de dónde viene, para el historial que saveObject() escribe en cada
+ *   guardado (también al borrar); el panel los pasa con `panelSource()` (./panel.js).
  * @returns {Promise<{ written: number, errors: string[] }>}
  */
-export async function applyDbTagPlan(db, plan, { actor, now = Date.now(), onDelete, revision }) {
-	/** @type {import('../objects/save.js').SaveContext['also']} */
-	const history = revision ? (self) => [revision(self)] : undefined;
+export async function applyDbTagPlan(
+	db,
+	plan,
+	{ actor, now = Date.now(), onDelete, source = 'panel', confirmedBy = null }
+) {
+	const from = { source, confirmedBy };
 	/** @type {string[]} */
 	const errors = [];
 	let written = 0;
@@ -346,7 +350,7 @@ export async function applyDbTagPlan(db, plan, { actor, now = Date.now(), onDele
 			return saveObject(
 				db,
 				{ id: t.id, type: TAG_TYPE, version: versionOf(t), deleted: true },
-				{ actor, now, also: () => extra }
+				{ actor, now, ...from, also: () => extra }
 			);
 		});
 		if (ok) ids.delete(t.key);
@@ -371,7 +375,7 @@ export async function applyDbTagPlan(db, plan, { actor, now = Date.now(), onDele
 					title: tag.title === tag.key ? key : tag.title,
 					data: { ...tag.data, key }
 				},
-				{ actor, now, also: history }
+				{ actor, now, ...from }
 			)
 		);
 		if (ok) {
@@ -384,11 +388,7 @@ export async function applyDbTagPlan(db, plan, { actor, now = Date.now(), onDele
 	for (const key of plan.creates) {
 		const slug = freeTagSlug(key, slugs);
 		const saved = await attempt(key, () =>
-			saveObject(
-				db,
-				{ type: TAG_TYPE, title: key, slug, data: { key } },
-				{ actor, now, also: history }
-			)
+			saveObject(db, { type: TAG_TYPE, title: key, slug, data: { key } }, { actor, now, ...from })
 		);
 		if (saved) {
 			slugs.add(saved.slug);
@@ -435,7 +435,7 @@ export async function applyDbTagPlan(db, plan, { actor, now = Date.now(), onDele
 					data: w.data,
 					edges
 				},
-				{ actor, now, also: history }
+				{ actor, now, ...from }
 			)
 		);
 	}

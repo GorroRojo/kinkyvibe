@@ -70,7 +70,10 @@
 			<div class="kv-table-wrap">
 				<table class="kv-table">
 					<thead>
-						<tr><th>Código</th><th>Descuento</th><th class="r">Usos</th><th>Estado</th><th></th></tr
+						<tr
+							><th>Código</th><th>Descuento</th><th class="r">Usos</th><th>Estado</th><th
+								><span class="visually-hidden">Acciones</span></th
+							></tr
 						>
 					</thead>
 					<tbody>
