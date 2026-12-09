@@ -24,6 +24,11 @@ el sitio se ve y anda como antes de esa parte.
 La lista y los textos salen de `src/lib/server/flags.js` (`FLAGS`). Para agregar uno: sumalo ahí,
 con su `envVar` y un atajo (`algoEnabled(platform)`), y documentalo en esta guía.
 
+`tests/tickets/interruptores.spec.js` (Playwright, `playwright.tickets.config.js`) prende y apaga
+«Lo que enlaza acá» desde la página (se guarda al tocarlo, queda al recargar y en Actividad, y lo
+deja como estaba), mira que «Lista de espera», forzada por la variable de las pruebas, diga «fijo:
+prendido», y que las pausas de emergencia se vean «andando» y sin interruptor.
+
 ## Pausas de emergencia
 
 Dos variables del Worker para **frenar de golpe** la venta online o los mails en tanda si algo sale
