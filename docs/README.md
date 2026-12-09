@@ -55,6 +55,8 @@ Otras guías sueltas:
 - [auditorias/a11y-2026-12.md](auditorias/a11y-2026-12.md): auditoría de accesibilidad (WCAG 2.1 AA)
   de diciembre de 2026: método, hallazgos y qué sigue abierto.
 - [auditorias/dependencias-2026-12.md](auditorias/dependencias-2026-12.md): auditorías puntuales (dependencias, diciembre 2026).
+- [auditorias/errores-2026-12.md](auditorias/errores-2026-12.md): auditoría del manejo de errores
+  y los registros del servidor (diciembre 2026), con lo pendiente.
 
 ## Cómo mantener esto
 

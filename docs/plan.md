@@ -310,6 +310,7 @@ CI) va en la fase 0.
 - `prueba-fugas` · fase 0 · hecho · pruebas · Prueba de que lo privado no sale en público · #291
 - `serie-imagen-guardar` · fase 0 · hecho · panel · Eventos › Series: elegir solo la imagen de la biblioteca (sin cambiar nada más de la serie) decía «No cambiaste nada.» y no la guardaba; ahora la guarda (y si falla, lo dice) · [imagenes.md](imagenes.md#el-selector-imagepicker)
 - `panel-imagenes-resto` · fase 0 · hecho · panel · Lo que quedó del pedido de la imagen de una serie (gorrite, 29/11). Hecho: en Etiquetas, una serie ya no tiene «Imagen (series)» (que solo aceptaba un archivo de `src/lib/assets`) sino un enlace a Eventos › Series, donde se elige con el selector, y el valor viejo se ve; en Contenido › Biblioteca, «Editar» el nombre y el texto alternativo (y el nombre de documentos y videos), con versión, historial y Actividad, y el nombre del archivo original también en las imágenes. El buscador de Series y la paleta que lleva las series a Series van aparte (`series-buscar`, #707) (depende de: serie-imagen-guardar) · [imagenes.md](imagenes.md#contenido--biblioteca-la-página-del-panel)
+- `auditoria-errores-2026-12` · fase 0 · en curso · pruebas · Auditoría del manejo de errores y los registros del servidor (12/2026): hallazgos con severidad y archivo en `docs/auditorias/errores-2026-12.md`; los arreglos claros van en PRs chicos y lo de plata, mails o seguridad con gorrite
 
 ## Fase 1
 
