@@ -291,13 +291,15 @@ describe('swapCover', () => {
 		const owner = /** @type {any} */ (await getObject(t.db, { id: ev }, ADMIN));
 		expect(owner.data.featured).toBeUndefined();
 		expect(await getObject(t.db, { id: heavy }, ADMIN)).toMatchObject({ id: heavy });
-		const revisions = await t.db
+		// La versión nueva quedó en el historial, desde el panel.
+		const revision = await t.db
 			.prepare(
-				`SELECT COUNT(*) AS n FROM object_revisions WHERE object_id = ?1 AND source = 'panel'`
+				`SELECT source FROM object_revisions
+				WHERE object_id = ?1 AND version = (SELECT version FROM objects WHERE id = ?1)`
 			)
 			.bind(ev)
 			.first();
-		expect(revisions?.n).toBe(1);
+		expect(revision?.source).toBe('panel');
 	});
 
 	it('no toca nada si la portada ya es otra o si la copia no pesa menos', async () => {
@@ -375,13 +377,15 @@ describe('setHeavyOk («Dejarla así»)', () => {
 		expect(o.data.heavy_ok).toEqual({ by: actor, at: '2026-11-05T12:00:00.000Z' });
 		// el resto de la imagen, igual
 		expect(o.data).toMatchObject({ size: HEAVY_COVER_BYTES + 5000, alt: 'Una imagen inventada' });
-		const revisions = await t.db
+		// La versión nueva quedó en el historial, desde el panel.
+		const revision = await t.db
 			.prepare(
-				`SELECT COUNT(*) AS n FROM object_revisions WHERE object_id = ?1 AND source = 'panel'`
+				`SELECT source FROM object_revisions
+				WHERE object_id = ?1 AND version = (SELECT version FROM objects WHERE id = ?1)`
 			)
 			.bind(heavy)
 			.first();
-		expect(revisions?.n).toBe(1);
+		expect(revision?.source).toBe('panel');
 
 		expect(await setHeavyOk(t.db, { imageId: heavy, ok: false }, { actor })).toMatchObject({
 			ok: true

@@ -70,8 +70,10 @@ tiene además, abajo de todo, "Entrar al panel" (`/login`) para el equipo.
   - sus **perfiles de persona** (también los que ya había borrado) **se vacían**: sin
     presentación, pronombres, links, imagen ni texto de búsqueda, con el nombre «Perfil borrado»,
     sin los proyectos de los que eran parte, sin su fila de gestión, sus bloqueos ni sus invitaciones
-    de proyectos pendientes, sin las versiones que guardó desde Mi rincón (`object_revisions` con
-    `source = 'cuenta'`, abajo), y con `created_by` y `updated_by` = `cuenta:borrada` (el mismo para
+    de proyectos pendientes, **sin ninguna de sus versiones viejas del historial** (todas las de
+    `object_revisions`: de Mi rincón, del panel, de una importación; queda solo la versión vacía de
+    ese momento; decisión [0063](decisiones/0063-historial-en-todo-guardado.md)), y con
+    `created_by` y `updated_by` = `cuenta:borrada` (el mismo para
     todas las cuentas borradas, así nada los vincula entre sí). La fila queda, borrada (borrado
     suave), solo para que la dirección no la use otra persona;
   - cada **proyecto** pasa a quien lo gestiona hace más tiempo, con sus datos (son del proyecto), o se
@@ -570,11 +572,12 @@ aprobar").
   Un perfil de persona tiene una sola fila (su dueñe). La fila de le dueñe se crea en la misma
   tanda que el perfil (opción `also` de `saveObject()`): o entran los dos o ninguno.
 
-- **Historial**: crear o editar un perfil desde Mi rincón guarda, en la misma tanda, la versión
-  que quedó en `object_revisions` con `source = 'cuenta'` (`revisionStatement`,
-  `src/lib/server/contenido/revisions.js`). Si alguien escribe algo en un perfil y después lo
-  borra, les admins pueden ver qué decía. Por ahora no hay pantalla: se mira en la base. Al borrar
-  la cuenta, las versiones `'cuenta'` de sus perfiles de persona se borran (abajo).
+- **Historial**: todo guardado de un perfil deja su versión en `object_revisions` (la escribe
+  `saveObject()`, decisión [0063](decisiones/0063-historial-en-todo-guardado.md)); lo de Mi rincón
+  (también las imágenes que sube una cuenta) con `source = 'cuenta'`. Si alguien escribe algo en un
+  perfil y después lo borra, les admins pueden ver qué decía (`historial` del conector) y
+  deshacerlo. Al borrar la cuenta, **todas** las versiones viejas de sus perfiles de persona se
+  borran y les saca la imagen (arriba): queda solo la versión vacía.
 
 - **Invitaciones a gestionar** en `profile_invites`: solo el hash del mail (el mismo de
   `login_codes`), vencen a los 14 días. `invited_by` pasa a `NULL` si se borra de verdad la

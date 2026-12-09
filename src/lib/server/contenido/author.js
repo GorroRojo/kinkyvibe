@@ -9,7 +9,6 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isAdmin } from '$lib/server/auth';
-import { revisionStatement } from './revisions.js';
 
 /**
  * @typedef {{
@@ -61,19 +60,16 @@ export function resolveAsPanelAuthor(event, resolve) {
 }
 
 /**
- * La versión del historial de un guardado del panel: como `revisionStatement(db, self, source)`,
- * salvo que el pedido sea del conector de Claude ({@link runAsPanelAuthor} con `claude`): entonces
- * queda como `source` = 'claude', con quién lo confirmó (docs/conector-claude.md). Para los
- * guardados que no pasan por el cliente del repo (perfiles, etiquetas, la Kinkipedia, el lugar de
- * un evento).
+ * De dónde viene un guardado del panel, para el historial que escribe saveObject() (se esparce en
+ * su contexto: `{ actor, ...panelSource('panel') }`): `source` tal cual, salvo que el pedido sea
+ * del conector de Claude ({@link runAsPanelAuthor} con `claude`): entonces queda como `source` =
+ * 'claude', con quién lo confirmó (docs/conector-claude.md). Para los guardados que no pasan por
+ * el cliente del repo (perfiles, imágenes, etiquetas, la Kinkipedia, el lugar de un evento).
  *
- * @param {import('@cloudflare/workers-types').D1Database} db
- * @param {import('../objects/save.js').SavedRef} self
- * @param {import('./revisions.js').REVISION_SOURCES[number]} source
+ * @param {import('../objects/revisions.js').REVISION_SOURCES[number]} source
+ * @returns {{ source: import('../objects/revisions.js').REVISION_SOURCES[number], confirmedBy?: string | null }}
  */
-export function panelRevisionStatement(db, self, source) {
+export function panelSource(source) {
 	const claude = panelAuthor()?.claude;
-	return claude
-		? revisionStatement(db, self, 'claude', claude.confirmedBy)
-		: revisionStatement(db, self, source);
+	return claude ? { source: 'claude', confirmedBy: claude.confirmedBy } : { source };
 }

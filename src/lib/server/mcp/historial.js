@@ -83,7 +83,9 @@ const SOURCE_TEXT = /** @type {Record<string, string>} */ ({
 	partes: 'partes del taller',
 	migracion: 'migración',
 	demo: 'demo',
-	claude: 'conector de Claude'
+	claude: 'conector de Claude',
+	// Lo que guarda una cuenta desde Mi rincón (y vaciar sus perfiles al borrarla).
+	cuenta: 'Mi rincón'
 });
 
 /** Las relaciones que se muestran y se devuelven, con su nombre. */

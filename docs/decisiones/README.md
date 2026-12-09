@@ -88,9 +88,12 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
 ### Contenido, objetos y etiquetas
 
 - [0004](0004-modelo-de-contenido.md): Modelo de contenido, propuesta 6 (30/9; cuándo se borran los
-  `.md` lo reemplaza 0032)
+  `.md` lo reemplaza 0032; el historial de una cuenta borrada, 0063)
 - [0011](0011-etiquetas.md): Sistema de etiquetas (30/9)
 - [0032](0032-borrar-los-md.md): Los `.md` se borran ya, no un mes después (11/10)
+- [0063](0063-historial-en-todo-guardado.md): Todo guardado de todo objeto deja su versión en el
+  historial (se puede deshacer); al borrar una cuenta se borran las versiones viejas de sus
+  perfiles de persona; cambia en parte 0004 (9/12)
 
 ### Series, lugares, roles y campos
 
