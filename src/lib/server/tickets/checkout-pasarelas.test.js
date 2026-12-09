@@ -186,7 +186,7 @@ describe('startPaypalOrder', () => {
 	it('cobra los dólares del total, con su custom_id, y guarda la orden de PayPal', async () => {
 		const gw = paypal('https://www.paypal.com/checkoutnow?token=PPORDER1');
 		expect(await startWith(gw)).toBe('https://www.paypal.com/checkoutnow?token=PPORDER1');
-		const [body, key] = gw.createOrder.mock.calls[0];
+		const [body, key] = /** @type {any[]} */ (gw.createOrder.mock.calls[0]);
 		expect(key).toBe(`order-${ID}`);
 		const unit = body.purchase_units[0];
 		expect(unit.custom_id).toBe(`kv-entrada:${ID}`);
@@ -237,7 +237,7 @@ describe('startPaypalOrder', () => {
 		const r = await startPaypalOrder({
 			db: t.db,
 			order: /** @type {any} */ (order),
-			gateway: gw,
+			gateway: /** @type {any} */ (gw),
 			quote: { base: 0, adjustmentPct: 0 },
 			eventTitle: 'Evento de prueba',
 			typeName: 'General',
