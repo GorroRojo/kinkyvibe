@@ -7,10 +7,7 @@
 	import '$lib/admin/panel-forms.scss';
 	import { MailPlus } from '@lucide/svelte';
 	import { KIND_LABELS } from '$lib/utils/perfiles.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
+	import { Badge, Card, EmptyState, PageHeader } from '$lib/components/ui';
 
 	/** @type {any} */
 	export let data;

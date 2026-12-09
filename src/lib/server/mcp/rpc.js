@@ -21,6 +21,10 @@ import { formsInstructions, withForms } from './formularios.js';
 import { RESPONSES_TOOL } from './respuestas.js';
 import { WAITLIST_TOOL } from './listaEspera.js';
 import { CODES_TOOL } from './codigos.js';
+import { TIPS_TOOL } from './propinas.js';
+import { PROFILES_TOOL } from './perfiles.js';
+import { ACCOUNTS_DETAIL_TOOL } from './gastos.js';
+import { PERSON_TOOL } from './personas.js';
 
 /** Versiones del protocolo que entiende el servidor, la más nueva primero. */
 export const PROTOCOL_VERSIONS = Object.freeze(['2025-11-25', '2025-06-18', '2025-03-26']);
@@ -40,7 +44,10 @@ const INSTRUCTIONS =
 	'`ventas` para la venta de un evento, `mails` para lo que se le mandó por mail a su gente, ' +
 	'`eventos_proximos` para la agenda, `historial` para las versiones de un objeto, `cuentas` ' +
 	'para las cuentas del público, `actividad` para cómo vienen, `lista_de_espera` para la lista ' +
-	'de espera de un evento y `codigos` para los códigos de descuento. Los datos de ' +
+	'de espera de un evento, `codigos` para los códigos de descuento, `propinas` para las ' +
+	'propinas y el Fondo, `perfiles` para los perfiles por aprobar, los pedidos «Es mi perfil» y ' +
+	'a quiénes invitar, `gastos` para los gastos y el reparto de un evento o las cuentas del año ' +
+	'y `persona` para la ficha de una persona con sus notas. Los datos de ' +
 	'compradores son privados: usalos solo para lo que pidió le admin y no los repitas de más.';
 
 /** Lo que se suma a las instrucciones con los cambios prendidos. */
@@ -73,7 +80,11 @@ const READ_TOOLS = {
 	actividad: ACTIVITY_TOOL,
 	respuestas: RESPONSES_TOOL,
 	lista_de_espera: WAITLIST_TOOL,
-	codigos: CODES_TOOL
+	codigos: CODES_TOOL,
+	propinas: TIPS_TOOL,
+	perfiles: PROFILES_TOOL,
+	gastos: ACCOUNTS_DETAIL_TOOL,
+	persona: PERSON_TOOL
 };
 
 /**
@@ -90,7 +101,11 @@ function readToolList() {
 		{ ...ACTIVITY_TOOL.definition, annotations: first.annotations },
 		{ ...RESPONSES_TOOL.definition, annotations: first.annotations },
 		{ ...WAITLIST_TOOL.definition, annotations: first.annotations },
-		{ ...CODES_TOOL.definition, annotations: first.annotations }
+		{ ...CODES_TOOL.definition, annotations: first.annotations },
+		{ ...TIPS_TOOL.definition, annotations: first.annotations },
+		{ ...PROFILES_TOOL.definition, annotations: first.annotations },
+		{ ...ACCOUNTS_DETAIL_TOOL.definition, annotations: first.annotations },
+		{ ...PERSON_TOOL.definition, annotations: first.annotations }
 	].map(withForms);
 }
 

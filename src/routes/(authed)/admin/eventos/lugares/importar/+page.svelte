@@ -16,10 +16,7 @@
 		refitEvents,
 		venueListing
 	} from '$lib/utils/venueImport.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
+	import { Badge, Card, EmptyState, PageHeader } from '$lib/components/ui';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';
 

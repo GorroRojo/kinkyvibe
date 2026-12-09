@@ -3,8 +3,7 @@
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { FlaskConical, Mail, Send } from '@lucide/svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
+	import { Card, EmptyState } from '$lib/components/ui';
 	import { shortTime } from '$lib/admin/orderFormat.js';
 	import DateChangeOffer from '$lib/components/admin/DateChangeOffer.svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';

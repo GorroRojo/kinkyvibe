@@ -5,10 +5,8 @@
 	 * Lo único que se toca: «Actualizar comandos del bot», en la tarjeta del bot.
 	 */
 	import { fmtDateTime, fmtRelative } from '$lib/admin/format.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { Badge, Card, PageHeader } from '$lib/components/ui';
 	import { areaBackLink } from '$lib/admin/nav.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
 	import CommandsForm from '$lib/components/admin/telegram/CommandsForm.svelte';
 	import {
 		BellRing,

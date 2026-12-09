@@ -9,8 +9,7 @@
 	import { page } from '$app/stores';
 	import { dev } from '$app/environment';
 	import { SearchX, TriangleAlert } from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
+	import { EmptyState, PageHeader } from '$lib/components/ui';
 	import { panelErrorCopy } from '$lib/admin/panelError.js';
 
 	$: status = $page.status;

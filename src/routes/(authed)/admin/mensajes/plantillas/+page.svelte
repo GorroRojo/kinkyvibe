@@ -2,9 +2,7 @@
 	import '$lib/admin/panel-forms.scss';
 	import { ChevronRight, Mail } from '@lucide/svelte';
 	import { fmtDateTime } from '$lib/admin/format.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card, PageHeader } from '$lib/components/ui';
 	import { areaBackLink } from '$lib/admin/nav.js';
 
 	export let data;
