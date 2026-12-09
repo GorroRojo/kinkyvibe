@@ -4,7 +4,7 @@
  * eventos, el material y les amigues la nombran por su `key`.
  *
  * - `key` es el nombre EXACTO con el que los posts la nombran en `tags:` (con mayúsculas, tildes y
- *   espacios: «Rancheadita Kinky»). Es lo que hoy es el `id` en src/lib/utils/hardcodedTags.js.
+ *   espacios: «Rancheadita Kinky»). Es lo que era el `id` en el viejo archivo hardcodedTags.js (borrado, decisión 0032).
  *   Es única entre las etiquetas vivas (índice `objects_etiqueta_key`, migración 0029).
  * - El `title` del objeto es el nombre para mostrar (el `visible_name` de hoy); sin uno propio, es
  *   igual a `key`.

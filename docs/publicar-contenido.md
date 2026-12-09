@@ -13,7 +13,7 @@ amigues, páginas de la wiki y etiquetas. No hay PRs, ramas `contenido/*` ni dep
   login de GitHub de le admin).
 - **Guardar dos veces seguidas** o desde dos pestañas: el panel manda el sha del texto que abrió;
   si alguien guardó en el medio, avisa (`FileChangedError`) y no pisa nada.
-- **Lo que ve quien edita**: «Guardado. Se ve enseguida en el sitio.» (`PublishStatus.svelte`).
+- **Lo que ve quien edita**: «Guardado. Se ve enseguida en el sitio.» (`src/lib/admin/saveCopy.js`; `PublishStatus.svelte` solo cuando queda una imagen nueva por publicarse).
 - **Lo que no es una publicación** (una imagen, un archivo) no se guarda por acá: va a la
   biblioteca (R2, [imagenes.md](imagenes.md)). Intentarlo da `NotInRepoError`.
 

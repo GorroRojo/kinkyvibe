@@ -20,6 +20,7 @@ import {
 	markRecentDiscarded,
 	pendingSaleId,
 	pruneDoorNotices,
+	pruneOldDoorLists,
 	stripStaleNotices,
 	isPendingSaleTicket,
 	markRecentSynced,
@@ -233,7 +234,9 @@ describe('buscar y guardar', () => {
 			savedAt: 5,
 			sales: [],
 			failed: [],
-			noticeUntil: null
+			noticeUntil: null,
+			// Hasta cuándo queda en el celu (`pruneOldDoorLists`): se guarda y se lee igual.
+			keepUntil: 9
 		};
 		expect(saveDoorState(storage, 'ev', state)).toBe(true);
 		expect(loadDoorState(storage, 'ev')).toEqual(state);
@@ -253,7 +256,8 @@ describe('buscar y guardar', () => {
 			savedAt: null,
 			sales: [],
 			failed: [],
-			noticeUntil: null
+			noticeUntil: null,
+			keepUntil: null
 		});
 		expect(saveDoorState(broken, 'ev', state)).toBe(false);
 		mem['kv-door:roto'] = '{no';
@@ -688,7 +692,8 @@ describe('puerta con link: lo guardado en el celu', () => {
 		savedAt: 5,
 		sales: [sale],
 		failed: [failed],
-		noticeUntil: null
+		noticeUntil: null,
+		keepUntil: 9
 	});
 
 	it('el link se guarda aparte de la puerta del panel', () => {
@@ -833,5 +838,88 @@ describe('avisos de puerta guardados en el celu (decisión 0053)', () => {
 		// Otra vez: ya no hay nada que sacar. Y sin almacenamiento, no tira.
 		expect(pruneDoorNotices(storage, until + DAY)).toBe(0);
 		expect(pruneDoorNotices(null)).toBe(0);
+	});
+});
+
+describe('pruneOldDoorLists (la lista se borra dos días después del evento)', () => {
+	const DAY = 24 * 60 * 60 * 1000;
+	const KEEP = Date.parse('2026-10-06T06:00:00-03:00');
+
+	function memStorage() {
+		/** @type {Record<string, string>} */
+		const mem = {};
+		const storage = /** @type {Storage} */ (
+			/** @type {unknown} */ ({
+				get length() {
+					return Object.keys(mem).length;
+				},
+				key: (/** @type {number} */ i) => Object.keys(mem)[i] ?? null,
+				getItem: (/** @type {string} */ k) => mem[k] ?? null,
+				setItem: (/** @type {string} */ k, /** @type {string} */ v) => {
+					mem[k] = v;
+				},
+				removeItem: (/** @type {string} */ k) => {
+					delete mem[k];
+				}
+			})
+		);
+		return { mem, storage };
+	}
+
+	/** @param {Record<string, unknown>} [extra] */
+	const saved = (extra = {}) =>
+		JSON.stringify({
+			list: [{ ticketId: 't1', holder: 'Persona Falsa', email: 'falsa@example.com' }],
+			queue: [],
+			sales: [],
+			failed: [],
+			savedAt: KEEP - 3 * DAY,
+			keepUntil: KEEP,
+			...extra
+		});
+
+	it('borra la lista y los últimos escaneos pasado keepUntil, del panel y de links', () => {
+		const { mem, storage } = memStorage();
+		mem['kv-door:pasado'] = saved();
+		mem['kv-door-recent:pasado'] = '[]';
+		mem['kv-puerta-link:pasado'] = saved();
+		mem['kv-puerta-link-recent:pasado'] = '[]';
+		mem['kv-door:proximo'] = saved({ keepUntil: KEEP + 30 * DAY });
+		mem['kv-door-sound'] = '1';
+		expect(pruneOldDoorLists(storage, KEEP)).toEqual([]);
+		expect(pruneOldDoorLists(storage, KEEP + 1).sort()).toEqual([
+			'kv-door:pasado',
+			'kv-puerta-link:pasado'
+		]);
+		expect(Object.keys(mem).sort()).toEqual(['kv-door-sound', 'kv-door:proximo']);
+	});
+
+	it('nunca con ingresos o ventas sin sincronizar, ni con una venta que no se registró', () => {
+		const { mem, storage } = memStorage();
+		const queue = [{ ticketId: 't1', at: KEEP - 3 * DAY, by: 'puerta' }];
+		const sales = [{ id: 's1', at: KEEP - 3 * DAY, tickets: [] }];
+		const failed = [{ id: 's2', at: KEEP - 3 * DAY, message: 'no se pudo' }];
+		mem['kv-door:ingreso'] = saved({ queue });
+		mem['kv-door:venta'] = saved({ sales });
+		mem['kv-puerta-link:fallida'] = saved({ failed });
+		mem['kv-door-recent:venta'] = '[]';
+		const before = { ...mem };
+		expect(pruneOldDoorLists(storage, KEEP + 10 * DAY)).toEqual([]);
+		expect(mem).toEqual(before);
+		// Ya sincronizado, la próxima vez se borra.
+		mem['kv-door:venta'] = saved();
+		expect(pruneOldDoorLists(storage, KEEP + 10 * DAY)).toEqual(['kv-door:venta']);
+		expect(mem['kv-door-recent:venta']).toBeUndefined();
+	});
+
+	it('una lista de antes (sin keepUntil) se borra a los 14 días de bajada', () => {
+		const { mem, storage } = memStorage();
+		mem['kv-door:vieja'] = saved({ keepUntil: undefined, savedAt: KEEP });
+		expect(pruneOldDoorLists(storage, KEEP + 14 * DAY)).toEqual([]);
+		expect(pruneOldDoorLists(storage, KEEP + 14 * DAY + 1)).toEqual(['kv-door:vieja']);
+	});
+
+	it('sin almacenamiento, no tira', () => {
+		expect(pruneOldDoorLists(null)).toEqual([]);
 	});
 });

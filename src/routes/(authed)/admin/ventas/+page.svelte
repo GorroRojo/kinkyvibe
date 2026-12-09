@@ -19,15 +19,11 @@
 	import { csvFilename } from '$lib/admin/csv.js';
 	import { formatARS, formatSignedARS } from '$lib/utils/money.js';
 	import { pastProfitHint, profitHint, profitLabel } from '$lib/admin/ganancia.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Badge, Card, EmptyState, PageHeader, Tabs } from '$lib/components/ui';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
-	import Tabs from '$lib/components/admin/panel/Tabs.svelte';
 	import CapacityBar from '$lib/components/admin/panel/CapacityBar.svelte';
 	import GoalProgress from '$lib/components/admin/panel/GoalProgress.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 
 	export let data;
 

@@ -10,11 +10,10 @@
 	import { ChartLine } from '@lucide/svelte';
 	import { csvFilename } from '$lib/admin/csv.js';
 	import { eventPanelLink } from '$lib/admin/nav.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card, EmptyState } from '$lib/components/ui';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
 	import BarList from '$lib/components/admin/panel/BarList.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import Chart from '$lib/components/admin/charts/Chart.svelte';
 	import { VISITS_MAX_DAYS, changeText } from '$lib/admin/statsPeriod.js';
 

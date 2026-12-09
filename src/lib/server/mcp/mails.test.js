@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { insertOrder } from '$lib/server/admin/testRows.js';
 import { MAILS_TOOL, reminderLabel } from './mails.js';
+import { ticketMailState } from './tools.js';
 
 const SLUG = 'fiesta-inventada';
 
@@ -149,6 +150,27 @@ describe('mails: lo que se le mandó a la gente de un evento', () => {
 		});
 	});
 
+	it('el mail con las entradas: enviados, sin mail, no salieron y rebotes, en cantidades', async () => {
+		await insertOrder(t.db, { slug: SLUG, email: 'una@example.com', created: NOW - 9e6 });
+		// Una venta en la puerta sin mail: no hay a quién mandárselo.
+		await insertOrder(t.db, { slug: SLUG, email: '', emailSentAt: null, created: NOW - 8e6 });
+		await insertOrder(t.db, { slug: SLUG, email: 'otra@example.com', emailSentAt: null });
+		const rebote = await insertOrder(t.db, { slug: SLUG, email: 'rebota@example.com' });
+		await run(`UPDATE orders SET email_problem = 'bounced' WHERE id = ?1`, rebote);
+		await insertOrder(t.db, { slug: SLUG, status: 'pending', emailSentAt: null });
+		await insertOrder(t.db, { slug: 'otra-fiesta', email: '', emailSentAt: null });
+		const r = /** @type {any} */ ((await MAILS_TOOL.run(ctx(), { evento: SLUG })).result);
+		expect(r.automaticos.entradas).toMatchObject({
+			compras_aprobadas: 4,
+			enviados: 1,
+			sin_mail: 1,
+			no_salieron: 1,
+			rebotaron: 1,
+			marcados_como_spam: 0
+		});
+		expect(JSON.stringify(r)).not.toMatch(/@example\.com/);
+	});
+
 	it('sin un evento, las opciones', async () => {
 		const r = /** @type {any} */ ((await MAILS_TOOL.run(ctx(), { evento: 'fiesta' })).result);
 		expect(r.encontrado).toBe(false);
@@ -159,6 +181,20 @@ describe('mails: lo que se le mandó a la gente de un evento', () => {
 		const r = /** @type {any} */ ((await MAILS_TOOL.run(ctx(), { evento: SLUG })).result);
 		expect(r.avisos).toEqual([]);
 		expect(Object.values(r.automaticos).every((v) => v === null)).toBe(true);
+	});
+});
+
+describe('ticketMailState (el `mail` de cada orden en `ventas`)', () => {
+	it('dice por qué no llegó', () => {
+		const base = { email: 'una@example.com', emailSent: true, emailProblem: null };
+		expect(ticketMailState(base)).toBe('enviado');
+		expect(ticketMailState({ ...base, emailProblem: 'bounced' })).toBe('el mail rebotó');
+		expect(ticketMailState({ ...base, emailProblem: 'complained' })).toBe(
+			'marcó el mail como spam'
+		);
+		expect(ticketMailState({ ...base, email: ' ', emailSent: false })).toMatch(/^sin mail/);
+		expect(ticketMailState({ ...base, email: null, emailSent: false })).toMatch(/^sin mail/);
+		expect(ticketMailState({ ...base, emailSent: false })).toMatch(/^no salió/);
 	});
 });
 

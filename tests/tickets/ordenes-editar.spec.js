@@ -74,7 +74,12 @@ test('editar una compra: datos, entradas y respuestas, con historial y deshacer'
 		await who.getByLabel('¿Alguna alergia?').fill('Maní');
 		const second = editor.locator('fieldset', { hasText: 'Entrada 2' });
 		await second.getByLabel('Nombre', { exact: true }).fill(`Otre ${id}`);
-		await second.getByLabel('¿Qué comida?').selectOption('Carnívora');
+		// «Una opción» se responde con radios (ChoiceCard), como en la compra (#683); antes era un
+		// `<select>`.
+		await second
+			.getByRole('group', { name: /¿Qué comida\?/ })
+			.getByRole('radio', { name: 'Carnívora' })
+			.check();
 		await shots(page, 'ordenes-editar-editor', order);
 
 		await editor.getByRole('button', { name: 'Guardar' }).click();
