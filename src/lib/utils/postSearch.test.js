@@ -5,7 +5,8 @@ import {
 	filterPosts,
 	suggestTags,
 	readSearchParams,
-	writeSearchParams
+	writeSearchParams,
+	tagsWithoutEffect
 } from './postSearch';
 
 const makeTM = () =>
@@ -163,5 +164,27 @@ describe('search params', () => {
 			tags: ['bondage'],
 			text: 'x'
 		});
+	});
+});
+
+describe('tagsWithoutEffect', () => {
+	it('includes parents every post has through a child', () => {
+		const tm = makeTM();
+		const set = tagsWithoutEffect(posts, tm);
+		// Todas tienen alguna práctica (bondage o impact play), aunque ninguna diga «prácticas».
+		expect(set.has('prácticas')).toBe(true);
+		expect(set.has('lugar')).toBe(true);
+		expect(set.has('bondage')).toBe(false);
+		expect(set.has('Online')).toBe(false);
+	});
+	it('a tag every post has directly', () => {
+		const tm = makeTM();
+		const set = tagsWithoutEffect(filterPosts(posts, { tags: ['Online'] }, tm), tm);
+		expect(set.has('Online')).toBe(true);
+		expect(set.has('lugar')).toBe(true);
+		expect(set.has('Presencial')).toBe(false);
+	});
+	it('is empty without posts', () => {
+		expect(tagsWithoutEffect([], makeTM()).size).toBe(0);
 	});
 });

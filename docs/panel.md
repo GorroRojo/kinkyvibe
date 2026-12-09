@@ -369,7 +369,7 @@ revisar" del Inicio.
 - **Una sola fuente**: `src/lib/server/admin/review.js`. `reviewRows()` arma las filas (con los
   constructores de `inicio.js`: `reviewItems`, `transferMissingItem`, `onlineMismatchItem`,
   `profileReviewItems`, `claimReviewItems`, `groupReviewItems`, `integrityReviewRow`, y los de las
-  filas de Etiquetas y del importador) y `reviewCount(rows)` es `rows.length`. La tarjeta del
+  filas de Etiquetas) y `reviewCount(rows)` es `rows.length`. La tarjeta del
   Inicio (`+page.server.js`) y el contador del menú (`panelCounts.js`, `review`) llaman a las dos con
   los mismos datos: `reviewQueries` (lo que no depende de los eventos), `reviewEventQueries` (lo que
   depende de los eventos que vienen) y `reviewTagUsage` (el uso de las etiquetas). Nada de esto le
@@ -390,9 +390,9 @@ revisar" del Inicio.
   son 2 o más), eventos con lugar y etiqueta «Online», perfiles nuevos y pedidos «Es mi perfil»
   (juntos si son 2 o más), **Etiquetas** («N cosas para revisar en Etiquetas»: sin declarar, fuera
   del árbol y referencias rotas, lo mismo que las pestañas de su tarjeta «Para revisar»; «Sin usar»
-  no cuenta), **el importador de contenido** («N archivos .md para revisar en Contenido → En la
-  base», su lista «Para revisar»), el chequeo nocturno y, al final, los **arreglos de contenido**
-  (abajo). Las de Etiquetas y del importador llevan a su página, que sigue mostrando su lista.
+  no cuenta), el chequeo nocturno y, al final, los **arreglos de contenido** (abajo). La de
+  Etiquetas lleva a su página, que sigue mostrando su lista. (La fila del importador de contenido
+  se fue con el importador: decisión 0032.)
 - **Arreglos de contenido** (gorrite, Mesa `tu-lista-contenido-panel`: «esto debería ser algo para
   admins, no para desarrollo»): tres filas que se despliegan y se resuelven ahí mismo, sin ir a
   otra página. Las arma `src/lib/server/admin/contentReview.js` (una consulta de cuatro sentencias
@@ -433,15 +433,7 @@ revisar" del Inicio.
     editor (`#sec-video`), donde alguien que conoce el audio la escribe
     ([imagenes.md](imagenes.md#video-transcripción-y-subtítulos)).
 - **Sin PRs de contenido** (gorrite, 9/10): el contenido vive solo en la base, así que los PRs
-  `contenido/*` de GitHub ya no son filas y ninguna página del panel los pide para esto. El estado
-  de un PR suelto (`contentPullStatus` en `src/lib/server/admin/contentPulls.js`) sigue para el
-  aviso «Guardado» del editor (`/admin/contenido/estado`) y para deshacer un borrado.
-- **El importador, desde lo guardado**: comparar cada .md del deploy con la base es demasiado para
-  cada página. Contenido → En la base guarda lo que encontró cada vez que se abre (y después de
-  importar, que la vuelve a cargar) en `review_snapshots` (migración 0047,
-  `src/lib/server/admin/reviewSnapshots.js`), y la fila dice «revisado …», como el chequeo nocturno.
-  Si nadie abre esa página después de un deploy con .md nuevos, la fila no se entera hasta que
-  alguien la abre.
+  `contenido/*` de GitHub ya no son filas y ninguna página del panel los pide para esto.
 - **Cuándo se actualiza el botón**: el layout lo calcula al cargar una página del panel y después
   de cada acción (guardar, confirmar una transferencia…), no en cada cambio de página.
 

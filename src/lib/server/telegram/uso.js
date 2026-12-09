@@ -19,6 +19,7 @@
  * la respuesta del bot, y si falla, se pierde ese conteo y nada más.
  */
 
+import { arDayKey } from '$lib/utils/dates.js';
 import { validateInitData } from './initData.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -72,8 +73,6 @@ export const USO_TIPOS = Object.freeze({
 
 /** @typedef {keyof typeof USO_TIPOS} UsoTipo */
 
-/** Argentina: UTC−3 todo el año, sin horario de verano (como analytics/report.js). */
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -82,7 +81,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * @param {number} ms
  */
 export function arDay(ms) {
-	return new Date(ms - AR_OFFSET_MS).toISOString().slice(0, 10);
+	return arDayKey(ms);
 }
 
 /** @param {number} n */
