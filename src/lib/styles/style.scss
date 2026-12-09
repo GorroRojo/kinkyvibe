@@ -1005,6 +1005,14 @@ article.wiki {
 		color: var(--callout-ink);
 		font-weight: 700;
 	}
+	/* el ícono del tipo (Lucide, `currentColor`: el color del título), del alto de la letra y
+	   centrado en el renglón */
+	.callout-icon {
+		width: 1.2em;
+		height: 1.2em;
+		margin-inline-end: 0.35em;
+		vertical-align: -0.25em;
+	}
 	summary.callout-title {
 		cursor: pointer;
 	}

@@ -131,8 +131,12 @@ describe('`[[a|b]]` y secciones `[[a#sección]]` (Obsidian)', () => {
 });
 
 describe('avisos `> [!aviso] Título` (Obsidian)', () => {
+	/** The callouts as HTML without their icons (the icon test is apart). @param {string} md @param {'libre' | 'corta'} path */
+	const plain = async (md, path) =>
+		(await render(md, path)).replace(/<svg class="callout-icon"[^]*?<\/svg>/g, '');
+
 	it.each(PATHS)('%s: a known type, with its title and body', async (path) => {
-		const html = await render(
+		const html = await plain(
 			'> [!aviso] Antes de *empezar*\n> Tené a mano una tijera.\n>\n> Otro párrafo.\n',
 			path
 		);
@@ -142,23 +146,45 @@ describe('avisos `> [!aviso] Título` (Obsidian)', () => {
 	});
 
 	it.each(PATHS)('%s: without a title, the type name', async (path) => {
-		const html = await render('> [!nota]\n> Algo.\n', path);
+		const html = await plain('> [!nota]\n> Algo.\n', path);
 		expect(html).toContain('<p class="callout-title">Nota</p><p>Algo.</p>');
 	});
 
 	it.each(PATHS)('%s: an unknown type keeps its text, with the common look', async (path) => {
-		const html = await render('> [!peligro] Ojo\n', path);
+		const html = await plain('> [!peligro] Ojo\n', path);
 		expect(html).toContain('<div class="callout" role="note"><p class="callout-title">Ojo</p>');
-		expect(await render('> [!peligro]\n', path)).toContain('callout-title">peligro</p>');
+		expect(await plain('> [!peligro]\n', path)).toContain('callout-title">peligro</p>');
 	});
 
 	it.each(PATHS)('%s: `-` folds it closed, `+` open', async (path) => {
-		expect(await render('> [!idea]- Más\n> Adentro.\n', path)).toContain(
+		expect(await plain('> [!idea]- Más\n> Adentro.\n', path)).toContain(
 			'<details class="callout callout-idea"><summary class="callout-title">Más</summary><p>Adentro.</p>'
 		);
 		expect(await render('> [!idea]+ Más\n', path)).toContain(
 			'<details class="callout callout-idea" open>'
 		);
+	});
+
+	it.each(PATHS)('%s: the title starts with the type icon, decorative', async (path) => {
+		const svg = (/** @type {string} */ html) =>
+			html.match(/<svg class="callout-icon"[^]*?<\/svg>/g);
+		const icons = {
+			aviso: 'm21.73 18-8-14', // triangle-alert
+			nota: '<circle cx="12" cy="12" r="10">', // info
+			idea: 'M9 18h6', // lightbulb
+			peligro: 'M7 11h10' // message-square-text, any other type
+		};
+		for (const [type, mark] of Object.entries(icons)) {
+			for (const md of [`> [!${type}] Título\n`, `> [!${type}]-\n> Adentro.\n`]) {
+				const html = await render(md, path);
+				const found = svg(html);
+				expect(found).toHaveLength(1);
+				expect(found?.[0]).toContain(mark);
+				expect(found?.[0]).toContain('aria-hidden="true"');
+				expect(found?.[0]).toContain('stroke="currentColor"');
+				expect(html).toMatch(/class="callout-title"><svg /);
+			}
+		}
 	});
 
 	it.each(PATHS)('%s: a plain quote, and `[!x]` not at the start, stay quotes', async (path) => {

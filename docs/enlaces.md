@@ -74,9 +74,11 @@ class="footnotes">`, el título escondido y las marcas `data-footnote-…` de lo
   `[[a\|b]]`. `[[a#^id]]` (un párrafo) lleva, por ahora, a la página.
 - **Avisos** (`src/lib/utils/callouts.js`), en los dos caminos (todavía no en la vista previa del
   panel, que los muestra como cita): una caja con una línea de color a la izquierda y el título en
-  negrita; sin título, el del tipo («Aviso»). Tipos con color: `aviso` (amarillo), `nota`
-  (violeta) e `idea` (verde); otro tipo se ve igual pero en gris, con su título. Con `-` o `+`
-  después del tipo (`> [!aviso]- Título`) se pliega, cerrado o abierto.
+  negrita, con el ícono del tipo adelante; sin título, el del tipo («Aviso»). Tipos con color e
+  ícono (Lucide, los del sitio): `aviso` (amarillo, triángulo), `nota` (violeta, «i») e `idea`
+  (verde, lamparita); otro tipo se ve igual pero en gris, con un globo de texto y su título
+  (gorrite eligió este aspecto, 9/12). Con `-` o `+` después del tipo (`> [!aviso]- Título`) se
+  pliega, cerrado o abierto.
 - Un `#` seguido de espacio es un título de Markdown, nunca una etiqueta.
 - `\@` y `\#` escriben el signo sin que sea mención ni etiqueta (`\@` ya anda).
 - Un enlace o una etiqueta dentro de código (`` `[[esto]]` `` o un bloque de código) no se toca.
