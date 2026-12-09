@@ -2938,6 +2938,19 @@
 		text-decoration: none;
 		font-weight: 700;
 	}
+	/* «Marcar a las N que faltan» es un <button> con el aspecto del link de abajo: sin esto salía
+	   gris, con la letra del navegador, y parecía apagado. */
+	button.link-btn {
+		width: 100%;
+		background: transparent;
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	button.link-btn:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
 	.danger-btn {
 		display: block;
 		width: 100%;
