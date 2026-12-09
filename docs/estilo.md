@@ -259,8 +259,10 @@ marca y su contraste no se tocan). En el resto:
   siempre; `menu={false}` deja la tira). Las no elegidas en `--accent-text` (5.4:1 sobre el gris),
   radios de la escala (`--radius-m`, `--radius-s`), sin hueco abajo cuando la barra es lo último
   de su caja, contador en `--info-bg` / `--info` (no un amarillo más; el de la barra lateral
-  sigue con `--counter`). El «← Eventos» de `PageHeader` lleva `ArrowLeft` de Lucide y se toca
-  en 44px (`.tap-target`).
+  sigue con `--counter`). El «volver» arriba del título (`back` de `PageHeader`) lleva
+  `ArrowLeft` de Lucide y se toca en 44px (`.tap-target`). Su estilo es `.kv-back` de
+  `panel.scss`: las páginas con encabezado propio (la ficha del evento, Nuevo evento, la plantilla
+  de un mail del evento, Agenda impresa) usan la misma clase, nunca un «←» de texto.
 - **Tarjetas.** En `Card`, las acciones van a la derecha del título (el título se parte antes de
   mandar el botón abajo; baja solo si la tarjeta es angosta). El borde de estado es una sombra de
   adentro: el título queda alineado con el de las tarjetas lisas.

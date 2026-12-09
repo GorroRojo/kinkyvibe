@@ -153,6 +153,7 @@ CI) va en la fase 0.
 - `nav-panel-c` · fase 0 · hecho · panel · Navegación del panel opción C, partes 1 y 2 · #301, #309, [0038](decisiones/0038-navegacion-del-panel-opcion-c.md)
 - `ficha-evento-7-pestanas` · fase 0 · hecho · panel · Ficha del evento con 7 pestañas y ▾ en el celu; mails a Mensajes · #303, #305
 - `panel-iconos-lateral` · fase 0 · hecho · panel · Íconos en las pestañas y modo del panel lateral por admin · #293
+- `panel-volver-igual` · fase 0 · hecho · panel · Los «volver» arriba del título se ven igual en todo el panel: la flecha de Lucide, letra chica gris y 44 px para tocar (`.kv-back` en `panel.scss`, lo usa `PageHeader`); la ficha del evento, Nuevo evento, la plantilla de un mail del evento y Agenda impresa dejan su «← » de texto o su estilo propio (auditoría del panel 2026-12, H9) · [estilo.md](estilo.md)
 - `estadisticas-pestanas` · fase 0 · hecho · panel · Estadísticas en pestañas (Ventas, Asistencia, Visitas) · #258
 - `estadisticas-por-pagina` · fase 0 · hecho · panel · Tarjeta «Visitas» en la ficha de un evento (Resumen) y en los editores de material, perfiles y la Kinkipedia: visitas de 7 y 30 días con un gráfico chiquito, de dónde llegan y, en un evento con entradas, los pasos de la compra; una sola consulta por las direcciones de esa página, sin demorar la ficha. Estadísticas › Visitas con `?pagina=` (y «Páginas más vistas» lleva ahí) · #645, [analiticas.md](analiticas.md#visitas-de-una-página)
 - `buscador-panel` · fase 0 · hecho · panel · Buscador del panel: tildes, acciones y operadores · #259, #269

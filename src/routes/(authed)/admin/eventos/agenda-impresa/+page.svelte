@@ -223,8 +223,8 @@
 
 <div class="agenda-impresa" class:ig={instagram}>
 	<section class="controls" aria-label={instagram ? 'Agenda impresa' : 'Qué va en el volante'}>
-		<a class="back" href="/admin/eventos/agenda"
-			><ArrowLeft size={16} aria-hidden="true" /> Agenda</a
+		<a class="back kv-back tap-target" href="/admin/eventos/agenda"
+			><ArrowLeft size={16} aria-hidden="true" />Agenda</a
 		>
 		<h1>Agenda impresa</h1>
 		<nav class="modes" aria-label="Qué armar">
@@ -436,12 +436,6 @@
 		font-size: var(--text-sm);
 	}
 	.back {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-3xs);
-		color: var(--link);
-		font-weight: 700;
-		text-decoration: none;
 		justify-self: start;
 	}
 	h1 {
