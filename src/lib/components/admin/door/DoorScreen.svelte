@@ -1291,7 +1291,7 @@
 	<meta name="theme-color" content="#16121a" />
 </svelte:head>
 
-<div class="door-root">
+<main class="door-root">
 	<div class="door">
 		<header class="bar">
 			{#if !linkMode}
@@ -2123,7 +2123,7 @@
 	</Sheet>
 
 	<OverrideDialog bind:this={overrideDialog} confirmLabel="Sí, vender igual" />
-</div>
+</main>
 
 <style>
 	/* Oscuro siempre (en la puerta hay poca luz), con los colores del sitio. Los tokens van en

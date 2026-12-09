@@ -47,6 +47,16 @@ describe('DoorScreen', () => {
 		expect(out).not.toContain('Cerrar la puerta en este celu');
 	});
 
+	it('es el <main> de la página, con la lista de la compu adentro (a11y B10)', () => {
+		// Ni el panel en modo puerta (`bare`) ni /puerta/[slug] ponen un <main> alrededor.
+		for (const extra of [{}, { doorBase: '/puerta/fiesta-inventada', doorLink: { label: 'x' } }]) {
+			const out = html(extra);
+			expect(out.match(/<main\b/g)).toHaveLength(1);
+			expect(out).toMatch(/^(<!--[^>]*-->)*<main class="door-root/);
+			expect(out.trimEnd()).toMatch(/<\/main>(<!--[^>]*-->)*$/);
+		}
+	});
+
 	it('con un link de puerta: ningún link al panel, sin pasar límites y con su vencimiento', () => {
 		const out = html({
 			doorBase: '/puerta/fiesta-inventada',
