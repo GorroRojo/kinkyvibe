@@ -178,7 +178,7 @@ CI) va en la fase 0.
 - `filtros-sin-efecto` · fase 0 · hecho · sitio · Esconder etiquetas del filtro que no cambiarían los resultados · #17, #556
 - `filtros-sin-efecto-madres` · fase 0 · hecho · sitio · En el árbol de filtros, una madre que no cambiaría los resultados («BDSM» después de «seguridad») no muestra su chip: sus hijas a la vista van sueltas · #17
 - `lectura-barra-progreso` · fase 0 · hecho · sitio · Barra de progreso de lectura: una barra fina arriba, solo en los textos largos de Material y Kinkipedia (gorrite, 12/10) · #560, #19, [0044](decisiones/0044-reglas-de-la-venta-de-entradas.md)
-- `lectura-ajustes` · fase 0 · algún día · sitio · Ajustes de lectura: tamaño de letra y tema; falta diseño · #20
+- `lectura-ajustes` · fase 0 · algún día · sitio · Ajustes de lectura: tamaño de letra y tema; prototipo detrás del interruptor `lectura_ajustes` (apagado), para mirar y decidir · #20
 - `textos-desplegables` · fase 0 · sigue · sitio · Secciones desplegables y notas al pie en los textos · #22
 - `fragmentos-reutilizables` · fase 0 · algún día · sitio · Fragmentos reutilizables de publicaciones y del glosario; falta diseño · #23
 - `negociacion-bottoms` · fase 0 · sigue · sitio · Negociación interactiva para bottoms (gorrite, 12/10); necesita una forma de meter componentes interactivos en los textos guardados en la base; #25 es el prototipo · #14, #25, [0044](decisiones/0044-reglas-de-la-venta-de-entradas.md)
