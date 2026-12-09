@@ -6,8 +6,8 @@ quien programa (personas y agentes): si cambiás cómo se escribe o se dibuja un
 en el mismo PR. Por qué es así: [0047](decisiones/0047-cuerpos-enlazados.md). La sintaxis de
 búsqueda (la que va dentro de una consulta viva) está en [buscar.md](buscar.md).
 
-> **Estado (8/12):** acordado con gorrite, **casi nada hecho todavía** (ya andan las tablas y las
-> notas al pie). Hoy anda Markdown con
+> **Estado (8/12):** acordado con gorrite, **casi nada hecho todavía** (ya andan las tablas, las notas
+> al pie, `[[a|b]]` y las secciones). Hoy anda Markdown con
 > los `[[término : texto]]` viejos (solo a la Kinkipedia) y las menciones `@`, y al guardar, los
 > `[[…]]`, `![[…]]`, `@` y `#` del cuerpo ya quedan como edges `enlaza` (abajo, «Al guardar»),
 > aunque todavía no se dibujen. «Lo que enlaza acá» ya está, detrás del interruptor
@@ -43,9 +43,9 @@ lo guarda y lo dibuja el sitio.
 | `texto[^1]` y `[^1]: la nota`         | Nota al pie, con su «volver».                                                              | GFM                 | sí                        |
 | tablas                                | Tablas de Markdown.                                                                        | GFM                 | sí                        |
 | `[[Consentimiento]]`                  | Enlace a ese objeto (cualquier tipo), por su título o sus otros nombres.                   | Obsidian            | solo a la Kinkipedia      |
-| `[[Consentimiento\|lo que dijimos]]`  | El mismo enlace con otro texto visible.                                                    | Obsidian, MediaWiki | —                         |
+| `[[Consentimiento\|lo que dijimos]]`  | El mismo enlace con otro texto visible.                                                    | Obsidian, MediaWiki | sí (solo a la Kinkipedia) |
 | `[[Consentimiento : lo que dijimos]]` | Lo mismo, la forma vieja del sitio (con espacios alrededor de `:`). Sigue andando siempre. | nuestra             | sí (solo a la Kinkipedia) |
-| `[[Consentimiento#En la práctica]]`   | Enlace a una sección.                                                                      | Obsidian            | —                         |
+| `[[Consentimiento#En la práctica]]`   | Enlace a una sección.                                                                      | Obsidian            | sí (solo a la Kinkipedia) |
 | `[[Consentimiento#^a1b2]]`            | Enlace a un párrafo (más adelante).                                                        | Obsidian            | —                         |
 | `![[Taller de cuerdas nivel 1]]`      | El objeto incrustado como tarjeta (un evento con su fecha y su botón, una imagen…).        | Obsidian            | —                         |
 | `#cuerdas`                            | Etiqueta dentro del texto (enlaza a la etiqueta; no se la suma al objeto, ver abajo).      | Obsidian            | —                         |
@@ -80,8 +80,8 @@ lo guarda y lo dibuja el sitio.
     nota, `<span class="nota-al-lado" role="note">`, y el número la nombra con `aria-controls`.
     En pantallas anchas (desde 80rem, en material y en la Kinkipedia; los eventos tienen su
     columna al costado) la copia va en el margen derecho, al lado de la línea de su número, y
-    tocar el número la resalta. Más angosto (y en los eventos) está cerrada: tocar el número (o Enter con el teclado) la abre ahí mismo, debajo de
-    la línea, sin saltar, y otro toque la cierra (`aria-expanded` en el número, para lectores de
+    tocar el número la resalta. Más angosto (y en los eventos) está cerrada: tocar el número (o
+    Enter con el teclado) la abre ahí mismo, debajo de la línea, sin saltar, y otro toque la cierra (`aria-expanded` en el número, para lectores de
     pantalla). La lista del final queda igual («Notas», solo para lectores de pantalla, y
     «Volver a la referencia 1»; sin ancla ni lugar en el índice): es lo que usa quien no tiene
     JS, quien toca con Ctrl/Cmd, y lo único que sale al imprimir (las copias no se imprimen).
@@ -90,6 +90,13 @@ lo guarda y lo dibuja el sitio.
   - En la lista corta, la limpieza deja solo `<section class="footnotes">`, el título escondido y
     las marcas `data-footnote-…` de los links; la caja de las tablas y las copias de las notas se
     suman después de limpiar.
+- **`[[a|b]]` y las secciones** (`src/lib/utils/wikiLink.js`), en los dos caminos y en la vista
+  previa: como los `[[…]]` de siempre, llevan a la Kinkipedia (`/wiki/<término>`). Sin texto
+  propio, un enlace a una sección se ve «Consentimiento > En la práctica» (como en Obsidian), y
+  `[[#En la práctica]]` lleva a una sección de la misma página. La sección se busca por el `id`
+  del título (el de `rehype-slug`); en un texto de la lista corta los títulos no tienen `id`, así
+  que ahí el enlace llega al principio de la página. Dentro de una tabla, la barra va escapada:
+  `[[a\|b]]`. `[[a#^id]]` (un párrafo) lleva, por ahora, a la página.
 - Un `#` seguido de espacio es un título de Markdown, nunca una etiqueta.
 - `\@` y `\#` escriben el signo sin que sea mención ni etiqueta (`\@` ya anda).
 - Un enlace o una etiqueta dentro de código (`` `[[esto]]` `` o un bloque de código) no se toca.

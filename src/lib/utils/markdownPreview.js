@@ -12,6 +12,7 @@
 import { micromark } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
 import { footnoteOptions } from './footnotes.js';
+import { isNewWikiLink, parseWikiLink } from './wikiLink.js';
 
 /** @param {string} s */
 const escapeHtml = (s) =>
@@ -31,7 +32,14 @@ export function wikiLinksToMarkdown(md) {
 		.map((part, i) =>
 			i % 2
 				? part
-				: part.replace(/\[\[([^\]\n]+)\]\]/g, (_, inner) => {
+				: part.replace(/\[\[([^\]\n]+)\]\]/g, (all, inner) => {
+						// `[[a|b]]`, `[[a#sección]]` (./wikiLink.js); las formas viejas, como siempre.
+						if (isNewWikiLink(inner)) {
+							const link = parseWikiLink(inner);
+							return link
+								? `<a href="${escapeHtml(link.href)}" class="wikilink">${escapeHtml(link.text)}</a>`
+								: all;
+						}
 						const [term, text] = String(inner)
 							.split(':')
 							.map((s) => s.trim());
