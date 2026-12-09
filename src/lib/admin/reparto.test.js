@@ -67,6 +67,31 @@ describe('eventIncome', () => {
 	});
 });
 
+describe('eventIncome con lo devuelto de órdenes que siguen aprobadas', () => {
+	it('resta `refunded_amount` (reembolso parcial o diferencia de un pase) de lo cobrado, como «Recaudado»', () => {
+		const income = eventIncome([
+			// MP con recargo y la diferencia de un pase devuelta.
+			order({ total: 10600, surcharge_amount: 600, refunded_amount: 4000 }),
+			// Transferencia con aporte al Fondo y lo devuelto a mano: el aporte queda.
+			order({
+				payment_method: 'transferencia',
+				total: 11000,
+				fondo_contribution: 1000,
+				refunded_amount: 2000
+			}),
+			// Nunca más que el total.
+			order({ total: 5000, refunded_amount: 9000 }),
+			order({ total: 10000, refunded_amount: null })
+		]);
+		expect(income.gross).toBe(10600 - 4000 + 11000 - 2000 + 0 + 10000);
+		expect(income.presale).toBe(10000 - 4000 + (10000 - 2000) + 0 + 10000);
+		expect(income.mpFee).toBe(600);
+		expect(income.fondoContributed).toBe(1000);
+		expect(income.partial).toEqual({ orders: 3, amount: 4000 + 2000 + 5000 });
+		expect(income.rows.find((r) => r.key === 'transferencia')?.amount).toBe(9000);
+	});
+});
+
 describe('el Fondo, orden por orden', () => {
 	it('cubrió más de lo que recibió: el Fondo le pasa la diferencia al evento', () => {
 		const income = eventIncome([

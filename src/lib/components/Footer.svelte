@@ -13,7 +13,8 @@
 		UserRound,
 		HandCoins,
 		Mail,
-		Users
+		Users,
+		Bot
 	} from '@lucide/svelte';
 	import { siTiktok, siInstagram, siTwitter, siYoutube, siTelegram } from 'simple-icons';
 	import SimpleIcon from '$lib/components/SimpleIcon.svelte';
@@ -21,8 +22,9 @@
 	import { contactLink, supportLink } from '$lib/utils/footer.js';
 	import { ORG_PROFILE_PATH } from '$lib/utils/organization.js';
 	/**
-	 * Datos del layout raíz (`member`).
-	 * @type {{ member?: boolean }}
+	 * Datos del layout raíz (`member`) y del de (content) (`bot`: el bot de Telegram, o `null` con
+	 * el bot apagado; decisión 0044).
+	 * @type {{ member?: boolean, bot?: { username: string, href: string } | null }}
 	 */
 	export let data = {};
 	$: cuenta = accountLink(data);
@@ -89,6 +91,12 @@
 						Telegram
 					</a>
 				</li>
+				{#if data.bot}
+					<li>
+						<a href={data.bot.href} target="_blank" rel="noopener"><Bot {style} />Bot de Telegram</a
+						>
+					</li>
+				{/if}
 				<li>
 					<a href="https://www.instagram.com/kinkyvibeargentina/" target="_blank" rel="me noopener">
 						<SimpleIcon icon={siInstagram} />

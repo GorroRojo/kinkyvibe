@@ -603,8 +603,12 @@ export function countProfilesToReviewQuery() {
  */
 function accountOrderBy(sort) {
 	const column = sort && Object.hasOwn(ACCOUNT_ORDER, sort.key) ? ACCOUNT_ORDER[sort.key] : null;
-	if (!column) return 'a.created_at DESC, a.id';
-	return `${column} ${sort?.dir === 'asc' ? 'ASC' : 'DESC'}, a.id`;
+	if (!column) return 'a.created_at DESC, a.id DESC';
+	const dir = sort?.dir === 'asc' ? 'ASC' : 'DESC';
+	// Por fecha, el id desempata en la misma dirección: así sirve el índice
+	// `accounts (created_at, id)` (migración 0089) y no hace falta ordenar aparte.
+	if (sort?.key === 'createdAt') return `a.created_at ${dir}, a.id ${dir}`;
+	return `${column} ${dir}, a.id`;
 }
 
 /** @type {Readonly<Record<string, string>>} */

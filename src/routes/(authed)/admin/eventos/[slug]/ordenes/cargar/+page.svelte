@@ -9,8 +9,7 @@
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { TicketPlus } from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card, PageHeader } from '$lib/components/ui';
 	import OverrideDialog from '$lib/components/admin/panel/OverrideDialog.svelte';
 	import WaitlistDoorNote from '$lib/components/admin/WaitlistDoorNote.svelte';
 	import { eventHref } from '$lib/admin/nav.js';

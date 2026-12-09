@@ -86,6 +86,7 @@ import { inBackground, sendOrderEmail, siteOrigin } from '$lib/server/tickets/in
 import { checkOverride, logOverride, readOverride } from '$lib/server/tickets/overrides.js';
 import { doorNoticeMatcher, isKinkyVibeDoor } from './doorNotices.js';
 import { doorNoticeKeepUntil } from '$lib/utils/doorNotices.js';
+import { doorListKeepUntil } from '$lib/utils/doorListKeep.js';
 import {
 	DOOR_LINK_PATH,
 	DOOR_LINK_TICKETS_MESSAGE,
@@ -110,6 +111,7 @@ import { DOOR_AUTO_PARAM } from '$lib/utils/doorEvents.js';
 import { NO_STORE, cachedPrior, doorContext, doorSeriesLabel } from './doorContext.js';
 import { openNowList, seenNow } from './presence.js';
 import { logDBError } from '$lib/server/db';
+import { doorReviewFailure, reportPurchaseFailure } from '$lib/server/telegram/purchaseAlerts.js';
 import { deliverExtra, extrasAvailability, orderExtras } from './extras.js';
 import {
 	EXTRA_HARD_MAX,
@@ -558,7 +560,19 @@ export function doorActions(getActor) {
 								? null
 								: DOOR_LINK_TICKETS_MESSAGE)
 					: undefined,
-				onSold: async ({ order, tickets, sale }) => {
+				onSold: async ({ order, tickets, sale, limits }) => {
+					// Pasó el cupo mientras estaba sin conexión: «Fallas en compras» por Telegram.
+					const over = doorReviewFailure(limits);
+					if (over) {
+						await reportPurchaseFailure({
+							db,
+							platform: event.platform,
+							code: over,
+							order,
+							origin,
+							fetch: event.fetch
+						});
+					}
 					// Con un link, el mail de compra solo sale en las ventas con conexión.
 					if (!sale.sendEmail || link) return;
 					await inBackground(
@@ -844,11 +858,15 @@ export async function doorList(event, actor) {
 	// Quienes tienen la página de la entrada abierta ahora, sin las que ya entraron. Lo mismo con
 	// un link: solo nombre y tipo, que la lista ya trae. El celu no lo guarda.
 	const openNow = openNowList(rows, seen);
+	// Hasta cuándo puede quedar la lista en el celu (también con un link): después se borra sola,
+	// salvo lo que falta sincronizar (`pruneOldDoorLists`).
+	const keepUntil = doorListKeepUntil({ start: config.start, end: config.end, now });
 	return json(
 		actor.link
-			? { at: now, tickets, counts, openNow }
+			? { at: now, keepUntil, tickets, counts, openNow }
 			: {
 					at: now,
+					keepUntil,
 					noticeUntil: doorNoticeKeepUntil({ start: config.start, end: config.end, now }),
 					tickets,
 					counts,

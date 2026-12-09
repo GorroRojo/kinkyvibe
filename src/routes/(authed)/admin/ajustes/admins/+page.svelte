@@ -1,9 +1,7 @@
 <script>
 	import '$lib/admin/panel-forms.scss';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { Badge, Card, PageHeader } from '$lib/components/ui';
 	import { areaBackLink } from '$lib/admin/nav.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
 	import { enhance } from '$app/forms';
 	import { askConfirm } from '$lib/admin/confirm.js';
 	import { brokenImage } from '$lib/admin/brokenImage.js';
