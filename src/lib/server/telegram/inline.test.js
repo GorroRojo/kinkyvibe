@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { soldOutFollowUp } from '$lib/utils/ticketCta.js';
-import { find, groupHits, prepareIndex } from '$lib/utils/search';
+import { extendIndex, find, groupHits, prepareIndex } from '$lib/utils/search';
 import {
 	EMPTY_MATERIAL,
 	INLINE_CACHE_SECONDS,
@@ -155,6 +155,33 @@ describe('selectInline', () => {
 		expect(new Set(kinds('wiki:'))).toEqual(new Set(['wiki', 'serie']));
 		expect(kinds('amigues:')).toEqual(['amigues']);
 		expect(kinds('amigues: cuerdas')).toEqual([]);
+	});
+});
+
+describe('selectInline: con la segunda parte del índice (cuerpos enteros, como el sitio)', () => {
+	const head = 'Un comienzo…';
+	const docs = [materialDoc('larga', { b: head }), materialDoc('corta', { b: 'Nada más.' })];
+	const rest = { v: 1, b: { '/material/larga': [head.length, ' y un final con mandarinazul.'] } };
+	const source = makeInlineSource(
+		/** @type {any} */ ({
+			raw: { v: 1, docs, tags: {} },
+			rest,
+			posts: [],
+			wikiPosts: [],
+			profiles: []
+		})
+	);
+
+	it('encuentra lo que está solo en el resto del cuerpo, igual que el sitio', () => {
+		const site = extendIndex(prepareIndex({ v: 1, docs, tags: {} }), /** @type {any} */ (rest));
+		const q = 'mandarinazul';
+		const found = selectInline(source, { types: null, text: q }, NOW);
+		expect(found.map((d) => d.h)).toEqual(
+			groupHits(find(site, q, { now: NOW }), NOW).flatMap((g) => g.hits.map((h) => h.doc.h))
+		);
+		expect(found.map((d) => d.h)).toEqual(['/material/larga']);
+		// Muestra el doc del índice, con el cuerpo recortado.
+		expect(found[0].b).toBe(head);
 	});
 });
 
