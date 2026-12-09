@@ -19,7 +19,8 @@
 export const NORMALIZED_PATHS = Object.freeze([
 	'/calendario.ics',
 	'/api/posts',
-	'/api/search-index.json'
+	'/api/search-index.json',
+	'/api/search-index-rest.json'
 ]);
 
 /** Prefijos (todo lo que va debajo). */

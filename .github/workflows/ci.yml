@@ -109,6 +109,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Colores y tamaños sueltos (docs/estilo.md): falla si algún archivo tiene más que en
+      # scripts/design-tokens-baseline.json. No necesita build.
+      - name: Design tokens ratchet
+        run: node scripts/design-tokens-ratchet.js
+
       # Respeta .prettierignore (los posts del CMS y los archivos de la lista temporal quedan afuera).
       # Si falla: `npm run format` y commiteá el resultado.
       - name: Prettier
