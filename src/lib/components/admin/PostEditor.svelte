@@ -74,7 +74,6 @@
 		splitMarkdown,
 		todayInArgentina
 	} from '$lib/utils/eventDraft.js';
-	import PublishStatus from '$lib/components/admin/PublishStatus.svelte';
 	import SaveButton from '$lib/components/admin/event-form/SaveButton.svelte';
 	import SaveStatus from '$lib/components/admin/event-form/SaveStatus.svelte';
 	import { saveCopy, savedSummary } from '$lib/admin/saveCopy.js';
@@ -89,7 +88,7 @@
 	 * Guarda con `use:enhance`: mientras guarda, «Guardar» queda apagado con «Guardando…»; al
 	 * terminar bien, vuelve a leer la página (`invalidateAll`) y las páginas que lo usan lo arman
 	 * de nuevo con el archivo guardado (`{#key data.post}`), como cuando la página se recargaba.
-	 * Los textos dependen de si guardar va a la base (`data.savesToDb`, $lib/admin/saveCopy.js).
+	 * Los textos de guardar: $lib/admin/saveCopy.js.
 	 */
 	/** @type {any} */
 	export let data;
@@ -105,7 +104,7 @@
 	const sha = data.post.sha ?? '';
 	const path = data.post.path ?? '';
 	/** Los eventos y el material se guardan en la base (se ven enseguida). */
-	const copy = saveCopy(data.savesToDb);
+	const copy = saveCopy();
 
 	/* ---------- the file ---------- */
 	/** @type {string} */
@@ -421,10 +420,7 @@
 	/* ---------- guardar ---------- */
 	let saving = false;
 	/** La confirmación de la barra: hasta que se vuelve a cambiar algo. */
-	$: savedMessage =
-		form?.save && !changed && !saving
-			? savedSummary({ savedToDb: form.savedToDb, pr: form.publish })
-			: '';
+	$: savedMessage = form?.save && !changed && !saving ? savedSummary() : '';
 
 	/** Lleva a «Antes de guardar» (puede estar arriba o abajo de la barra fija). */
 	function focusProblems() {
@@ -635,13 +631,11 @@
 			<Notice id="save-result">
 				{form.save}
 				{argDateLog(new Date())}
-				<br />{#if form.savedToDb}Se ve enseguida en el sitio.{:else}<PublishStatus
-						pr={form.publish}
-					/>{/if}
+				<br />Se ve enseguida en el sitio.
 			</Notice>
 		{/if}
 
-		<FilePreview {content} savesToDb={data.savesToDb} />
+		<FilePreview {content} />
 
 		<small class="later" id="save-help"
 			>{copy.editHelp}{#if copy.askGorrite}{' '}Si pasa más tiempo, avisale a
