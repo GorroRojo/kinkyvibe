@@ -228,6 +228,19 @@ export const FLAGS = Object.freeze({
 			'(docs/estilo.md, «Carrusel de la portada»). `?carrousel` lo muestra apagado solo en ' +
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
+	},
+	grafo_objetos: {
+		label: 'Grafo de los objetos (prototipo)',
+		description:
+			'Prototipo para mirar: la página /grafo dibuja cómo se enlazan los eventos, el material, los ' +
+			'perfiles y la Kinkipedia (lo que enlaza su texto, con [[…]], @ o #), estilo Obsidian. Cada ' +
+			'persona ve solo lo que puede ver, como en «Lo que enlaza acá». No hay link a la página ' +
+			'todavía. Apagado, /grafo da 404.',
+		tech:
+			'src/lib/server/contenido/grafo.js (los edges `enlaza`, con las reglas de ' +
+			'./loQueEnlaza.js), src/lib/utils/grafoLayout.js (el acomodo, en el navegador) y ' +
+			'src/routes/(content)/grafo. Sin migración.',
+		envVar: 'GRAFO_OBJETOS_ENABLED'
 	}
 });
 
@@ -438,6 +451,16 @@ export function fediversoEnabled(platform) {
  */
 export function carruselPortadaEnabled(platform) {
 	return isFlagOn(getDB(platform), 'carrusel_portada');
+}
+
+/**
+ * Atajo para las rutas: ¿está prendido el prototipo del grafo de los objetos? (plan
+ * `grafo-objetos`).
+ *
+ * @param {App.Platform | undefined} platform
+ */
+export function grafoObjetosEnabled(platform) {
+	return isFlagOn(getDB(platform), 'grafo_objetos');
 }
 
 /**

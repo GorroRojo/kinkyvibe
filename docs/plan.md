@@ -395,7 +395,7 @@ CI) va en la fase 0.
 - `event-venues-borrar` · fase 2 · hecho · contenido · Borrar la tabla vieja `event_venues`: `legacyVenueEdge` fuera de la importación, la entrada del modo demo y la prueba que la usaba, y la migración 0075 con `DROP TABLE` (gorrite, Mesa `chica-592-event-venues` y `pr-625-chicas`), aplicada en producción y en preview el 4/11 con un marcador de time travel antes · #625, [objetos.md](objetos.md#pendiente-fase-2-en-sus-propios-pasos)
 - `url-cambiar` · fase 2 · sigue · panel · Cambiar la dirección (URL) de un evento u otro objeto desde el panel, con redirección 301 desde la vieja (necesita migración). Un evento que ya tiene ventas también se puede cambiar, con una advertencia («ya tiene ventas…») y una redirección temporal que vence 30 días después de que termina el evento, para que no queden reglas para siempre (gorrite, Mesa `chica-536-direccion-con-ventas`)
 - `borrar-para-siempre` · fase 2 · algún día · panel · Purga definitiva de lo borrado, por une superadmin
-- `grafo-objetos` · fase 2 · algún día · contenido · Vista de grafo de los objetos, estilo Obsidian
+- `grafo-objetos` · fase 2 · algún día · contenido · Vista de grafo de los objetos, estilo Obsidian; prototipo en /grafo detrás del interruptor `grafo_objetos` (apagado), para mirar y decidir · [enlaces.md](enlaces.md)
 - `perfil-campos-cv` · fase 2 · algún día · contenido · Campos de perfil: afiliación, formación, experiencia, habilidades (TODO en `types.d.js`; microformato `h-resume`)
 - `datos-1` · fase 2 · sigue · datos · ver Mesa
 - `datos-2-chequeo-por-pedido` · fase 2 · hecho · datos · El «¿cambió algo?» de la caché una sola vez por pedido, y caché para `/amigues` · #324
