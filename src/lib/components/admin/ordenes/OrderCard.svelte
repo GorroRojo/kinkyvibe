@@ -21,7 +21,7 @@
 	 * varias compras, `selected` y `onSelect` (la casilla al lado del nombre).
 	 */
 	import { enhance } from '$app/forms';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge } from '$lib/components/ui';
 	import DniReveal from '$lib/components/admin/DniReveal.svelte';
 	import InvoicedCheck from '$lib/components/admin/InvoicedCheck.svelte';
 	import ReopenTransferButton from '$lib/components/admin/panel/ReopenTransferButton.svelte';

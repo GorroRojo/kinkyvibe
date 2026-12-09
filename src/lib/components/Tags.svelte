@@ -2,7 +2,7 @@
 	import { flip } from 'svelte/animate';
 	import { scale } from 'svelte/transition';
 	import { filteredTags } from '$lib/utils/stores';
-	import TagChip from '$lib/components/TagChip.svelte';
+	import TagChip from '$lib/components/ui/TagChip.svelte';
 	import { tagPagePath } from '$lib/utils/series.js';
 
 	/**@type {string[]}*/

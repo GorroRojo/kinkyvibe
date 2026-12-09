@@ -9,7 +9,7 @@
 	import GlosarioTree from '$lib/components/GlosarioTree.svelte';
 	import { wikiTagManager, query, searchOpen, searchPrefill } from '$lib/utils/stores';
 	import { SearchX } from '@lucide/svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
+	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import { goto } from '$app/navigation';
 	import { freshSiteTags } from '$lib/utils/siteTags.js';
 	// Qué más cubre el buscador del sitio: una sola fuente (searchScope.js).
