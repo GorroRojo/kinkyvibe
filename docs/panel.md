@@ -103,8 +103,9 @@ sigue cobrando ese (auditoría de confiabilidad, O36). Ajustes **no lleva pesta�
   sección, la de la ficha del evento y los filtros de Ventas, Perfiles y Propinas): un botón
   «Sección: Órdenes ▾» de ancho entero, lleno de violeta (la navegación principal
   de la página), que abre la lista; sin tira que se desliza. En la ficha del evento, las acciones
-  del encabezado bajan debajo de las pestañas, más chicas: Editar y «⋯ Acciones» (Ver página,
-  Duplicar, Imagen para compartir). `menuCaption` cambia «Sección» («Pestaña», «Ver»). Desde
+  del encabezado quedan en el encabezado, más chicas, arriba de las pestañas: Editar y «⋯ Acciones»
+  (Ver página, Duplicar, Imagen para compartir); editando, «⋯ Acciones» va a la derecha del título.
+  `menuCaption` cambia «Sección» («Pestaña», «Ver»). Desde
   el 12/10 `menu` es lo de siempre en `Tabs`: una barra nueva también pasa a la lista (gorrite).
 - **El «Dónde» de un evento en el panel**: un lugar vinculado («Sucede en») manda sobre el
   «Dónde» en texto libre que pudo quedar de antes, como en la página pública (`eventPlace.js`).
