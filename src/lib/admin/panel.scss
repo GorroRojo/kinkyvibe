@@ -160,6 +160,26 @@
 :root[data-theme='dark'] .kv-panel {
 	@include dark;
 }
+// Interruptor «Más contraste y toques de 24 px» (`contraste_aa`; docs/estilo.md, «Contraste AA»):
+// el gris del tema claro, un poco más oscuro (#6e6e6e daba 4,39:1 sobre --bg). Los dos selectores
+// del tema oscuro pesan más, así que este solo cuenta en claro.
+html.kv-aa .kv-panel {
+	--muted: #696969; /* 4,73:1 sobre --bg, 5,49:1 sobre blanco */
+}
+// En el tema oscuro el rosa se usa sobre todo como texto sobre fondo oscuro: ahí el rosa de antes
+// lee mejor (el más oscuro daba 3,05:1). Con el interruptor, el tema oscuro queda como siempre.
+@mixin rosa-de-antes {
+	--1: hsl(319, 90%, 60%);
+	--1-dark: hsl(319, 100%, 40%);
+}
+@media (prefers-color-scheme: dark) {
+	:root.kv-aa[data-theme='auto'] .kv-panel {
+		@include rosa-de-antes;
+	}
+}
+:root.kv-aa[data-theme='dark'] .kv-panel {
+	@include rosa-de-antes;
+}
 
 .kv-panel {
 	background: var(--bg);

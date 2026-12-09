@@ -229,6 +229,20 @@ export const FLAGS = Object.freeze({
 			'(docs/estilo.md, «Carrusel de la portada»). `?carrousel` lo muestra apagado solo en ' +
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
+	},
+	contraste_aa: {
+		label: 'Más contraste y toques de 24 px',
+		description:
+			'Para que todes puedan leer y tocar bien: el rosa de la marca un poco más oscuro (los ' +
+			'textos rosas y los botones con letra blanca llegan al contraste mínimo de accesibilidad), ' +
+			'los números de la grilla del mes y los pronombres sin transparencia, unos grises del panel ' +
+			'un poco más oscuros y las etiquetas chicas de las listas de al menos 24 px de alto. Es una ' +
+			'prueba para mirar el sitio así antes de decidir. Apagado, se ve como siempre.',
+		tech:
+			'Clase `kv-aa` en el <html> (src/lib/server/contrasteAa.js); los estilos cuelgan de ' +
+			'`html.kv-aa` (src/lib/styles/style.scss, src/lib/admin/panel.scss y algunos componentes). ' +
+			'docs/estilo.md, «Contraste AA». Sin migración.',
+		envVar: 'CONTRASTE_AA_ENABLED'
 	}
 });
 

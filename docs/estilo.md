@@ -127,6 +127,28 @@ son sombras: esos quedan como están.
 - **`--scrim`**: el fondo detrás de diálogos y hojas, violeta translúcido en los dos temas (en
   oscuro, más oscuro).
 
+### Contraste AA
+
+Con el interruptor `contraste_aa` (apagado; [interruptores.md](interruptores.md)) el `<html>` lleva
+la clase `kv-aa` (`src/lib/server/contrasteAa.js`) y cambia esto (mismo tono, menos luz). Es la
+propuesta de la auditoría de accesibilidad de diciembre (`docs/auditorias/a11y-2026-12.md`) para que
+gorrite la mire antes de decidir; si se queda, los valores pasan a `:root` y se borra el interruptor.
+
+| Token o regla                                          | Antes                                     | Con `kv-aa`                                             |
+| ------------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------- |
+| `--1` (style.scss)                                     | `hsl(319, 90%, 60%)` · 3,35:1 / 2,89:1    | `hsl(319, 90%, 42%)` · 5,28:1 / 4,55:1                  |
+| `--1-dark` (style.scss)                                | `hsl(319, 100%, 40%)` · 5,33:1            | `hsl(319, 100%, 34%)` · 6,91:1                          |
+| `--muted` del panel, tema claro (panel.scss)           | `#6e6e6e` · 4,39:1 sobre `--bg`           | `#696969` · 4,73:1 sobre `--bg`                         |
+| Pronombres (`.p-pronoun`, Card)                        | 80 % / 70 % de opacidad · 2,47:1          | sin opacidad                                            |
+| Números de la grilla del mes (calendario)              | negro al 50 % con el día al 70 % · 2,66:1 | `--muted`, sin opacidad; lo pasado, fondo `--bg` y gris |
+| Atajos «g i» del menú del panel, contadores de Eventos | 75 % / 80 % de opacidad · 2,98:1 / 2,75:1 | sin opacidad                                            |
+| `.kv-tag` (chips de etiquetas)                         | ~22 px de alto                            | `min-height: 1.5rem` (24 px)                            |
+| Barras de la grilla del mes                            | 23,4 px                                   | `min-height: 1.7rem` (24,5 px)                          |
+
+Contraste: rosa como texto sobre blanco (que es el mismo que blanco sobre rosa) / sobre `--bg`. El
+tema oscuro del panel vuelve al rosa de antes (ahí el rosa es texto sobre fondo oscuro, y el más
+oscuro daba 3,05:1), así que en oscuro no cambia nada.
+
 ## Foco
 
 - Teclado: anillo violeta (`--focus-ring`) en todo lo que se puede enfocar (`:focus-visible`).
