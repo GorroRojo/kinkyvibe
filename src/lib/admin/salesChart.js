@@ -8,10 +8,9 @@
  * de "días antes del evento" es una resta.
  */
 
+import { AR_UTC_OFFSET_MS } from '../utils/dates.js';
 import { SALE_CHANNELS, SALE_CHANNEL_LABELS, saleChannel } from '../utils/saleChannel.js';
 
-/** Argentina no tiene horario de verano: UTC−3 fijo (igual que el resto del sitio). */
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const WEEKDAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -34,7 +33,7 @@ export const MIN_HISTORY_DAYS = 3;
  * @param {number} ms
  */
 export function dayNumber(ms) {
-	return Math.floor((ms - AR_OFFSET_MS) / DAY_MS);
+	return Math.floor((ms + AR_UTC_OFFSET_MS) / DAY_MS);
 }
 
 /**

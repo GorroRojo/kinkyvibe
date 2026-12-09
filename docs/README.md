@@ -50,6 +50,8 @@ Otras guías sueltas:
 
 - [`README.md`](../README.md) de la raíz: qué es el sitio y cómo arrancar.
 - [`CLAUDE.md`](../CLAUDE.md): reglas para los agentes (también valen para humanes).
+- [`auditorias/`](auditorias/rendimiento-2026-12.md): auditorías con sus mediciones (rendimiento,
+  diciembre de 2026).
 
 ## Cómo mantener esto
 

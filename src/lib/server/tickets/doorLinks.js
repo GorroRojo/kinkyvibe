@@ -31,6 +31,7 @@ import { hitRateLimit } from '$lib/server/db/rateLimit.js';
 import { toBase64url } from '$lib/utils/base64.js';
 import { parseLocalDate } from '$lib/server/tickets/discounts.js';
 import { toTime } from '$lib/server/tickets/config.js';
+import { AR_UTC_OFFSET_MS, arClock } from '$lib/utils/dates.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 
@@ -120,7 +121,6 @@ export const DOOR_LINK_TICKETS_LIMIT = Object.freeze({ limit: 150, windowSeconds
 /** Mails de compra que puede mandar un link por hora (solo en ventas con conexión). */
 export const DOOR_LINK_EMAIL_LIMIT = Object.freeze({ limit: 40, windowSeconds: 60 * 60 });
 
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
 /** Token nuevo, al azar (256 bits). */
@@ -178,10 +178,10 @@ export function defaultDoorLinkExpiry(config, now = Date.now()) {
 	if (start === null) return now + 12 * HOUR_MS;
 	const end = toTime(config.end);
 	const last = end !== null && end > start ? end : start;
-	const local = new Date(last - AR_OFFSET_MS);
+	const local = arClock(last);
 	const endOfDay =
-		Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 23, 59, 59, 999) +
-		AR_OFFSET_MS;
+		Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 23, 59, 59, 999) -
+		AR_UTC_OFFSET_MS;
 	return endOfDay + DOOR_LINK_GRACE_HOURS * HOUR_MS;
 }
 

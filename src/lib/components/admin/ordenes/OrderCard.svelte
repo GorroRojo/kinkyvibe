@@ -10,7 +10,8 @@
 	 * transferencia por confirmar; «Reenviar mail» en una aprobada; «Deshacer rechazo» en una
 	 * transferencia cancelada por une admin; la casilla «Facturada» si la compra se factura; y en
 	 * «Más» lo raro: corregir el mail, pasar a otro evento (OrderMove) y reembolsar (con su paso de
-	 * confirmación). En todas,
+	 * confirmación). En cada entrada de una aprobada que no ingresó, «Pasar la entrada» (HolderRow,
+	 * PassTicketForm). En todas,
 	 * «Editar» (OrderEditor: quien compró, cada entrada y las respuestas) y, si se editó, «Editado
 	 * por X el dd/mm» con el historial y «Deshacer» (OrderHistory).
 	 *
@@ -21,7 +22,7 @@
 	 * varias compras, `selected` y `onSelect` (la casilla al lado del nombre).
 	 */
 	import { enhance } from '$app/forms';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge } from '$lib/components/ui';
 	import DniReveal from '$lib/components/admin/DniReveal.svelte';
 	import InvoicedCheck from '$lib/components/admin/InvoicedCheck.svelte';
 	import ReopenTransferButton from '$lib/components/admin/panel/ReopenTransferButton.svelte';
@@ -152,7 +153,9 @@
 		</p>
 	{/if}
 	{#if o.refundedAmount}<p class="admin-note">
-			Reembolso parcial en Mercado Pago: {formatARS(o.refundedAmount)} (quedan {formatARS(left)})
+			Reembolso parcial{o.method === 'mercadopago' ? ' en Mercado Pago' : ''}: {formatARS(
+				o.refundedAmount
+			)} (quedan {formatARS(left)})
 		</p>{/if}
 	{#if o.priceChange}<p class="admin-note">{o.priceChange}</p>{/if}
 	{#if o.note}
@@ -165,7 +168,15 @@
 	{#if o.holders.length}
 		<ul class="holders" aria-label="Entradas">
 			{#each o.holders as h, i (i)}
-				<HolderRow holder={h} index={i} answers={groups.holders[i]} {onFilter} />
+				<HolderRow
+					holder={h}
+					index={i}
+					answers={groups.holders[i]}
+					{onFilter}
+					pass={o.status === 'approved' && h.issued && !h.checkedIn
+						? { orderId: o.id, form }
+						: null}
+				/>
 			{/each}
 		</ul>
 	{/if}
@@ -180,7 +191,8 @@
 		{#if o.status === 'approved'}
 			· {#if o.emailProblem}<strong class="mail-problem"
 					>{EMAIL_PROBLEM[o.emailProblem] ?? 'mail enviado'}</strong
-				>{:else}{o.emailSent ? 'mail enviado' : 'mail NO enviado'}{/if}
+				>{:else if o.emailSent}mail enviado{:else if !String(o.email ?? '').trim()}sin mail{:else}mail
+				NO enviado{/if}
 		{/if}
 		{#if o.status === 'refunded'}
 			· reembolsada {o.refundedAt ? shortTime(o.refundedAt) : ''}{o.refundedBy

@@ -193,6 +193,21 @@ describe('resendUnsentOrderEmails', () => {
 		expect((await getOrder(t.db, fresh.id))?.email_sent_at).toBeNull();
 	});
 
+	it('no toma una orden aprobada sin mail (una venta en la puerta sin mail)', async () => {
+		const door = await paidOrder(NOW - H);
+		await t.db.prepare("UPDATE orders SET buyer_email = '' WHERE id = ?1").bind(door.id).run();
+		const up = resend();
+		const r = await resendUnsentOrderEmails({
+			db: t.db,
+			origin: ORIGIN,
+			fetch: up.fetch,
+			now: NOW
+		});
+		expect(r).toEqual({ sent: 0, failed: 0, skipped: 0 });
+		expect(up.posts).toHaveLength(0);
+		expect((await getOrder(t.db, door.id))?.email_sent_at).toBeNull();
+	});
+
 	it('una orden gratis a una dirección con «No fui yo» no sale y no se vuelve a tomar', async () => {
 		const email = 'no-fui-yo@example.com';
 		const url = String(await optOutUrl(t.db, ORIGIN, email));

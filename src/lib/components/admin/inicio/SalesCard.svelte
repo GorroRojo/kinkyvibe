@@ -7,8 +7,7 @@
 	 * cero. El gráfico tiene una tabla equivalente para lectores de pantalla.
 	 * Prop: `sales` (SalesSummary de inicio.js).
 	 */
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card } from '$lib/components/ui';
 	import CapacityBar from '$lib/components/admin/panel/CapacityBar.svelte';
 	import GoalProgress from '$lib/components/admin/panel/GoalProgress.svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';

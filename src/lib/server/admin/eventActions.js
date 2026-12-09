@@ -6,8 +6,11 @@ import { getEventTickets } from '$lib/server/tickets/events.js';
 import {
 	getGateway,
 	inBackground,
+	mailDomainOk,
 	sendOrderEmailResult,
+	sendPassEmail,
 	sendDateChangeEmails,
+	sendDifferenceRefundEmail,
 	sendRefundEmail,
 	sendStreamLinkEmails,
 	siteOrigin
@@ -29,11 +32,18 @@ import {
 	movePlan,
 	movePreview,
 	moveOrder,
+	readMoveDifference,
 	readMoveTarget,
 	undoMove
 } from '$lib/server/admin/orderMove.js';
 import { eventHref } from '$lib/admin/nav.js';
 import { fieldsForEvent } from '$lib/server/tickets/signupFields.js';
+import {
+	passLinks,
+	passTicket,
+	readPassInput,
+	validatePassInput
+} from '$lib/server/tickets/pass.js';
 import { dniQueryDigits } from '$lib/admin/orderFormat.js';
 import { cancelTransfer, getOrder, updateBuyerEmail } from '$lib/server/tickets/orders.js';
 import { isSuppressed } from '$lib/server/email/suppressions.js';
@@ -166,7 +176,18 @@ export async function afterMove({
 				edit: moved.editId,
 				...(undoes ? { undoes } : {}),
 				...(moved.cleared ? { checkinsCleared: moved.cleared } : {}),
-				...(moved.limits.length ? { overrides: moved.limits } : {})
+				...(moved.limits.length ? { overrides: moved.limits } : {}),
+				...(moved.refunded ? { refundedDifference: moneyDetail(moved.refunded) } : {}),
+				...(moved.plan.extras.length
+					? {
+							extras: moved.plan.extras.map((e) => ({
+								id: e.id,
+								quantity: e.quantity,
+								delivered: e.delivered,
+								travels: e.travels
+							}))
+						}
+					: {})
 			}
 		});
 		await logOverride(db, locals, {
@@ -190,6 +211,26 @@ export async function afterMove({
 			})) === 'sent';
 	} catch (error) {
 		console.error(`[tickets] no se pudo mandar el mail del pase de ${before.id}:`, error);
+	}
+	// La diferencia devuelta por Mercado Pago: su propio mail (a mano, lo avisa le admin).
+	if (moved.refunded?.via === 'mercadopago') {
+		try {
+			await inBackground(
+				sendDifferenceRefundEmail({
+					db,
+					order: moved.order,
+					amount: moved.refunded.amount,
+					key: moved.refunded.key,
+					fetch
+				}),
+				platform
+			);
+		} catch (error) {
+			console.error(
+				`[tickets] no se pudo mandar el aviso de la diferencia de ${before.id}:`,
+				error
+			);
+		}
 	}
 	queueWaitlistAdvance({
 		platform,
@@ -901,6 +942,74 @@ export const eventTicketActions = {
 		};
 	},
 
+	// «Pasar la entrada» (pass.js): la entrada queda a nombre de otra persona, con QR y código
+	// nuevos, y le sale el mail en el momento (lo pide un botón). Queda en el historial de la compra
+	// y en Actividad sin el nombre ni el mail.
+	pass: async ({ locals, url, params, platform, request, fetch }) => {
+		const admin = requireAdmin(locals, url);
+		const db = getDB(platform);
+		if (!db) return fail(503, { pass: { ok: false, message: 'Sin base de datos.' } });
+		const input = readPassInput(await request.formData());
+		const where = { order: input.orderId, ticket: input.index };
+		const order = await getOrder(db, input.orderId);
+		if (!order || order.event_slug !== params.slug || input.index < 0) {
+			return fail(400, { pass: { ok: false, ...where, message: 'No encontramos esa entrada.' } });
+		}
+		const checked = validatePassInput(input);
+		const errors = checked.ok ? {} : checked.errors;
+		if (checked.ok) {
+			// Antes de cambiar nada: el QR de antes deja de andar, así que el mail tiene que poder llegar.
+			if (await isSuppressed(db, checked.values.email)) {
+				errors.email = 'Esa dirección pidió no recibir mails de Kinky Vibe.';
+			} else if (!(await mailDomainOk(checked.values.email))) {
+				errors.email = 'Ese dominio no recibe mails: revisá el mail.';
+			}
+		}
+		if (!checked.ok || Object.keys(errors).length) {
+			return fail(400, {
+				pass: { ok: false, ...where, message: 'Revisá los datos marcados.', errors }
+			});
+		}
+		const fields = await fieldsForEvent(db, params.slug);
+		const r = await passTicket(db, {
+			order,
+			index: input.index,
+			values: checked.values,
+			fields,
+			by: admin.login
+		});
+		if (!r.ok) return fail(r.status, { pass: { ok: false, ...where, message: r.message } });
+		const origin = siteOrigin(url);
+		const links = await passLinks(db, {
+			order,
+			ticket: r.ticket,
+			index: input.index,
+			fields,
+			origin,
+			platform
+		});
+		const mail = await sendPassEmail({ db, order, ticket: r.ticket, links, origin, fetch });
+		const n = input.index + 1;
+		await logAdminAction(db, locals, {
+			action: 'ticket.pass',
+			targetType: 'order',
+			targetId: order.id,
+			// Sin el nombre ni el mail de nadie: quedan en el historial de la compra (Órdenes).
+			summary: `Pasó la entrada ${n} de ${orderReference(order.id)} a otra persona`,
+			detail: { event: params.slug, edit: r.editId, ticket: n, mail, links: links.length }
+		});
+		const sent = mail === 'sent' || mail === 'simulated';
+		return {
+			pass: {
+				ok: true,
+				...where,
+				message: sent
+					? `La entrada ${n} ya es de ${checked.values.name}: le mandamos su entrada a ${checked.values.email}.`
+					: `La entrada ${n} ya es de ${checked.values.name}, pero el mail no salió. Para reintentar, volvé a pasársela.`
+			}
+		};
+	},
+
 	// «Pasar a otro evento…» (orderMove.js, decisión 0060): sin `confirm`, solo la confirmación
 	// (precios, diferencia, cupo y límites); con `confirm`, pasa la compra (con `override`, la clave
 	// de los límites que vio le admin).
@@ -925,7 +1034,24 @@ export const eventTicketActions = {
 				orderMove: { ok: true, order: order.id, message: '', preview: movePreview(r.plan) }
 			};
 		}
-		const r = await moveOrder(db, { order, to, by: admin.login, override: readOverride(form) });
+		const r = await moveOrder(db, {
+			order,
+			to,
+			by: admin.login,
+			override: readOverride(form),
+			difference: readMoveDifference(form),
+			gateway: () => getGateway(fetch)
+		});
+		if (!r.ok && 'refundedOnly' in r && r.refundedOnly) {
+			// La diferencia salió por MP pero el pase no: queda en Actividad.
+			await logAdminAction(db, locals, {
+				action: 'order.move_refund',
+				targetType: 'order',
+				targetId: order.id,
+				summary: `Devolvió la diferencia de ${orderReference(order.id)} (${formatARS(r.refundedOnly.amount)}) pero no se pudo pasar`,
+				detail: { event: order.event_slug, to: to.slug, ...moneyDetail(r.refundedOnly) }
+			}).catch((error) => console.error(`[tickets] no se pudo anotar ${order.id}:`, error));
+		}
 		if (!r.ok) {
 			return fail(r.status, {
 				orderMove: {
@@ -1083,6 +1209,12 @@ export function dateChangeSendMessage(r, who) {
 }
 
 /**
+ * La diferencia devuelta, para Actividad (sin la clave de idempotencia).
+ * @param {import('$lib/server/admin/orderMove.js').MoveRefund} r
+ */
+const moneyDetail = (r) => ({ amount: r.amount, via: r.via, method: r.method });
+
+/**
  * Qué pasó al pasar una compra (o deshacer el pase), para le admin.
  *
  * @param {Extract<Awaited<ReturnType<typeof moveOrder>>, { ok: true }>} r
@@ -1091,6 +1223,19 @@ export function dateChangeSendMessage(r, who) {
 export function moveMessage(r, sent) {
 	const ref = orderReference(r.order.id);
 	const parts = [`${ref} ahora es de «${r.plan.to.title}».`];
+	if (r.refunded) {
+		parts.push(
+			r.refunded.via === 'mercadopago'
+				? `Mercado Pago le devuelve ${formatARS(r.refunded.amount)}; le avisamos por mail.`
+				: `Devolvele ${formatARS(r.refunded.amount)} a mano: ya quedó anotado en la compra.`
+		);
+	}
+	const stay = r.plan.extras.filter((e) => !e.travels);
+	if (stay.length) {
+		parts.push(
+			`${stay.length === 1 ? 'Un extra no pasó' : `${stay.length} extras no pasaron`} (el evento nuevo no lo${stay.length === 1 ? '' : 's'} tiene o no le alcanza el tope): quedó en el historial.`
+		);
+	}
 	if (r.cleared) {
 		parts.push(
 			r.cleared === 1

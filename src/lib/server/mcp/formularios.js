@@ -5,7 +5,8 @@
  *
  * - **Leer** (`buscar` y `leer` con `tipo: formulario`): la definición (nombre, dirección, texto,
  *   quién responde, evento, privacidad, quién ve las respuestas, preguntas), la dirección pública,
- *   si recibe respuestas y CUÁNTAS tiene. Nunca las respuestas ni quién respondió.
+ *   si recibe respuestas y cuántas tiene. Las respuestas, con `respuestas` (./respuestas.js), como
+ *   las muestra su página del panel (gorrite, 8/12).
  * - **Crear** (`crear_borrador` con `tipo: formulario`) y **editar** (`editar_objeto`): con la
  *   misma vista previa y aplicar que lo demás, por las acciones del panel («Formulario nuevo»,
  *   «Guardar» y «Recibe respuestas» del editor), que validan con `checkFormSave` y dejan su fila en
@@ -89,16 +90,16 @@ const ACCESS_IN = /** @type {Record<string, string>} */ ({
 	cuenta: 'account',
 	entrada: 'ticket'
 });
-const PRIVACY_IN = /** @type {Record<string, string>} */ ({
+export const PRIVACY_IN = /** @type {Record<string, string>} */ ({
 	con_nombre: 'named',
 	anonimo: 'anonymous',
 	que_elija: 'choose'
 });
-const AUDIENCE_IN = /** @type {Record<string, string>} */ ({
+export const AUDIENCE_IN = /** @type {Record<string, string>} */ ({
 	organizadores: 'organizers',
 	admins: 'admins'
 });
-const KIND_IN = /** @type {Record<string, string>} */ ({
+export const KIND_IN = /** @type {Record<string, string>} */ ({
 	texto: 'text',
 	texto_corto: 'short',
 	opciones: 'choice',
@@ -110,14 +111,14 @@ const KIND_IN = /** @type {Record<string, string>} */ ({
 	fecha: 'date',
 	foto: 'photo'
 });
-const CLASS_OF = /** @type {Record<string, string>} */ ({
+export const CLASS_OF = /** @type {Record<string, string>} */ ({
 	form: 'formulario',
 	survey: 'encuesta',
 	template: 'plantilla'
 });
 
 /** @param {Record<string, string>} map @param {string} value */
-const keyOf = (map, value) => Object.keys(map).find((k) => map[k] === value) ?? value;
+export const keyOf = (map, value) => Object.keys(map).find((k) => map[k] === value) ?? value;
 
 /**
  * Lo que se suma a la descripción de cada herramienta por los formularios.
@@ -126,7 +127,7 @@ const keyOf = (map, value) => Object.keys(map).find((k) => map[k] === value) ?? 
 const TOOL_TEXT = /** @type {Record<string, string>} */ ({
 	buscar:
 		' También formularios (`tipo: formulario`): nombre, dirección, si recibe respuestas y cuántas tiene.',
-	leer: ' Un formulario (`tipo: formulario`): su configuración y sus preguntas, la dirección pública, si recibe respuestas y cuántas tiene (nunca las respuestas ni quién respondió); uno «quienes tenían entrada», también `envio`: a cuántas compras les llegó el link, cuántas fallaron, si está programado o pedido y a cuántas les falta (nunca a quién).',
+	leer: ' Un formulario (`tipo: formulario`): su configuración y sus preguntas, la dirección pública, si recibe respuestas y cuántas tiene (las respuestas, con `respuestas`); uno «quienes tenían entrada», también `envio`: a cuántas compras les llegó el link, cuántas fallaron, si está programado o pedido y a cuántas les falta (nunca a quién).',
 	vista_previa:
 		' Formularios: `crear_borrador` y `editar_objeto` con `tipo: formulario`. Uno nuevo nace cerrado: abrirlo es otra edición (`abierto: true`). Los formularios no tienen historial: no se deshacen. `mandar_formulario` manda (o programa con `cuando`) el link de un formulario «quienes tenían entrada» a las compras confirmadas de su evento, y `cancelar_envio_formulario` cancela un envío programado: la vista previa dice a cuántas compras les llega y no manda nada; `aplicar` lo manda en el momento.',
 	aplicar:
@@ -143,7 +144,7 @@ const CAMBIOS_TEXT =
 	'nace cerrado) y preguntas (la lista entera, en orden: `[{ id?, pregunta, tipo, obligatoria?, ' +
 	'opciones?, ayuda?, bajo?, alto?, minimo?, maximo? }]`; `tipo`: texto (largo), texto_corto, ' +
 	'opciones, varias_opciones, lista (desplegable, elegir una), casilla, puntaje, numero, fecha, ' +
-	'foto (la persona sube una imagen; el conector nunca ve las fotos); ' +
+	'foto (la persona sube una imagen; `respuestas` da dónde verla en el panel); ' +
 	'`id`: el que da `leer`, para mantener una pregunta; varias_opciones y lista llevan de 2 a 40 ' +
 	'opciones, varias_opciones ninguna con «|»; numero puede llevar minimo y maximo; fecha se ' +
 	'responde aaaa-mm-dd).';
@@ -151,7 +152,8 @@ const CAMBIOS_TEXT =
 /** Lo que se suma a las instrucciones del servidor por los formularios. @param {boolean} edit */
 export const formsInstructions = (edit) =>
 	' `buscar` y `leer` con `tipo: formulario` muestran cada ' +
-	'formulario y cuántas respuestas tiene, nunca las respuestas' +
+	'formulario y cuántas respuestas tiene, y `respuestas` las da como su página del panel (quién ' +
+	'respondió solo si la privacidad lo deja ver; son datos privados: usalos solo para lo que pidió le admin)' +
 	(edit
 		? '; `crear_borrador` crea uno (nace cerrado) y `editar_objeto` lo cambia o lo abre. Los formularios no tienen historial ni se deshacen. La otra excepción de mails: `mandar_formulario` manda el link de un formulario «quienes tenían entrada» a las compras confirmadas de su evento (ya, o programado con `cuando`) y `cancelar_envio_formulario` cancela uno programado, siempre después de mostrar la vista previa (a cuántas compras les llega) y de que la persona diga que sí; `mails` y `leer` muestran a cuántas les llegó, nunca a quién.'
 		: '.');
@@ -192,7 +194,7 @@ function formLinks(f) {
 	};
 }
 
-/** Una fila corta (búsquedas y opciones). Nunca respuestas: solo cuántas. @param {Form & { responses: number }} f */
+/** Una fila corta (búsquedas y opciones): cuántas respuestas, no cuáles. @param {Form & { responses: number }} f */
 export function formBrief(f) {
 	return {
 		tipo: FORM_TYPE,
@@ -261,7 +263,7 @@ function questionOut(q) {
 }
 
 /** El título de un evento (o su dirección). @param {string | null} slug */
-async function eventTitle(slug) {
+export async function eventTitle(slug) {
 	if (!slug) return null;
 	const r = await resolveEvent(slug).catch(() => ({ event: null }));
 	return r.event?.slug === slug ? r.event.title : slug;
@@ -298,7 +300,7 @@ async function formSendInfo(ctx, f) {
 
 /**
  * Lo que devuelve `leer` de un formulario: la definición, la dirección pública, si recibe
- * respuestas y cuántas tiene. NUNCA las respuestas, nombres ni mails.
+ * respuestas y cuántas tiene. Las respuestas no: esas, con `respuestas` (./respuestas.js).
  * @param {ToolContext} ctx
  * @param {Form & { responses: number }} f
  */

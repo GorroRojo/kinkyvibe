@@ -21,9 +21,8 @@
 	import { deserialize, enhance } from '$app/forms';
 	import { invalidateAll, replaceState } from '$app/navigation';
 	import { ReceiptText, TicketPlus, TriangleAlert } from '@lucide/svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card, EmptyState } from '$lib/components/ui';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import OverrideDialog from '$lib/components/admin/panel/OverrideDialog.svelte';
 	import Segmented from '$lib/components/ui/Segmented.svelte';
 	import OrderCard from '$lib/components/admin/ordenes/OrderCard.svelte';

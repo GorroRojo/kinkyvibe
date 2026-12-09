@@ -22,6 +22,7 @@
 	import CardRow from '$lib/components/CardRow.svelte';
 	import FeedLinks from '$lib/components/FeedLinks.svelte';
 	import { partLabel } from '$lib/utils/partes.js';
+	import { copyUrl } from '$lib/utils/mediaCopies.js';
 	export let data;
 	/**
 	 * El día de una barra de la grilla, para lectores de pantalla («viernes 30 de octubre»). Al
@@ -193,7 +194,10 @@
 				{@const featuredEvent =
 					events?.filter((e) => e.meta.tags.includes('KinkyVibe'))?.[0] ??
 					events?.filter((e) => e.meta.featured)?.[0]}
-				{@const background = featuredEvent?.meta?.featured}
+				<!-- Una celda mide menos de 200 px: alcanza la copia de 360 px (con la de 720 o el
+				     original, la grilla bajaba ~1 MB de más en escritorio). Sin copia, el original. -->
+				{@const background =
+					copyUrl(featuredEvent?.meta?.featured, 360) || featuredEvent?.meta?.featured}
 				<div
 					class="day"
 					class:today
@@ -277,6 +281,13 @@
 			¿Te gusta algo que se repite? <a href="/wiki#series">Mirá todas las series</a> y seguí sus próximas
 			ediciones.
 		</p>
+		{#if data.bot}
+			<p class="series-link bot-link">
+				¿Usás Telegram? Preguntale al <a href={data.bot.href} target="_blank" rel="noopener"
+					>bot de Kinky Vibe</a
+				> por los próximos eventos.
+			</p>
+		{/if}
 	</div>
 </div>
 
@@ -293,6 +304,16 @@
 		max-width: min(50rem, calc(100% - 32px));
 		a {
 			font-weight: 700;
+		}
+	}
+	/* Discreta (decisión 0044; gorrite, Mesa 8/12): no compite con «suscribirte a este calendario». */
+	.bot-link {
+		font-size: var(--step--1);
+		color: var(--muted);
+		margin-top: -1.5em;
+		a {
+			font-weight: 400;
+			color: inherit;
 		}
 	}
 	.subscribe {

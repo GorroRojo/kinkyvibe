@@ -102,7 +102,7 @@ describe('PostEditor: «Antes de guardar» con links a los campos', () => {
 
 describe('PostEditor: el «guardado» es el aviso verde compartido', () => {
 	const EVENT = EVENT_WITHOUT_TITLE.replace("title: ''", 'title: Fiesta de prueba');
-	const body = editEvent(EVENT, { save: 'Guardado.', savedToDb: true });
+	const body = editEvent(EVENT, { save: 'Guardado.' });
 
 	it('Notice verde con su ícono, sin «✅»', () => {
 		const at = body.indexOf('id="save-result"');

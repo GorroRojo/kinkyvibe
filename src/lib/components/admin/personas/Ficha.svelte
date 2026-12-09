@@ -34,11 +34,8 @@
 	import { KIND_LABELS, ROLE_LABELS } from '$lib/utils/perfiles.js';
 	import { fondoOptionLabel, orderReference } from '$lib/utils/tickets.js';
 	import { formatARS } from '$lib/utils/money.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Badge, Card, EmptyState, PageHeader } from '$lib/components/ui';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 
 	/** @type {any} */
 	export let data;

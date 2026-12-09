@@ -46,7 +46,7 @@ export async function load({ locals, url, params, platform, setHeaders, fetch })
 		// La edición anterior de la serie es otro evento: une organizadore no la ve.
 		who.organizer ? null : previousSales(db, params.slug, eventStart),
 		// Extras de la compra (decisión 0056): aparte de lo de las entradas.
-		extrasSummary(db, params.slug),
+		extrasSummary(db, params.slug, { byOrder: true }),
 		// La ganancia (Gastos y reparto).
 		eventProfits(db, [params.slug])
 	]);

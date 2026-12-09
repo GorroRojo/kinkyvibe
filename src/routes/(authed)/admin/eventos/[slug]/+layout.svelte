@@ -15,9 +15,8 @@
 	import DateChangeOffer from '$lib/components/admin/DateChangeOffer.svelte';
 	import { CalendarDays, Copy, Ellipsis, ExternalLink, ImageDown, Pencil } from '@lucide/svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, TagChip } from '$lib/components/ui';
 	import Tabs from '$lib/components/ui/Tabs.svelte';
-	import TagChip from '$lib/components/TagChip.svelte';
 	import { EVENT_TABS, eventHref, eventTabOf } from '$lib/admin/nav.js';
 	import { transfersHref } from '$lib/admin/links.js';
 	import { eventBadges, panelPlaceText, shortDate, timeRange } from '$lib/admin/eventFormat.js';

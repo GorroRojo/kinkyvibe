@@ -204,7 +204,7 @@ describe('guardar: el «Lugar» del evento', () => {
 				save({ content: withTodayUpdated(file.raw), sha: file.sha, lugar: '', lugarCambio: '1' })
 			)
 		);
-		expect(res).toMatchObject({ save: 'Guardado', savedToDb: true });
+		expect(res).toMatchObject({ save: 'Guardado' });
 		expect(commits).toHaveLength(0);
 		expect(await venueRow()).toBeNull();
 		expect(await audit('event.venue_remove')).toHaveLength(1);
@@ -299,11 +299,11 @@ describe('guardar en la base', () => {
 	it('el lugar se vincula igual y el texto guardado es el mismo que sin el «Lugar»', async () => {
 		expect(files).toHaveLength(1);
 		const plain = await saveFromDb({});
-		expect(plain.res).toMatchObject({ save: 'Guardado', savedToDb: true });
+		expect(plain.res).toMatchObject({ save: 'Guardado' });
 		await resetDB(t.db);
 		const v = await lugar();
 		const withVenue = await saveFromDb({ lugar: String(v.id), lugarCambio: '1' });
-		expect(withVenue.res).toMatchObject({ save: 'Guardado', savedToDb: true, venueSaved: true });
+		expect(withVenue.res).toMatchObject({ save: 'Guardado', venueSaved: true });
 		// Nada fue a GitHub: el evento está en la base.
 		expect(withVenue.commits).toHaveLength(0);
 		expect(withVenue.raw).toContain('title: Fiesta Inventada (cambiada)');
@@ -332,7 +332,7 @@ describe('guardar en la base', () => {
 				)
 			)
 		);
-		expect(res).toMatchObject({ save: 'Guardado', savedToDb: true, venueSaved: true });
+		expect(res).toMatchObject({ save: 'Guardado', venueSaved: true });
 		const raw = /** @type {string} */ (await client.getFile('t', FIXTURE_PATH));
 		expect(raw).toMatch(
 			new RegExp(`^updated_date: '?${formatPostDate(todayInArgentina())}'?$`, 'm')
