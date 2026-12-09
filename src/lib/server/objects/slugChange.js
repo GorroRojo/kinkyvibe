@@ -14,7 +14,6 @@
 
 import { ObjectError } from './errors.js';
 import { SLUG_MAX, saveObject } from './save.js';
-import { revisionStatement } from '../contenido/revisions.js';
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -214,7 +213,7 @@ export async function changeObjectSlug(db, { type, id, newSlug, actor, now = Dat
 		{
 			actor,
 			now,
-			also: (self) => [
+			also: () => [
 				// Si la nueva era una dirección vieja (de este u otro objeto), deja de redirigir.
 				db.prepare('DELETE FROM slug_redirects WHERE type = ?1 AND old_slug = ?2').bind(type, slug),
 				db
@@ -224,9 +223,9 @@ export async function changeObjectSlug(db, { type, id, newSlug, actor, now = Dat
 						 ON CONFLICT (type, old_slug) DO UPDATE SET object_id = excluded.object_id,
 							created_at = excluded.created_at, created_by = excluded.created_by`
 					)
-					.bind(type, current.slug, current.id, now, actor),
-				revisionStatement(db, self, 'panel')
+					.bind(type, current.slug, current.id, now, actor)
 			]
+			// La versión la escribe saveObject() (#802), con origen 'panel'.
 		}
 	);
 	return { slug, path: def.base + slug, changed: true };
