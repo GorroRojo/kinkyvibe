@@ -1,6 +1,7 @@
 /**
  * Ventas › Códigos y la pestaña Códigos del evento se arman igual (auditoría del panel 2026-12,
- * H4): la lista primero y «Nuevo código» al costado en la compu, abajo en el celu, con el mismo
+ * H4): la lista primero y «Nuevo código» al costado en la compu (Ventas, en una pantalla ancha),
+ * abajo en el celu, con el mismo
  * formulario (los campos en el mismo orden). En Ventas, «+ Nuevo código» deja el cursor en
  * «Código».
  */
@@ -8,11 +9,13 @@ import { expect, test } from '@playwright/test';
 import { ticketsE2EEvent } from './event.js';
 
 const PAGES = [
-	{ name: 'Ventas › Códigos', url: '/admin/ventas/codigos', list: 'Códigos' },
+	// Ventas tiene una tabla más ancha: el formulario va al costado desde 1500 px.
+	{ name: 'Ventas › Códigos', url: '/admin/ventas/codigos', list: 'Códigos', wide: 1600 },
 	{
 		name: 'pestaña Códigos del evento',
 		url: `/admin/eventos/${ticketsE2EEvent()}/codigos`,
-		list: 'Códigos de este evento'
+		list: 'Códigos de este evento',
+		wide: 1280
 	}
 ];
 const FIELDS = [
@@ -24,11 +27,11 @@ const FIELDS = [
 	/^Válido hasta/
 ];
 
-for (const { name, url, list } of PAGES) {
+for (const { name, url, list, wide } of PAGES) {
 	test(`${name}: la lista primero y el formulario al costado (compu) o abajo (celu)`, async ({
 		page
 	}) => {
-		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.setViewportSize({ width: wide, height: 900 });
 		await page.goto(url, { waitUntil: 'networkidle' });
 		const listCard = page.getByRole('heading', { name: list, exact: true });
 		const form = page.locator('form', { has: page.getByRole('button', { name: 'Crear código' }) });

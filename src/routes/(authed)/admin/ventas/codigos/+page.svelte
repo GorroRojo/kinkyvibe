@@ -1,8 +1,9 @@
 <script>
 	/**
 	 * Códigos de descuento: lista con usos (y CSV), alta y activar/desactivar. Como la pestaña
-	 * Códigos de la ficha del evento: la lista primero y «Nuevo código» al costado en la compu (abajo
-	 * en el celu), con el mismo formulario (`CodeForm`; auditoría del panel 2026-12, H4).
+	 * Códigos de la ficha del evento: la lista primero y «Nuevo código» al costado en una pantalla
+	 * ancha (abajo en las demás: esta tabla es más ancha), con el mismo formulario (`CodeForm`;
+	 * auditoría del panel 2026-12, H4).
 	 */
 	import '$lib/admin/panel-forms.scss';
 	import { enhance } from '$app/forms';
@@ -189,14 +190,15 @@
 	.codes :global(tr.inactive td:not(:last-child)) {
 		opacity: 0.7;
 	}
-	/* La lista primero y «Nuevo código» al costado en la compu (abajo en el celu), como en la
-	   pestaña Códigos de la ficha del evento. */
+	/* La lista primero y «Nuevo código» al costado, como en la pestaña Códigos de la ficha del
+	   evento. Acá la tabla tiene más columnas (Evento, Vigencia), así que el formulario va al
+	   costado recién en una pantalla ancha; antes, abajo de la lista. */
 	.codes-layout {
 		display: grid;
 		gap: var(--space-xs);
 		align-items: start;
 	}
-	@media (min-width: 1100px) {
+	@media (min-width: 1500px) {
 		.codes-layout {
 			grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
 		}
