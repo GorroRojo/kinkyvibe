@@ -5,8 +5,11 @@
  * organizadores y la página pública nunca la ven.
  *
  * Qué compra es «para facturar» ({@link TO_INVOICE_SQL}, {@link countsForInvoicing}): una orden
- * aprobada con plata de por medio, es decir con total mayor que 0 y que no se devolvió entera (lo
- * cobrado menos los reembolsos parciales, `REVENUE_SQL` de $lib/utils/salesGoal.js, mayor que 0).
+ * aprobada con plata **por las entradas** que no se devolvió entera: `total` mayor que 0 y lo pagado
+ * por las entradas menos el reembolso parcial ({@link INVOICE_AMOUNT_SQL}) mayor que 0. Ese es
+ * también el monto que muestra la lista (auditoría de plata 2026-12, R2). Los extras no se facturan
+ * (gorrite, Mesa 9/12: «los extras van a la barra directamente comúnmente, así que no haría falta
+ * facturarlos»): una compra con las entradas en $ 0 y solo extras no aparece.
  * Entra cualquier canal y medio (online, puerta, cargada a mano). No entran las cortesías ni lo
  * que salió $ 0 a la gorra, las reservas sin pagar ni las reembolsadas.
  *
@@ -21,18 +24,35 @@ import { logAdminAction } from '$lib/server/admin/audit.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 
+/**
+ * Lo que hay que facturar de una orden, en SQL: lo que se pagó por las entradas (`total`, con el
+ * recargo de MP) menos lo devuelto (`refunded_amount`), sin los extras. Lo devuelto se resta
+ * primero de las entradas y solo lo que pase de `total` sería de los extras: es la regla que hoy
+ * usa «Recaudado» (`REVENUE_SQL`) y la recomendada a gorrite (A CONFIRMAR, Mesa 9/12,
+ * `plata-reembolso-parcial-extras`).
+ */
+export const INVOICE_AMOUNT_SQL = REVENUE_SQL;
+
 /** La condición de una orden «para facturar», sobre la tabla `orders` (con o sin alias). */
-export const TO_INVOICE_SQL = `status = 'approved' AND total > 0 AND ${REVENUE_SQL} > 0`;
+export const TO_INVOICE_SQL = `status = 'approved' AND total > 0 AND ${INVOICE_AMOUNT_SQL} > 0`;
 
 /** Cuántas compras sin facturar trae la lista como mucho (las más viejas). */
 export const INVOICE_LIST_LIMIT = 500;
 
 /**
+ * {@link INVOICE_AMOUNT_SQL} sobre una orden ya leída.
+ * @param {{ total: number, refunded_amount?: number | null }} order
+ */
+export function invoiceAmount(order) {
+	return orderRevenue(order);
+}
+
+/**
  * {@link TO_INVOICE_SQL} sobre una orden ya leída.
- * @param {{ status: string, total: number, refunded_amount?: number | null }} order
+ * @param {{ status: string, total: number, extras_amount?: number | null, refunded_amount?: number | null }} order
  */
 export function countsForInvoicing(order) {
-	return order.status === 'approved' && Number(order.total) > 0 && orderRevenue(order) > 0;
+	return order.status === 'approved' && Number(order.total) > 0 && invoiceAmount(order) > 0;
 }
 
 /**
@@ -222,7 +242,8 @@ function toRow(r) {
 			channel: /** @type {string | null} */ (r.channel),
 			payment_method: /** @type {string | null} */ (r.payment_method)
 		}),
-		total: Number(r.total),
+		// Lo que hay que facturar (las entradas, menos un reembolso parcial; sin los extras).
+		total: invoiceAmount(/** @type {any} */ (r)),
 		quantity: Number(r.quantity),
 		createdAt,
 		month: invoiceMonthKey(createdAt),
