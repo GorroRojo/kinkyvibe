@@ -1,8 +1,8 @@
 <script>
 	/**
 	 * Ficha de un evento: encabezado (imagen, título, fecha, lugar, etiquetas y acciones) y las
-	 * pestañas de `EVENT_TABS` (en el celu, un botón con la pestaña actual que abre la lista, y las
-	 * acciones del encabezado, más chicas, debajo: Editar y «⋯ Acciones»; gorrite, 11/10). Las
+	 * pestañas de `EVENT_TABS` (en el celu, un botón con la pestaña actual que abre la lista; las
+	 * acciones del encabezado, más chicas, quedan en el encabezado: Editar y «⋯ Acciones»). Las
 	 * pestañas con vistas (Ventas: Totales, Órdenes, Lista de espera; Mails: Mandar
 	 * un aviso, Plantillas) muestran sus vistas como botones debajo (la lista de espera, solo con el
 	 * interruptor prendido o si el evento ya la usa). Las pestañas muestran lo que hay para revisar:
@@ -147,6 +147,29 @@
 				><ImageDown {...icon} /> Imagen para compartir</a
 			>
 		</div>
+		<!-- En el celu, las acciones van más chicas, en el mismo encabezado (debajo del título, arriba
+		de las pestañas: así no separan la navegación de lo que se ve; auditoría del panel, H6). -->
+		<div class="mactions">
+			{#if !editing}
+				<a class="kv-btn ghost small" href={eventHref(e.slug, 'editar')}
+					><Pencil {...icon} /> Editar</a
+				>
+			{/if}
+			<!-- svelte-ignore a11y-no-noninteractive-element-interactions (Escape cierra) -->
+			<details class="more-actions" bind:this={moreActions} on:keydown={moreActionsKey}>
+				<summary class="kv-btn ghost small"><Ellipsis {...icon} /> Acciones</summary>
+				<div class="more-pop">
+					<a href="/calendario/{e.slug}" target="_blank" rel="noreferrer"
+						><ExternalLink {...icon} /> Ver página
+						<span class="sr-only">(se abre en otra pestaña)</span></a
+					>
+					<a href="/admin/eventos/nuevo?desde={encodeURIComponent(e.slug)}"
+						><Copy {...icon} /> Duplicar</a
+					>
+					<a href="/calendario/{e.slug}/compartir"><ImageDown {...icon} /> Imagen para compartir</a>
+				</div>
+			</details>
+		</div>
 	</header>
 
 	<!-- En Órdenes no: ahí arranca en «Transferencias por confirmar». -->
@@ -184,29 +207,6 @@
 			{/each}
 		</nav>
 	{/if}
-
-	<!-- En el celu, las acciones del encabezado van acá, más chicas: la pestaña es lo principal. -->
-	<div class="mactions">
-		{#if !editing}
-			<a class="kv-btn ghost small" href={eventHref(e.slug, 'editar')}
-				><Pencil {...icon} /> Editar</a
-			>
-		{/if}
-		<!-- svelte-ignore a11y-no-noninteractive-element-interactions (Escape cierra) -->
-		<details class="more-actions" bind:this={moreActions} on:keydown={moreActionsKey}>
-			<summary class="kv-btn ghost small"><Ellipsis {...icon} /> Acciones</summary>
-			<div class="more-pop">
-				<a href="/calendario/{e.slug}" target="_blank" rel="noreferrer"
-					><ExternalLink {...icon} /> Ver página
-					<span class="sr-only">(se abre en otra pestaña)</span></a
-				>
-				<a href="/admin/eventos/nuevo?desde={encodeURIComponent(e.slug)}"
-					><Copy {...icon} /> Duplicar</a
-				>
-				<a href="/calendario/{e.slug}/compartir"><ImageDown {...icon} /> Imagen para compartir</a>
-			</div>
-		</details>
-	</div>
 
 	<slot />
 {/if}
@@ -344,7 +344,7 @@
 		clip: rect(0 0 0 0);
 		white-space: nowrap;
 	}
-	/* Acciones del celu (debajo de las pestañas); en la compu van en el encabezado. */
+	/* Acciones del celu: más chicas, en el lugar de las de la compu (debajo del título). */
 	.mactions {
 		display: none;
 	}
@@ -353,10 +353,10 @@
 			display: none;
 		}
 		.mactions {
+			grid-area: actions;
 			display: flex;
 			gap: var(--space-2xs);
 			align-items: center;
-			margin: calc(-1 * var(--space-2xs)) 0 var(--space-s);
 		}
 	}
 	.more-actions {
@@ -410,9 +410,15 @@
 	/* Editando en el celu: encabezado de una línea, así el formulario empieza más arriba. */
 	@media (max-width: 640px) {
 		.event-head.compact {
-			grid-template-columns: minmax(0, 1fr);
-			grid-template-areas: 'text';
+			grid-template-columns: minmax(0, 1fr) auto;
+			grid-template-areas: 'text actions';
+			align-items: center;
 			margin-bottom: var(--space-2xs);
+		}
+		/* «⋯ Acciones» queda a la derecha del título: su lista abre hacia la izquierda. */
+		.compact .more-pop {
+			left: auto;
+			right: 0;
 		}
 		.compact .cover,
 		.compact .chips,
