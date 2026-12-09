@@ -258,3 +258,18 @@ Para los dos tipos de gente que escribe, y se pasa de uno al otro cuando se quie
   la vista previa, el bot (los mensajes enriquecidos) y la búsqueda (el texto que se indexa).
   Cada extensión con sus tests: lo escrito → lo que se dibuja, y lo escrito → las relaciones que se
   guardan.
+
+## Grafo (prototipo)
+
+Interruptor `grafo_objetos` (apagado; [interruptores.md](interruptores.md)). `/grafo` dibuja
+eventos, material, perfiles y entradas de la Kinkipedia unidos por las relaciones que ya son edges
+(`src/lib/server/contenido/grafo.js`), cada una con su casilla
+(`src/lib/utils/grafoRelaciones.js`): enlaces en los textos (`enlaza`), quién organiza o participa
+(`persona`), dónde es (`lugar`), partes y subtemas (`parte`, `hijo_de`), temas relacionados
+(`relacionada_con`) y etiquetas (`etiqueta`, miles: arranca apagada). Para todas, las mismas reglas
+de «Lo que enlaza acá»: un edge sale solo si quien mira ve las dos puntas y ninguna es «no listada»
+(salvo admins); hasta 2000 edges por relación. El acomodo (fuerzas, sin azar) se calcula en el
+navegador con las relaciones prendidas y se rehace al cambiarlas (`src/lib/utils/grafoLayout.js`);
+los puntos son más grandes cuanto más relacionados, con nombre solo los ~15 más relacionados y el
+resto al pasar por encima. Se filtra por tipo y por relación. Sin link desde el sitio y con
+`noindex`. Apagado, 404.
