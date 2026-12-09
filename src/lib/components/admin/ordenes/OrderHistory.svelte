@@ -74,6 +74,8 @@
 						{shortTime(e.at)} · {e.by}{#if e.undoes}{' '}· deshizo un cambio{/if}
 						{#if e.undone}
 							<span class="tag">deshecho</span>
+						{:else if e.changes.some((c) => c.key === 'move.refund' || c.key === 'move.refund_only')}
+							<span class="tag">se devolvió plata: no se deshace</span>
 						{:else}
 							<form method="POST" action="?/undoEdit" use:enhance={undo}>
 								<input type="hidden" name="order" value={orderId} />

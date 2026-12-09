@@ -56,6 +56,9 @@ import { formatARS as fmtARS } from '$lib/utils/money.js';
  * @prop {ExtraIncome[]} extrasLines los extras, uno por uno (si se tienen las filas de
  *   `order_extras`)
  * @prop {{ orders: number, amount: number }} refunded reembolsadas: no cuentan (con sus extras)
+ * @prop {{ orders: number, amount: number }} [partial] lo devuelto de órdenes que siguen aprobadas
+ *   (`refunded_amount`: reembolsos parciales de MP y la diferencia de «Pasar a otro evento»), ya
+ *   restado de lo de arriba (las fotos de antes no lo tienen)
  * @prop {{ orders: number, amount: number }} awaiting transferencias sin confirmar: no cuentan
  */
 
@@ -107,7 +110,11 @@ const int = (x) => {
  * `surcharge_amount`), así que no se descuenta dos veces. Con `extrasByOrder` (las filas de
  * `order_extras` por orden), además el detalle por extra. Lo entregado no importa: cuenta lo pagado.
  *
- * @param {(Pick<Order, 'status' | 'quantity' | 'total' | 'payment_method' | 'channel' | 'surcharge_amount' | 'fondo_amount' | 'fondo_contribution'> & { id?: string, extras_amount?: number | null })[]} orders
+ * Lo devuelto de una orden que sigue aprobada (`refunded_amount`: reembolsos parciales de MP y la
+ * diferencia de «Pasar a otro evento», decisión 0062) se resta de lo que entró (`partial` dice
+ * cuánto), igual que en «Recaudado» (`REVENUE_SQL`).
+ *
+ * @param {(Pick<Order, 'status' | 'quantity' | 'total' | 'payment_method' | 'channel' | 'surcharge_amount' | 'fondo_amount' | 'fondo_contribution'> & { id?: string, extras_amount?: number | null, refunded_amount?: number | null })[]} orders
  * @param {Map<string, { id: string, name: string, price: number, quantity: number }[]>} [extrasByOrder]
  * @returns {Income}
  */
@@ -124,6 +131,7 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 		door: 0,
 		extras: 0,
 		refunded: { orders: 0, amount: 0 },
+		partial: { orders: 0, amount: 0 },
 		awaiting: { orders: 0, amount: 0 }
 	};
 	/** @type {Map<string, ExtraIncome>} */
@@ -162,19 +170,28 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 				: 0;
 		const contribution = int(o.fondo_contribution);
 		const quantity = int(o.quantity);
+		// Lo devuelto de una orden que sigue aprobada (`refunded_amount`: un reembolso parcial de MP
+		// o la diferencia de un pase) no es del evento: sale de lo cobrado, como en `REVENUE_SQL`
+		// (del total; tope `total`, como lo anotan el aviso de MP y el pase). Todo de lo de las
+		// entradas, aunque sea de un extra: así es lineal y la ganancia (ganancia.js) suma en SQL.
+		const back = Math.min(Math.max(0, int(o.refunded_amount)), Math.max(0, total));
+		if (back > 0) {
+			out.partial.orders += 1;
+			out.partial.amount += back;
+		}
 		row.orders += 1;
 		row.tickets += quantity;
-		row.amount += total;
+		row.amount += total - back;
 		row.extras += extras;
 		row.mpFee += fee;
 		by.set(key, row);
-		out.gross += total;
+		out.gross += total - back;
 		out.mpFee += fee;
 		out.tickets += quantity;
 		out.fondoUsed += int(o.fondo_amount);
 		out.fondoContributed += contribution;
-		// Lo que pagó por las entradas: sin el recargo (de MP) ni el aporte (del Fondo).
-		out[part === 'puerta' ? 'door' : 'presale'] += total - fee - contribution;
+		// Lo que pagó por las entradas: sin el recargo (de MP) ni el aporte (del Fondo) ni lo devuelto.
+		out[part === 'puerta' ? 'door' : 'presale'] += total - fee - contribution - back;
 		out.extras += extras;
 		if (extras > 0 && o.id) {
 			for (const x of extrasByOrder.get(o.id) ?? []) {
@@ -208,7 +225,11 @@ export function cleanIncome(raw) {
 		...raw,
 		rows: raw.rows.map((/** @type {any} */ r) => ({ ...r, extras: int(r?.extras) })),
 		extras: int(raw.extras),
-		extrasLines: Array.isArray(raw.extrasLines) ? raw.extrasLines : []
+		extrasLines: Array.isArray(raw.extrasLines) ? raw.extrasLines : [],
+		partial: {
+			orders: int(raw.partial?.orders),
+			amount: int(raw.partial?.amount)
+		}
 	};
 }
 
