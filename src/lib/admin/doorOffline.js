@@ -18,9 +18,15 @@
  * `noticeUntil` (unos días después del evento, `doorNoticeKeepUntil`). Pasado eso, el celu la saca
  * de lo guardado (`stripStaleNotices` al leer, `pruneDoorNotices` en todas las listas al abrir el
  * panel); el resto de la lista y lo que falta sincronizar quedan como estaban.
+ *
+ * La lista entera (auditoría de comunidad, T21): pasado `keepUntil` (dos días después del evento,
+ * `doorListKeepUntil`), `pruneOldDoorLists` borra del celu la lista, los «Últimos escaneos» y todo
+ * lo guardado de esa puerta, **salvo** que falte sincronizar algo (ingresos o ventas) o haya una
+ * venta que el servidor no pudo registrar: entonces no toca nada (decisión 0035).
  */
 import { normalizeTicketCode } from '$lib/utils/ticketCode.js';
 import { foldText as fold } from '$lib/utils/text.js';
+import { doorListExpired } from '$lib/utils/doorListKeep.js';
 
 /**
  * Una entrada de la lista sin conexión (misma forma que devuelve el servidor).
@@ -74,8 +80,10 @@ import { foldText as fold } from '$lib/utils/text.js';
 /**
  * @typedef {{
  *   list: OfflineTicket[], queue: QueueItem[], savedAt: number | null,
- *   sales: QueuedSale[], failed: FailedSale[], noticeUntil?: number | null
+ *   sales: QueuedSale[], failed: FailedSale[], noticeUntil?: number | null,
+ *   keepUntil?: number | null
  * }} DoorState `noticeUntil`: hasta cuándo puede quedar `notice` en `list` (sin fecha, nada).
+ * `keepUntil`: hasta cuándo puede quedar todo en el celu (`pruneOldDoorLists`).
  */
 /**
  * @typedef {{
@@ -326,6 +334,24 @@ export function stripStaleNotices(state, now, { link = false } = {}) {
 }
 
 /**
+ * Las puertas guardadas en el celu (del panel y de links), sin los «Últimos escaneos».
+ * @param {Storage} storage
+ * @returns {{ slug: string, opts: DoorStorageOpts }[]}
+ */
+function savedDoors(storage) {
+	/** @type {{ slug: string, opts: DoorStorageOpts }[]} */
+	const found = [];
+	for (let i = 0; i < storage.length; i++) {
+		const k = storage.key(i);
+		for (const link of [false, true]) {
+			const prefix = `${link ? LINK_DOOR_PREFIX : DOOR_PREFIX}:`;
+			if (k?.startsWith(prefix)) found.push({ slug: k.slice(prefix.length), opts: { link } });
+		}
+	}
+	return found;
+}
+
+/**
  * Recorre todas las listas guardadas en el celu (de cualquier evento, del panel y de links) y les
  * saca la marca `notice` si ya pasó su `noticeUntil` (en las de links, siempre). Se llama al abrir
  * el panel, para que no queden avisos de eventos viejos en el celu aunque nadie vuelva a abrir esa
@@ -339,16 +365,7 @@ export function pruneDoorNotices(storage, now = Date.now()) {
 	let changed = 0;
 	try {
 		if (!storage) return 0;
-		/** @type {{ slug: string, opts: DoorStorageOpts }[]} */
-		const found = [];
-		for (let i = 0; i < storage.length; i++) {
-			const k = storage.key(i);
-			for (const link of [false, true]) {
-				const prefix = `${link ? LINK_DOOR_PREFIX : DOOR_PREFIX}:`;
-				if (k?.startsWith(prefix)) found.push({ slug: k.slice(prefix.length), opts: { link } });
-			}
-		}
-		for (const { slug, opts } of found) {
+		for (const { slug, opts } of savedDoors(storage)) {
 			const state = readDoorState(storage, slug, opts);
 			const clean = stripStaleNotices(state, now, opts);
 			if (clean !== state && saveDoorState(storage, slug, clean, opts)) changed++;
@@ -359,9 +376,48 @@ export function pruneDoorNotices(storage, now = Date.now()) {
 	return changed;
 }
 
+/**
+ * Borra del celu las puertas guardadas (del panel y de links) que ya vencieron (`doorListExpired`:
+ * pasó `keepUntil`, dos días después del evento) y no tienen nada por sincronizar: la lista (nombres,
+ * mails), los «Últimos escaneos» y el resto. Si queda un ingreso o una venta sin mandar, o una venta
+ * que el servidor no pudo registrar, no toca esa puerta: se borra la próxima vez, cuando ya se
+ * sincronizó (decisión 0035: una venta o un ingreso nunca se pierden en silencio). Se llama al abrir
+ * el panel y al abrir /puerta.
+ *
+ * @param {Storage | undefined | null} storage
+ * @param {number} [now]
+ * @returns {string[]} las claves de las puertas que borró
+ */
+export function pruneOldDoorLists(storage, now = Date.now()) {
+	/** @type {string[]} */
+	const removed = [];
+	try {
+		if (!storage) return removed;
+		for (const { slug, opts } of savedDoors(storage)) {
+			const state = readDoorState(storage, slug, opts);
+			if (!doorListExpired(state, now)) continue;
+			if (state.queue.length || state.sales.length || state.failed.length) continue;
+			storage.removeItem(key(slug, opts));
+			storage.removeItem(doorRecentKey(slug, opts));
+			removed.push(key(slug, opts));
+		}
+	} catch {
+		// sin almacenamiento: no hay nada guardado
+	}
+	return removed;
+}
+
 /** @returns {DoorState} */
 export function emptyDoorState() {
-	return { list: [], queue: [], savedAt: null, sales: [], failed: [], noticeUntil: null };
+	return {
+		list: [],
+		queue: [],
+		savedAt: null,
+		sales: [],
+		failed: [],
+		noticeUntil: null,
+		keepUntil: null
+	};
 }
 
 /**
@@ -395,7 +451,8 @@ function readDoorState(storage, slug, opts) {
 				// Lo guardado antes de las ventas sin conexión no tiene estas listas.
 				sales: Array.isArray(parsed.sales) ? parsed.sales : [],
 				failed: Array.isArray(parsed.failed) ? parsed.failed : [],
-				noticeUntil: Number(parsed.noticeUntil) || null
+				noticeUntil: Number(parsed.noticeUntil) || null,
+				keepUntil: Number(parsed.keepUntil) || null
 			};
 		}
 	} catch {

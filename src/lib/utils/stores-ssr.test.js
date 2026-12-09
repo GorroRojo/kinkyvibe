@@ -27,7 +27,7 @@ const KNOWN = {
 	// Vacía la búsqueda del glosario.
 	'src/routes/(content)/wiki/+page.svelte': ['query'],
 	// Las etiquetas de la lista que se ve (de los datos públicos de la página).
-	'src/lib/components/PostList.svelte': ['allTags', 'visibleTags'],
+	'src/lib/components/PostList.svelte': ['allTags', 'redundantTags', 'visibleTags'],
 	'src/lib/components/TagSearch.svelte': ['searchText']
 };
 

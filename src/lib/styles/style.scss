@@ -1248,7 +1248,7 @@ button {
 		td {
 			text-align: start;
 			vertical-align: top;
-			padding: 0.4rem 0.75rem;
+			padding: var(--space-3xs) var(--space-xs);
 			border-bottom: 1px solid var(--line);
 		}
 		th {
