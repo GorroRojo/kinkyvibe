@@ -12,7 +12,8 @@ import {
 	statusLines,
 	eventInfo,
 	shortPlace,
-	defaultTexts
+	defaultTexts,
+	ratioHeight
 } from './shareImage.js';
 import {
 	hexToRgb,
@@ -1891,7 +1892,7 @@ const TEMPLATES = {
  */
 export function renderShareImage(canvas, opts) {
 	const w = 1080;
-	const h = opts.format === 'story' ? 1920 : opts.ratio === 'square' ? 1080 : 1350;
+	const h = opts.format === 'story' ? 1920 : ratioHeight(opts.ratio);
 	canvas.width = w;
 	canvas.height = h;
 	const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));

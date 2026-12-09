@@ -9,5 +9,5 @@ export async function load({ data }) {
 	if (post.meta?.redirect && post.meta.link) redirect(307, post.meta.link);
 	// Un lugar vinculado manda sobre el «Dónde» del evento (`data.venue`, de +page.server.js): la
 	// imagen y el texto muestran el lugar según su privacidad.
-	return { meta: venuePlaceMeta(post.meta, data.venue), path: post.path };
+	return { meta: venuePlaceMeta(post.meta, data.venue), path: post.path, mas: data.mas };
 }
