@@ -14,7 +14,9 @@
 	 * `DOOR_NOTICE_TEXT`, sin motivo ni detalles. No cambia el resultado: decide quien está en la
 	 * puerta. Con un link, el servidor lo manda solo en la tarjeta de un escaneo (doorScreen.js).
 	 */
-	import { createEventDispatcher } from 'svelte';
+	import { createEventDispatcher, onMount } from 'svelte';
+	import { announceNow } from '$lib/admin/announce.js';
+	import { doorResultSpeech } from '$lib/admin/doorSpeech.js';
 	import { invalidTitle } from '$lib/admin/doorOffline.js';
 	import { argTime } from '$lib/utils/dates.js';
 	import { DOOR_NOTICE_TEXT } from '$lib/utils/doorNotices.js';
@@ -76,6 +78,10 @@
 		return ms ? argTime(ms) : '';
 	}
 
+	// La pantalla arma esta tarjeta de nuevo en cada escaneo ({#key}): se lee al aparecer, también
+	// si es igual a la anterior (dos «Ya ingresó» seguidos). Ver doorSpeech.js.
+	onMount(() => announceNow(doorResultSpeech(scan, title, time)));
+
 	/** @param {string} d */
 	const dotted = (d) => Number(d).toLocaleString('es-AR');
 
@@ -84,14 +90,8 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y-click-events-have-key-events (con teclado: el botón "Ver compra") -->
-<div
-	class="result {tone}"
-	class:clickable={Boolean(card)}
-	role="status"
-	aria-live="assertive"
-	on:click={details}
->
+<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions (con teclado: el botón "Ver compra"; el resultado se lee con announceNow) -->
+<div class="result {tone}" class:clickable={Boolean(card)} on:click={details}>
 	<div class="head">
 		<p class="title">
 			{#if tone === 'ok'}<CircleCheck size={34} strokeWidth={2.5} />
@@ -108,7 +108,7 @@
 
 	{#if card}
 		{#if card.notice}
-			<p class="notice" role="alert">
+			<p class="notice">
 				<TriangleAlert size={20} strokeWidth={2.5} />
 				{DOOR_NOTICE_TEXT}
 			</p>
