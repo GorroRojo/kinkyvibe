@@ -1594,6 +1594,11 @@ npx playwright test -c playwright.tickets.config.js    # E2E: levanta `npm run d
 # opcional: PW_CHROMIUM=/ruta/a/chrome  TICKETS_SHOTS_DIR=/carpeta/para/capturas
 ```
 
+En el panel de ventas, `tests/tickets/ordenes-filtros-mover.spec.js` recorre Órdenes (el estado, con
+«ver en Todas» cuando no hay ninguna, «Filtros › Con nota», «Ordenar», que queda en `?orden=`, y
+el buscador), «Pasar a otro evento…» con una cortesía (sin plata) y su «Deshacer», y la pestaña
+Códigos del evento (crear, apagar, y la compra lo rechaza, y prender).
+
 Para mirar la base local: `npx wrangler d1 execute kinkyvibe --local --command "SELECT id, status, buyer_email FROM orders"`.
 
 ## Probar con Mercado Pago de verdad (credenciales de prueba primero)
