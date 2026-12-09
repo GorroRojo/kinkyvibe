@@ -1,4 +1,4 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { currentRelated, relatedPostsFor } from '$lib/utils';
 import { siteEvent, sitePosts } from '$lib/server/contenido/posts.js';
 import { askPostPageEarly } from '$lib/server/contenido/adelantar.js';
@@ -27,6 +27,7 @@ import { authorLinksFrom } from '$lib/utils/jsonLd.js';
 import { wikiLinkedTags } from '$lib/server/wiki/site.js';
 import { linksHere } from '$lib/server/contenido/loQueEnlaza.js';
 import { eventCard } from '$lib/server/ogObjeto.js';
+import { redirectPath } from '$lib/server/objects/slugChange.js';
 
 /** @type {import("./$types").PageServerLoad} */
 export async function load({ params, platform, fetch, locals, setHeaders }) {
@@ -64,7 +65,12 @@ export async function load({ params, platform, fetch, locals, setHeaders }) {
 		siteEvent(platform, params.event, { viewer: viewerFor(locals) }),
 		sitePosts(platform)
 	]);
-	if (!post) error(404, 'Not found');
+	if (!post) {
+		// Una dirección que se cambió desde el panel lleva a la de hoy (url-cambiar).
+		const moved = await redirectPath(getDB(platform), 'evento', params.event);
+		if (moved) redirect(301, moved);
+		error(404, 'Not found');
+	}
 	// Un evento oculto solo lo ven les admins: que no quede en ninguna caché compartida.
 	if (post.meta.force_unpublished) setHeaders({ 'cache-control': 'private, no-store' });
 	const [

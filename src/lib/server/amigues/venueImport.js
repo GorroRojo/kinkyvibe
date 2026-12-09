@@ -247,6 +247,7 @@ async function createVenue(db, c, choice, { actor, now }) {
 				{
 					actor,
 					now,
+					source: 'import',
 					also: (self) => [approveNewStatement(db, self, actor, now)]
 				}
 			);

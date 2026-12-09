@@ -100,7 +100,7 @@
 						<tr>
 							<th>Lugar</th>
 							<th class="hide-sm">Dirección</th>
-							<th></th>
+							<th><span class="visually-hidden">Acciones</span></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -166,7 +166,7 @@
 						<tr>
 							<th>Lugar</th>
 							<th>Rechazo</th>
-							<th></th>
+							<th><span class="visually-hidden">Acciones</span></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -296,7 +296,7 @@
 							<th>Evento</th>
 							<th>Lugar</th>
 							<th>Qué se muestra</th>
-							<th></th>
+							<th><span class="visually-hidden">Acciones</span></th>
 						</tr>
 					</thead>
 					<tbody>
