@@ -53,8 +53,13 @@ function allowedFor(viewer) {
 	return VISIBLE_TO.anon;
 }
 
-/** @param {Viewer | null | undefined} viewer */
-export function isAdmin(viewer) {
+/**
+ * ¿Quien mira es admin? Mira el `Viewer` de las lecturas de `objects` (no es el `isAdmin` de
+ * `$lib/server/auth`, que decide por la identidad de GitHub).
+ *
+ * @param {Viewer | null | undefined} viewer
+ */
+export function isAdminViewer(viewer) {
 	return viewer?.role === 'admin';
 }
 
@@ -85,7 +90,7 @@ export const NO_CREATOR_ACCESS = Object.freeze(['perfil']);
  * @param {{ includeDeleted?: boolean }} [options] solo tiene efecto para admins
  */
 export function canSee(object, viewer, { includeDeleted = false } = {}) {
-	if (object.deleted_at != null && !(includeDeleted && isAdmin(viewer))) return false;
+	if (object.deleted_at != null && !(includeDeleted && isAdminViewer(viewer))) return false;
 	if (allowedFor(viewer).includes(object.visibility)) return true;
 	const id = creatorId(viewer);
 	return (
@@ -112,7 +117,7 @@ export function visibleWhere(viewer, alias = 'objects', { includeDeleted = false
 	if (!/^[a-z_][a-z0-9_]*$/i.test(alias)) throw new Error(`alias inválido: ${alias}`);
 	const allowed = allowedFor(viewer);
 	const list = allowed.map((v) => `'${v}'`).join(', ');
-	const deleted = includeDeleted && isAdmin(viewer) ? '' : `${alias}.deleted_at IS NULL AND `;
+	const deleted = includeDeleted && isAdminViewer(viewer) ? '' : `${alias}.deleted_at IS NULL AND `;
 	const id = creatorId(viewer);
 	const extra = id === null ? [] : CREATOR_SEES.filter((v) => !allowed.includes(v));
 	if (!extra.length) return { sql: `(${deleted}${alias}.visibility IN (${list}))`, params: [] };
