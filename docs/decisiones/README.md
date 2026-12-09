@@ -94,6 +94,8 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
 - [0063](0063-historial-en-todo-guardado.md): Todo guardado de todo objeto deja su versión en el
   historial (se puede deshacer); al borrar una cuenta se borran las versiones viejas de sus
   perfiles de persona; cambia en parte 0004 (9/12)
+- [0064](0064-eventos-por-id.md): Los eventos se nombran por su id; el slug queda solo como
+  dirección (**propuesta, espera gorrite**; 9/12)
 
 ### Series, lugares, roles y campos
 
