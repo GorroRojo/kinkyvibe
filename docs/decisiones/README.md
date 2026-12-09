@@ -135,6 +135,8 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
 - [0062](0062-diferencia-al-pasar-una-compra.md): La diferencia al pasar una compra a otro evento:
   devolverla (MP por la API, el resto a mano) o cobrarla con un link de pago; los extras pasan si
   el evento nuevo los tiene; cambia 0060 (8/12)
+- [0065](0065-comision-real-en-gastos.md): Gastos y reparto y la ganancia restan la comisión que
+  cobró Mercado Pago de verdad, no el recargo; las cuentas cerradas no cambian (9/12)
 
 ### Propinas
 
