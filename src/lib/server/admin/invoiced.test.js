@@ -194,3 +194,21 @@ describe('la lista de todas las que faltan', () => {
 		expect(await listInvoicedInMonth(t.db, 'cualquier-cosa')).toEqual([]);
 	});
 });
+
+describe('el monto para facturar es lo que se pagó y quedó', () => {
+	it('entradas más extras, menos el reembolso parcial de MP', async () => {
+		await order('con-extras', { total: 10000, refunded: 1000 });
+		await t.db.prepare(`UPDATE orders SET extras_amount = 4000 WHERE id = 'con-extras'`).run();
+		const [row] = await listUninvoicedOrders(t.db);
+		expect(row).toMatchObject({ id: 'con-extras', total: 13000 });
+	});
+
+	it('una compra con las entradas en $ 0 y extras pagados también es para facturar', async () => {
+		await order('solo-extras', { total: 0, method: 'mercadopago', channel: 'manual' });
+		await t.db.prepare(`UPDATE orders SET extras_amount = 5000 WHERE id = 'solo-extras'`).run();
+		expect(countsForInvoicing({ status: 'approved', total: 0, extras_amount: 5000 })).toBe(true);
+		const rows = await listUninvoicedOrders(t.db);
+		expect(rows.map((r) => [r.id, r.total])).toEqual([['solo-extras', 5000]]);
+		expect(await countUninvoicedOrders(t.db)).toBe(1);
+	});
+});

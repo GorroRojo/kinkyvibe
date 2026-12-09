@@ -1306,8 +1306,11 @@ faltan. Solo admins: ni les organizadores ni la página pública la ven. Código
 `src/lib/server/admin/invoiced.js`; migración 0076 (`orders.invoiced_at`, `orders.invoiced_by`).
 
 - **Qué compra es para facturar** (`TO_INVOICE_SQL` / `countsForInvoicing`): aprobada
-  (`status = 'approved'`), con `total > 0` y que no se devolvió entera (lo cobrado menos los
-  reembolsos parciales de MP, `REVENUE_SQL`, mayor que 0). Cualquier canal y medio: online, puerta
+  (`status = 'approved'`) y con plata que no se devolvió entera: lo que se pagó, entradas **y
+  extras** (`total + extras_amount`), menos los reembolsos parciales de MP, mayor que 0
+  (`INVOICE_AMOUNT_SQL`). Ese es también el monto que muestra cada compra en la lista
+  (auditoría de plata 2026-12, R2: antes mostraba solo `total`, sin los extras ni el reembolso
+  parcial, y dejaba afuera una compra con las entradas en $ 0 por un código y extras pagados). Cualquier canal y medio: online, puerta
   y cargada a mano cobrada. No entran las cortesías ni lo que salió $ 0 a la gorra (el canal
   `cortesia` de la [regla de canales](#canal-de-venta-una-sola-regla)), las reservas sin pagar ni
   las reembolsadas.
