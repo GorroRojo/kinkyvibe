@@ -8,7 +8,9 @@ El panel de admin redefine los de color y sombra para su tema oscuro en
 ## Lo que no se rompe
 
 - En los componentes no van px/rem sueltos para letra, `gap` o `padding`: usá un token. Si ningún
-  token sirve, mejor preguntar antes que inventar un tamaño.
+  token sirve, mejor preguntar antes que inventar un tamaño. Lo controla la CI con un trinquete
+  (`node scripts/design-tokens-ratchet.js`, junto con los colores sueltos; ver
+  [pruebas-y-ci.md](pruebas-y-ci.md)): el código viejo puede tener los que ya tenía, no más.
 - Pesos de letra: **400 y 700**, nada más (Lato no tiene 600; el navegador lo dibuja como 700).
 - Lato es propia (`src/lib/styles/fonts/`, los `@font-face` de `style.scss`). Las dos latin
   (400 y 700) se precargan con la opción `preload` de SvelteKit (`src/lib/server/preload.js`, en
@@ -332,8 +334,10 @@ elección de gorrite sobre el prototipo «Filtros en el celu» (#283):
 - **Sin etiquetas que no cambian nada** (#17): ni la barra ni el árbol ofrecen una etiqueta que
   tienen todas las publicaciones a la vista, contando sus hijas como filtra `filterPosts` («BDSM»
   después de «seguridad», si todo lo de seguridad es de BDSM; `tagCoverage` de
-  `$lib/utils/postSearch.js`). Salvo las elegidas y, en el árbol, las hijas de una elegida y las
-  madres con hijas a la vista (abren su grupo, aunque sumarlas no cambie nada). Con un solo
+  `$lib/utils/postSearch.js`). Salvo las elegidas y, en el árbol, las hijas de una elegida. Una
+  madre que no cambiaría nada tampoco muestra su chip en el árbol: sus hijas a la vista van
+  sueltas, en la fila de su grupo (`tagsWithoutEffect`, que PostList deja en `$redundantTags` y
+  lee TagGroup; «idioma» en material, donde todo es en español o en inglés). Con un solo
   resultado, la barra sigue mostrando sus etiquetas.
 
 Lo controlan `src/lib/components/PostList.test.js`, `TagSearch.test.js`,

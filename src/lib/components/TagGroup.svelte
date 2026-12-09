@@ -1,6 +1,6 @@
 <script>
 	import TagChip from './ui/TagChip.svelte';
-	import { tagManager, visibleTags } from '$lib/utils/stores';
+	import { tagManager, visibleTags, redundantTags } from '$lib/utils/stores';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
 	import { togglePositiveTagFilterFn } from '$lib/utils/stores';
@@ -34,8 +34,13 @@
 	$: filtered = ($page.url.searchParams.get('tags') ?? '').split(',').filter(Boolean);
 	let mounted = false;
 	onMount(() => (mounted = true));
-	let noname =
+	// Sin chip propio («misc», o una madre sin nada a la vista) sus hijas van sueltas. También una
+	// madre que no cambiaría los resultados (la tienen todas, ella o una hija; `redundantTags`, de
+	// PostList) y no está a la vista por otro motivo (elegida, o hija de una elegida): en vez de un
+	// chip que no filtra nada, sus hijas a la vista (#17).
+	$: noname =
 		tag.noname ||
+		($redundantTags.has(tag.id) && !$visibleTags.includes(tag.id)) ||
 		!($visibleTags.includes(tag.id) || tag.getAllChildren().some((t) => $visibleTags.includes(t)));
 </script>
 
@@ -147,6 +152,13 @@
 		margin-block-start: 0;
 		padding-inline-start: 0;
 		border-inline-start: 0;
+	}
+	/* Una madre de adentro sin chip propio (no cambiaría nada): sus hijas siguen en la fila de las
+	   vecinas, como si fueran de la madre de arriba. */
+	li:has(> :global(.filtergroup.noname)),
+	.filtergroup.noname.nested,
+	.filtergroup.noname.nested > .groupitems {
+		display: contents;
 	}
 	.filtergroup.gap {
 		margin-inline-end: var(--space-2xs);

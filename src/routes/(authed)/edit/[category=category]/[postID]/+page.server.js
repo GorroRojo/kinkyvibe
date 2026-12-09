@@ -140,8 +140,6 @@ export async function _editLoad({ locals, params, url, platform, fetch: fetchFn 
 		...editor,
 		personas,
 		image: isEvent ? eventImageInfo(params.postID, post.raw, libraryImage ?? null) : null,
-		// Todo se guarda en la base (decisión 0032); la clave queda mientras los formularios la lean.
-		savesToDb: true,
 		mock: isMockMode()
 	};
 }
@@ -303,8 +301,7 @@ export const _editActions = {
 		return withVenue({
 			save: 'Guardado',
 			publish: commit.pr ?? null,
-			commitUrl: commit.url,
-			savedToDb: true
+			commitUrl: commit.url
 		});
 	},
 	/** «+ Crear lugar» desde el «Lugar» del formulario (solo eventos). */
