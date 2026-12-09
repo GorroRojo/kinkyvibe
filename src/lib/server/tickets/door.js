@@ -1235,8 +1235,10 @@ export function offlineReviewSummary(json) {
  *   now?: number,
  *   doorLink?: string | null,
  *   refuse?: (sale: DoorSaleInput) => Promise<string | null> | string | null,
- *   onSold?: (r: { order: Order, tickets: Ticket[], sale: DoorSaleInput }) => Promise<void> | void
- * }} input `onSold`: después de cada venta nueva (para mandar el mail); `refuse`: el motivo para
+ *   onSold?: (r: { order: Order, tickets: Ticket[], sale: DoorSaleInput,
+ *     limits: import('./overrides.js').ExceededLimit[] }) => Promise<void> | void
+ * }} input `onSold`: después de cada venta nueva (para mandar el mail y avisar si pasó el cupo,
+ *   con los límites que pasó); `refuse`: el motivo para
  *   no registrar una venta (o `null`); `doorLink`: el id del link de puerta, si es con un link
  * @returns {Promise<SaleSyncResult[]>}
  */
@@ -1369,7 +1371,7 @@ export async function applyQueuedSales(db, locals, input) {
 			orderId: r.order.id,
 			limits
 		});
-		await input.onSold?.({ order: r.order, tickets: r.tickets, sale });
+		await input.onSold?.({ order: r.order, tickets: r.tickets, sale, limits });
 		out.push({
 			id: item.id,
 			result: 'ok',

@@ -35,14 +35,19 @@ export async function eventOrderRows(db, slug, config, now = Date.now()) {
 		? await extrasByOrder(db, slug)
 		: new Map();
 	const names = Object.fromEntries(config.types.map((t) => [t.id, t.name]));
-	/** @type {Map<string, { name: string, pronouns: string, checkedIn: boolean }[]>} */
+	/** @type {Map<string, { name: string, pronouns: string, checkedIn: boolean, issued?: boolean,
+	 *   email?: string, passed?: boolean }[]>} */
 	const holdersByOrder = new Map();
 	for (const t of tickets) {
 		const list = holdersByOrder.get(t.order_id) ?? [];
 		list.push({
 			name: t.holder_name,
 			pronouns: t.holder_pronouns ?? '',
-			checkedIn: Boolean(t.checked_in_at)
+			checkedIn: Boolean(t.checked_in_at),
+			// Ya emitida (se puede pasar); si se pasó a otra persona, su mail (pass.js).
+			issued: true,
+			email: t.holder_email ?? '',
+			passed: Number(t.link_version ?? 0) > 0
 		});
 		holdersByOrder.set(t.order_id, list);
 	}
