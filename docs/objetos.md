@@ -444,7 +444,7 @@ Repaso del 28/10 (ítem `objetos-pendientes` del plan), mirado en el código:
 - Redirecciones 301 al cambiar un slug (P6.4, ítem `url-cambiar`): hecho para lo que no tiene
   ventas (opción C del PR #764). En el editor de un material, un perfil o un evento, «Dirección
   de la página» cambia `objects.slug` (`changeObjectSlug`, `src/lib/server/objects/slugChange.js`)
-  y, en la misma tanda, deja la vieja en `slug_redirects` (migración 0088) apuntando al id: la
+  y, en la misma tanda, deja la vieja en `slug_redirects` (migración 0091) apuntando al id: la
   página pública vieja contesta 301 a la de hoy (`redirectPath`), sin cadenas aunque se cambie
   varias veces. Todavía no se cambia (`slugChangeBlock`, con el aviso en el panel):
   - lo importado de un `.md` (su dirección es `legacy_slug` de `content_sources` o

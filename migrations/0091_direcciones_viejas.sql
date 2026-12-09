@@ -1,4 +1,5 @@
--- Migration number: 0088 	 2026-12-09T00:19:58.509Z
+-- Migration number: 0091 	 2026-12-09T00:19:58.509Z
+-- Renumerada de 0088 a 0091: 0088 es del PR #710 (ya aplicada), 0089 está en main y 0090 es del PR #776.
 -- Direcciones viejas (ítem `url-cambiar`, decisión P6.4: el slug de un objeto se puede cambiar).
 --
 -- Cuando el panel le cambia la dirección (`objects.slug`) a un material, un perfil o un evento,

@@ -254,7 +254,7 @@ export async function redirectPath(db, type, slug) {
 			.first();
 		return row ? def.base + encodeURIComponent(String(row.slug)) : null;
 	} catch (e) {
-		// Sin la migración 0088 todavía (o la base caída), la página sigue con su 404 de siempre.
+		// Sin la migración 0091 todavía (o la base caída), la página sigue con su 404 de siempre.
 		console.error('[direcciones viejas] no se pudo buscar:', e);
 		return null;
 	}

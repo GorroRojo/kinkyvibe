@@ -1013,7 +1013,7 @@ muestra. Ahí mismo cada admin vincula y desvincula su Telegram para la puerta p
 **Cambiar la dirección de una página** (ítem `url-cambiar`). En el editor de un material, un
 perfil (también un lugar) o un evento, «Dirección de la página» (plegada, `SlugChange.svelte`,
 acción `?/direccion` de `src/lib/server/admin/slugChangeRoutes.js`) cambia la dirección pública y
-la vieja contesta 301 a la nueva (tabla `slug_redirects`, migración 0088; detalle y límites en
+la vieja contesta 301 a la nueva (tabla `slug_redirects`, migración 0091; detalle y límites en
 [objetos.md](objetos.md)). Si no se puede todavía (un evento con entradas, ventas, mails o
 formularios; algo con propinas; lo importado de un `.md`), en vez del campo sale el aviso de por qué,
 y la acción lo vuelve a mirar antes de guardar. Queda en Actividad como «Cambió la dirección de …».

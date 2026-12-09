@@ -36,7 +36,7 @@ export async function slugChangeState(platform, type, urlSlug) {
 		if (!object) return null;
 		return { slug: urlSlug, base: def.base, blocked: await slugChangeBlock(db, object) };
 	} catch (e) {
-		// Sin la migración 0088 todavía, el editor sigue igual, sin el formulario.
+		// Sin la migración 0091 todavía, el editor sigue igual, sin el formulario.
 		console.error('[direcciones viejas] no se pudo leer:', e);
 		return null;
 	}
