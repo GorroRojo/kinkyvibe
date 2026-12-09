@@ -178,7 +178,8 @@
 		{#if o.status === 'approved'}
 			· {#if o.emailProblem}<strong class="mail-problem"
 					>{EMAIL_PROBLEM[o.emailProblem] ?? 'mail enviado'}</strong
-				>{:else}{o.emailSent ? 'mail enviado' : 'mail NO enviado'}{/if}
+				>{:else if o.emailSent}mail enviado{:else if !String(o.email ?? '').trim()}sin mail{:else}mail
+				NO enviado{/if}
 		{/if}
 		{#if o.status === 'refunded'}
 			· reembolsada {o.refundedAt ? shortTime(o.refundedAt) : ''}{o.refundedBy

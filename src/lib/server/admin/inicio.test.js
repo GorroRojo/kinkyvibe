@@ -389,6 +389,9 @@ describe('para revisar', () => {
 		});
 		await insertOrder(t.db, { emailSentAt: null, created: NOW - EMAIL_GRACE_MS / 2 });
 		await insertOrder(t.db, { emailSentAt: NOW - HOUR, created: NOW - HOUR });
+		// Una venta en la puerta sin mail (vacío o con espacios): no hay a quién mandárselo.
+		await insertOrder(t.db, { email: '', emailSentAt: null, created: NOW - HOUR });
+		await insertOrder(t.db, { email: '  ', emailSentAt: null, created: NOW - HOUR });
 		await insertOrder(t.db, {
 			status: 'awaiting_transfer',
 			emailSentAt: null,

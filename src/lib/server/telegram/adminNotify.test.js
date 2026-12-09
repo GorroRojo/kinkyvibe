@@ -34,6 +34,7 @@ const {
 	dailyWindow,
 	isDailyTime,
 	notifyAdminLinked,
+	notifyMailQuota,
 	notifyOrder,
 	orderSummary,
 	queueAdminLinkedNotice,
@@ -491,6 +492,27 @@ describe('cada venta y cada transferencia', () => {
 			})
 		).toBeNull();
 		expect(spy).not.toHaveBeenCalled();
+	});
+});
+
+describe('el aviso del cupo de mails', () => {
+	it('cuenta las aprobadas que esperan el mail, sin las que no tienen mail (venta en la puerta)', async () => {
+		await flagsOn();
+		await setAdminNotice(t.db, ADMIN.id, 'cada_venta', true);
+		await order({ status: 'approved', at: AFTERNOON - 60_000 });
+		await order({ status: 'approved', at: AFTERNOON - 120_000 });
+		const door = await order({ status: 'approved', at: AFTERNOON - 60_000, channel: 'puerta' });
+		const blank = await order({ status: 'approved', at: AFTERNOON - 60_000, channel: 'puerta' });
+		await t.db.prepare('UPDATE orders SET buyer_email = ?2 WHERE id = ?1').bind(door.id, '').run();
+		await t.db
+			.prepare('UPDATE orders SET buyer_email = ?2 WHERE id = ?1')
+			.bind(blank.id, ' ')
+			.run();
+		const tg = telegram();
+		const r = await notifyMailQuota({ db: t.db, origin: ORIGIN, send: tg.send, now: AFTERNOON });
+		expect(r).toEqual({ sent: 1, failed: 0, skipped: 0 });
+		expect(tg.sent[0].text).toContain('esperan el mail con sus entradas: 2.');
+		expectNoSecrets(tg.sent[0].text);
 	});
 });
 
