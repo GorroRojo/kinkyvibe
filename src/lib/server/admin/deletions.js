@@ -44,7 +44,6 @@ import { FIXED_ROLES, MAX_CUSTOM_ROLES, findRole } from '$lib/utils/personas.js'
 import { MAX_EVENT_FIELDS, MAX_GENERAL_FIELDS } from '$lib/utils/signupFields.js';
 import { MEMBER_EDGE, PROFILE_TYPE } from '../cuentas/perfiles.js';
 import { TAG_TYPE } from '../objects/types/etiqueta.js';
-import { revisionStatement } from '../contenido/revisions.js';
 import { VersionConflictError } from '../objects/errors.js';
 import { saveObject } from '../objects/save.js';
 import { deleteImage, findLibraryObject, restoreLibraryItem } from '../media/library.js';
@@ -646,8 +645,7 @@ export async function deleteDbProfile(db, actor, profile, { now = Date.now() } =
 		{
 			actor: actor.login,
 			now,
-			also: (self) => [
-				revisionStatement(db, self, 'panel'),
+			also: () => [
 				db
 					.prepare(
 						`INSERT INTO panel_deletions
@@ -738,8 +736,8 @@ async function undoDbProfileDeletion(db, actor, d, profileId, { now = Date.now()
 			{
 				actor: actor.login,
 				now,
-				also: (self) => [
-					revisionStatement(db, self, 'deshacer'),
+				source: 'deshacer',
+				also: () => [
 					db
 						.prepare(
 							`UPDATE panel_deletions SET status = 'recuperado', restored_at = ?2, restored_by = ?3
@@ -892,6 +890,7 @@ async function undoLibraryDeletion(db, actor, d, objectId, { now = Date.now() } 
 	const done = await restoreLibraryItem(db, objectId, {
 		actor: actor.login,
 		now,
+		source: 'deshacer',
 		also: () => [close]
 	});
 	if (!done) {
@@ -940,7 +939,8 @@ export async function undoLibraryDeletionOf(db, actor, objectId, { now = Date.no
 		)
 		.bind(libraryPath('imagen', objectId), libraryPath('archivo', objectId))
 		.first();
-	if (!row) return restoreLibraryItem(db, objectId, { actor: actor.login, now });
+	if (!row)
+		return restoreLibraryItem(db, objectId, { actor: actor.login, now, source: 'deshacer' });
 	try {
 		await undoLibraryDeletion(db, actor, toDeletion(row), objectId, { now });
 		return true;
@@ -1062,7 +1062,7 @@ async function undoTagDeletion(db, actor, d, tagId, { now = Date.now() } = {}) {
 		await saveObject(
 			db,
 			{ id: tagId, type: TAG_TYPE, version: Number(row.version), deleted: false },
-			{ actor: actor.login, now, also: () => [close] }
+			{ actor: actor.login, now, source: 'deshacer', also: () => [close] }
 		);
 	} catch (e) {
 		if (e instanceof VersionConflictError)

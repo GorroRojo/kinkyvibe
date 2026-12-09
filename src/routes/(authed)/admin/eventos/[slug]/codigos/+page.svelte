@@ -17,6 +17,29 @@
 	let kind = 'percent';
 	/** @type {Record<string, string>} */
 	$: values = form?.create && 'values' in form.create ? form.create.values : {};
+	// «Nuevo código» vive en `draft` y `kind` (con `bind:`), y vuelve a `values` solo cuando vuelve
+	// el formulario: vacío si se creó, lo que se mandó si hubo un error. Antes, con
+	// `value={values.x}`, cambiar «Tipo de descuento» borraba lo ya escrito en la página hidratada,
+	// y el `form.reset()` de `enhance` dejaba los dos tipos sin marcar: el código siguiente daba
+	// «Elegí porcentaje o monto fijo.» (tests/tickets/codigos-tipo.spec.js).
+	const BLANK = {
+		code: '',
+		event_slug: '',
+		value: '',
+		starts_at: '',
+		ends_at: '',
+		max_uses: '',
+		max_tickets: ''
+	};
+	/** @type {Record<string, string>} */
+	let draft = { ...BLANK };
+	$: draft = { ...BLANK, ...values };
+	$: kind = values.kind === 'fixed' ? 'fixed' : 'percent';
+	/** Sin `form.reset()`: lo vacía `draft`. @type {import('@sveltejs/kit').SubmitFunction} */
+	const keepForm =
+		() =>
+		async ({ update }) =>
+			update({ reset: false });
 	/** @type {Record<string, string>} */
 	$: errors = form?.create && 'errors' in form.create ? form.create.errors : {};
 
@@ -70,7 +93,10 @@
 			<div class="kv-table-wrap">
 				<table class="kv-table">
 					<thead>
-						<tr><th>Código</th><th>Descuento</th><th class="r">Usos</th><th>Estado</th><th></th></tr
+						<tr
+							><th>Código</th><th>Descuento</th><th class="r">Usos</th><th>Estado</th><th
+								><span class="visually-hidden">Acciones</span></th
+							></tr
 						>
 					</thead>
 					<tbody>
@@ -131,7 +157,7 @@
 			{:else if form?.create && 'error' in form.create}
 				<p class="flash error" role="alert">{form.create.error}</p>
 			{/if}
-			<form method="POST" action="?/create" use:enhance class="new">
+			<form method="POST" action="?/create" use:enhance={keepForm} class="new">
 				<label class="field">
 					<span>Código</span>
 					<input
@@ -141,7 +167,7 @@
 						autocomplete="off"
 						autocapitalize="characters"
 						placeholder="Ej.: AMIGUES20"
-						value={values.code ?? ''}
+						bind:value={draft.code}
 					/>
 					<small>3 a 32 letras, números, - o _. No distingue mayúsculas.</small>
 					{#if errors.code}<small class="error">{errors.code}</small>{/if}
@@ -167,7 +193,7 @@
 						max={kind === 'percent' ? 100 : undefined}
 						step="1"
 						inputmode="numeric"
-						value={values.value ?? ''}
+						bind:value={draft.value}
 					/>
 					{#if kind === 'percent'}<small
 							>100 = compra sin cargo (todas las entradas de esa compra).</small
@@ -177,12 +203,12 @@
 				<div class="row">
 					<label class="field">
 						<span>Válido desde (opcional)</span>
-						<input name="starts_at" type="datetime-local" value={values.starts_at ?? ''} />
+						<input name="starts_at" type="datetime-local" bind:value={draft.starts_at} />
 						{#if errors.starts_at}<small class="error">{errors.starts_at}</small>{/if}
 					</label>
 					<label class="field">
 						<span>Válido hasta (opcional)</span>
-						<input name="ends_at" type="datetime-local" value={values.ends_at ?? ''} />
+						<input name="ends_at" type="datetime-local" bind:value={draft.ends_at} />
 						{#if errors.ends_at}<small class="error">{errors.ends_at}</small>{/if}
 					</label>
 				</div>
@@ -194,7 +220,7 @@
 						min="1"
 						step="1"
 						inputmode="numeric"
-						value={values.max_uses ?? ''}
+						bind:value={draft.max_uses}
 					/>
 					<small>Un uso es una compra (no una entrada). Vacío: sin límite.</small>
 					{#if errors.max_uses}<small class="error">{errors.max_uses}</small>{/if}
@@ -207,7 +233,7 @@
 						min="1"
 						step="1"
 						inputmode="numeric"
-						value={values.max_tickets ?? ''}
+						bind:value={draft.max_tickets}
 					/>
 					<small>Cuántas entradas puede cubrir el código en una compra. Vacío: sin límite.</small>
 					{#if errors.max_tickets}<small class="error">{errors.max_tickets}</small>{/if}

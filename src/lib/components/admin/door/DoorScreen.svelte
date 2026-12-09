@@ -37,6 +37,7 @@
 	import DoorScanner from '$lib/components/admin/door/DoorScanner.svelte';
 	import DoorList from '$lib/components/admin/door/DoorList.svelte';
 	import DoorResult from '$lib/components/admin/door/DoorResult.svelte';
+	import { announce } from '$lib/admin/announce.js';
 	import DoorGuide from '$lib/components/admin/door/DoorGuide.svelte';
 	import Sheet from '$lib/components/admin/door/Sheet.svelte';
 	import OverrideDialog from '$lib/components/admin/panel/OverrideDialog.svelte';
@@ -216,6 +217,8 @@
 
 	/** @param {string} text */
 	function say(text) {
+		// El cartelito nace con su texto: se lee aparte (announce.js), como el resultado.
+		announce(text, { force: true });
 		toast = text;
 		clearTimeout(toastTimer);
 		toastTimer = setTimeout(() => (toast = ''), 3500);
@@ -1400,7 +1403,7 @@
 	<meta name="theme-color" content="#16121a" />
 </svelte:head>
 
-<div class="door-root">
+<main class="door-root">
 	<div class="door">
 		<header class="bar">
 			{#if !linkMode}
@@ -1708,7 +1711,7 @@
 			{/if}
 		</section>
 
-		{#if toast}<p class="toast" role="status">{toast}</p>{/if}
+		{#if toast}<p class="toast">{toast}</p>{/if}
 	</div>
 
 	{#if wide}
@@ -2295,7 +2298,7 @@
 	</Sheet>
 
 	<OverrideDialog bind:this={overrideDialog} confirmLabel="Sí, vender igual" />
-</div>
+</main>
 
 <style>
 	/* Oscuro siempre (en la puerta hay poca luz), con los colores del sitio. Los tokens van en
@@ -2934,6 +2937,19 @@
 		color: var(--text);
 		text-decoration: none;
 		font-weight: 700;
+	}
+	/* «Marcar a las N que faltan» es un <button> con el aspecto del link de abajo: sin esto salía
+	   gris, con la letra del navegador, y parecía apagado. */
+	button.link-btn {
+		width: 100%;
+		background: transparent;
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	button.link-btn:disabled {
+		opacity: 0.6;
+		cursor: default;
 	}
 	.danger-btn {
 		display: block;

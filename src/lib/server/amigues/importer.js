@@ -388,6 +388,7 @@ async function importOne(db, { legacySlug, raw }, { actor, now, dryRun }) {
 			{
 				actor,
 				now,
+				source: 'import',
 				also: () => [
 					db
 						.prepare(
@@ -460,6 +461,7 @@ async function createImported(db, mapped, { actor, now, hash }) {
 				{
 					actor,
 					now,
+					source: 'import',
 					also: (self) => [
 						db
 							.prepare(

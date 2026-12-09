@@ -32,6 +32,7 @@
 	 * abierto», en «Solo íconos» (los nombres salen como cartelito, `data-tip`) o si «Se oculta»
 	 * (un botón de la barra de arriba lo abre encima del contenido). Ver `$lib/admin/sidebarMode.js`.
 	 */
+	import { scrollableTables } from '$lib/admin/scrollableTables.js';
 	import '$lib/admin/panel.scss';
 	import { onMount, tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -479,7 +480,7 @@
 <svelte:window on:keydown={onKey} />
 
 <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions (solo anota qué se tocó) -->
-<div class="kv-panel" on:click|capture={notePress}>
+<div class="kv-panel" on:click|capture={notePress} use:scrollableTables>
 	{#if $navigating && !bare}
 		<div class="loadbar" role="progressbar" aria-label="Cargando la página"></div>
 	{/if}

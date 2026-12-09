@@ -246,6 +246,9 @@ Después de cambiarla, alguien con acceso tiene que tocar «Update profile» en 
   segmento ya decodificado, así una tilde codificada no redirige a sí misma; si la canónica no
   llevara de vuelta a la misma página (dos etiquetas con el mismo slug), no redirige. Con la misma
   guarda que el 404: sin base, nunca. Lo aprobó gorrite (Mesa, `seo-wiki-301`).
+- **Sin tildes**: si nada coincide, `/wiki/dominacion` encuentra «dominación» (y hace 301 a la
+  canónica) cuando es la única etiqueta que coincide sin tildes; la eñe no se toca. Es lo que
+  arregla los `[[wikilinks]]` escritos sin tilde. Auditoría: [auditorias/seo-2026-12.md](auditorias/seo-2026-12.md).
 
 ### Un solo host: www → apex
 
