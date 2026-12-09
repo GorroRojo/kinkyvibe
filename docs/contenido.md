@@ -246,9 +246,9 @@ son el cuerpo de las etiquetas, [etiquetas.md](etiquetas.md)) también.
     de los textos viejos van en el CSS del contenido (`style.scss`, `.content`), no en los
     datos: el `<object type="application/pdf" width="50rem">` toma el ancho del texto (el
     atributo solo acepta píxeles) y las notas `<small class="footnote">` van una por línea
-    (`src/tests/textos-viejos.test.js`). En el navegador, `tests/material-notas-tablas.spec.js`
-    (humo) abre un material de la semilla con nota al pie (la llamada lleva a la nota y vuelve) y
-    otro con tabla;
+    (`src/tests/textos-viejos.test.js`). Que las notas al pie conserven sus `id` y `href="#…"` (la
+    llamada lleva a la nota y la nota vuelve) y las tablas sus celdas lo prueba
+    `freeHtml.test.js` («notas al pie y tablas escritas a mano»);
   - lista corta: `amigues/sanitize.js`, como los perfiles (imágenes solo de la biblioteca propia,
     `/media/…`; ver [amigues.md](amigues.md)). Es también lo que se usa sin valor guardado: el
     HTML libre tiene que estar escrito (`body_html: 'libre'`; en la wiki, `wiki_body_html`).
