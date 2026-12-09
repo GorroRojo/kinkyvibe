@@ -973,7 +973,7 @@ export async function sendRefundEmail({ db, order: plainOrder, fetch: fetchFn })
 }
 
 /**
- * Avisa por mail que le devolvimos la diferencia al pasar su compra a otro evento (decisión 0061).
+ * Avisa por mail que le devolvimos la diferencia al pasar su compra a otro evento (decisión 0062).
  * Idempotente del lado de Resend por reembolso (`key`, la misma clave que el reembolso de MP).
  *
  * @param {{ db: import('@cloudflare/workers-types').D1Database, order: import('./orders.js').Order,

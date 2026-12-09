@@ -5,7 +5,7 @@
   [0044](0044-reglas-de-la-venta-de-entradas.md): su «Descartado: crédito para otro evento en lugar
   de la devolución» sigue valiendo como opción pública (nada en el sitio ni en las políticas la
   ofrece), pero une admin puede pasar una compra a otro evento desde el panel.
-- Cambiada por [0061](0061-diferencia-al-pasar-una-compra.md) (8/12): la diferencia se puede
+- Cambiada por [0062](0062-diferencia-al-pasar-una-compra.md) (8/12): la diferencia se puede
   devolver o cobrar y las compras con extras se pueden pasar.
 
 ## Contexto

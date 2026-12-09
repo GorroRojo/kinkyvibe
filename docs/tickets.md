@@ -625,7 +625,7 @@ Lo guardado vuelve al formulario con `answerFormValue`. Sirve en cualquier estad
 
 «Pasar a otro evento…», en «Más» de una compra aprobada (solo admins; decisiones
 [0060](decisiones/0060-pasar-una-compra-a-otro-evento.md) y
-[0061](decisiones/0061-diferencia-al-pasar-una-compra.md), planes `mover-compra-evento` y
+[0062](decisiones/0062-diferencia-al-pasar-una-compra.md), planes `mover-compra-evento` y
 `mover-compra-diferencia`; código en
 `src/lib/server/admin/orderMove.js` y `OrderMove.svelte`). **No es público**: nada en el sitio, los
 textos de políticas ni los mails a quien compra lo ofrece.
@@ -639,7 +639,11 @@ textos de políticas ni los mails a quien compra lo ofrece.
   dos eventos está cerrada en Gastos y reparto.
 - **La diferencia** (`movePlan`): precio de lista de las entradas en el evento nuevo menos el que
   se pagó, menos lo no entregado de los extras que no pasan. El Fondo, el aporte, el descuento y
-  el recargo quedan como se pagaron (A CONFIRMAR, decisión 0061). A la gorra no hay diferencia.
+  el recargo quedan como se pagaron (A CONFIRMAR, decisión 0062). A la gorra no hay diferencia.
+  La parte de las entradas nunca pasa de lo que se pagó por ellas (`total` sin el recargo ni el
+  aporte al Fondo: con un código o el descuento del Fondo puede ser menos que la diferencia de
+  lista), y lo devuelto nunca pasa de lo que `refunded_amount` puede anotar (`total` menos lo ya
+  devuelto).
 - **Más barato** (dos botones): «Devolver la diferencia ($ X)» (`difference=refund`) o «No
   devolver». Lo devuelto nunca pasa de lo que queda de la compra (lo pagado menos lo ya devuelto).
   - Mercado Pago (con número de pago): reembolso **parcial** por la API (`refundPayment` con
@@ -649,15 +653,24 @@ textos de políticas ni los mails a quien compra lo ofrece.
     devolvimos la diferencia» (`buildDifferenceRefundEmail`), aparte del de las entradas.
   - Transferencia, efectivo, PayPal u otro: no se llama a nadie; la tarjeta dice cuánto devolver a
     mano.
-  - En los dos, la misma tanda del pase suma lo devuelto a `orders.refunded_amount` (la tarjeta lo
-    muestra como «Reembolso parcial») y el historial tiene «Diferencia devuelta». Si la tanda no
+  - En los dos, la misma tanda del pase anota lo devuelto en `orders.refunded_amount` (la tarjeta lo
+    muestra como «Reembolso parcial») y el historial tiene «Diferencia devuelta» (a mano, «Diferencia
+    para devolver a mano»: queda anotado y restado, pero devolverlo lo hace le admin). La tanda deja
+    `refunded_amount` en lo visto al revisar más la diferencia (no suma a lo que haya): si el aviso
+    de MP del reembolso parcial llegó antes y ya anotó el total de MP, el pase sale igual y no se
+    cuenta dos veces. Si la tanda no
     pasa después de devolver por MP (otra compra ocupó el lugar), se anota igual, una vez, con una
     fila «Diferencia devuelta (el pase no salió)» y `order.move_refund` en Actividad; reintentar
     con la misma diferencia no le pide de nuevo a MP.
 - **Más caro**: se pasa igual, sin cobrar la diferencia. «Cobrar la diferencia» con un link de
   pago llega en el segundo PR del plan `mover-compra-diferencia`.
 - **El resto de la plata**: la orden queda con sus montos y, como todo suma por
-  `orders.event_slug`, pasa entera al evento nuevo. Los reembolsos de MP siguen andando (van por
+  `orders.event_slug`, pasa entera al evento nuevo, menos lo devuelto: Ventas, Estadísticas (por
+  fecha de compra), «Entradas este mes» (el mes del evento nuevo), Gastos y reparto y la ganancia
+  (que restan `refunded_amount`), el conector (`reembolso_parcial`) y el CSV (`reembolso_parcial`).
+  Los extras que se quedan en el evento de antes también cuentan, con la orden, en el nuevo (Órdenes,
+  CSV, Gastos y Ventas › Totales los listan por el evento de la orden); la barra sigue mirando el
+  evento del extra. Los reembolsos de MP siguen andando (van por
   la orden y devuelven lo que queda). El código de descuento cuenta igual (va por código).
 - **Extras**: los que el evento nuevo tiene (mismo id) y le alcanza el tope pasan con la compra
   (`order_extras.event_slug`, con lo entregado). Los demás quedan en el evento de antes (ya no se
@@ -818,7 +831,11 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
   solo las aprobadas, por fuente (MP online, transferencias online, la puerta por medio de pago, lo
   cargado a mano), con **preventa** (online y a mano) y **puerta** sin el recargo de MP (lo pagó
   quien compró y se lo quedó MP) ni los aportes al Fondo. Las reembolsadas y las transferencias sin
-  confirmar no cuentan (se dice cuántas son).
+  confirmar no cuentan (se dice cuántas son). Lo devuelto de una compra que sigue aprobada
+  (`refunded_amount`: un reembolso parcial de MP o la diferencia de un pase a otro evento) se resta
+  de lo de las entradas (aunque sea de un extra; tope `total`, como «Recaudado») y la página dice cuánto: «Ya se restaron
+  $ X devueltos de N compras que siguen en pie…». Antes no se restaba: una cuenta cerrada con un
+  reembolso parcial puede avisar que cambiaron las ventas.
 - **El Fondo**, sin casillas, orden por orden: con el descuento del Fondo, el Fondo pone lo que
   cubrió (`fondo_amount`); con una solidaria, el aporte es del Fondo (`fondo_contribution`); el
   resto, nada. Una línea con el neto: «Fondo: cubrió $ X en descuentos − recibió $ Y en aportes =
@@ -1321,7 +1338,7 @@ En la pestaña **Órdenes** de la ficha (`/admin/eventos/<slug>/ordenes`), cada 
   migración 0069; el acumulado, idempotente) sin cambiar nada más: la orden sigue aprobada, las
   entradas siguen valiendo y no se manda ningún mail. En la pestaña Órdenes la orden dice
   «Reembolso parcial en Mercado Pago: $ X (quedan $ Y)» (y, si MP la informó, «MP se quedó
-  $ Z» en el desglose); el CSV de órdenes todavía no lo trae, y se resta de «Recaudado», de lo neto y de los totales del panel y de Estadísticas
+  $ Z» en el desglose); el CSV de órdenes lo trae en `reembolso_parcial`, y se resta de «Recaudado», de lo neto, de los totales del panel y de Estadísticas, y de Gastos y reparto y la ganancia (`eventIncome`, que dice cuánto se restó)
   (`REVENUE_SQL`). Un reembolso total sigue pasando la orden a `refunded`, como siempre.
   Código: `paymentAmounts` y `recordPaymentAmounts` en `src/lib/server/tickets/orders.js`.
 - **«Reembolsar todas» (evento cancelado, decisión [0051](decisiones/0051-reembolsar-todas-evento-cancelado.md)):** en la pestaña Órdenes de un evento con `status: cancelado`, arriba, un bloque con cuántas órdenes de Mercado Pago quedan sin reembolsar y por cuánto en total (`refundAllPreview` en `src/lib/server/admin/refunds.js`: aprobadas, `payment_method = 'mercadopago'`, con número de pago y compradas online). El total, cada orden del resumen y la Actividad usan **lo que queda por devolver** de cada orden: su total menos el reembolso parcial ya hecho en MP (`refunded_amount`, `orderRevenue` / `REVENUE_SQL`); una orden a la que no le queda nada no se cuenta ni se le pide a MP. El pedido a MP sigue siendo el reembolso total (body vacío): MP no deja que lo reembolsado de un pago pase lo pagado, así que nunca devuelve de más. Lo mismo en «Reembolsar…» de una orden: el monto que muestra es lo que queda. Solo admins. «Reembolsar todas…» abre la confirmación en la misma página: hay que escribir **REEMBOLSAR**, y el servidor rechaza si el evento no está cancelado o si la cantidad o el total que vio le admin ya no son los de ahora. La acción `refundAll` (`eventActions.js`) las reembolsa **de a 10 por pedido** (`REFUND_ALL_BATCH`), una después de otra y en orden de compra, cada una con **el mismo paso que «Reembolsar…»** (`refundFromPanel`: MP con `refund-<orden>` y después `refundOrder`; `afterRefund`: Actividad `order.refund`, el mismo mail «Reembolsamos tu compra» y la lista de espera). Si quedan más, «Seguir con las N que faltan» continúa después de la última vista. Nunca reembolsa dos veces (lo reembolsado no se vuelve a pedir; dos pedidos a la vez mandan la misma clave a MP y marcan la orden una vez). Si `refundPayment` da error (o se corta), se consulta el pago (`getPayment`): si MP ya lo tiene reembolsado, la orden se marca con el mismo `refundOrder` y cuenta como hecha; si no, se vuelve a leer la orden (si el webhook la marcó mientras tanto, «ya estaba»). Esto vale también para «Reembolsar…» de una orden. Lo que MP rechaza queda aprobado y el resumen pide revisar el pago en Mercado Pago antes de devolverlo a mano (para no pagarlo dos veces). Un error en una orden no corta la tanda (queda «not-marked», para revisar), y el resumen y la Actividad se anotan igual. Un «Seguir» con una orden que no es de este evento se rechaza (400) en vez de volver a empezar sin el control de cantidad y total; cada tanda queda en Actividad (`event.refund_all`) y en el log. Las aprobadas que no son de MP online (puerta, carga a mano, transferencia) se listan aparte como **«Para devolver a mano»** y no se tocan; las sin cargo solo se cuentan.

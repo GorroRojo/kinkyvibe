@@ -6,7 +6,7 @@
 	 * «Revisar» (`?/move` sin `confirm`) trae la confirmación: lo pagado, lo que costaría en el
 	 * evento nuevo y la diferencia, los extras (cuáles pasan), el cupo y, si se pasa alguno, los
 	 * límites. Si sale más barato, dos botones: «Devolver la diferencia» (`difference=refund`, decisión
-	 * 0061) y «No devolver»; si no, uno. Confirmar reenvía con `confirm` y la clave de esos
+	 * 0062) y «No devolver»; si no, uno. Confirmar reenvía con `confirm` y la clave de esos
 	 * límites; si salió, va a Órdenes del evento nuevo, a la compra, con el aviso arriba
 	 * (`orderMoved`).
 	 *

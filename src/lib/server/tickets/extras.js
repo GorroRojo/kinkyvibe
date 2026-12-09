@@ -158,7 +158,13 @@ export async function extrasByOrder(db, eventSlug) {
 	const out = new Map();
 	try {
 		const { results } = await db
-			.prepare('SELECT * FROM order_extras WHERE event_slug = ?1 ORDER BY rowid')
+			// Por el evento de la ORDEN: un extra que no pasó con un pase a otro evento queda en el de
+			// antes (`order_extras.event_slug`), pero su plata va con la orden (`extras_amount`), como
+			// todo lo de la orden (decisión 0062).
+			.prepare(
+				`SELECT x.* FROM order_extras x JOIN orders o ON o.id = x.order_id
+				WHERE o.event_slug = ?1 ORDER BY x.rowid`
+			)
 			.bind(eventSlug)
 			.all();
 		for (const r of results) {
@@ -175,18 +181,23 @@ export async function extrasByOrder(db, eventSlug) {
  * Por extra del evento, en las órdenes aprobadas: cuántos se vendieron, cuántos se entregaron y lo
  * que sumaron (Ventas › Totales y el resumen de la barra). Sin la migración, vacío.
  *
+ * `byOrder` (Ventas › Totales, la plata): por el evento de la orden, como Gastos y reparto; un extra
+ * que no pasó con un pase a otro evento cuenta en el evento nuevo, con la orden. Sin eso (la barra,
+ * lo que se entrega): por el evento del extra.
+ *
  * @param {D1Database} db
  * @param {string} eventSlug
+ * @param {{ byOrder?: boolean }} [options]
  * @returns {Promise<{ id: string, name: string, sold: number, delivered: number, amount: number }[]>}
  */
-export async function extrasSummary(db, eventSlug) {
+export async function extrasSummary(db, eventSlug, { byOrder = false } = {}) {
 	try {
 		const { results } = await db
 			.prepare(
 				`SELECT oe.extra_id AS id, MAX(oe.name) AS name, SUM(oe.quantity) AS sold,
 					SUM(oe.delivered) AS delivered, SUM(oe.quantity * oe.unit_price) AS amount
 				FROM order_extras oe JOIN orders o ON o.id = oe.order_id
-				WHERE oe.event_slug = ?1 AND o.status = 'approved'
+				WHERE ${byOrder ? 'o.event_slug' : 'oe.event_slug'} = ?1 AND o.status = 'approved'
 				GROUP BY oe.extra_id ORDER BY MIN(oe.rowid)`
 			)
 			.bind(eventSlug)

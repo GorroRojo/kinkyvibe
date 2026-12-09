@@ -1,4 +1,4 @@
-# 0061. La diferencia al pasar una compra a otro evento: devolverla o cobrarla
+# 0062. La diferencia al pasar una compra a otro evento: devolverla o cobrarla
 
 - Fecha: 2026-12-08
 - Estado: Aceptada. Decidido por gorrite en la Mesa (8/12), opción (b). Cambia
@@ -22,6 +22,12 @@ se podían pasar. En la práctica hace falta devolver o cobrar la diferencia seg
   - Transferencia, efectivo, PayPal u otro medio: el panel dice cuánto devolver a mano y lo anota.
   - En los dos casos queda en la orden (`refunded_amount`, lo devuelto de una compra que sigue
     aprobada) y en su historial, y nunca se devuelve más de lo que queda de la compra.
+  - Lo que se devuelve por las entradas nunca pasa de lo que de verdad se pagó por ellas (`total`
+    sin el recargo ni el aporte al Fondo): con un código o el descuento del Fondo, la diferencia de
+    lista puede ser más que eso. El aporte al Fondo y el recargo no se devuelven. Y nunca más de lo
+    que `refunded_amount` puede anotar (su tope es `total`, como el aviso de MP).
+  - A mano, el historial dice «Diferencia para devolver a mano»: el panel lo anota (y lo resta de
+    lo cobrado), pero devolverlo lo hace le admin.
 - **Más caro**: «Pasar igual, sin cobrar la diferencia» (lo de 0060) o «Cobrar la diferencia», con
   un link de pago de Mercado Pago por exactamente la diferencia, atado a la orden; la orden muestra
   la diferencia pendiente hasta que se pague, y si no se paga no cambia nada más (segundo PR).
@@ -31,12 +37,28 @@ se podían pasar. En la práctica hace falta devolver o cobrar la diferencia seg
 - **Deshacer**: sigue andando si no se movió plata. Un pase en el que se devolvió la diferencia no
   se deshace (la plata ya salió): el historial lo dice y, si hace falta, se pasa de nuevo a mano.
 - Todo queda en Actividad y en el historial de la compra, como el pase.
+- **Las cuentas** (revisión de gorrite antes del merge, 9/12): toda la plata de la orden (entradas,
+  extras, también los que se quedan en el evento de antes, y lo devuelto) es del evento de la
+  orden (`orders.event_slug`), o sea del evento nuevo: Ventas, Estadísticas (por fecha de compra),
+  «Entradas este mes» (el mes del evento nuevo), Gastos y reparto y la ganancia, el conector y el
+  CSV. Lo devuelto se resta en todos (`REVENUE_SQL` y, desde esta revisión, también en Gastos y
+  reparto y la ganancia, que antes no restaban los reembolsos parciales de MP). Los extras se
+  listan por el evento de la orden en Órdenes, el CSV, Gastos y Ventas › Totales; la barra sigue
+  mirando el evento del extra (lo que se entrega).
+- **Sin contar dos veces**: el aviso de MP del reembolso parcial anota el total reembolsado del
+  pago; el pase anota lo visto al revisar más la diferencia (no lo suma a lo que haya), así que da
+  lo mismo cuál llega primero.
 
 ## A CONFIRMAR
 
 - Cómo se calcula la diferencia: por ahora es la del precio de lista (más los extras que no pasan)
   y no recalcula la compra entera en el evento nuevo (Fondo, descuento, recargo de MP). Los extras
-  que pasan quedan con el precio que se pagó.
+  que pasan quedan con el precio que se pagó. Con eso, si se pagó con el descuento del Fondo, el
+  Fondo queda habiendo cubierto lo del evento de antes (`fondo_amount` no cambia), y en Gastos y
+  reparto el evento nuevo recibe su precio de lista. Con un código grande o mucho Fondo, la
+  diferencia de lista se corta en lo que se pagó por las entradas (nunca se devuelve de más), pero
+  quien compró puede terminar pagando menos que con un recálculo. Otra opción sería devolver la
+  misma proporción de lo pagado; gorrite decide.
 
 ## Consecuencias
 
