@@ -198,6 +198,19 @@ export const RATIOS = {
 };
 
 /**
+ * Prototipo (interruptor `compartir_imagen_mas`, apagado): la proporción apaisada de los links en
+ * redes (1.91:1, como las imágenes og). Solo se ofrece con el interruptor prendido.
+ * @type {Record<string, {h:number, label:string}>}
+ */
+export const RATIOS_MAS = {
+	landscape: { h: 566, label: 'Apaisada 1.91:1' }
+};
+
+/** Alto de la portada y la ficha para una proporción (las de siempre y las del prototipo). */
+/** @param {string|undefined} ratio */
+export const ratioHeight = (ratio) => ({ ...RATIOS, ...RATIOS_MAS })[ratio ?? '']?.h ?? 1350;
+
+/**
  * Diseños de la portada, cada uno basado en una familia de flyers de la comunidad.
  * @type {Record<string, {label:string, image:boolean}>}
  */
@@ -323,6 +336,76 @@ export const PALETTES = {
 		badgeText: '#f7aba0',
 		tape: '#3a1414',
 		tapeText: '#f7aba0'
+	}
+};
+
+/**
+ * Prototipo (interruptor `compartir_imagen_mas`, apagado): tres paletas más, para mirar y decidir.
+ * @type {Record<string, Palette>}
+ */
+export const PALETTES_MAS = {
+	cuero: {
+		label: 'Cuero',
+		bg: '#141012',
+		bg2: '#5c0f1f',
+		title: '#e8283f',
+		extrude: '#3d0710',
+		outline: null,
+		small: '#f2e6d8',
+		sub: '#c9b8a6',
+		accent: '#e8283f',
+		text: '#f2e6d8',
+		pillBg: '#e8283f',
+		pillFg: '#141012',
+		dots: '#2a1f23',
+		duoDark: '#141012',
+		duoLight: '#e8283f',
+		badge: '#e8283f',
+		badgeText: '#141012',
+		tape: '#f2e6d8',
+		tapeText: '#141012'
+	},
+	lavanda: {
+		label: 'Lavanda',
+		bg: '#e6dcff',
+		bg2: '#ffd9ec',
+		title: '#4b1fa8',
+		extrude: '#2a0f63',
+		outline: null,
+		small: '#c2187a',
+		sub: '#2a0f63',
+		accent: '#c2187a',
+		text: '#2a0f63',
+		pillBg: '#4b1fa8',
+		pillFg: '#ffffff',
+		dots: '#c9b8f5',
+		duoDark: '#2a0f63',
+		duoLight: '#e6dcff',
+		badge: '#c2187a',
+		badgeText: '#ffffff',
+		tape: '#4b1fa8',
+		tapeText: '#ffffff'
+	},
+	bosque: {
+		label: 'Bosque',
+		bg: '#0f2e24',
+		bg2: '#1d4d3c',
+		title: '#ff8fc7',
+		extrude: '#06140f',
+		outline: '#f5d76e',
+		small: '#f5d76e',
+		sub: '#bfe8d2',
+		accent: '#f5d76e',
+		text: '#ffffff',
+		pillBg: '#ff8fc7',
+		pillFg: '#0f2e24',
+		dots: '#1d4d3c',
+		duoDark: '#0f2e24',
+		duoLight: '#7fd1a8',
+		badge: '#ff8fc7',
+		badgeText: '#0f2e24',
+		tape: '#f5d76e',
+		tapeText: '#0f2e24'
 	}
 };
 

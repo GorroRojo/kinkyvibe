@@ -5,7 +5,8 @@ con un título, una descripción y una imagen. Esa tarjeta sale de las etiquetas
 (`og:*`) y de Twitter (`twitter:*`) del `<head>` de cada página. Esta guía dice qué pone cada tipo
 de página y dónde se arma. (La **imagen para compartir** que se descarga desde
 `/calendario/<evento>/compartir` es otra cosa: se dibuja en el navegador; ver
-`src/lib/utils/shareImage.js`.)
+`src/lib/utils/shareImage.js`. Con el interruptor `compartir_imagen_mas`, un prototipo apagado,
+suma la proporción apaisada 1.91:1 y tres paletas: `RATIOS_MAS` y `PALETTES_MAS`.)
 
 ## Lo que nunca se tiene que romper
 

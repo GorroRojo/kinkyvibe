@@ -229,6 +229,17 @@ export const FLAGS = Object.freeze({
 			'(docs/estilo.md, «Carrusel de la portada»). `?carrousel` lo muestra apagado solo en ' +
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
+	},
+	compartir_imagen_mas: {
+		label: 'Imagen para compartir: más opciones (prototipo)',
+		description:
+			'Prototipo para mirar: en «Compartir como imagen» de cada evento aparecen la proporción ' +
+			'apaisada (1.91:1, la de los links en redes y en WhatsApp) y tres paletas nuevas. ' +
+			'Apagado, la página se ve como siempre.',
+		tech:
+			'/calendario/<evento>/compartir. RATIOS_MAS y PALETTES_MAS en src/lib/utils/shareImage.js; ' +
+			'todo en el navegador, sin migración.',
+		envVar: 'COMPARTIR_IMAGEN_MAS_ENABLED'
 	}
 });
 
@@ -439,6 +450,15 @@ export function fediversoEnabled(platform) {
  */
 export function carruselPortadaEnabled(platform) {
 	return isFlagOn(getDB(platform), 'carrusel_portada');
+}
+
+/**
+ * Atajo para las rutas: ¿está prendido el prototipo de más opciones para la imagen para compartir?
+ *
+ * @param {App.Platform | undefined} platform
+ */
+export function compartirImagenMasEnabled(platform) {
+	return isFlagOn(getDB(platform), 'compartir_imagen_mas');
 }
 
 /**

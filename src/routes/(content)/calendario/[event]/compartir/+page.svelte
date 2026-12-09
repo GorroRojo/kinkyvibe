@@ -8,8 +8,10 @@
 	import {
 		FORMATS,
 		RATIOS,
+		RATIOS_MAS,
 		LAYOUTS,
 		PALETTES,
+		PALETTES_MAS,
 		FONTS,
 		FIELDS,
 		loadFont,
@@ -29,6 +31,9 @@
 	import { paletteFromImage, pickRoles, derivePalette, isHex } from '$lib/utils/palette.js';
 	export let data;
 
+	// prototipo `compartir_imagen_mas` (apagado): suma la proporción apaisada y tres paletas
+	const ratios = data.mas ? { ...RATIOS, ...RATIOS_MAS } : RATIOS;
+	const palettes = data.mas ? { ...PALETTES, ...PALETTES_MAS } : PALETTES;
 	const info = eventInfo(data.meta);
 	/** @type {any} campos opcionales del frontmatter que no están en el tipo */
 	const meta = data.meta;
@@ -74,14 +79,14 @@
 	]);
 
 	$: palette =
-		mode in PALETTES
-			? PALETTES[mode]
+		mode in palettes
+			? palettes[mode]
 			: derivePalette(roles, mode === 'auto' ? swatches[3]?.hex : undefined);
 
 	/** @param {string} id */
 	function choosePreset(id) {
 		mode = id;
-		const p = PALETTES[id];
+		const p = palettes[id];
 		roles = { bg: p.bg, main: p.title, accent: p.small };
 	}
 	function chooseAuto() {
@@ -289,12 +294,12 @@
 				<figure class:story={format == 'story'}>
 					<figcaption>
 						{f.label}
-						<small>{f.w}×{format == 'story' ? f.h : RATIOS[ratio].h}</small>
+						<small>{f.w}×{format == 'story' ? f.h : ratios[ratio].h}</small>
 					</figcaption>
 					<!-- sin width/height: renderShareImage los fija (cambiarlos desde acá borraría el dibujo) -->
 					<canvas
 						bind:this={canvases[format]}
-						style="aspect-ratio: {f.w} / {format == 'story' ? f.h : RATIOS[ratio].h}"
+						style="aspect-ratio: {f.w} / {format == 'story' ? f.h : ratios[ratio].h}"
 						data-format={format}
 						class:loading={!ready}
 					></canvas>
@@ -330,7 +335,7 @@
 
 			<fieldset class="chips">
 				<legend>Proporción de la portada y la ficha</legend>
-				{#each Object.entries(RATIOS) as [id, r]}
+				{#each Object.entries(ratios) as [id, r]}
 					<label class:selected={ratio == id}>
 						<input type="radio" bind:group={ratio} value={id} name="ratio" />
 						{r.label}
@@ -350,7 +355,7 @@
 							{image ? 'De la imagen' : 'Del evento'}
 						</label>
 					{/if}
-					{#each Object.entries(PALETTES) as [id, p]}
+					{#each Object.entries(palettes) as [id, p]}
 						<label class:selected={mode == id}>
 							<input
 								type="radio"
