@@ -433,6 +433,16 @@ sin guardarlo).
   vienen con el árbol de etiquetas, que el layout ya leyó (recordado 30 s por isolate). Nada de
   mirar imágenes en cada visita.
 
+## Hora con zona (prototipo)
+
+Interruptor `hora_con_zona` (apagado; [interruptores.md](interruptores.md)). Las horas del sitio son
+siempre de Argentina (UTC−3 todo el año). Con el interruptor prendido, `HoraZona.svelte` suma
+«ART» (con el título «Hora de Argentina (UTC−3)») al lado de la hora en las listas
+(`PostListItem`) y en «Cuándo y dónde» del evento (`CuandoDonde`). Ahí, si el navegador está en
+otra zona que da otra hora, abajo va «(lun 18, 01:00 en tu zona, Madrid)»
+(`src/lib/utils/horaZona.js`, `zoneTime`). La hora de allá aparece después de cargar la página (el
+servidor no sabe la zona de quien mira).
+
 ## Componentes
 
 Un componente por concepto, en [`src/lib/components/ui/`](../src/lib/components/ui/), con un solo

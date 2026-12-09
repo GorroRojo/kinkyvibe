@@ -7,6 +7,7 @@
 		MousePointerClick,
 		Heart
 	} from '@lucide/svelte';
+	import HoraZona from '$lib/components/HoraZona.svelte';
 	import { argDateList, argTime, eventEnd, isoDay, parseSiteDate } from '$lib/utils/dates.js';
 	import CardTags from './CardTags.svelte';
 	import { pronounDisplay } from '$lib/utils/mentions';
@@ -107,7 +108,7 @@
 				{#if start}
 					<time datetime={start} class="dt-start dt-end">
 						{argDateList(start)} – {argTime(eventEnd(start, end))}
-					</time>
+					</time><HoraZona {start} />
 				{:else}
 					<address class="p-author">
 						{authors ? authors.join(', ') : ''}
