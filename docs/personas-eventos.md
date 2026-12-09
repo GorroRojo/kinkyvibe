@@ -79,9 +79,7 @@ personas:
   subir, bajar o sacar. Sin base, la sección es el «Organizan» de siempre (sin roles).
   Guardar valida forma, perfil o nombre y rol («Personas, fila 1: elegí un perfil o escribí un
   nombre»); lo que el archivo ya tenía mal no bloquea guardar otros cambios.
-- **Dónde se guarda.** En los `.md` no cambia nada: los nombres con el rol de autores (Organiza en
-  eventos, Autore en material y wiki) van a `authors:` y el resto a `personas:`, así que un `.md`
-  sin cambios en las personas queda igual, byte a byte. En la base (`contenido_db`) es **una sola
+- **Dónde se guarda.** Solo en la base (ya no hay `.md` en el repo: decisión 0032): **una sola
   lista**, `[{ profile?, name?, role }]` (`profile` es la dirección del perfil, como `perfil:`;
   `name`, un nombre): en los eventos y el material, los perfiles van como edges (abajo) y el resto
   en `data.personas`. Las páginas, las tarjetas, el `.ics`,
