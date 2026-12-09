@@ -37,6 +37,7 @@
 	import DoorScanner from '$lib/components/admin/door/DoorScanner.svelte';
 	import DoorList from '$lib/components/admin/door/DoorList.svelte';
 	import DoorResult from '$lib/components/admin/door/DoorResult.svelte';
+	import { announce } from '$lib/admin/announce.js';
 	import DoorGuide from '$lib/components/admin/door/DoorGuide.svelte';
 	import Sheet from '$lib/components/admin/door/Sheet.svelte';
 	import OverrideDialog from '$lib/components/admin/panel/OverrideDialog.svelte';
@@ -216,6 +217,8 @@
 
 	/** @param {string} text */
 	function say(text) {
+		// El cartelito nace con su texto: se lee aparte (announce.js), como el resultado.
+		announce(text, { force: true });
 		toast = text;
 		clearTimeout(toastTimer);
 		toastTimer = setTimeout(() => (toast = ''), 3500);
@@ -1708,7 +1711,7 @@
 			{/if}
 		</section>
 
-		{#if toast}<p class="toast" role="status">{toast}</p>{/if}
+		{#if toast}<p class="toast">{toast}</p>{/if}
 	</div>
 
 	{#if wide}
