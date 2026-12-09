@@ -5,6 +5,7 @@ import {
 	EMAIL_GRACE_MS,
 	agendaItems,
 	arDay,
+	arDayStart,
 	arTime,
 	dayLabel,
 	eventSalesTrend,
@@ -59,6 +60,21 @@ describe('fechas en hora de Argentina', () => {
 		expect(arDay(Date.parse('2026-10-01T02:00:00Z'))).toBe('2026-09-30');
 		expect(arDay('2026-10-01T21:00-03:00')).toBe('2026-10-01');
 		expect(arDay('no es fecha')).toBe('');
+	});
+	it('el cambio de día cae a las 03:00 UTC, ni un milisegundo antes ni después', () => {
+		const midnight = Date.parse('2026-10-01T03:00:00Z');
+		expect(arDay(midnight - 1)).toBe('2026-09-30');
+		expect(arDay(midnight)).toBe('2026-10-01');
+		expect(arDayStart(midnight - 1)).toBe(midnight - 24 * 3600 * 1000);
+		expect(arDayStart(midnight)).toBe(midnight);
+		expect(arDayStart(midnight + 3600 * 1000)).toBe(midnight);
+		expect(arTime(midnight - 1)).toBe('23:59');
+		expect(arTime(midnight)).toBe('0:00');
+	});
+	it('arMonthWindow cambia de mes a las 03:00 UTC del día 1', () => {
+		const first = Date.parse('2026-10-01T03:00:00Z');
+		expect(arMonthWindow(first - 1).end).toBe(first);
+		expect(arMonthWindow(first).start).toBe(first);
 	});
 	it('arMonthWindow es el mes calendario de Argentina', () => {
 		const w = arMonthWindow(Date.parse('2026-10-01T02:00:00Z'));

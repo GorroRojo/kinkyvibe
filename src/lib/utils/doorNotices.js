@@ -3,6 +3,8 @@
  * servidor, el panel y la puerta. Lo de la base está en $lib/server/tickets/doorNotices.js.
  */
 
+import { AR_UTC_OFFSET_MS, arDayKey } from './dates.js';
+
 /**
  * Lo único que ve la puerta cuando una entrada coincide con un aviso: ni el motivo, ni quién lo
  * cargó, ni hasta cuándo. Nunca frena el ingreso: decide quien está en la puerta.
@@ -26,9 +28,6 @@ export const DOOR_NOTICE_REMIND_DAYS = 14;
 /** Largo máximo del motivo (privado, solo admins). */
 export const DOOR_NOTICE_REASON_MAX = 500;
 
-/** Argentina no tiene horario de verano: siempre UTC−3. */
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
-
 /**
  * El vencimiento de un aviso: un preset (`6m`, `1y`) o una fecha `AAAA-MM-DD` (vence al final de
  * ese día, hora de Argentina), de mañana a 2 años. `null` si no vale.
@@ -50,7 +49,7 @@ export function doorNoticeExpiry(choice, now) {
 		return null;
 	}
 	// 23:59:59.999 de ese día en Argentina.
-	const end = startUtc + DAY_MS - 1 + AR_OFFSET_MS;
+	const end = startUtc + DAY_MS - 1 - AR_UTC_OFFSET_MS;
 	if (end <= now || end > now + DOOR_NOTICE_MAX_MS) return null;
 	return end;
 }
@@ -63,7 +62,7 @@ export function doorNoticeExpiry(choice, now) {
  */
 export function doorNoticeMaxDate(now) {
 	// El último día cuyo final (23:59:59.999 en Argentina) no pasa de `now` + 2 años.
-	return new Date(now + DOOR_NOTICE_MAX_MS - DAY_MS + 1 - AR_OFFSET_MS).toISOString().slice(0, 10);
+	return arDayKey(now + DOOR_NOTICE_MAX_MS - DAY_MS + 1);
 }
 
 /**
