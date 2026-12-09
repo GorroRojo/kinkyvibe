@@ -4,7 +4,7 @@
  *
  * Solo usa imports relativos.
  */
-import { canSee, isAdmin, visibleWhere } from './visibility.js';
+import { canSee, isAdminViewer, visibleWhere } from './visibility.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('./visibility.js').Viewer} Viewer */
@@ -62,7 +62,7 @@ export function rowToObject(row) {
  * @returns {StoredObject}
  */
 export function forViewer(object, viewer) {
-	return isAdmin(viewer) ? object : { ...object, created_by: '', updated_by: '' };
+	return isAdminViewer(viewer) ? object : { ...object, created_by: '', updated_by: '' };
 }
 
 /**

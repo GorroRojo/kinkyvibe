@@ -3,7 +3,7 @@
 	 * Contenido → En la base: «Descargar todo».
 	 */
 	import '$lib/admin/panel-forms.scss';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { PageHeader } from '$lib/components/ui';
 </script>
 
 <PageHeader

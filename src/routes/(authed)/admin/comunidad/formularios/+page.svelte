@@ -7,8 +7,7 @@
 	import { enhance } from '$app/forms';
 	import { ClipboardList, Copy, Eye, Inbox, Pencil, Plus, SlidersHorizontal } from '@lucide/svelte';
 	import { fmtDate } from '$lib/admin/format.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import { Badge, Button, Card, EmptyState, Field, Notice } from '$lib/components/ui';
+	import { Badge, Button, Card, EmptyState, Field, Notice, PageHeader } from '$lib/components/ui';
 	import { ACCESS_LABELS, PRIVACY_LABELS } from '$lib/utils/formularios.js';
 
 	/** @type {import('./$types').PageData} */

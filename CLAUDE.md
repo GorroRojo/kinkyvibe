@@ -142,6 +142,21 @@ ratchet. The `ci-ok` job is the single required check; if you add a job, add it 
 - D1 migrations: `migrations/NNNN_name.sql`, **append-only**. Never edit a migration that may
   have been applied; add a new numbered one instead.
 
+## UI and design system
+
+- Read `docs/estilo.md` and look at `/estilo` (the component gallery, previews and dev) before
+  touching UI. Use the components in `$lib/components/ui` (`import { Card } from
+'$lib/components/ui'`; public pages import each one by file, the lint says so). Don't make a new
+  component or a new look without asking gorrite.
+- No loose colors or sizes: colors come from the tokens (`var(--…)`, `color-mix()` of them),
+  font sizes from `--text-*`, `gap`/`padding` from `--space-*`. `node scripts/design-tokens-ratchet.js`
+  (CI) fails if a file gets more loose values than its number in
+  `scripts/design-tokens-baseline.json`; if you removed some, run it with `--update` and commit
+  the baseline. Never raise it to get green.
+- Light and dark: a new color token also gets its dark value (`@mixin dark` in `panel.scss`).
+- A visual change goes with before/after screenshots (light and dark, phone width too) in the PR;
+  CI's `ui-impacto` report helps (`docs/ui-impacto.md`).
+
 ## UI copy
 
 - User-facing text is in **Spanish, rioplatense**: voseo ("podés", "elegí", "tu entrada"), not

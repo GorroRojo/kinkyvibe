@@ -17,7 +17,7 @@
 	import SectionHeading from '$lib/components/admin/event-form/SectionHeading.svelte';
 	import { deserialize } from '$app/forms';
 	import { ArrowDown, ArrowUp, Plus, Search, X } from '@lucide/svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge } from '$lib/components/ui';
 	import { addDays, partDateText, partLabel } from '$lib/utils/partes.js';
 
 	/**
