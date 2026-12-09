@@ -1092,6 +1092,28 @@ button {
 	white-space: nowrap;
 }
 
+/* «Saltar al contenido»: the first Tab stop of every page, site and panel (WCAG 2.4.1). Off
+   screen until it gets keyboard focus. The target <main> gets focus too but shows no ring: it
+   isn't something you can press. */
+.kv-skip-link {
+	position: fixed;
+	top: -100vh;
+	left: var(--space-xs);
+	z-index: 1000;
+	padding: var(--space-3xs) var(--space-xs);
+	background: var(--surface);
+	color: var(--accent-text, var(--1-ink));
+	border-radius: var(--round);
+	box-shadow: var(--shadow-2);
+	font-weight: bold;
+}
+.kv-skip-link:focus {
+	top: var(--space-xs);
+}
+#contenido:focus {
+	outline: none;
+}
+
 /* «Ver transcripción» under a video in a text ($lib/utils/videoExtras.js). */
 .kv-transcripcion {
 	/* debajo del video también si el texto lo pone en una grilla (`.col-2` de algunos textos) */

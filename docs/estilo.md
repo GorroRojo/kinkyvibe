@@ -154,6 +154,10 @@ Lo que no se ve pero se oye. Nada de esto cambia cómo se ve la página.
 - **Foco**: cuando lo que se tocó desaparece (un paso nuevo, un formulario que se abre), el foco
   va al primer campo nuevo (/ingresar, «¿Es tu perfil?»). Los diálogos (modal de edad, hoja «Más»
   del panel) reciben el foco, no dejan salir con Tab y lo devuelven al cerrarse.
+- **Saltar al contenido**: el primer Tab de cada página, en el sitio y en el panel, es el link
+  «Saltar al contenido» (`.kv-skip-link` de `style.scss`, fuera de la vista hasta que tiene el
+  foco) hacia el `<main id="contenido" tabindex="-1">` del layout. Lo prueba
+  `tests/accesibilidad.spec.js`.
 - **Una sola forma de decir un estado**: un botón que cambia su texto («Seguir» / «Dejar de
   seguir») no lleva además `aria-pressed`; uno con texto fijo que se prende y se apaga, sí.
 - **Estructura**: un solo `<main>` (el del layout); cada `<nav>` con nombre; `<dl>` solo con `dt`
