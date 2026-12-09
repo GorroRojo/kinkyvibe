@@ -6,7 +6,7 @@
 	$lib/server/admin/contentRoutes.js): one commit with the post and, optionally, a new image in
 	its media folder. While saving, «Guardar» is off with «Guardando…» (SaveButton); after saving, the
 	bar says how it went (SaveStatus). The copy depends on whether saving goes to the database
-	(`data.savesToDb`: material, always the database; see $lib/admin/saveCopy.js).
+	(material, always the database; see $lib/admin/saveCopy.js).
 -->
 <script>
 	import Notice from '$lib/components/ui/Notice.svelte';
@@ -80,7 +80,7 @@
 	 *   category: 'material'|'amigues', mode: 'nuevo'|'editar', raw: string, sha: string,
 	 *   slug: string, source: {slug: string, title: string} | null, fromTemplate: boolean,
 	 *   taken: string[], imageUrl: string | null, today: string, maxImageBytes: number,
-	 *   mock: boolean, savesToDb?: boolean, tagUsage: Record<string, number>,
+	 *   mock: boolean, tagUsage: Record<string, number>,
 	 *   profiles: import('$lib/utils/organizers.js').Profile[], authorUsage: Record<string, number>,
 	 *   personas?: { roles: string[], profiles: import('$lib/utils/personasPicker.js').DbProfile[] } | null,
 	 *   image?: { current: import('$lib/server/media/library.js').PublicImage | null, legacyUrl: string | null, target: string | null } | null
@@ -96,7 +96,7 @@
 	const one = category === 'material' ? 'material' : 'perfil';
 	const tm = siteTags();
 	/** El material se guarda en la base y se ve enseguida (amigues: con un PR). */
-	const copy = saveCopy(data.savesToDb);
+	const copy = saveCopy();
 
 	/* ---------- the file ---------- */
 	let baseRaw = data.raw;
@@ -325,7 +325,7 @@
 	let saving = false;
 	/** Guardó bien y el servidor redirige a la publicación creada. */
 	let redirecting = false;
-	/** @type {null | {at: number, commit: string, imagePath: string | null, publish: any, savedToDb: boolean}} */
+	/** @type {null | {at: number, commit: string, imagePath: string | null, publish: any}} */
 	let saved = null;
 	const justCreated = $page.url.searchParams.get('guardado');
 	/** El PR con el que se publica lo recién creado (viene en la dirección tras redirigir). */
@@ -377,8 +377,7 @@
 					at: s.at,
 					commit: s.commit,
 					imagePath: s.imagePath,
-					publish: s.publish,
-					savedToDb: Boolean(s.savedToDb)
+					publish: s.publish
 				};
 				baseRaw = s.content;
 				sha = s.sha;
@@ -422,9 +421,9 @@
 	$: savedMessage = saved
 		? changed
 			? ''
-			: savedSummary({ savedToDb: saved.savedToDb, pr: saved.publish })
+			: savedSummary()
 		: justCreated && !dirty
-			? savedSummary({ savedToDb: data.savesToDb, pr: createdPr })
+			? savedSummary()
 			: '';
 
 	// Encabezado como la ficha de un evento: la imagen o, sin imagen, el ícono del tipo (no al crear).
@@ -487,9 +486,9 @@
 			<div class="saved-notice">
 				<Notice id="created-notice">
 					{justCreated === 'duplicado' ? 'Copia creada' : 'Publicación creada'}.
-					{#if data.savesToDb}{copy.contentCreated}{#if createdPr}{' '}La imagen nueva tarda unos
-							minutos: <PublishStatus pr={createdPr} />{/if}
-					{:else if createdPr}<PublishStatus pr={createdPr} />{:else}{copy.contentCreated}{/if}
+					{copy.contentCreated}{#if createdPr}{' '}La imagen nueva tarda unos minutos: <PublishStatus
+							pr={createdPr}
+						/>{/if}
 					Podés seguir editándola acá.
 				</Notice>
 			</div>
@@ -688,16 +687,14 @@
 					{argFormat({ hour: 'numeric', minute: 'numeric', second: 'numeric' }).format(
 						new Date(saved.at)
 					)} ·
-					{#if saved.savedToDb}{copy.contentSaved}{#if saved.publish}{' '}La imagen nueva tarda unos
-							minutos: <PublishStatus pr={saved.publish} />{/if}
-					{:else if saved.publish}<PublishStatus
+					{copy.contentSaved}{#if saved.publish}{' '}La imagen nueva tarda unos minutos: <PublishStatus
 							pr={saved.publish}
-						/>{:else}{copy.contentSaved}{/if}
+						/>{/if}
 				</Notice>
 			</div>
 		{/if}
 
-		<FilePreview {content} savesToDb={data.savesToDb} />
+		<FilePreview {content} />
 
 		<form
 			method="POST"
