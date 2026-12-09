@@ -8,7 +8,9 @@
  * 3. reemplaza los edges salientes de los `kind` que se mandaron y los que el tipo calcula de
  *    sus datos (`derived`, p. ej. `adjunto` del material: siguen al texto en cada guardado);
  * 4. escribe las tablas de apoyo del que llama (`also`), por ejemplo quién gestiona un perfil
- *    (`profile_managers`, src/lib/server/cuentas/perfiles.js).
+ *    (`profile_managers`, src/lib/server/cuentas/perfiles.js);
+ * 5. deja la versión en el historial (`object_revisions`, ./revisions.js): todo guardado, de
+ *    cualquier tipo, quien sea que llame. Quien llama dice de dónde viene (`source`).
  *
  * Control de versión: para editar hay que mandar la `version` con la que se abrió el editor. Si
  * no coincide con la actual → VersionConflictError (409). Además, el trigger
@@ -22,8 +24,7 @@
  * mismas sentencias que `saveObject()` uno por uno: para las importaciones grandes (la semilla de
  * etiquetas), que de a uno eran cientos de idas y vueltas a la base.
  *
- * Todavía faltan (fase 2, en su PR): historial de revisiones y registro en admin_audit, que van
- * en esta misma tanda.
+ * Todavía falta (fase 2): el registro en admin_audit en esta misma tanda.
  *
  * Solo usa imports relativos.
  */
@@ -36,6 +37,7 @@ import {
 	withDerivedEdges
 } from './edges.js';
 import { OBJECT_COLUMNS, rowToObject } from './read.js';
+import { DEFAULT_REVISION_SOURCE, REVISION_SOURCES, revisionStatement } from './revisions.js';
 import { coreTypes, validateData } from './types/index.js';
 import { DEFAULT_VISIBILITY, VISIBILITIES } from './visibility.js';
 // Relativo y sin dependencias: el cron nocturno carga objects/ sin Vite.
@@ -69,7 +71,14 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * @prop {number} [now] ms desde epoch
  * @prop {import('./types/index.js').Registry} [registry] para tests; por defecto, los tipos núcleo
  * @prop {(self: SavedRef) => D1PreparedStatement[]} [also] sentencias de tablas de apoyo que
- *   van en la MISMA tanda (entra todo o nada). Nunca sobre objects, edges ni object_types.
+ *   van en la MISMA tanda (entra todo o nada). Nunca sobre objects, edges ni object_types, y
+ *   nunca la revisión del historial (la escribe saveObject(), después de `also`).
+ * @prop {(typeof REVISION_SOURCES)[number]} [source] de dónde viene el guardado, para el historial
+ *   (por defecto 'panel')
+ * @prop {string | null} [confirmedBy] solo con `source` = 'claude': quién del equipo lo confirmó
+ * @prop {false} [revision] `false`: este guardado no deja versión en el historial. Solo para un
+ *   paso intermedio que el mismo proceso completa enseguida (el importador de etiquetas crea cada
+ *   una con su nombre y después le carga los datos: queda en el historial la completa).
  * @prop {string} [createdBy] solo al editar: reemplaza `created_by`. Es para desvincular los
  *   objetos de una cuenta que se borra (src/lib/server/cuentas/perfiles.js,
  *   `releaseAccountProfiles`); en un guardado normal, `created_by` no cambia nunca.
@@ -105,12 +114,25 @@ function errorText(error) {
 async function planSave(
 	db,
 	input,
-	{ actor, now = Date.now(), registry = coreTypes, also, createdBy },
+	{
+		actor,
+		now = Date.now(),
+		registry = coreTypes,
+		also,
+		createdBy,
+		source = DEFAULT_REVISION_SOURCE,
+		confirmedBy = null,
+		revision
+	},
 	{ prefetched, deferTargets = false } = {}
 ) {
 	if (!actor || typeof actor !== 'string') throw new ObjectError('invalid', 'Falta quién guarda.');
 	if (createdBy !== undefined && (typeof createdBy !== 'string' || !createdBy))
 		throw new ObjectError('invalid', 'Autoría inválida.');
+	if (!REVISION_SOURCES.includes(/** @type {any} */ (source)))
+		throw new ObjectError('invalid', `Origen del guardado desconocido: «${source}».`);
+	if (revision !== undefined && revision !== false)
+		throw new ObjectError('invalid', '`revision` solo puede ser false.');
 	const def = registry.get(input?.type);
 	if (!def) throw new ObjectError('unknown_type', `No existe el tipo de objeto «${input?.type}».`);
 
@@ -258,7 +280,10 @@ async function planSave(
 		}
 	}
 
-	if (also) batch.push(...also({ id: current?.id ?? null, type: def.type, slug }));
+	const self = { id: current?.id ?? null, type: def.type, slug };
+	if (also) batch.push(...also(self));
+	// El historial, al final: lee la fila (y sus edges) como quedó.
+	if (revision !== false) batch.push(revisionStatement(db, self, source, confirmedBy));
 	return { def, current, edges, batch, objectIndex };
 }
 
@@ -337,6 +362,7 @@ export async function saveObject(db, input, context) {
  * @typedef {object} SaveItem
  * @prop {SaveInput} input
  * @prop {SaveContext['also']} [also] las tablas de apoyo de ESTE objeto (como `also` de saveObject)
+ * @prop {false} [revision] como `revision` de saveObject, para ESTE objeto
  */
 
 /**
@@ -353,7 +379,7 @@ export async function saveObject(db, input, context) {
  *
  * @param {D1Database} db
  * @param {readonly SaveItem[]} items
- * @param {Omit<SaveContext, 'also'>} context
+ * @param {Omit<SaveContext, 'also' | 'revision'>} context
  * @returns {Promise<import('./read.js').StoredObject[]>} en el orden de `items`
  */
 export async function saveObjects(db, items, context) {
@@ -379,13 +405,13 @@ export async function saveObjects(db, items, context) {
 	}
 	/** @type {Awaited<ReturnType<typeof planSave>>[]} */
 	const plans = [];
-	for (const { input, also } of items) {
+	for (const { input, also, revision } of items) {
 		const id = input?.id;
 		plans.push(
 			await planSave(
 				db,
 				input,
-				{ ...context, also },
+				{ ...context, also, revision },
 				{
 					prefetched: id === undefined || id === null ? undefined : (rows.get(Number(id)) ?? null),
 					deferTargets: true

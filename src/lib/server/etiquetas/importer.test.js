@@ -96,6 +96,26 @@ describe('importTags', () => {
 		expect((await tagByKey('edad'))?.data.wiki_title).toBe('Juegos con la edad');
 	});
 
+	it('deja UNA versión por etiqueta en el historial (la completa, no la de solo el nombre)', async () => {
+		const expected = tagsToRecords(fresh(), wikiFiles).records;
+		await importTags(t.db, source(), { actor: ACTOR });
+		const row = /** @type {any} */ (
+			await t.db
+				.prepare(
+					`SELECT count(*) AS revisions, count(DISTINCT object_id) AS tags,
+						sum(r.version = o.version) AS current, sum(r.source = 'import') AS imported
+					FROM object_revisions r JOIN objects o ON o.id = r.object_id`
+				)
+				.first()
+		);
+		expect(row).toEqual({
+			revisions: expected.length,
+			tags: expected.length,
+			current: expected.length,
+			imported: expected.length
+		});
+	});
+
 	it('actualiza lo que cambió en el archivo, salvo lo editado o borrado en el panel', async () => {
 		await importSource();
 		const bondage = /** @type {any} */ (await tagByKey('bondage'));

@@ -67,7 +67,7 @@ queda marcado con el tag de git `posts-md-final`. Ningún guardado del panel pas
 | Editor de material                                                     | `src/routes/(authed)/admin/contenido/material/`, `src/lib/server/admin/contentRoutes.js`, `posts.js`                                            |
 | Editor de perfiles (amigues)                                           | `src/routes/(authed)/admin/comunidad/perfiles/`, `src/lib/server/admin/amiguesRoutes.js` ([amigues.md](amigues.md))                             |
 | Editor de la wiki                                                      | `src/routes/(authed)/admin/etiquetas/wiki/[term]/`, `src/lib/server/etiquetas/wikiEditor.js`                                                    |
-| Editor genérico (material; amigues y wiki llevan a sus editores)       | `src/routes/(authed)/edit/[category]/[postID]/`                                                                                                 |
+| Editor genérico (material; amigues y wiki llevan a sus editores)       | `src/routes/(authed)/edit/[category=category]/[postID]/`                                                                                        |
 | Cliente de contenido del panel                                         | `getRepoClient()` en `src/lib/server/eventos/index.js`: `withContentDb` sobre `contenido/cliente.js`                                            |
 
 ## Cómo probar
