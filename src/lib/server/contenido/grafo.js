@@ -1,26 +1,31 @@
 /**
  * El grafo de los objetos (prototipo, interruptor `grafo_objetos`; plan `grafo-objetos`): eventos,
- * material, perfiles y entradas de la Kinkipedia unidos por lo que enlaza su texto (edges `enlaza`,
- * los mismos de «Lo que enlaza acá»).
+ * material, perfiles y entradas de la Kinkipedia unidos por las relaciones que ya son edges: lo que
+ * enlaza su texto (`enlaza`, los de «Lo que enlaza acá»), quién organiza o participa (`persona`),
+ * dónde es (`lugar`), partes y subtemas (`parte`, `hijo_de`), temas relacionados
+ * (`relacionada_con`) y etiquetas (`etiqueta`). Cada relación con su casilla
+ * (src/lib/utils/grafoRelaciones.js).
  *
- * Quién ve qué: igual que «Lo que enlaza acá» (./loQueEnlaza.js, docs/enlaces.md): un edge sale
- * solo si quien mira ve las dos puntas (`visibleWhere`, `partVisibleWhere`, perfiles aprobados y
- * no ocultos) y ninguna es «no listada» (salvo para admins). Sin edges, un objeto no aparece.
+ * Quién ve qué: igual que «Lo que enlaza acá» (./loQueEnlaza.js, docs/enlaces.md), para todas las
+ * relaciones: un edge sale solo si quien mira ve las dos puntas (`visibleWhere`,
+ * `partVisibleWhere`, perfiles aprobados y no ocultos) y ninguna es «no listada» (salvo para
+ * admins). Sin edges, un objeto no aparece.
  */
 import { isAdminViewer, partVisibleWhere, visibleWhere } from '$lib/server/objects/visibility.js';
-import { ENLAZA_EDGE } from '$lib/server/objects/enlaces.js';
 import { shownProfileSql } from '$lib/server/amigues/profiles.js';
+import { GRAPH_RELATIONS } from '$lib/utils/grafoRelaciones.js';
 import { pathOf } from './loQueEnlaza.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/objects/visibility.js').Viewer} Viewer */
 
-/** Como mucho esto de edges (el dibujo no da para más). */
+/** Como mucho esto de edges por relación (el dibujo no da para más). */
 export const GRAPH_MAX_EDGES = 2000;
 
 /**
  * @typedef {{ id: string, type: string, title: string, path: string }} GraphNode
- * @typedef {{ nodes: GraphNode[], links: [number, number][] }} Graph
+ * @typedef {[number, number, string]} GraphLink dos índices de `nodes` y el `id` de la relación
+ * @typedef {{ nodes: GraphNode[], links: GraphLink[] }} Graph
  */
 
 /**
@@ -49,7 +54,9 @@ const cols = (a) => `${a}.id AS ${a}_id, ${a}.type AS ${a}_type, ${a}.slug AS ${
 		WHERE x.id = ${a}.id LIMIT 1) AS ${a}_legacy`;
 
 /**
- * Los edges `enlaza` que quien mira puede ver, como nodos y pares de índices.
+ * Los edges de las relaciones del grafo que quien mira puede ver, como nodos y links. Una consulta
+ * por relación (en un solo viaje), cada una con su tope: así las miles de etiquetas no se comen el
+ * lugar de las demás.
  *
  * @param {D1Database} db
  * @param {Viewer} viewer
@@ -58,25 +65,35 @@ const cols = (a) => `${a}.id AS ${a}_id, ${a}.type AS ${a}_type, ${a}.slug AS ${
 export async function graphFor(db, viewer) {
 	const s = endWhere('s', viewer);
 	const t = endWhere('t', viewer);
-	const { results } = await db
-		.prepare(
-			`SELECT ${cols('s')}, ${cols('t')}
-			FROM edges e
-			JOIN objects s ON s.id = e.from_id
-			JOIN objects t ON t.id = e.to_id
-			WHERE e.kind = ? AND e.from_id != e.to_id
-				AND s.type IN ('evento', 'material', 'perfil', 'etiqueta')
-				AND t.type IN ('evento', 'material', 'perfil', 'etiqueta')
-				AND ${s.sql} AND ${t.sql}
-			LIMIT ${GRAPH_MAX_EDGES}`
+	const statements = GRAPH_RELATIONS.map((rel) =>
+		db
+			.prepare(
+				`SELECT ${cols('s')}, ${cols('t')}
+				FROM edges e
+				JOIN objects s ON s.id = e.from_id
+				JOIN objects t ON t.id = e.to_id
+				WHERE e.kind IN (${rel.kinds.map(() => '?').join(', ')}) AND e.from_id != e.to_id
+					AND s.type IN ('evento', 'material', 'perfil', 'etiqueta')
+					AND t.type IN ('evento', 'material', 'perfil', 'etiqueta')
+					AND ${s.sql} AND ${t.sql}
+				LIMIT ${GRAPH_MAX_EDGES}`
+			)
+			.bind(...rel.kinds, ...s.params, ...t.params)
+	);
+	const results = await db.batch(statements);
+	return buildGraph(
+		results.flatMap((r, i) =>
+			(r.results ?? []).map((row) => ({
+				.../** @type {Record<string, unknown>} */ (row),
+				rel: GRAPH_RELATIONS[i].id
+			}))
 		)
-		.bind(ENLAZA_EDGE, ...s.params, ...t.params)
-		.all();
-	return buildGraph(results);
+	);
 }
 
 /**
- * Filas (`s_*`, `t_*`) → nodos sin repetir y edges sin repetir (sin dirección).
+ * Filas (`s_*`, `t_*`, `rel`) → nodos sin repetir y links sin repetir (sin dirección; el mismo par
+ * puede ir una vez por relación).
  * @param {Record<string, unknown>[]} rows
  * @returns {Graph}
  */
@@ -101,26 +118,28 @@ export function buildGraph(rows) {
 		nodes.push({ id, type: String(r[`${a}_type`]), title: String(r[`${a}_title`] ?? ''), path });
 		return nodes.length - 1;
 	};
-	/** @type {[number, number][]} */
+	/** @type {GraphLink[]} */
 	const links = [];
 	const seen = new Set();
 	for (const r of rows) {
 		const a = nodeOf(r, 's');
 		const b = nodeOf(r, 't');
 		if (a < 0 || b < 0 || a === b) continue;
-		const k = a < b ? `${a}-${b}` : `${b}-${a}`;
+		const rel = String(r.rel ?? 'enlaza');
+		const k = a < b ? `${a}-${b}-${rel}` : `${b}-${a}-${rel}`;
 		if (seen.has(k)) continue;
 		seen.add(k);
-		links.push([a, b]);
+		links.push([a, b, rel]);
 	}
 	// Fuera los que quedaron sin edges (su otra punta no tiene página pública).
-	const used = [...new Set(links.flat())].sort((x, y) => x - y);
+	const used = [...new Set(links.flatMap(([a, b]) => [a, b]))].sort((x, y) => x - y);
 	const remap = new Map(used.map((old, i) => [old, i]));
 	return {
 		nodes: used.map((i) => nodes[i]),
-		links: links.map(([a, b]) => [
+		links: links.map(([a, b, rel]) => [
 			/** @type {number} */ (remap.get(a)),
-			/** @type {number} */ (remap.get(b))
+			/** @type {number} */ (remap.get(b)),
+			rel
 		])
 	};
 }

@@ -232,13 +232,14 @@ export const FLAGS = Object.freeze({
 	grafo_objetos: {
 		label: 'Grafo de los objetos (prototipo)',
 		description:
-			'Prototipo para mirar: la página /grafo dibuja cómo se enlazan los eventos, el material, los ' +
-			'perfiles y la Kinkipedia (lo que enlaza su texto, con [[…]], @ o #), estilo Obsidian. Cada ' +
-			'persona ve solo lo que puede ver, como en «Lo que enlaza acá». No hay link a la página ' +
-			'todavía. Apagado, /grafo da 404.',
+			'Prototipo para mirar: la página /grafo dibuja cómo se relacionan los eventos, el material, ' +
+			'los perfiles y la Kinkipedia, estilo Obsidian: lo que enlaza su texto (con [[…]], @ o #), ' +
+			'quién organiza o participa, dónde es, partes y subtemas, temas relacionados y, si se ' +
+			'prende, las etiquetas. Cada persona ve solo lo que puede ver, como en «Lo que enlaza acá». ' +
+			'No hay link a la página todavía. Apagado, /grafo da 404.',
 		tech:
-			'src/lib/server/contenido/grafo.js (los edges `enlaza`, con las reglas de ' +
-			'./loQueEnlaza.js), src/lib/utils/grafoLayout.js (el acomodo, en el navegador) y ' +
+			'src/lib/server/contenido/grafo.js (los edges de cada relación de ' +
+			'src/lib/utils/grafoRelaciones.js, con las reglas de ./loQueEnlaza.js), src/lib/utils/grafoLayout.js (el acomodo, en el navegador) y ' +
 			'src/routes/(content)/grafo. Sin migración.',
 		envVar: 'GRAFO_OBJETOS_ENABLED'
 	}

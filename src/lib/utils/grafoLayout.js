@@ -79,3 +79,27 @@ export function boundsOf(pos, pad = 30) {
 	const y = Math.min(...ys) - pad;
 	return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
 }
+
+/**
+ * El acomodo de solo los nodos que tienen algún link en `links` (los de las relaciones prendidas):
+ * el resto queda en `null` y no se dibuja.
+ *
+ * @param {number} n cuántos nodos hay en total
+ * @param {[number, number, ...unknown[]][]} links
+ * @returns {({ x: number, y: number } | null)[]}
+ */
+export function subLayout(n, links) {
+	const used = [...new Set(links.flatMap(([a, b]) => [a, b]))].sort((x, y) => x - y);
+	const local = new Map(used.map((old, i) => [old, i]));
+	const pos = forceLayout(
+		used.length,
+		links.map(([a, b]) => [
+			/** @type {number} */ (local.get(a)),
+			/** @type {number} */ (local.get(b))
+		])
+	);
+	/** @type {({ x: number, y: number } | null)[]} */
+	const out = Array.from({ length: n }, () => null);
+	used.forEach((old, i) => (out[old] = pos[i]));
+	return out;
+}
