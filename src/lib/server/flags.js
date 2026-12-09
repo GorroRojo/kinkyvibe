@@ -229,6 +229,21 @@ export const FLAGS = Object.freeze({
 			'(docs/estilo.md, «Carrusel de la portada»). `?carrousel` lo muestra apagado solo en ' +
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
+	},
+	rol_organizadore: {
+		label: 'Organizadores en el panel',
+		description:
+			'Les organizadores entran al panel y ven solo sus eventos: una cuenta con «puede tener ' +
+			'perfiles» que gestiona un perfil anotado con el rol «Organiza» en un evento publicado. De ' +
+			'ese evento ven el Resumen, Ventas (Totales y Órdenes, con el Fondo), los Códigos, la Puerta ' +
+			'(pueden marcar ingresos) y Editar (guardan al toque, con el HTML acotado). No reembolsan, ' +
+			'no confirman pagos, no venden en la puerta ni mandan mails. Cada cambio queda en Actividad ' +
+			'y en el historial con su cuenta. Todo lo demás del panel les da 404. Apagado, nada cambia.',
+		tech:
+			'docs/cuentas.md («Organizadores en el panel»), src/lib/server/admin/organizadore.js: la ' +
+			'lista de rutas y acciones permitidas se controla en hooks.server.js, antes de cada pedido ' +
+			'al panel. Sin migración.',
+		envVar: 'ROL_ORGANIZADORE_ENABLED'
 	}
 });
 
@@ -439,6 +454,15 @@ export function fediversoEnabled(platform) {
  */
 export function carruselPortadaEnabled(platform) {
 	return isFlagOn(getDB(platform), 'carrusel_portada');
+}
+
+/**
+ * Atajo para las rutas: ¿está prendido el rol de organizadore en el panel? (docs/cuentas.md).
+ *
+ * @param {App.Platform | undefined} platform
+ */
+export function rolOrganizadoreEnabled(platform) {
+	return isFlagOn(getDB(platform), 'rol_organizadore');
 }
 
 /**
