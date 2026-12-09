@@ -1,7 +1,7 @@
 <script>
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import SectionHeading from '$lib/components/admin/event-form/SectionHeading.svelte';
-	import { Repeat } from '@lucide/svelte';
+	import { ArrowLeft, Repeat } from '@lucide/svelte';
 	import {
 		checkMapLink,
 		eventPlace,
@@ -514,7 +514,11 @@
 </svelte:head>
 
 <div class="nuevo kv-admin">
-	<p class="back"><a href="/admin/eventos">← Eventos</a></p>
+	<p class="back">
+		<a class="kv-back tap-target" href="/admin/eventos"
+			><ArrowLeft size={16} aria-hidden="true" />Eventos</a
+		>
+	</p>
 
 	{#if data.mock}
 		<p class="mock">

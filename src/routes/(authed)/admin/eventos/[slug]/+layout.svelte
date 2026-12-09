@@ -13,7 +13,15 @@
 	import { page } from '$app/stores';
 	import { afterNavigate } from '$app/navigation';
 	import DateChangeOffer from '$lib/components/admin/DateChangeOffer.svelte';
-	import { CalendarDays, Copy, Ellipsis, ExternalLink, ImageDown, Pencil } from '@lucide/svelte';
+	import {
+		ArrowLeft,
+		CalendarDays,
+		Copy,
+		Ellipsis,
+		ExternalLink,
+		ImageDown,
+		Pencil
+	} from '@lucide/svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import { Badge, TagChip } from '$lib/components/ui';
 	import Tabs from '$lib/components/ui/Tabs.svelte';
@@ -105,7 +113,9 @@
 			</div>
 		{/if}
 		<div class="text">
-			<a class="back" href="/admin/eventos">← Eventos</a>
+			<a class="kv-back tap-target" href="/admin/eventos"
+				><ArrowLeft size={16} aria-hidden="true" />Eventos</a
+			>
 			<h1>{e.title}</h1>
 			<p class="when">{when || 'Sin fecha'}</p>
 			{#if where || e.place}
@@ -241,10 +251,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.2rem;
-	}
-	.back {
-		font-size: var(--text-xs);
-		color: var(--muted);
 	}
 	h1 {
 		font-size: var(--text-lg);
