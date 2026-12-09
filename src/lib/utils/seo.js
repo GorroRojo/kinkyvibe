@@ -285,6 +285,8 @@ export function previewImage(src, origin, info, fallbackAlt = '', fallback = DEF
  * @property {PreviewImage} image
  * @property {'website' | 'article' | 'event' | 'profile'} [type]
  * @property {boolean} [noindex] no listado: que los buscadores no lo guarden
+ * @property {boolean} [noai] que no se use para entrenar IA (`noai, noimageai`; prototipo
+ *   `noai_por_post`)
  */
 
 /**
@@ -293,12 +295,24 @@ export function previewImage(src, origin, info, fallbackAlt = '', fallback = DEF
  * @param {SeoInput} input
  * @returns {Array<['name' | 'property', string, string]>}
  */
-export function seoTags({ title, description, url, image, type = 'website', noindex = false }) {
+export function seoTags({
+	title,
+	description,
+	url,
+	image,
+	type = 'website',
+	noindex = false,
+	noai = false
+}) {
 	const desc = shortText(description);
 	const alt = image.alt ?? '';
 	/** @type {Array<['name' | 'property', string, unknown]>} */
 	const tags = [
-		['name', 'robots', noindex ? 'noindex' : ''],
+		[
+			'name',
+			'robots',
+			[noindex && 'noindex', noai && 'noai', noai && 'noimageai'].filter(Boolean).join(', ')
+		],
 		['name', 'description', desc],
 		['property', 'og:site_name', SITE_NAME],
 		['property', 'og:locale', LOCALE],

@@ -77,6 +77,7 @@
 	card={data.ogCard}
 	type="article"
 	noindex={Boolean(data.meta.force_unlisted || data.meta.force_unpublished)}
+	noai={data.noai}
 />
 {#if longText}
 	<ReadingProgress from={articleEl} text={textEl} />
@@ -171,6 +172,10 @@
 				{@html data.html}
 			{/if}
 		</div>
+		{#if data.noai}
+			<!-- Prototipo «noai» por publicación (interruptor `noai_por_post`). -->
+			<p class="noai">Pedimos que este texto y sus imágenes no se usen para entrenar IA.</p>
+		{/if}
 	</div>
 	{#if isKinkyVibePost(data.meta)}
 		<TipBlock category="material" slug={$page.params.post ?? ''} />
@@ -208,6 +213,10 @@
 {/if}
 
 <style lang="scss">
+	.noai {
+		color: var(--muted);
+		font-size: var(--text-sm);
+	}
 	/* «actualizado el …», como el tiempo de lectura: no se parte y va en gris */
 	.reading-time,
 	.updated {
