@@ -31,7 +31,7 @@ cuentas, ver abajo y [cuentas.md](cuentas.md)). Los eventos siguen siendo archiv
    `created_by` no cambia al editar; la única excepción es la opción `createdBy`, que usa el
    borrado de una cuenta para dejar sus perfiles con un autore neutro (`cuenta:borrada`).
    **Todo guardado deja su versión en el historial** (`object_revisions`; decisión
-   [0061](decisiones/0061-historial-en-todo-guardado.md)): `saveObject()` la agrega al final de la
+   [0063](decisiones/0063-historial-en-todo-guardado.md)): `saveObject()` la agrega al final de la
    tanda (después de `also`, así lee la fila y sus edges como quedaron), para todo tipo (eventos,
    material, perfiles, imágenes, archivos, etiquetas) y quien sea que llame. Quien llama solo dice
    de dónde viene con `source` (uno de `REVISION_SOURCES` en `objects/revisions.js`; por defecto
@@ -430,7 +430,7 @@ Repaso del 28/10 (ítem `objetos-pendientes` del plan), mirado en el código:
   (`contenido/importer.js`, `runImport`) ya solo la usa la semilla local y de E2E.
 - ~~**Historial dentro de `saveObject()`**~~ (ítem `objetos-historial-todos`): hecho. Todo
   guardado deja su versión (regla 1, arriba; decisión
-  [0061](decisiones/0061-historial-en-todo-guardado.md)): también los perfiles (Mi rincón, el
+  [0063](decisiones/0063-historial-en-todo-guardado.md)): también los perfiles (Mi rincón, el
   panel, las importaciones, Cuentas), las imágenes y archivos (`media/library.js`), las etiquetas
   (editor, importador, deshacer un borrado) y los scripts de demo. gorrite decidió (Mesa 9/12)
   que los perfiles llevan historial y que, al borrar la cuenta, se borran todas las versiones

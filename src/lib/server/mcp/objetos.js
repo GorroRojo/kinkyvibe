@@ -34,7 +34,7 @@ export const EDIT_TYPES = Object.freeze([
 /**
  * Los tipos que muestran `historial` y vuelven atrás con `deshacer`: los que se editan y, además,
  * las imágenes de la biblioteca (su nombre y su texto alternativo, lo que cambia «Editar» de
- * Contenido › Biblioteca; decisión 0061).
+ * Contenido › Biblioteca; decisión 0063).
  */
 export const HISTORY_TYPES = Object.freeze([...EDIT_TYPES, 'imagen']);
 

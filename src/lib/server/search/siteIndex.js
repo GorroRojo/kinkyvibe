@@ -51,6 +51,14 @@ import { venuePageLevel, venueView } from '$lib/utils/venues.js';
 export const INDEX_VERSION = 1;
 
 /**
+ * La segunda parte del índice (/api/search-index-rest.json): el resto del cuerpo de cada doc que
+ * `BODY_MAX` cortó, por su dirección. `b[href] = [largo, resto]`: `largo` es el de `b` en el índice
+ * (con su «…»), para no pegar un resto a un doc que cambió entre una descarga y la otra. Nada que
+ * no esté ya en un doc del índice: solo más de su mismo cuerpo.
+ * @typedef {import('$lib/utils/search').RawSearchRest} RawSearchRest
+ */
+
+/**
  * Máximo de caracteres de cuerpo (texto plano) por post en el índice. Los eventos se
  * repiten mucho entre ediciones (y ya tienen título/resumen/tags), así que se recortan más.
  * @type {Record<string, number>}
@@ -71,14 +79,30 @@ function isoDate(d) {
 }
 
 /**
+ * Texto plano del cuerpo (markdown), partido en lo que va en el índice (`head`, recortado a
+ * `BODY_MAX` como `truncate`, con «…» si se cortó) y el resto (`tail`, lo que va en la segunda
+ * parte, /api/search-index-rest.json). `head` sin su «…» más `tail` es el cuerpo entero. Vacío
+ * para los «contenido secreto».
+ * @param {string | undefined} markdown
+ * @param {string} category
+ * @returns {{ head: string, tail: string }}
+ */
+export function splitBody(markdown, category) {
+	if (!markdown) return { head: '', tail: '' };
+	const text = stripMarkdown(markdown);
+	if (/^contenido secreto$/i.test(text)) return { head: '', tail: '' };
+	const head = truncate(text, BODY_MAX[category] ?? 1000);
+	if (head === text) return { head, tail: '' };
+	return { head, tail: text.slice(head.length - 1) };
+}
+
+/**
  * Texto plano del cuerpo (markdown), recortado. Vacío para los «contenido secreto».
  * @param {string | undefined} markdown
  * @param {string} category
  */
 export function plainBody(markdown, category) {
-	if (!markdown) return '';
-	const text = stripMarkdown(markdown);
-	return /^contenido secreto$/i.test(text) ? '' : truncate(text, BODY_MAX[category] ?? 1000);
+	return splitBody(markdown, category).head;
 }
 
 /**
@@ -167,14 +191,38 @@ export function venueAreaText(o) {
  */
 
 /**
- * Arma el índice.
+ * Arma el índice (la primera parte, la que baja al abrir el buscador).
  *
  * @param {IndexInput} input
  * @returns {Promise<RawSearchIndex>}
  */
-export async function buildSearchIndex({ posts, wikiPosts, tags, body, profiles, eventPlace }) {
+export async function buildSearchIndex(input) {
+	return (await buildSearchIndexParts(input)).index;
+}
+
+/**
+ * Arma las dos partes del índice: el índice (con el cuerpo recortado a `BODY_MAX`) y el resto de
+ * cada cuerpo recortado (`RawSearchRest`), que baja aparte y solo si hace falta.
+ *
+ * @param {IndexInput} input
+ * @returns {Promise<{ index: RawSearchIndex, rest: RawSearchRest }>}
+ */
+export async function buildSearchIndexParts({
+	posts,
+	wikiPosts,
+	tags,
+	body,
+	profiles,
+	eventPlace
+}) {
 	/** @type {SearchDoc[]} */
 	const docs = [];
+	/** El resto del cuerpo de cada doc recortado. @type {Map<SearchDoc, string>} */
+	const tails = new Map();
+	/** @param {SearchDoc} doc @param {string} tail */
+	const keepTail = (doc, tail) => {
+		if (tail) tails.set(doc, tail);
+	};
 	/** @type {Set<string>} */
 	const usedTags = new Set();
 	const aliases = tagAliases(tags);
@@ -193,7 +241,9 @@ export async function buildSearchIndex({ posts, wikiPosts, tags, body, profiles,
 		const tagIds = [...new Set(meta.tags ?? [])];
 		tagIds.forEach((t) => usedTags.add(t));
 		const event = meta.category === 'calendario';
-		docs.push({
+		const { head, tail } = splitBody(await body(post), String(meta.category));
+		/** @type {SearchDoc} */
+		const doc = {
 			c: /** @type {SearchDoc['c']} */ (meta.category),
 			h: path,
 			t: str(meta.title) || str(meta.postID),
@@ -203,8 +253,10 @@ export async function buildSearchIndex({ posts, wikiPosts, tags, body, profiles,
 			d: event ? isoDate(meta.start) : undefined,
 			e: event ? isoDate(meta.end) : undefined,
 			l: event && eventPlace ? str(eventPlace(meta)).trim() : undefined,
-			b: plainBody(await body(post), String(meta.category))
-		});
+			b: head
+		};
+		docs.push(doc);
+		keepTail(doc, tail);
 	}
 
 	/** @type {Set<string>} */
@@ -220,18 +272,21 @@ export async function buildSearchIndex({ posts, wikiPosts, tags, body, profiles,
 		const d = p.object.data ?? {};
 		const tagIds = [...new Set(canonicalTags(strings(d.tags), tags))];
 		tagIds.forEach((t) => usedTags.add(t));
-		const body = plainBody(typeof d.body === 'string' ? d.body : '', 'amigues');
+		const { head, tail } = splitBody(typeof d.body === 'string' ? d.body : '', 'amigues');
 		// Un lugar: barrio y ciudad solo si su página los muestra.
 		const area = profileKindOf(d) === 'lugar' ? venueAreaText(p.object) : '';
-		docs.push({
+		/** @type {SearchDoc} */
+		const doc = {
 			c: 'amigues',
 			h: href,
 			t: str(p.object.title),
 			s: stripMarkdown(str(d.bio)),
 			g: tagIds,
 			a: strings(d.authors),
-			b: [area, body].filter(Boolean).join(' · ')
-		});
+			b: [area, head].filter(Boolean).join(' · ')
+		};
+		docs.push(doc);
+		keepTail(doc, tail);
 	}
 
 	// Kinkipedia: entradas de la wiki + tags con descripción u otros nombres.
@@ -242,6 +297,7 @@ export async function buildSearchIndex({ posts, wikiPosts, tags, body, profiles,
 		if (meta.force_unpublished) continue;
 		const term = str(meta.wiki || meta.postID).replaceAll('-', ' ');
 		const tag = tags.get(term);
+		const { head, tail } = splitBody(await body(post), 'wiki');
 		/** @type {SearchDoc} */
 		const doc = {
 			c: 'wiki',
@@ -252,8 +308,9 @@ export async function buildSearchIndex({ posts, wikiPosts, tags, body, profiles,
 			k: tag.orphan ? [] : aliasesOf(tag.id),
 			a: (meta.authors ?? []).map(str),
 			i: tag.orphan ? undefined : iconOf(tag.icon),
-			b: plainBody(await body(post), 'wiki')
+			b: head
 		};
+		keepTail(doc, tail);
 		doc.g?.forEach((t) => usedTags.add(t));
 		wikiByTerm.set(fold(tag.orphan ? term : tag.id), doc);
 		docs.push(doc);
@@ -344,5 +401,16 @@ export async function buildSearchIndex({ posts, wikiPosts, tags, body, profiles,
 			if (v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) delete doc[k];
 		}
 	}
-	return { v: INDEX_VERSION, docs, tags: tagNames, p: parents };
+	// El resto de cada cuerpo, con el largo final de su `b` (la descripción de una etiqueta va
+	// delante del cuerpo de su entrada de la wiki y el barrio delante del de un lugar: el resto
+	// siempre sigue al final).
+	/** @type {RawSearchRest['b']} */
+	const rest = {};
+	for (const [doc, tail] of tails) {
+		if (doc.b?.endsWith('…')) rest[doc.h] = [doc.b.length, tail];
+	}
+	return {
+		index: { v: INDEX_VERSION, docs, tags: tagNames, p: parents },
+		rest: { v: INDEX_VERSION, b: rest }
+	};
 }

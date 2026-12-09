@@ -150,7 +150,9 @@
 		</p>
 	{/if}
 	{#if o.refundedAmount}<p class="admin-note">
-			Reembolso parcial en Mercado Pago: {formatARS(o.refundedAmount)} (quedan {formatARS(left)})
+			Reembolso parcial{o.method === 'mercadopago' ? ' en Mercado Pago' : ''}: {formatARS(
+				o.refundedAmount
+			)} (quedan {formatARS(left)})
 		</p>{/if}
 	{#if o.priceChange}<p class="admin-note">{o.priceChange}</p>{/if}
 	{#if o.note}
