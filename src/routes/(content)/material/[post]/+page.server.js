@@ -46,9 +46,10 @@ export async function load({ params, platform, locals, setHeaders }) {
 	// Lo demás, a la par. La venta mira solo qué eventos son y cuándo empiezan (el lugar vinculado
 	// cambia el «Dónde», nada más): no espera a los lugares.
 	// Prototipo «noai» por publicación: `noai: true` en los datos del material (va a `extra`).
-	const noaiAsked = [true, 'true', 'sí', 'si', 'yes', '1'].includes(
-		/** @type {{ noai?: unknown }} */ (post.meta).noai
-	);
+	const noaiValue = /** @type {{ noai?: unknown }} */ (post.meta).noai;
+	const noaiAsked =
+		noaiValue === true ||
+		(typeof noaiValue === 'string' && ['true', 'sí', 'si', 'yes', '1'].includes(noaiValue));
 	const [withPlaces, ticketStates, pronouns, personas, wikiTags, linksHereList, noaiOn] =
 		await Promise.all([
 			// Un lugar vinculado manda sobre el «Dónde» del .md de cada evento.
