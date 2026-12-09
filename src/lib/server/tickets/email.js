@@ -21,6 +21,7 @@ import {
 	refundPolicy
 } from '$lib/utils/tickets.js';
 import { orderPaid } from '$lib/utils/extras.js';
+import { orderLeftToRefund } from '$lib/utils/salesGoal.js';
 import { refundInfo, refundLine } from '$lib/utils/refundDeadline.js';
 import { salePlaceText } from '$lib/utils/eventPlace.js';
 import {
@@ -1013,7 +1014,10 @@ export function buildRefundEmail({ order, event, typeName, contactEmail, origin,
 					: order.payment_method === 'efectivo'
 						? 'Te devolvimos el dinero en efectivo.'
 						: 'Te devolvimos el dinero.';
-	const amount = orderPaid(order) ? ` de ${formatARS(orderPaid(order))}` : '';
+	// Lo que devuelve este reembolso: lo pagado (entradas y extras) menos un reembolso parcial que
+	// ya se había hecho en Mercado Pago (`orderLeftToRefund`).
+	const back = orderLeftToRefund(order);
+	const amount = back ? ` de ${formatARS(back)}` : '';
 	const html = mailLayout({
 		origin,
 		label: custom.label ?? 'Reembolso',
