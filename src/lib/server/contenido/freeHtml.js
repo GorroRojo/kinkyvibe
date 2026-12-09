@@ -40,6 +40,7 @@ import { resolveMediaImports } from '$lib/server/amigues/render.js';
 import { tooDeepToRender } from '$lib/utils/htmlNesting.js';
 import { footnoteOptions, isFootnoteLabelId } from '$lib/utils/footnotes.js';
 import { parseWikiLink } from '$lib/utils/wikiLink.js';
+import rehypeCallouts from '$lib/utils/callouts.js';
 import { rehypeMarkdownExtras } from '$lib/utils/markdownExtras.js';
 
 /** Elementos cuyo texto no se toca (como smartypants). */
@@ -915,6 +916,8 @@ function countTocLinks(node) {
 const PLUGINS = [
 	rehypeRawHoles,
 	rehypeDropComments,
+	// Antes de los links de la wiki, que esconden los corchetes de `[!aviso]`.
+	rehypeCallouts,
 	rehypePreLanguage,
 	rehypeSmartypants,
 	rehypeSlug,

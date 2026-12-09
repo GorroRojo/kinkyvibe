@@ -13,6 +13,7 @@
  */
 import { rehype } from 'rehype';
 import customRehype from '$lib/utils/customRehype.js';
+import rehypeCallouts from '$lib/utils/callouts.js';
 import { renderPreviewHtml } from '$lib/utils/markdownPreview.js';
 import { tooDeepToRender } from '$lib/utils/htmlNesting.js';
 import { rehypeProfileHtml, rehypeProfilePageHtml } from './sanitize.js';
@@ -101,6 +102,8 @@ const makeProcessor = (preset) =>
 	rehype()
 		.data('settings', { fragment: true })
 		.use(preset)
+		// Los avisos (`> [!aviso] Título`), sobre el árbol ya limpio: solo suma clases propias.
+		.use(rehypeCallouts)
 		// El plugin de mdsvex está tipado para otra versión de unified: es el mismo árbol hast.
 		.use(/** @type {any} */ (customRehype))
 		.freeze();
