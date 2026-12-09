@@ -142,19 +142,36 @@ export function describeSalesGoal(goal) {
 }
 
 /**
- * Lo recaudado de una orden, en SQL (sobre una fila de `orders`): su `total` menos lo reembolsado
- * desde el panel de Mercado Pago en un pago que sigue aprobado (`refunded_amount`, reembolso
- * parcial; migración 0069), nunca menos de 0. Es el «Recaudado» del panel. Sumar solo sobre
- * órdenes aprobadas (una reembolsada entera no suma nada, como siempre).
+ * Lo recaudado con el pago de la orden, en SQL (sobre una fila de `orders`): su `total` menos lo
+ * reembolsado desde el panel de Mercado Pago en un pago que sigue aprobado (`refunded_amount`,
+ * reembolso parcial; migración 0069), nunca menos de 0. Sin las diferencias cobradas aparte: es lo
+ * que se puede devolver o facturar del pago de la orden (refunds.js, invoiced.js).
  */
-export const REVENUE_SQL = `MAX(0, total - COALESCE(refunded_amount, 0))`;
+export const PAYMENT_REVENUE_SQL = `MAX(0, total - COALESCE(refunded_amount, 0))`;
+
+/**
+ * Lo recaudado de una orden, en SQL (sobre una fila de `orders`): lo de su pago
+ * ({@link PAYMENT_REVENUE_SQL}) más lo cobrado aparte con «Cobrar la diferencia» al pasarla a un
+ * evento más caro (`charged_amount`: los cobros aprobados menos lo devuelto de ellos; migración
+ * 0090, decisión 0062). Es el «Recaudado» del panel. Sumar solo sobre órdenes aprobadas (una
+ * reembolsada entera no suma nada, como siempre).
+ */
+export const REVENUE_SQL = `(${PAYMENT_REVENUE_SQL} + COALESCE(charged_amount, 0))`;
+
+/**
+ * Lo mismo que {@link PAYMENT_REVENUE_SQL}, sobre una orden ya leída.
+ * @param {{ total: number, refunded_amount?: number | null }} order
+ */
+export function paymentRevenue(order) {
+	return Math.max(0, (Number(order.total) || 0) - (Number(order.refunded_amount) || 0));
+}
 
 /**
  * Lo mismo que {@link REVENUE_SQL}, sobre una orden ya leída.
- * @param {{ total: number, refunded_amount?: number | null }} order
+ * @param {{ total: number, refunded_amount?: number | null, charged_amount?: number | null }} order
  */
 export function orderRevenue(order) {
-	return Math.max(0, (Number(order.total) || 0) - (Number(order.refunded_amount) || 0));
+	return paymentRevenue(order) + Math.max(0, Number(order.charged_amount) || 0);
 }
 
 /**
@@ -170,9 +187,12 @@ export function orderRevenue(order) {
  *
  * PayPal (docs/paypal.md) cuenta igual: su comisión, pasada a pesos con la cotización de la orden,
  * va en `mp_fee_amount` (no tiene recargo: sin comisión informada, 0).
+ *
+ * Más la comisión de MP de las diferencias cobradas aparte (`charged_fee_amount`, migración 0090):
+ * se pagan siempre por MP, sea cual sea el medio de la orden, y sin recargo (decisión 0062).
  */
-export const MP_FEE_SQL = `CASE WHEN payment_method IN ('mercadopago', 'paypal')
-	THEN COALESCE(mp_fee_amount, surcharge_amount) ELSE 0 END`;
+export const MP_FEE_SQL = `(CASE WHEN payment_method IN ('mercadopago', 'paypal')
+	THEN COALESCE(mp_fee_amount, surcharge_amount) ELSE 0 END + COALESCE(charged_fee_amount, 0))`;
 
 /** La parte de {@link MP_FEE_SQL} que es estimada (MP no informó la comisión de esa orden). */
 export const MP_FEE_ESTIMATED_SQL = `CASE WHEN payment_method IN ('mercadopago', 'paypal')
@@ -184,13 +204,17 @@ const FEE_METHODS = new Set(['mercadopago', 'paypal']);
 /**
  * Lo mismo que {@link MP_FEE_SQL}, sobre una orden ya leída.
  * @param {{ payment_method?: string | null, surcharge_amount?: number | null,
- *   mp_fee_amount?: number | null }} order
+ *   mp_fee_amount?: number | null, charged_fee_amount?: number | null }} order
  */
 export function orderMpFee(order) {
-	if (!FEE_METHODS.has(String(order.payment_method))) return 0;
-	return order.mp_fee_amount === null || order.mp_fee_amount === undefined
-		? Number(order.surcharge_amount) || 0
-		: Number(order.mp_fee_amount) || 0;
+	const charged = Math.max(0, Number(order.charged_fee_amount) || 0);
+	if (!FEE_METHODS.has(String(order.payment_method))) return charged;
+	return (
+		charged +
+		(order.mp_fee_amount === null || order.mp_fee_amount === undefined
+			? Number(order.surcharge_amount) || 0
+			: Number(order.mp_fee_amount) || 0)
+	);
 }
 
 /**

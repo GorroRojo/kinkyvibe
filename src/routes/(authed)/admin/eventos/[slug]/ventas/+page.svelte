@@ -118,7 +118,7 @@
 		value={formatARS(t.revenue)}
 		sub="antes de la comisión de Mercado Pago{t.partialRefunds
 			? ` · sin ${formatARS(t.partialRefunds)} de reembolsos parciales en MP`
-			: ''}"
+			: ''}{t.charged ? ` · con ${formatARS(t.charged)} de diferencias cobradas aparte` : ''}"
 	>
 		{#if t.mpFee}
 			{@const kind = netEstimate(t)}

@@ -15,13 +15,19 @@
  * aprobadas (puerta, carga a mano, transferencia) se listan «para devolver a mano» y no se tocan.
  *
  * Cada monto es lo que queda por devolver de la orden: su `total` menos el reembolso parcial ya
- * hecho desde MP (`refunded_amount`, `orderRevenue` / `REVENUE_SQL` de $lib/utils/salesGoal.js).
- * El pedido a MP es el de siempre (reembolso TOTAL, body vacío; MP no deja que lo reembolsado de
- * un pago pase lo pagado); una orden a la que ya no le queda nada no se cuenta ni se pide.
+ * hecho desde MP (`refunded_amount`), más lo cobrado aparte con «Cobrar la diferencia» al pasarla
+ * a un evento más caro (`charged_amount`; `orderRevenue` / `REVENUE_SQL` de
+ * $lib/utils/salesGoal.js). El pedido a MP es el de siempre (reembolso TOTAL, body vacío; MP no
+ * deja que lo reembolsado de un pago pase lo pagado); una orden a la que ya no le queda nada no se
+ * cuenta ni se pide. Las diferencias son pagos aparte: con la orden reembolsada, se devuelven por
+ * MP cada una (`refundOrderCharges` de charges.js; las pendientes se anulan), sea cual sea el medio
+ * de la orden.
  */
 
 import { getOrder, isValidOrderId, refundOrder } from '$lib/server/tickets/orders.js';
-import { REVENUE_SQL, orderRevenue } from '$lib/utils/salesGoal.js';
+import { refundOrderCharges } from '$lib/server/tickets/charges.js';
+import { REVENUE_SQL, orderRevenue, paymentRevenue } from '$lib/utils/salesGoal.js';
+import { formatARS } from '$lib/utils/money.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/tickets/orders.js').Order} Order */
@@ -53,10 +59,34 @@ export const REFUND_ALL_WORD = 'REEMBOLSAR';
  *   by: string,
  *   gateway: () => Promise<Gateway | null>,
  *   paypal?: () => Promise<import('$lib/server/paypal/gateway.js').PaypalGateway | null>
- * }} input `gateway`: se pide recién si la orden es de Mercado Pago; `paypal`, si es de PayPal
+ * }} input `gateway`: se pide recién si la orden es de Mercado Pago (o tiene una diferencia
+ *   cobrada); `paypal`, si es de PayPal
+ * @returns {Promise<{ result: RefundResult, order: Order | null, charges?: ChargesRefund }>}
+ *   `charges`: lo que pasó con sus diferencias, si la orden quedó reembolsada
+ */
+export async function refundFromPanel(input) {
+	const r = await refundOrderPayment(input);
+	if (r.result !== 'refunded' && r.result !== 'already') return r;
+	// La orden ya está reembolsada: sus diferencias (pagos aparte) también. Nunca tira.
+	const charges = await refundOrderCharges({
+		db: input.db,
+		orderId: input.order.id,
+		gateway: input.gateway
+	}).catch((error) => {
+		console.error(`[tickets] reembolso de las diferencias de ${input.order.id}:`, error);
+		return null;
+	});
+	return charges ? { ...r, charges } : r;
+}
+
+/** @typedef {Awaited<ReturnType<typeof refundOrderCharges>>} ChargesRefund */
+
+/**
+ * El reembolso del pago de la orden (sin sus diferencias): {@link refundFromPanel}.
+ * @param {Parameters<typeof refundFromPanel>[0]} input
  * @returns {Promise<{ result: RefundResult, order: Order | null }>}
  */
-export async function refundFromPanel({ db, order, by, gateway, paypal }) {
+async function refundOrderPayment({ db, order, by, gateway, paypal }) {
 	if (order.status === 'refunded') return { result: 'already', order };
 	if (order.status !== 'approved') return { result: 'not-approved', order };
 	if (order.payment_method === 'paypal') {
@@ -177,6 +207,8 @@ export async function refundAllPreview(db, eventSlug) {
 	const rest = orders.filter((o) => !isMpRefundable(o));
 	return {
 		mp: { count: mp.length, total: mp.reduce((s, o) => s + orderRevenue(o), 0) },
+		// `total`: lo que se devuelve a mano (el pago de la orden); `charged`: lo cobrado aparte con
+		// una diferencia, que «Reembolsar…» devuelve por MP.
 		manual: rest
 			.filter((o) => orderRevenue(o) > 0)
 			.map((o) => ({
@@ -184,7 +216,8 @@ export async function refundAllPreview(db, eventSlug) {
 				name: o.buyer_name,
 				method: o.payment_method,
 				channel: o.channel ?? 'online',
-				total: orderRevenue(o)
+				total: paymentRevenue(o),
+				charged: orderRevenue(o) - paymentRevenue(o)
 			})),
 		free: rest.filter((o) => o.total === 0).length
 	};
@@ -211,7 +244,8 @@ export async function refundAllPreview(db, eventSlug) {
  * }} input `onRefunded`: lo que sigue a cada reembolso hecho (Actividad, mail, lista de espera).
  * En los resultados, `total` es lo que quedaba por devolver de la orden ({@link orderRevenue}).
  * @returns {Promise<{
- *   results: { id: string, name: string, total: number, result: RefundResult }[],
+ *   results: { id: string, name: string, total: number, result: RefundResult,
+ *     charges?: ChargesRefund }[],
  *   after: string | null,
  *   remaining: number | null
  * }>} `remaining`: `null` si no se pudo contar
@@ -243,9 +277,12 @@ export async function refundAllBatch({
 	for (const order of batch) {
 		/** @type {RefundResult} */
 		let result;
+		/** @type {ChargesRefund | undefined} */
+		let charges;
 		try {
 			const r = await refundFromPanel({ db, order, by, gateway, paypal });
 			result = r.result;
+			charges = r.charges;
 			if (r.result === 'refunded' && r.order && onRefunded) {
 				// La plata ya se devolvió: un error de acá (Actividad, mail) no cambia el resultado.
 				await onRefunded(r.order, order).catch((error) =>
@@ -258,7 +295,13 @@ export async function refundAllBatch({
 			result = 'not-marked';
 		}
 		console.log(`[tickets] reembolsar todas ${eventSlug}: ${order.id} → ${result}`);
-		out.push({ id: order.id, name: order.buyer_name, total: orderRevenue(order), result });
+		out.push({
+			id: order.id,
+			name: order.buyer_name,
+			total: orderRevenue(order),
+			result,
+			...(charges ? { charges } : {})
+		});
 	}
 	const last = batch.at(-1) ?? from;
 	/** @type {number | null} */
@@ -292,4 +335,36 @@ export async function refundAllCursor(db, eventSlug, after) {
 	if (!isValidOrderId(after)) return null;
 	const order = await getOrder(db, after);
 	return order && order.event_slug === eventSlug ? order : null;
+}
+
+/**
+ * Lo que pasó con las diferencias de una orden reembolsada, para sumar al mensaje (empieza con un
+ * espacio), o `''` si no tenía.
+ * @param {ChargesRefund | null | undefined} c
+ */
+export function chargesRefundText(c) {
+	if (!c) return '';
+	const parts = [];
+	if (c.refunded) {
+		parts.push(
+			c.refunded === 1
+				? `También le devolvimos por Mercado Pago la diferencia que pagó aparte (${formatARS(c.refundedAmount)}).`
+				: `También le devolvimos por Mercado Pago las ${c.refunded} diferencias que pagó aparte (${formatARS(c.refundedAmount)}).`
+		);
+	}
+	if (c.failed) {
+		parts.push(
+			c.failed === 1
+				? `Mercado Pago no devolvió la diferencia que pagó aparte (${formatARS(c.failedAmount)}): revisala en Mercado Pago y, si hace falta, devolvela a mano.`
+				: `Mercado Pago no devolvió ${c.failed} diferencias que pagó aparte (${formatARS(c.failedAmount)}): revisalas en Mercado Pago y, si hace falta, devolvelas a mano.`
+		);
+	}
+	if (c.cancelled) {
+		parts.push(
+			c.cancelled === 1
+				? 'La diferencia que faltaba pagar quedó anulada.'
+				: `Las ${c.cancelled} diferencias que faltaba pagar quedaron anuladas.`
+		);
+	}
+	return parts.length ? ` ${parts.join(' ')}` : '';
 }

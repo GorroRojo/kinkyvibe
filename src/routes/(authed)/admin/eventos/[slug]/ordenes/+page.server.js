@@ -84,7 +84,8 @@ export async function load({ locals, url, params, platform, setHeaders }) {
 			status: c.status,
 			payUrl: c.pay_url,
 			expiresAt: c.expires_at,
-			approvedAt: c.approved_at
+			approvedAt: c.approved_at,
+			refundedAmount: c.status === 'approved' ? Number(c.refunded_amount ?? 0) : 0
 		})),
 		holders: r.holders.map((h, i) => {
 			// Lo que dijo en el formulario gana; si no contestó, la historia de entradas.

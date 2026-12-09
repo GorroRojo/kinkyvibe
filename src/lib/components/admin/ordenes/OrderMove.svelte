@@ -244,6 +244,10 @@
 					<p>
 						Se pagó {formatARS(preview.paid)}{#if preview.refunded}
 							(ya se devolvieron {formatARS(preview.refunded)}){/if}.
+						{#if preview.owed}
+							Falta pagar una diferencia de {formatARS(preview.owed)} de un pase anterior: se anula ese
+							link y la reemplaza la de este pase.
+						{/if}
 						{#if preview.diff === null}
 							El evento nuevo es a la gorra: no hay diferencia para calcular y queda lo que se pagó.
 						{:else if preview.diff === 0}

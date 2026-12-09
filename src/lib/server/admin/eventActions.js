@@ -47,7 +47,8 @@ import {
 	refundAllBatch,
 	refundAllCursor,
 	refundAllPreview,
-	refundFromPanel
+	refundFromPanel,
+	chargesRefundText
 } from '$lib/server/admin/refunds.js';
 import { formatARS } from '$lib/utils/money.js';
 import { logOverride, readOverride } from '$lib/server/tickets/overrides.js';
@@ -704,18 +705,22 @@ export const eventTicketActions = {
 			gateway: () => getGateway(fetch),
 			paypal: () => getPaypalGateway(fetch)
 		});
+		const extra = chargesRefundText(r.charges);
 		if (r.result === 'refunded' && r.order) {
 			await afterRefund({ db, locals, platform, url, fetch, before: order, fresh: r.order });
 			return {
 				refund: {
-					ok: true,
-					message: `${ref} reembolsada: se liberó el cupo, las entradas quedaron anuladas y le avisamos a ${r.order.buyer_email}.`
+					ok: !r.charges?.failed,
+					message: `${ref} reembolsada: se liberó el cupo, las entradas quedaron anuladas y le avisamos a ${r.order.buyer_email}.${extra}`
 				}
 			};
 		}
 		if (r.result === 'already') {
 			return {
-				refund: { ok: true, message: `${ref} ya estaba reembolsada (no se hizo nada de nuevo).` }
+				refund: {
+					ok: !r.charges?.failed,
+					message: `${ref} ya estaba reembolsada (no se hizo nada de nuevo).${extra}`
+				}
 			};
 		}
 		if (r.result === 'not-approved') {
@@ -836,8 +841,9 @@ export const eventTicketActions = {
 			name: r.name,
 			total: r.total,
 			result: r.result,
-			ok: r.result === 'refunded' || r.result === 'already',
-			reason: REFUND_REASON[r.result]
+			// Una diferencia cobrada que MP no devolvió queda para hacer a mano: no está todo hecho.
+			ok: (r.result === 'refunded' || r.result === 'already') && !r.charges?.failed,
+			reason: REFUND_REASON[r.result] + chargesRefundText(r.charges)
 		}));
 		const failed = results.filter((r) => !r.ok);
 		console.log(

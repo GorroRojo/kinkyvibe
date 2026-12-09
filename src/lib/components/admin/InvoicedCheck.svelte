@@ -19,6 +19,8 @@
 	/** @type {string | null} */
 	export let invoicedBy = null;
 	export let action = '?/invoiced';
+	/** El cobro de una diferencia (Compras para facturar), si la casilla es de ese pago. */
+	export let chargeId = '';
 
 	$: label = invoicedAt
 		? `Facturada el ${fmtDateTime(invoicedAt)}${invoicedBy ? ` por ${invoicedBy}` : ''}`
@@ -50,6 +52,7 @@
 
 <form method="POST" {action} use:enhance={submit} class="invoiced">
 	<input type="hidden" name="order" value={orderId} />
+	{#if chargeId}<input type="hidden" name="charge" value={chargeId} />{/if}
 	<Checkbox
 		name="invoiced"
 		value="1"

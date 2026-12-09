@@ -291,6 +291,13 @@
 								Las entradas quedan anuladas (el control de ingreso las rechaza), se libera el cupo y
 								el uso del código, sale de los totales y le avisamos por mail.
 							</p>
+							{#if o.chargedAmount}
+								<p class="note">
+									Además le devolvemos por Mercado Pago la diferencia que pagó aparte ({formatARS(
+										o.chargedAmount
+									)}).
+								</p>
+							{/if}
 							<form method="POST" action="?/refund" use:enhance={submitRefund}>
 								<input type="hidden" name="order" value={o.id} />
 								<button

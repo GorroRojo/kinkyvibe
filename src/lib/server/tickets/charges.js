@@ -9,19 +9,29 @@
  * estados de los pagos (`mapPaymentStatus` / `nextStatus`). El pago nunca toca la orden: la compra
  * ya está aprobada en el evento nuevo y, si no se paga, no cambia nada (la tarjeta lo muestra
  * pendiente). Pagada, queda en el historial de la compra y en Actividad.
+ *
+ * Las cuentas (decisión 0062, «Las cuentas de una diferencia cobrada»): lo cobrado es plata de la
+ * orden, del evento en el que está (`orders.event_slug`), como el resto de su plata. Cada cambio de
+ * un cobro va en la misma tanda que {@link syncOrderChargesStatement}, que deja sumado en la orden
+ * lo cobrado (`charged_amount`, menos lo devuelto) y la comisión de MP (`charged_fee_amount`): así
+ * «Recaudado» (`REVENUE_SQL`), la comisión (`MP_FEE_SQL`), Gastos y reparto, la ganancia, el CSV y
+ * el conector lo cuentan como el resto. Es un pago aparte: se factura aparte (invoiced.js) y
+ * «Reembolsar…» lo devuelve aparte ({@link refundOrderCharges}).
  */
 import { checkoutProPreference } from './mercadopago.js';
-import { mapPaymentStatus, nextStatus } from './orders.js';
+import { mapPaymentStatus, nextStatus, paymentAmounts } from './orders.js';
 import { formatARS } from '$lib/utils/money.js';
 import { logDBError } from '$lib/server/db';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
-/** @typedef {'pending' | 'approved' | 'rejected' | 'refunded'} ChargeStatus */
+/** @typedef {'pending' | 'approved' | 'rejected' | 'refunded' | 'cancelled'} ChargeStatus */
 /**
  * @typedef {{ id: string, order_id: string, amount: number, status: ChargeStatus,
  *   edit_id: number | null, mp_preference_id: string | null, pay_url: string | null,
  *   mp_payment_id: string | null, created_by: string, created_at: number, updated_at: number,
- *   expires_at: number, approved_at: number | null }} Charge
+ *   expires_at: number, approved_at: number | null, mp_fee_amount?: number | null,
+ *   refunded_amount?: number | null, invoiced_at?: number | null,
+ *   invoiced_by?: string | null }} Charge
  */
 
 /** Prefijo del `external_reference` de MP: así el webhook distingue estos pagos. */
@@ -79,6 +89,39 @@ export function chargeStatement(db, { id, orderId, slug, amount, by, now, when }
 			SELECT ?4, ?1, ?5, ?6, ?3, ?3, ?7 WHERE ${when}`
 		)
 		.bind(orderId, slug, now, id, amount, by, now + CHARGE_TTL_MS);
+}
+
+/**
+ * Lo cobrado de un cobro aprobado, en SQL (sobre una fila de `order_charges`): su monto menos lo
+ * devuelto de ese pago en MP (reembolso parcial), nunca menos de 0.
+ */
+export const CHARGE_REVENUE_SQL = `MAX(0, amount - COALESCE(refunded_amount, 0))`;
+
+/**
+ * Lo mismo que {@link CHARGE_REVENUE_SQL}, sobre un cobro ya leído.
+ * @param {Pick<Charge, 'amount' | 'refunded_amount'>} c
+ */
+export const chargeRevenue = (c) =>
+	Math.max(0, (Number(c.amount) || 0) - (Number(c.refunded_amount) || 0));
+
+/**
+ * Deja sumado en la orden lo cobrado con sus diferencias (`charged_amount`: los cobros aprobados
+ * menos lo devuelto de ellos) y la comisión de MP de esos pagos (`charged_fee_amount`; si MP no la
+ * informó, 0). Va en la misma tanda que cada cambio de un cobro. No toca `updated_at`.
+ * @param {D1Database} db
+ * @param {string} orderId
+ */
+export function syncOrderChargesStatement(db, orderId) {
+	return db
+		.prepare(
+			`UPDATE orders SET
+				charged_amount = (SELECT COALESCE(SUM(${CHARGE_REVENUE_SQL}), 0) FROM order_charges
+					WHERE order_id = ?1 AND status = 'approved'),
+				charged_fee_amount = (SELECT COALESCE(SUM(COALESCE(mp_fee_amount, 0)), 0)
+					FROM order_charges WHERE order_id = ?1 AND status = 'approved')
+			WHERE id = ?1`
+		)
+		.bind(orderId);
 }
 
 /**
@@ -191,7 +234,11 @@ export async function chargesByOrder(db, slug) {
 /**
  * Aplica un pago (pedido a la API de MP, nunca tomado del webhook) a su cobro. Idempotente, con las
  * reglas de las órdenes (`nextStatus`). Al aprobarse, deja una fila en el historial de la compra
- * («Diferencia cobrada»). Nunca cambia la orden.
+ * («Diferencia cobrada»). Nunca cambia la compra: solo deja sumado en la orden lo cobrado
+ * ({@link syncOrderChargesStatement}, en la misma tanda). También guarda, como el aviso de las
+ * órdenes (`recordPaymentAmounts`), la comisión que cobró MP y un reembolso parcial hecho en MP
+ * mientras el pago sigue aprobado; un reembolso total o un contracargo lo pasan a `refunded` y deja
+ * de sumar.
  *
  * @param {D1Database} db
  * @param {import('./orders.js').MPPayment} payment
@@ -211,6 +258,9 @@ export async function applyChargePayment(db, payment, { now = Date.now() } = {})
 		);
 		return { outcome: 'mismatch', charge, newlyApproved: false };
 	}
+	const { fee, refunded } = paymentAmounts(payment);
+	// Un reembolso parcial solo mientras el pago sigue aprobado (como en las órdenes).
+	const partial = payment.status === 'approved' && refunded !== null ? refunded : null;
 	const s = mapPaymentStatus(payment.status);
 	const incoming = s === 'cancelled' ? 'rejected' : s === 'pending' ? null : s;
 	let current = charge;
@@ -220,7 +270,14 @@ export async function applyChargePayment(db, payment, { now = Date.now() } = {})
 			/** @type {ChargeStatus | null} */ (
 				nextStatus(current.status, current.mp_payment_id, incoming, paymentId)
 			);
-		if (!next) return { outcome: 'unchanged', charge: current, newlyApproved: false };
+		if (!next) {
+			const recorded = await recordChargeAmounts(db, current, paymentId, fee, partial);
+			return {
+				outcome: recorded ? 'updated' : 'unchanged',
+				charge: recorded ? await getCharge(db, charge.id) : current,
+				newlyApproved: false
+			};
+		}
 		const approving = next === 'approved';
 		const change = JSON.stringify([
 			{
@@ -234,10 +291,13 @@ export async function applyChargePayment(db, payment, { now = Date.now() } = {})
 			db
 				.prepare(
 					`UPDATE order_charges SET status = ?3, mp_payment_id = ?4, updated_at = ?5,
-						approved_at = CASE WHEN ?3 = 'approved' THEN ?5 ELSE approved_at END
+						approved_at = CASE WHEN ?3 = 'approved' THEN ?5 ELSE approved_at END,
+						mp_fee_amount = COALESCE(?6, mp_fee_amount),
+						refunded_amount = CASE WHEN ?3 != 'approved' OR ?7 IS NULL THEN refunded_amount
+							WHEN ?7 > 0 THEN MIN(?7, amount) ELSE NULL END
 					WHERE id = ?1 AND status = ?2`
 				)
-				.bind(charge.id, current.status, next, paymentId, now),
+				.bind(charge.id, current.status, next, paymentId, now, fee, partial),
 			// El historial va con el evento en el que está la compra ahora.
 			db
 				.prepare(
@@ -247,7 +307,8 @@ export async function applyChargePayment(db, payment, { now = Date.now() } = {})
 						AND EXISTS (SELECT 1 FROM order_charges WHERE id = ?2 AND status = 'approved'
 							AND updated_at = ?3)`
 				)
-				.bind(charge.order_id, charge.id, now, change, approving ? 1 : 0)
+				.bind(charge.order_id, charge.id, now, change, approving ? 1 : 0),
+			syncOrderChargesStatement(db, charge.order_id)
 		]);
 		const fresh = /** @type {Charge} */ (await getCharge(db, charge.id));
 		if (results[0].meta.changes === 1) {
@@ -256,4 +317,115 @@ export async function applyChargePayment(db, payment, { now = Date.now() } = {})
 		current = fresh;
 	}
 	return { outcome: 'unchanged', charge: current, newlyApproved: false };
+}
+
+/**
+ * Guarda la comisión de MP y el reembolso parcial de un cobro aprobado (sin cambiar su estado) y
+ * deja sumada la orden. Solo si el pago es el del cobro. Idempotente: si ya estaba igual, no
+ * escribe.
+ *
+ * @param {D1Database} db
+ * @param {Charge} charge
+ * @param {string} paymentId
+ * @param {number | null} fee
+ * @param {number | null} partial
+ * @returns {Promise<boolean>} si cambió algo
+ */
+async function recordChargeAmounts(db, charge, paymentId, fee, partial) {
+	if (charge.status !== 'approved' || charge.mp_payment_id !== paymentId) return false;
+	if (fee === null && partial === null) return false;
+	const refundedSql = `CASE WHEN ?3 IS NULL THEN refunded_amount
+		WHEN ?3 > 0 THEN MIN(?3, amount) ELSE NULL END`;
+	const [res] = await db.batch([
+		db
+			.prepare(
+				`UPDATE order_charges SET mp_fee_amount = COALESCE(?2, mp_fee_amount),
+					refunded_amount = ${refundedSql}
+				WHERE id = ?1 AND status = 'approved' AND mp_payment_id = ?4
+					AND (mp_fee_amount IS NOT COALESCE(?2, mp_fee_amount)
+						OR refunded_amount IS NOT (${refundedSql}))`
+			)
+			.bind(charge.id, fee, partial, paymentId),
+		syncOrderChargesStatement(db, charge.order_id)
+	]);
+	return res.meta.changes === 1;
+}
+
+/**
+ * Las diferencias de una orden que se reembolsa entera («Reembolsar…» y «Reembolsar todas»,
+ * refunds.js): las pendientes se anulan (el link deja de servir en el panel y «Reenviar link» no lo
+ * renueva) y las cobradas se devuelven por Mercado Pago, cada una con su reembolso TOTAL (clave
+ * `refund-charge-<id>`: dos pedidos a la vez dan el mismo reembolso). Si MP no acepta, ese cobro
+ * queda como estaba (cobrado) y va en `failed` para hacerlo a mano. Cada cambio deja sumada la orden.
+ *
+ * @param {{ db: D1Database, orderId: string, gateway: () => Promise<import('./index.js').Gateway | null>,
+ *   now?: number }} input
+ * @returns {Promise<{ refunded: number, refundedAmount: number, failed: number,
+ *   failedAmount: number, cancelled: number }>}
+ */
+export async function refundOrderCharges({ db, orderId, gateway, now = Date.now() }) {
+	const out = { refunded: 0, refundedAmount: 0, failed: 0, failedAmount: 0, cancelled: 0 };
+	/** @type {Charge[]} */
+	let charges;
+	try {
+		const { results } = await db
+			.prepare(
+				`SELECT * FROM order_charges WHERE order_id = ?1
+					AND status IN ('pending', 'rejected', 'approved') ORDER BY created_at`
+			)
+			.bind(orderId)
+			.all();
+		charges = /** @type {Charge[]} */ (results);
+	} catch (error) {
+		// Sin la migración 0090 no hay cobros.
+		logDBError('cobros de una orden reembolsada', error);
+		return out;
+	}
+	if (charges.some((c) => c.status !== 'approved')) {
+		const [res] = await db.batch([
+			db
+				.prepare(
+					`UPDATE order_charges SET status = 'cancelled', pay_url = NULL, updated_at = ?2
+					WHERE order_id = ?1 AND status IN ('pending', 'rejected')`
+				)
+				.bind(orderId, now),
+			syncOrderChargesStatement(db, orderId)
+		]);
+		out.cancelled = res.meta.changes;
+	}
+	const paid = charges.filter((c) => c.status === 'approved');
+	if (!paid.length) return out;
+	const gw = await gateway();
+	for (const c of paid) {
+		const amount = chargeRevenue(c);
+		let done = false;
+		if (gw && c.mp_payment_id) {
+			try {
+				await gw.refundPayment(c.mp_payment_id, `refund-charge-${c.id}`);
+				done = true;
+			} catch (error) {
+				console.error(`[tickets] reembolso de la diferencia ${c.id} rechazado por MP:`, error);
+				// Un error de nuestro lado no quiere decir que MP no lo hizo.
+				const payment = await gw.getPayment(c.mp_payment_id).catch(() => null);
+				done = payment?.status === 'refunded';
+			}
+		}
+		if (!done) {
+			out.failed += 1;
+			out.failedAmount += amount;
+			continue;
+		}
+		await db.batch([
+			db
+				.prepare(
+					`UPDATE order_charges SET status = 'refunded', updated_at = ?2
+					WHERE id = ?1 AND status = 'approved'`
+				)
+				.bind(c.id, now),
+			syncOrderChargesStatement(db, orderId)
+		]);
+		out.refunded += 1;
+		out.refundedAmount += amount;
+	}
+	return out;
 }

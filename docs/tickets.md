@@ -678,9 +678,26 @@ textos de políticas ni los mails a quien compra lo ofrece.
   - El webhook de MP reconoce `diferencia:` (como `propina:`) y lo aplica al cobro
     (`applyChargePayment`: monto y moneda exactos, la máquina de estados de las órdenes,
     idempotente). Pagada: «Diferencia cobrada» en el historial y `order.charge_paid` en Actividad.
-    **Nunca toca la orden**: si no se paga, no cambia nada más.
-  - Lo cobrado todavía no suma en «Recaudado» ni en Gastos y reparto (plan
-    `mover-compra-diferencia-reportes`).
+    La compra no cambia: si no se paga, no cambia nada más.
+  - Las cuentas: lo cobrado queda sumado en la orden (`charged_amount`, menos lo devuelto del
+    cobro en MP; `charged_fee_amount`, la comisión que cobró MP), en la misma tanda que el cambio
+    del cobro (`syncOrderChargesStatement`). Con eso suma en «Recaudado» (`REVENUE_SQL`; Ventas ›
+    Totales dice «con $ X de diferencias cobradas aparte»), lo neto y la meta (`MP_FEE_SQL`),
+    Estadísticas, «Entradas este mes», Gastos y reparto y la ganancia (fila «Diferencias cobradas
+    al pasar compras (Mercado Pago)», sin recargo: su comisión se resta), Personas, el CSV
+    (`diferencia_cobrada`, `comision_mp_diferencia`) y el conector (`diferencia_cobrada`). El aviso
+    de MP guarda la comisión y un reembolso parcial del cobro; uno total o un contracargo lo pasa a
+    reembolsado y deja de sumar. Se pagó con un pago aparte: lo de facturar y lo que se puede
+    devolver del pago de la orden siguen siendo solo lo suyo (`PAYMENT_REVENUE_SQL`).
+  - Compras para facturar: cada cobro aprobado es otra fila («Diferencia», en el mes en que se
+    pagó) con su casilla (`order.charge_invoiced` en Actividad).
+  - «Reembolsar…» y «Reembolsar todas»: con la orden reembolsada, cada diferencia cobrada se
+    devuelve por MP (reembolso total del pago, clave `refund-charge-<id>`) y las pendientes se
+    anulan; el mensaje lo dice, y si MP no acepta, queda cobrada para hacerla a mano. En la lista
+    «Para devolver a mano» se ve lo cobrado aparte.
+  - Pasarla de nuevo: lo pagado aparte está en «Se pagó» y se resta de la diferencia nueva; una
+    diferencia sin pagar se anula (la reemplaza la del pase nuevo; «Diferencia a cobrar anulada» en
+    el historial, no se deshace).
 - **El resto de la plata**: la orden queda con sus montos y, como todo suma por
   `orders.event_slug`, pasa entera al evento nuevo, menos lo devuelto: Ventas, Estadísticas (por
   fecha de compra), «Entradas este mes» (el mes del evento nuevo), Gastos y reparto y la ganancia

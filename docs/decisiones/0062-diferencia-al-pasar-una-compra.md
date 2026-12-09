@@ -49,6 +49,19 @@ se podían pasar. En la práctica hace falta devolver o cobrar la diferencia seg
 - **Sin contar dos veces**: el aviso de MP del reembolso parcial anota el total reembolsado del
   pago; el pase anota lo visto al revisar más la diferencia (no lo suma a lo que haya), así que da
   lo mismo cuál llega primero.
+- **Las cuentas de una diferencia cobrada** (misma revisión): lo cobrado es plata de la orden,
+  del evento en el que está, como el resto. Se guarda sumado en la orden (`charged_amount`: los
+  cobros aprobados menos lo devuelto de ellos; `charged_fee_amount`: la comisión que cobró MP por
+  esos pagos), en la misma tanda que cada cambio de un cobro, así lo cuentan sin otra consulta
+  «Recaudado» (`REVENUE_SQL`), lo neto y la meta (`MP_FEE_SQL`), Estadísticas, «Entradas este
+  mes», Gastos y reparto y la ganancia (una fila propia, «Diferencias cobradas al pasar compras
+  (Mercado Pago)», sin elegir la tiene quien tiene lo de MP), el CSV (`diferencia_cobrada`,
+  `comision_mp_diferencia`) y el conector (`diferencia_cobrada`). Es otro pago: en Compras para
+  facturar es otra fila con su casilla, en el mes en que se pagó. Un reembolso parcial o total
+  (o un contracargo) del cobro en MP lo resta. «Reembolsar…» y «Reembolsar todas» devuelven por MP
+  cada diferencia cobrada (y anulan las pendientes); si MP no acepta, lo dicen y queda cobrada.
+  Pasarla de nuevo: lo pagado aparte cuenta como pagado (la diferencia nueva se calcula contra eso)
+  y una diferencia sin pagar se anula (la reemplaza la del pase nuevo; ese pase no se deshace).
 
 ## A CONFIRMAR
 
@@ -61,6 +74,10 @@ se podían pasar. En la práctica hace falta devolver o cobrar la diferencia seg
   quien compró puede terminar pagando menos que con un recálculo. Otra opción sería devolver la
   misma proporción de lo pagado; gorrite decide.
 - Cuánto vale el link para pagar la diferencia: por ahora 14 días («Reenviar link» lo renueva).
+- El recargo de MP en la diferencia: al comprar con MP quien compra paga el recargo; el link de la
+  diferencia hoy es por **exactamente** la diferencia, sin recargo (lo que dice el panel y el
+  mail), así que la comisión de ese pago la pone el evento (se anota la que cobró MP y se resta en
+  Gastos y reparto). Sumarle el recargo cambia el monto que ve quien compra; gorrite decide.
 
 ## Consecuencias
 
@@ -71,5 +88,5 @@ se podían pasar. En la práctica hace falta devolver o cobrar la diferencia seg
   Detalle en [tickets.md](../tickets.md#pasar-una-compra-a-otro-evento). Plan:
   `mover-compra-diferencia`.
 - Devolver no necesita migración (usa `orders.refunded_amount`, 0069, y `order_edits`); cobrar usa
-  la tabla `order_charges` (migración 0090). Lo cobrado todavía no suma en los reportes (plan
-  `mover-compra-diferencia-reportes`).
+  la tabla `order_charges` y las columnas `orders.charged_amount` / `charged_fee_amount`
+  (migración 0090, se aplica antes del merge).

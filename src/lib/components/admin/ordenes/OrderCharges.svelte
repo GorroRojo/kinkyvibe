@@ -45,9 +45,12 @@
 {#each o.charges ?? [] as c (c.id)}
 	<div class="charge admin-note">
 		{#if c.status === 'approved'}
-			Diferencia cobrada: {formatARS(c.amount)} ({shortTime(c.approvedAt)}, Mercado Pago).
+			Diferencia cobrada: {formatARS(c.amount)} ({shortTime(c.approvedAt)}, Mercado Pago){#if c.refundedAmount};
+				se devolvieron {formatARS(c.refundedAmount)} en Mercado Pago{/if}.
 		{:else if c.status === 'refunded'}
 			Diferencia cobrada y reembolsada: {formatARS(c.amount)}.
+		{:else if c.status === 'cancelled'}
+			Diferencia a cobrar anulada: {formatARS(c.amount)} (la compra se reembolsó).
 		{:else}
 			<span>
 				Diferencia a cobrar: <strong>{formatARS(c.amount)}</strong>, pendiente{#if c.status === 'rejected'}
