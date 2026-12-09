@@ -9,6 +9,7 @@
 	import { Badge, Card, PageHeader } from '$lib/components/ui';
 	import { areaBackLink } from '$lib/admin/nav.js';
 	import { enhance } from '$app/forms';
+	import { askConfirm } from '$lib/admin/confirm.js';
 	import { dayLabel, formatRate, formatUSD } from '$lib/utils/paypal.js';
 
 	export let data;
@@ -41,8 +42,14 @@
 			? sent('comision', 'fixed')
 			: ((pp?.fee?.fixedCents ?? 30) / 100).toLocaleString('es-AR', { minimumFractionDigits: 2 });
 	/** @type {import('@sveltejs/kit').SubmitFunction} */
-	const confirmDelete = ({ cancel }) => {
-		if (!confirm('¿Borrar este retiro? No se puede deshacer.')) cancel();
+	const confirmDelete = async ({ cancel }) => {
+		const ok = await askConfirm({
+			title: '¿Borrar este retiro?',
+			text: 'No se puede deshacer.',
+			confirmLabel: 'Borrar',
+			tone: 'permanent'
+		});
+		if (!ok) cancel();
 		return async ({ update }) => update();
 	};
 </script>
