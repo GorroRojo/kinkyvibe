@@ -35,15 +35,15 @@ cuentan) o una herramienta de la CI que no entra al build (`scripts/vitest/`, `s
 `scripts/`, `tests/`, `package*.json`, `wrangler.toml`, `worker/`, los workflows) corre `e2e`. En
 `main`, siempre.
 
-| Job (nombre en GitHub)  | Pasos, en orden                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Cómo reproducirlo en tu compu                                                                    |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `unit`                  | **Lint** (`npm run lint`) → **Prettier** (`npm run format:check`)                                                                                                                                                                                                                                                                                                                                                                                                      | `npm run lint && npm run format:check`                                                           |
-| `tests (1/4)` … `(4/4)` | trae la caché de vitest → **Unit + content tests** repartidas en 4 máquinas por tiempo (`npx vitest run --shard=N/4 --fsModuleCache`): juntas corren todas                                                                                                                                                                                                                                                                                                             | `npx vitest run` (todas), `npx vitest run --shard=1/4` o `npm run test:related`                  |
-| `e2e`                   | trae la base sembrada de la caché, si está → **Build + seed + Chromium** en paralelo (`npm run build`, `node scripts/semilla.js` si la base no vino de la caché, y `scripts/chromium-ci.sh`) → guarda la base sembrada → **Worker bundle** (`npx wrangler deploy --dry-run --outdir .wrangler/dry-run`) → guardia del modo demo → **E2E smoke tests** (`npx playwright test`, con `PW_NO_BUILD=1`)                                                                     | `npm run build && PW_NO_BUILD=1 npm run test:e2e` (o solo `npm run test:e2e`, que compila antes) |
-| `typecheck`             | **svelte-check ratchet** (`node scripts/svelte-check-ratchet.js`)                                                                                                                                                                                                                                                                                                                                                                                                      | `node scripts/svelte-check-ratchet.js`                                                           |
-| `plan`                  | **plan-lint** (`node scripts/plan-lint.js`, sin `npm ci`): en [plan.md](plan.md), ids únicos y bien escritos, fase y estado en cada ítem, cada uno en la sección de su fase, dependencias que existen y no están en una fase posterior, y las fases de `src/lib/admin/nav.js` iguales a las del plan (ver abajo). Y **migrations-lint**: ninguna migración que ya está en main cambia, se borra o se renombra, y no hay dos con el mismo número ([datos.md](datos.md)) | `node scripts/plan-lint.js`, `node scripts/migrations-lint.js`                                   |
-| `plan-pr`               | solo en PRs: **la línea `Plan:`** de la descripción (`node scripts/plan-pr.js`, lee el evento): `Plan: <id>[, <id>]` con ids que existen en el `plan.md` del PR, o `Plan: ninguno`. Los PRs de bots (Dependabot) no la necesitan                                                                                                                                                                                                                                       | —                                                                                                |
-| **`ci-ok`**             | corre siempre (`if: always()`, en `ubuntu-latest`, sin `npm ci`) y pasa solo si `changes`, `docs`, `unit`, `tests`, `e2e`, `typecheck`, `plan` y `plan-pr` terminaron bien (o se saltearon). **Es el único chequeo obligatorio**                                                                                                                                                                                                                                       | —                                                                                                |
+| Job (nombre en GitHub)  | Pasos, en orden                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Cómo reproducirlo en tu compu                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `unit`                  | **Lint** (`npm run lint`) → **Design tokens ratchet** (`node scripts/design-tokens-ratchet.js`) → **Prettier** (`npm run format:check`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `npm run lint && npm run format:check`                                                               |
+| `tests (1/4)` … `(4/4)` | trae la caché de vitest → **Unit + content tests** repartidas en 4 máquinas por tiempo (`npx vitest run --shard=N/4 --fsModuleCache`): juntas corren todas                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `npx vitest run` (todas), `npx vitest run --shard=1/4` o `npm run test:related`                      |
+| `e2e`                   | trae la base sembrada de la caché, si está → **Build + seed + Chromium** en paralelo (`npm run build`, `node scripts/semilla.js` si la base no vino de la caché, y `scripts/chromium-ci.sh`) → guarda la base sembrada → **Worker bundle** (`npx wrangler deploy --dry-run --outdir .wrangler/dry-run`) → guardia del modo demo → **E2E smoke tests** (`npx playwright test`, con `PW_NO_BUILD=1`)                                                                                                                                                                                                                           | `npm run build && PW_NO_BUILD=1 npm run test:e2e` (o solo `npm run test:e2e`, que compila antes)     |
+| `typecheck`             | **svelte-check ratchet** (`node scripts/svelte-check-ratchet.js`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `node scripts/svelte-check-ratchet.js`                                                               |
+| `plan`                  | **plan-lint** (`node scripts/plan-lint.js`, sin `npm ci`): en [plan.md](plan.md), ids únicos y bien escritos, fase y estado en cada ítem, cada uno en la sección de su fase, dependencias que existen y no están en una fase posterior, y las fases de `src/lib/admin/nav.js` iguales a las del plan (ver abajo). Y **migrations-lint**: ninguna migración que ya está en main cambia, se borra o se renombra, y no hay dos con el mismo número ([datos.md](datos.md)). Y **buscar-doc**: las tablas de operadores de [buscar.md](buscar.md) coinciden con el registro de búsqueda (`npm run buscar:doc` las vuelve a armar) | `node scripts/plan-lint.js`, `node scripts/migrations-lint.js`, `node scripts/buscar-doc.js --check` |
+| `plan-pr`               | solo en PRs: **la línea `Plan:`** de la descripción (`node scripts/plan-pr.js`, lee el evento): `Plan: <id>[, <id>]` con ids que existen en el `plan.md` del PR, o `Plan: ninguno`. Los PRs de bots (Dependabot) no la necesitan                                                                                                                                                                                                                                                                                                                                                                                             | —                                                                                                    |
+| **`ci-ok`**             | corre siempre (`if: always()`, en `ubuntu-latest`, sin `npm ci`) y pasa solo si `changes`, `docs`, `unit`, `tests`, `e2e`, `typecheck`, `plan` y `plan-pr` terminaron bien (o se saltearon). **Es el único chequeo obligatorio**                                                                                                                                                                                                                                                                                                                                                                                             | —                                                                                                    |
 
 Fuera de `ci.yml` aparecen además:
 
@@ -143,6 +143,8 @@ todas se pueden lanzar a mano desde la pestaña Actions («Run workflow»).
   siembra la base (`node scripts/semilla.js`) y corre el juego de entradas y puerta
   (`npx playwright test -c playwright.tickets.config.js`). Issue «Las pruebas E2E de entradas y
   puerta fallaron»; lo que deja Playwright queda 7 días como artifact `playwright-tickets`.
+  En local, si el Chromium de la compu no es el de la versión de `@playwright/test`, pasale uno con
+  `PW_CHROMIUM=<ruta>` (en las sesiones en la nube: `/opt/pw-browsers/chromium-*/chrome-linux64/chrome`).
 - **Reloj adelantado** (`.github/workflows/reloj-adelantado.yml`, domingos 05:37 UTC): la suite de
   vitest con `SHIFT_DAYS=30` (`scripts/vitest/shift-clock.js`, que `vite.config.js` carga solo con
   esa variable: `Date.now()`, `new Date()` y `Date()` sin argumentos dan la hora real más N días).
@@ -271,6 +273,17 @@ se dice; nunca para tapar una falla real):
   (`mi-link.test.js`, ~21 s en una compu cargada) es menos del 4 % del total, y mover un archivo
   ahorra menos que el arranque de una máquina. Y borrar una prueba sigue necesitando el sí de
   gorrite por cada una (`tests-auditoria` en [plan.md](plan.md)).
+- **Dónde se va el tiempo** (medido el 8/12/2026, `tests-auditoria`): con los tiempos de la CI,
+  las pruebas suman ~1070 s en 769 archivos. Lo más grande que queda es **levantar un workerd por
+  archivo**: `createTestDB` tarda ~0,65 s en un proceso nuevo con la plantilla lista (~0,4 s si
+  el proceso ya levantó uno) y ~1,7 s en los primeros archivos de cada parte, que arrancan antes de
+  que la plantilla esté y migran solos. Lo usan 334 archivos: ~200 s, cerca del 19 % del total
+  (unos 10 s por parte, en reloj). Lo segundo es la semilla entera (`loadSeed`, ~5-7 s, en
+  `pedido-consultas`, `read-una-tanda` y `semilla.test.js`): casi todo es la importación de
+  `calendario` y `material`, 570 publicaciones de a una (~2700 idas, ~14 700 sentencias); las
+  etiquetas, la wiki y les amigues tardan menos de 1 s. Ninguna de las dos se cambió todavía: la
+  primera toca el aislamiento de todas las pruebas con base y la segunda es código del importador
+  de verdad (ver el ítem en [plan.md](plan.md)).
 - **Borradas porque lo que probaban ya no existe** (gorrite, Mesa 29/11: «ya no hace falta el
   interruptor» de «Extras en la compra», «Formularios» y «Gastos y reparto»). Eran las pruebas de
   «con el interruptor apagado, X no se ve / da 404»; las de cómo anda prendido quedan:
@@ -450,6 +463,33 @@ mandar los temporales de Chromium a `/dev/shm` si es grande (`df -h /dev/shm`):
 Tampoco corras `vitest` en la misma carpeta mientras corre el juego de entradas: reescribe
 `.svelte-kit/generated` y el `vite dev` de las pruebas recarga las páginas.
 
+### Carga de la venta de entradas (a mano, fuera de la CI)
+
+Plan `lanzamiento-cupo-carga`. Lo rápido está en vitest y corre en cada PR:
+`src/lib/server/tickets/ultima-entrada.test.js` (la última entrada a la vez desde el sitio y la
+puerta, el pago que llega tarde, la venta sin conexión de la puerta, el cobro doble, qué queda en
+«Para revisar» y 100 intentos a la vez con cupo 20). La carga contra el servidor es
+`scripts/carga-compras.js`, que **no** está en la CI (tarda y necesita `vite dev`): N intentos de
+compra repartidos en unos segundos, cada uno pagado en el checkout simulado, y al final revisa en la
+base local que lo vendido no pasa el cupo, que hay una entrada por lugar y que no hay códigos
+repetidos. Solo acepta `localhost`: nunca producción ni un preview.
+
+```sh
+SLUG=$(node -e "import('./tests/tickets/event.js').then(m => console.log(m.ticketsE2EEvent()))")
+TICKETS_DEV_RELAX_LIMITS=1 TICKETS_DEV_FIXTURE=$SLUG npm run dev:tickets -- --port 5371
+node scripts/carga-compras.js --event $SLUG --n 100 --seconds 10            # Anticipada, cupo 3
+node scripts/carga-compras.js --event $SLUG --n 100 --seconds 60 --type general   # sin cupo
+```
+
+La cuenta es acumulada en la base local: para repetir la carrera del cupo con un tipo vacío, sumá
+otro evento a `TICKETS_DEV_FIXTURE` (acepta varios, separados por coma). Corrida del 8/12 (sesión en
+la nube): 100 intentos en 10 s por «Anticipada» → 3 pagadas, 97 «Se agotaron…», 0 de más; 100 en
+60 s por «General» → 100 pagadas, una entrada cada una. Los tiempos de `vite dev` (p50 de 0,2 s a
+1 pedido por segundo, ~12 s con 10 por segundo) son del servidor de desarrollo, no de Workers: no
+sirven para estimar producción. Además, `?/buy` tiene un techo de 300 intentos por minuto por
+evento (`CHECKOUT_RATE_LIMITS.event`, checkout.js); pasado eso, quien compra ve «Demasiados intentos
+seguidos».
+
 ### Tipos (svelte-check con trinquete)
 
 `node scripts/svelte-check-ratchet.js` corre svelte-check y compara con
@@ -457,6 +497,17 @@ Tampoco corras `vitest` en la misma carpeta mientras corre el juego de entradas:
 cuenta **más** errores que la línea de base; el log del job `typecheck` lista cada error actual.
 Si alguna vez bajan, el script pasa y pide bajar el número en el mismo PR; **nunca se sube** para
 que dé verde. `npm run check` corre svelte-check sin trinquete (lo mismo, sin comparar).
+
+### Colores y tamaños sueltos (con trinquete)
+
+`node scripts/design-tokens-ratchet.js` (en el job `unit`, después del lint) cuenta, en los
+`<style>` de los `.svelte` y en los `.scss`/`.css` de `src/`, los colores sueltos (`#hex`, `rgb()`,
+`hsl()`) y los px/rem sueltos en `font-size`, `gap` y `padding` (docs/estilo.md, «Lo que no se
+rompe»). Falla si **algún archivo** tiene más que en `scripts/design-tokens-baseline.json` (uno
+que no está ahí tiene 0). Arrancó con los que había (836 en 12/2026). `--list` muestra cada uno
+con su línea; si bajan, `--update` escribe los números nuevos (nunca sube uno) y se commitea en el
+mismo PR. Una excepción de verdad (la agenda impresa, un color que viene de los datos) lleva
+`/* token-ok: por qué */` en su línea; no es para dar verde.
 
 ## Protecciones para agentes
 
@@ -478,6 +529,7 @@ npm run lint
 npm run test:related          # las pruebas de lo que cambiaste (la CI corre todas: npx vitest run)
 npm run build
 node scripts/svelte-check-ratchet.js
+node scripts/design-tokens-ratchet.js
 npm run format:check          # la CI lo corre (npm run format lo arregla)
 npx playwright test -c playwright.tickets.config.js  # si tocaste entradas o el panel (la CI no lo corre)
 ```

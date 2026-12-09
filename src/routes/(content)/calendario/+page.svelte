@@ -277,6 +277,13 @@
 			¿Te gusta algo que se repite? <a href="/wiki#series">Mirá todas las series</a> y seguí sus próximas
 			ediciones.
 		</p>
+		{#if data.bot}
+			<p class="series-link bot-link">
+				¿Usás Telegram? Preguntale al <a href={data.bot.href} target="_blank" rel="noopener"
+					>bot de Kinky Vibe</a
+				> por los próximos eventos.
+			</p>
+		{/if}
 	</div>
 </div>
 
@@ -293,6 +300,16 @@
 		max-width: min(50rem, calc(100% - 32px));
 		a {
 			font-weight: 700;
+		}
+	}
+	/* Discreta (decisión 0044; gorrite, Mesa 8/12): no compite con «suscribirte a este calendario». */
+	.bot-link {
+		font-size: var(--step--1);
+		color: var(--muted);
+		margin-top: -1.5em;
+		a {
+			font-weight: 400;
+			color: inherit;
 		}
 	}
 	.subscribe {

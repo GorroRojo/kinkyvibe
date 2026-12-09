@@ -4,6 +4,7 @@
 	import FollowOptions from '$lib/components/sigo/FollowOptions.svelte';
 	import CalendarSubscribe from '$lib/components/series/CalendarSubscribe.svelte';
 	import TelegramCard from '$lib/components/sigo/TelegramCard.svelte';
+	import Switch from '$lib/components/ui/Switch.svelte';
 	import { argDateLong } from '$lib/utils/dates.js';
 	import { editionDateLabel } from '$lib/utils/series.js';
 	import { followEmoji, groupFollows, notifyChannels } from '$lib/utils/sigo.js';
@@ -197,26 +198,22 @@
 			<li>los eventos donde participás, con un perfil que gestionás.</li>
 		</ul>
 		<form method="POST" action="?/calendario" use:enhance={submit('calendario')} class="options">
-			<label>
-				<input
-					type="checkbox"
-					name="entradas"
-					checked={data.calendar.entradas}
-					disabled={busy === 'calendario'}
-					on:change={autoSave}
-				/>
-				Mis entradas
-			</label>
-			<label>
-				<input
-					type="checkbox"
-					name="participo"
-					checked={data.calendar.participo}
-					disabled={busy === 'calendario'}
-					on:change={autoSave}
-				/>
-				Los eventos donde participo (con un perfil que gestiono)
-			</label>
+			<Switch
+				surface="sitio"
+				name="entradas"
+				checked={data.calendar.entradas}
+				disabled={busy === 'calendario'}
+				on:change={autoSave}
+				label="Mis entradas"
+			/>
+			<Switch
+				surface="sitio"
+				name="participo"
+				checked={data.calendar.participo}
+				disabled={busy === 'calendario'}
+				on:change={autoSave}
+				label="Los eventos donde participo (con un perfil que gestiono)"
+			/>
 			<noscript><button class="pill-btn ghost small" type="submit">Guardar</button></noscript>
 		</form>
 
@@ -467,12 +464,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.3em 1em;
-	}
-	.options label {
-		display: flex;
-		align-items: center;
-		gap: 0.35em;
-		min-height: var(--tap);
 	}
 	.small {
 		font-size: var(--step--1);

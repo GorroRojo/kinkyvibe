@@ -4,8 +4,7 @@
 	 * `+page.server.js`). El ícono sale de `nav.js`.
 	 */
 	import { Hourglass } from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
+	import { EmptyState, PageHeader } from '$lib/components/ui';
 	import NavIcon from '$lib/components/admin/panel/NavIcon.svelte';
 	import { navItem } from '$lib/admin/nav.js';
 

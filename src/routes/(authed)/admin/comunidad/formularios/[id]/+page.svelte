@@ -13,7 +13,6 @@
 	import FormMailEditor from '$lib/components/admin/forms/FormMailEditor.svelte';
 	import TicketLinks from '$lib/components/admin/forms/TicketLinks.svelte';
 	import ChipCombobox from '$lib/components/admin/ChipCombobox.svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
 	import QuestionEditor from '$lib/components/admin/forms/QuestionEditor.svelte';
 	import {
 		Badge,
@@ -23,6 +22,7 @@
 		ChoiceCard,
 		Field,
 		Notice,
+		PageHeader,
 		Switch
 	} from '$lib/components/ui';
 	import { fmtDateTime } from '$lib/admin/format.js';

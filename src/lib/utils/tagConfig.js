@@ -1,13 +1,11 @@
 /**
- * Editing the tag tree (src/lib/utils/hardcodedTags.js) and the posts that use the tags, for the
- * panel's /admin/etiquetas. Pure: no Svelte / SvelteKit imports, tested in tagConfig.test.js.
+ * Editing the tag tree (stored in the database; the old src/lib/utils/hardcodedTags.js file is gone,
+ * decision 0032) and the posts that use the tags, for the panel's /admin/etiquetas. Pure: no
+ * Svelte / SvelteKit imports, tested in tagConfig.test.js.
  *
- * - parseTagSource / emitTagSource: reads the JS file into a list of entries and writes it back
- *   touching only the entries that changed (their text is re-printed in the file's prettier
- *   style), so a commit shows a small, reviewable diff and keeps the comments.
  * - applyTagOps: create, update, move (reparent), rename, merge, add/remove alias.
  * - replaceTagInPost: the same rename/merge inside a post's frontmatter (`tags:` and `wiki:`).
- * - planTagChange: all of the above for a list of operations → the files that change.
+ * - renameTagsInPosts: the posts that change when a tag is renamed or merged.
  * - analyzeTags: the tree for the UI (parents, children, aliases, related, usage per content type,
  *   orphan / unused / undeclared tags, broken references).
  * - lineDiff: unified-diff hunks for the preview.
@@ -16,298 +14,10 @@ import { eventImageRef } from './series.js';
 
 import { isSystemTag, systemTagMessage } from './systemTags.js';
 
-/* ------------------------------------------------------------------------------------------ */
-/*  Parser (the small subset of JS the file uses: an array of object literals)                */
-/* ------------------------------------------------------------------------------------------ */
-
 /**
  * @typedef {Record<string, any>} TagEntry  { id, icon?, visible_name?, aka?, aliasOf?, color?,
- *   description?, related?, children?, ... } in the file's key order
+ *   description?, related?, children?, ... } in the entry's key order
  */
-
-/**
- * @typedef {object} SourceItem
- * @prop {string} leading whitespace and comments before the entry (after the previous comma)
- * @prop {string} text the entry's source text
- * @prop {TagEntry} value
- * @prop {boolean} multiline the object was written over several lines
- */
-
-/**
- * @typedef {object} TagSource
- * @prop {string} prefix everything up to and including the array's `[`
- * @prop {SourceItem[]} items
- * @prop {string} trailing text between the last entry (and its comma) and `]`
- * @prop {boolean} trailingComma
- * @prop {string} suffix from `]` to the end
- */
-
-class Parser {
-	/** @param {string} src @param {number} pos */
-	constructor(src, pos) {
-		this.src = src;
-		this.pos = pos;
-	}
-	/**
-	 * @param {string} what
-	 * @returns {never}
-	 */
-	fail(what) {
-		const line = this.src.slice(0, this.pos).split('\n').length;
-		throw new Error(`No se pudo leer hardcodedTags.js (línea ${line}): ${what}`);
-	}
-	/** Skips whitespace and comments; returns what was skipped. */
-	skip() {
-		const start = this.pos;
-		const s = this.src;
-		for (;;) {
-			const c = s[this.pos];
-			if (c === ' ' || c === '\t' || c === '\n' || c === '\r') this.pos++;
-			else if (c === '/' && s[this.pos + 1] === '/') {
-				const end = s.indexOf('\n', this.pos);
-				this.pos = end === -1 ? s.length : end;
-			} else if (c === '/' && s[this.pos + 1] === '*') {
-				const end = s.indexOf('*/', this.pos + 2);
-				if (end === -1) this.fail('comentario sin cerrar');
-				this.pos = end + 2;
-			} else break;
-		}
-		return s.slice(start, this.pos);
-	}
-	/** @param {string} ch */
-	expect(ch) {
-		this.skip();
-		if (this.src[this.pos] !== ch) this.fail(`se esperaba «${ch}»`);
-		this.pos++;
-	}
-	/** @returns {string} */
-	string() {
-		const q = this.src[this.pos];
-		let out = '';
-		this.pos++;
-		for (;;) {
-			const c = this.src[this.pos];
-			if (c === undefined || c === '\n') this.fail('texto sin cerrar');
-			if (c === q) {
-				this.pos++;
-				return out;
-			}
-			if (c === '\\') {
-				const n = this.src[this.pos + 1];
-				/** @type {Record<string, string>} */
-				const esc = { n: '\n', t: '\t', r: '\r', b: '\b', f: '\f', v: '\v', 0: '\0' };
-				if (n === 'u') {
-					const hex = this.src.slice(this.pos + 2, this.pos + 6);
-					out += String.fromCharCode(parseInt(hex, 16));
-					this.pos += 6;
-					continue;
-				}
-				out += esc[n] ?? n;
-				this.pos += 2;
-				continue;
-			}
-			out += c;
-			this.pos++;
-		}
-	}
-	/** @returns {any} */
-	value() {
-		this.skip();
-		const c = this.src[this.pos];
-		if (c === '{') return this.object();
-		if (c === '[') return this.array();
-		if (c === "'" || c === '"') return this.string();
-		const m = /^(-?\d+(?:\.\d+)?|true|false|null)/.exec(this.src.slice(this.pos, this.pos + 30));
-		if (!m) this.fail('valor no reconocido');
-		this.pos += m[0].length;
-		return JSON.parse(m[0]);
-	}
-	/** @returns {string} */
-	key() {
-		this.skip();
-		const c = this.src[this.pos];
-		if (c === "'" || c === '"') return this.string();
-		const m = /^[A-Za-z_$][\w$]*/.exec(this.src.slice(this.pos, this.pos + 100));
-		if (!m) this.fail('nombre de propiedad no reconocido');
-		this.pos += m[0].length;
-		return m[0];
-	}
-	/** @returns {Record<string, any>} */
-	object() {
-		this.expect('{');
-		/** @type {Record<string, any>} */
-		const out = {};
-		for (;;) {
-			this.skip();
-			if (this.src[this.pos] === '}') {
-				this.pos++;
-				return out;
-			}
-			const k = this.key();
-			this.expect(':');
-			out[k] = this.value();
-			this.skip();
-			if (this.src[this.pos] === ',') this.pos++;
-			else if (this.src[this.pos] !== '}') this.fail('se esperaba «,» o «}»');
-		}
-	}
-	/** @returns {any[]} */
-	array() {
-		this.expect('[');
-		const out = [];
-		for (;;) {
-			this.skip();
-			if (this.src[this.pos] === ']') {
-				this.pos++;
-				return out;
-			}
-			out.push(this.value());
-			this.skip();
-			if (this.src[this.pos] === ',') this.pos++;
-			else if (this.src[this.pos] !== ']') this.fail('se esperaba «,» o «]»');
-		}
-	}
-}
-
-/**
- * Reads hardcodedTags.js.
- * @param {string} src
- * @returns {TagSource}
- */
-export function parseTagSource(src) {
-	const m = /export\s+const\s+hardcodedTags\s*=\s*\[/.exec(src);
-	if (!m) throw new Error('No se encontró «export const hardcodedTags = [» en hardcodedTags.js');
-	const p = new Parser(src, m.index + m[0].length);
-	const prefix = src.slice(0, p.pos);
-	/** @type {SourceItem[]} */
-	const items = [];
-	let trailingComma = false;
-	for (;;) {
-		const before = p.pos;
-		const leading = p.skip();
-		if (src[p.pos] === ']') {
-			return {
-				prefix,
-				items,
-				trailing: src.slice(before, p.pos),
-				trailingComma,
-				suffix: src.slice(p.pos)
-			};
-		}
-		if (src[p.pos] !== '{') p.fail('se esperaba una etiqueta «{ id: … }»');
-		const start = p.pos;
-		const value = p.object();
-		const text = src.slice(start, p.pos);
-		items.push({ leading, text, value, multiline: /^\{[ \t]*\r?\n/.test(text) });
-		const afterValue = p.pos;
-		p.skip();
-		if (src[p.pos] === ',') {
-			p.pos++;
-			trailingComma = true;
-		} else {
-			// No comma: must be the last entry. Rewind so the gap before `]` stays as written.
-			p.pos = afterValue;
-			const gap = p.skip();
-			if (src[p.pos] !== ']') p.fail('se esperaba «,» o «]»');
-			trailingComma = false;
-			return { prefix, items, trailing: gap, trailingComma, suffix: src.slice(p.pos) };
-		}
-		trailingComma = true;
-	}
-}
-
-/* ------------------------------------------------------------------------------------------ */
-/*  Printer (the file's prettier style: tabs, single quotes, width 100, no trailing commas)   */
-/* ------------------------------------------------------------------------------------------ */
-
-const WIDTH = 100;
-const TAB = 2; // prettier's default tabWidth, used to measure lines indented with tabs
-
-/** Printed width of a string, like prettier's getStringWidth (emoji and CJK count as 2). */
-export function textWidth(/** @type {string} */ s) {
-	let w = 0;
-	const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter() : null;
-	const graphemes = seg ? Array.from(seg.segment(s), (x) => x.segment) : Array.from(s);
-	for (const g of graphemes) {
-		if (g === '\t') w += TAB;
-		else if (/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g)) w += 2;
-		else if (
-			/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/.test(
-				g
-			)
-		)
-			w += 2;
-		else if (/^(?:[\u0300-\u036f]|\u200d|\ufe0e|\ufe0f)+$/.test(g)) w += 0;
-		else w += 1;
-	}
-	return w;
-}
-
-/** @param {string} s */
-function quote(s) {
-	const singles = (s.match(/'/g) ?? []).length;
-	const doubles = (s.match(/"/g) ?? []).length;
-	const q = singles > doubles ? '"' : "'";
-	const body = s
-		.replace(/\\/g, '\\\\')
-		.replace(/\n/g, '\\n')
-		.replace(/\t/g, '\\t')
-		.replace(new RegExp(q, 'g'), '\\' + q);
-	return q + body + q;
-}
-
-/** @param {string} k */
-const printKey = (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : quote(k));
-
-/**
- * @param {any} v
- * @returns {string}
- */
-function printInline(v) {
-	if (typeof v === 'string') return quote(v);
-	if (Array.isArray(v)) return v.length ? `[${v.map(printInline).join(', ')}]` : '[]';
-	if (v && typeof v === 'object') {
-		/** @type {string[]} */
-		const props = Object.entries(v).map(([k, x]) => `${printKey(k)}: ${printInline(x)}`);
-		return props.length ? `{ ${props.join(', ')} }` : '{}';
-	}
-	return JSON.stringify(v);
-}
-
-/** @param {number} level */
-const tabs = (level) => '\t'.repeat(level);
-
-/**
- * One `key: value` line (or block) of a multi-line object, at `level`.
- * @param {string} k
- * @param {any} v
- * @param {number} level
- */
-function printProp(k, v, level) {
-	const head = `${tabs(level)}${printKey(k)}: `;
-	const inline = printInline(v);
-	// +1 for the comma that most props get; prettier measures with it.
-	if (textWidth(head + inline) + 1 <= WIDTH) return head + inline;
-	if (Array.isArray(v)) {
-		const inner = v.map((x) => `${tabs(level + 1)}${printInline(x)}`).join(',\n');
-		return `${head}[\n${inner}\n${tabs(level)}]`;
-	}
-	if (typeof v === 'string') return `${tabs(level)}${printKey(k)}:\n${tabs(level + 1)}${inline}`;
-	return head + inline;
-}
-
-/**
- * Prints an entry as prettier would at `level` (1 = directly inside the array). Objects that were
- * written over several lines stay that way (prettier keeps them expanded too).
- * @param {TagEntry} entry
- * @param {{level?: number, multiline?: boolean}} [opts]
- */
-export function printEntry(entry, { level = 1, multiline = false } = {}) {
-	const inline = printInline(entry);
-	if (!multiline && textWidth(tabs(level) + inline) + 1 <= WIDTH) return inline;
-	const props = Object.entries(entry).map(([k, v]) => printProp(k, v, level + 1));
-	return `{\n${props.join(',\n')}\n${tabs(level)}}`;
-}
 
 /** Key order for keys an entry didn't have before. */
 const KEY_ORDER = [
@@ -322,35 +32,6 @@ const KEY_ORDER = [
 	'related',
 	'children'
 ];
-
-/**
- * @param {TagEntry} a
- * @param {TagEntry} b
- */
-function sameEntry(a, b) {
-	return JSON.stringify(a) === JSON.stringify(b);
-}
-
-/**
- * Writes the file back. Entries whose value is unchanged keep their original text (and the
- * comments before them); changed ones are re-printed; removed ones disappear with their
- * comments; new ones (no `text`) are printed on their own line.
- * @param {TagSource} source
- * @param {Array<{value: TagEntry, orig?: SourceItem}>} entries
- */
-export function emitTagSource(source, entries) {
-	const parts = entries.map((e, i) => {
-		const leading = e.orig ? e.orig.leading : '\n\t';
-		const text =
-			e.orig && sameEntry(e.orig.value, e.value)
-				? e.orig.text
-				: printEntry(e.value, { multiline: e.orig?.multiline ?? false });
-		const comma = i < entries.length - 1 || source.trailingComma ? ',' : '';
-		return leading + text + comma;
-	});
-	const trailing = entries.length ? source.trailing : '\n';
-	return source.prefix + parts.join('') + trailing + source.suffix;
-}
 
 /* ------------------------------------------------------------------------------------------ */
 /*  Operations                                                                                 */
@@ -418,7 +99,7 @@ export function validateTagName(name) {
 
 /** Working copy of the entries with helpers. */
 class Model {
-	/** @param {Array<{value: TagEntry, orig?: SourceItem}>} entries */
+	/** @param {Array<{value: TagEntry}>} entries */
 	constructor(entries) {
 		this.entries = entries.map((e) => ({ ...e, value: structuredClone(e.value) }));
 	}
@@ -575,9 +256,9 @@ export function renameWikiLinks(text, from, to) {
 /**
  * Applies operations to the entries. Throws an Error with a message for the person when an
  * operation doesn't make sense (name taken, cycle, missing tag…).
- * @param {Array<{value: TagEntry, orig?: SourceItem}>} entries
+ * @param {Array<{value: TagEntry}>} entries
  * @param {TagOp[]} ops
- * @returns {Array<{value: TagEntry, orig?: SourceItem}>}
+ * @returns {Array<{value: TagEntry}>}
  */
 export function applyTagOps(entries, ops) {
 	const m = new Model(entries);
@@ -949,28 +630,6 @@ export function addTagToPost(raw, tag) {
  * @prop {string} after
  * @prop {string} [sha] blob sha it was read at
  */
-
-/**
- * Everything a list of operations changes: the tag file and, for rename/merge, every post whose
- * `tags:` (or `wiki:`) uses the old name exactly as written. Posts that use an alias of it keep
- * working through the alias and are not touched.
- * @param {{source: string, sourceSha?: string, sourcePath: string, posts: Array<{path: string, text: string, sha?: string}>, ops: TagOp[]}} input
- * @returns {{files: PlannedFile[], summary: string[]}}
- */
-export function planTagChange({ source, sourceSha, sourcePath, posts, ops }) {
-	if (!ops.length) throw new Error('No hay cambios.');
-	const parsed = parseTagSource(source);
-	const entries = applyTagOps(
-		parsed.items.map((it) => ({ value: it.value, orig: it })),
-		ops
-	);
-	const after = emitTagSource(parsed, entries);
-	/** @type {PlannedFile[]} */
-	const files = [];
-	if (after !== source) files.push({ path: sourcePath, before: source, after, sha: sourceSha });
-	files.push(...renameTagsInPosts(posts, postRenamePairs(ops)));
-	return { files, summary: ops.map(describeOp) };
-}
 
 /**
  * The [old, new] name pairs a list of operations writes into the posts (rename and merge), in

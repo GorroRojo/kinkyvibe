@@ -33,7 +33,7 @@ export async function readPostFiles(client, token) {
 
 /**
  * What the preview shows: per file, its diff hunks (capped) and +/- counts.
- * @param {ReturnType<typeof import('$lib/utils/tagConfig.js').planTagChange>} plan
+ * @param {{ files: import('$lib/utils/tagConfig.js').PlannedFile[], summary: string[] }} plan
  * @param {{maxFiles?: number, maxHunks?: number}} [opts]
  */
 export function previewOf(plan, { maxFiles = 60, maxHunks = 12 } = {}) {
@@ -69,7 +69,7 @@ export function tagCommitMessage(who, summary, files) {
  * Commits a plan: every changed file in one commit, each guarded by the sha it was read at.
  * @param {TagClient} client
  * @param {string} token
- * @param {ReturnType<typeof import('$lib/utils/tagConfig.js').planTagChange>} plan
+ * @param {{ files: import('$lib/utils/tagConfig.js').PlannedFile[], summary: string[] }} plan
  * @param {string} who
  */
 export async function commitTagEdit(client, token, plan, who) {

@@ -1,10 +1,8 @@
 <script>
 	import { enhance } from '$app/forms';
 	import { TicketPercent } from '@lucide/svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card, EmptyState } from '$lib/components/ui';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import ComboCodes from '$lib/components/admin/ComboCodes.svelte';
 	import { shortTime } from '$lib/admin/orderFormat.js';
 	import { formatARS } from '$lib/utils/money.js';

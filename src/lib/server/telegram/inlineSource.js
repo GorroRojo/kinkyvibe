@@ -15,7 +15,7 @@ import { publicSearchIndex } from '$lib/server/search/publicIndex.js';
 import { postTime } from '$lib/server/contenido/posts.js';
 import { imageKeysByObject, seriesImageKeys } from '$lib/server/media/library.js';
 import { profileKindOf } from '$lib/server/objects/types/perfil.js';
-import { prepareIndex } from '$lib/utils/search';
+import { extendIndex, prepareIndex } from '$lib/utils/search';
 import { tagPagePath } from '$lib/utils/series.js';
 
 /** @typedef {import('./inline.js').InlineSource} InlineSource */
@@ -54,7 +54,7 @@ export function tagTree(tags) {
  * perfiles por id y de series por etiqueta) y descarta todo lo que no está en el índice. Con el
  * árbol de etiquetas (`built.tags`), suma `tree`.
  *
- * @param {Pick<BuiltIndex, 'raw' | 'posts' | 'wikiPosts' | 'profiles'> & { tags?: TagManager }} built
+ * @param {Pick<BuiltIndex, 'raw' | 'posts' | 'wikiPosts' | 'profiles'> & Partial<Pick<BuiltIndex, 'rest'>> & { tags?: TagManager }} built
  * @param {{ avatars?: ReadonlyMap<number, string>, series?: ReadonlyMap<string, string> }} [images]
  * @returns {InlineSource}
  */
@@ -93,7 +93,12 @@ export function makeInlineSource(built, { avatars = new Map(), series = new Map(
 	}
 	for (const [tag, key] of series) add(tagPagePath(tag), { image: mediaOf(key) });
 	const tree = tagTree(built.tags);
-	return { docs, prepared: prepareIndex(built.raw), extras, ...(tree ? { tree } : {}) };
+	// Con la segunda parte (el resto de los cuerpos largos), como el buscador del sitio después de
+	// la primera búsqueda: lo mismo escrito da lo mismo. `docs` sigue siendo el índice recortado (lo
+	// que se muestra); `prepared.docs`, con los cuerpos enteros y en el mismo orden.
+	const first = prepareIndex(built.raw);
+	const prepared = built.rest ? extendIndex(first, built.rest) : first;
+	return { docs, prepared, extras, ...(tree ? { tree } : {}) };
 }
 
 /*

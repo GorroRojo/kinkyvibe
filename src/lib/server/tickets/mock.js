@@ -12,7 +12,7 @@ import { tipIdFromReference } from '../propinas/index.js';
 /** @typedef {ReturnType<typeof import('./mercadopago.js').checkoutProPreference>} Preference */
 /** @typedef {import('./orders.js').MPPayment & { status_detail: string, date_created: string }} MockPayment */
 
-/** @type {{ preferences: Map<string, Preference & { id: string }>, payments: Map<string, MockPayment>, nextPaymentId: number }} */
+/** @type {{ preferences: Map<string, Preference & { id: string }>, payments: Map<string, MockPayment>, nextPaymentId: number, refunds?: Map<string, number> }} */
 const store = /** @type {any} */ (globalThis).__kvMercadoPagoMock ?? {
 	preferences: new Map(),
 	payments: new Map(),
@@ -72,12 +72,28 @@ export const mockGateway = {
 		if (!payment) throw new Error(`Mercado Pago (simulado) GET /v1/payments/${id} → 404`);
 		return payment;
 	},
-	async refundPayment(id) {
+	async refundPayment(id, key, amount) {
 		const payment = store.payments.get(String(id));
 		if (!payment) throw new Error(`Mercado Pago (simulado) POST /v1/payments/${id}/refunds → 404`);
-		payment.status = 'refunded';
-		payment.status_detail = 'refunded';
-		return { id: `mock-refund-${id}`, status: 'approved', amount: payment.transaction_amount };
+		// Como MP: la misma clave devuelve el mismo reembolso, sin devolver de nuevo.
+		const refunds = /** @type {Map<string, number>} */ (store.refunds ??= new Map());
+		const done = Number(payment.transaction_amount_refunded ?? 0);
+		const total = Number(payment.transaction_amount ?? 0);
+		const left = total - done;
+		if (refunds.has(key)) {
+			return { id: `mock-refund-${key}`, status: 'approved', amount: refunds.get(key) };
+		}
+		// Parcial (`amount`): el pago sigue aprobado, con lo reembolsado sumado; total: reembolsado.
+		const value = amount ?? left;
+		if (value > left)
+			throw new Error(`Mercado Pago (simulado) POST /v1/payments/${id}/refunds → 400`);
+		refunds.set(key, value);
+		payment.transaction_amount_refunded = done + value;
+		if (done + value >= total) {
+			payment.status = 'refunded';
+			payment.status_detail = 'refunded';
+		}
+		return { id: `mock-refund-${key}`, status: 'approved', amount: value };
 	},
 	async findPaymentByOrder(orderId) {
 		const all = [...store.payments.values()].filter((p) => p.external_reference === orderId);

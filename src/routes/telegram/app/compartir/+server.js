@@ -36,7 +36,6 @@ export async function POST({ request, platform, url }) {
 		source: () => inlineSource(platform),
 		events: (metas) => inlineEventInfo(platform, metas),
 		botUsername: botUsername(),
-		rich: true,
 		allow: async (id) => (await hitRateLimit(db, `tg:compartir:${id}`, SHARE_RATE_LIMIT)).allowed,
 		call: telegramCaller(token)
 	});
