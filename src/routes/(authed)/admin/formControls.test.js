@@ -90,7 +90,6 @@ const ALLOWED = {
 	'src/routes/(authed)/admin/etiquetas/+page.svelte': 2,
 	'src/routes/(authed)/admin/eventos/+page.svelte': 1,
 	'src/routes/(authed)/admin/eventos/[slug]/+page.svelte': 1,
-	'src/routes/(authed)/admin/eventos/[slug]/codigos/+page.svelte': 6,
 	'src/routes/(authed)/admin/eventos/[slug]/mail/+page.svelte': 2,
 	'src/routes/(authed)/admin/eventos/[slug]/mails/[id]/+page.svelte': 1,
 	'src/routes/(authed)/admin/eventos/importar/+page.svelte': 8,
