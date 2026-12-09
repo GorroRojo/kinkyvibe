@@ -6,6 +6,7 @@
 	 */
 	import '$lib/admin/panel-forms.scss';
 	import { enhance } from '$app/forms';
+	import { askConfirm } from '$lib/admin/confirm.js';
 	import { DoorClosed } from '@lucide/svelte';
 	import { fmtDate } from '$lib/admin/format.js';
 	import { accountHref } from '$lib/admin/links.js';
@@ -183,10 +184,14 @@
 						<form
 							method="POST"
 							action="?/quitar"
-							use:enhance
-							on:submit={(/** @type {SubmitEvent} */ e) => {
-								if (!confirm('¿Quitar este aviso? En la puerta deja de aparecer.'))
-									e.preventDefault();
+							use:enhance={async ({ cancel }) => {
+								const ok = await askConfirm({
+									title: '¿Quitar este aviso?',
+									text: 'En la puerta deja de aparecer.',
+									confirmLabel: 'Quitar',
+									tone: 'danger'
+								});
+								if (!ok) cancel();
 							}}
 						>
 							<input type="hidden" name="id" value={n.id} />
