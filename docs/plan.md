@@ -370,6 +370,7 @@ CI) va en la fase 0.
 - `perf-tagsearch-propio` · fase 1 · hecho · infra · El buscador de etiquetas y el glosario sin @melt-ui, iguales en teclado, mouse y capturas (23 KB gz menos por página con lista) · #437
 - `perf-layout-etiquetas` · fase 1 · hecho · infra · Menos datos de etiquetas y wiki en el layout de todas las páginas (12,3 → 6,2 KB gz), sin romper el buscador · #428
 - `perf-archivos-r2` · fase 1 · hecho · infra · Los ~55 MB de PDF, MP4 y ODT viejos ya estaban en la biblioteca (R2, `subir-archivos`): el PR los sacó del build (gorrite, 25/10) · #444
+- `auditoria-rendimiento-2026-12` · fase 1 · hecho · infra · Auditoría de rendimiento de diciembre: Lighthouse (celu y escritorio) de las páginas públicas, JS y CSS por ruta, imágenes, fuentes, caché y `EXPLAIN` de las consultas públicas (todas con índice: sin migraciones); arreglos en `perf-calendario-grilla` y `perf-inicio-hcard`, y lo que queda propuesto (la imagen principal del inicio en celu) · [auditorias/rendimiento-2026-12.md](auditorias/rendimiento-2026-12.md)
 
 ## Fase 2
 
