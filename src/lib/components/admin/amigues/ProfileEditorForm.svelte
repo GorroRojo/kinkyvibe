@@ -47,6 +47,8 @@
 
 	export let draftKey = '';
 	export let saved = false;
+	/** Trayectoria (prototipo, interruptor `perfil_cv`): apagado, sus campos van ocultos. */
+	export let cv = false;
 
 	/** @param {string} key */
 	const err = (key) => errors?.[key];
@@ -326,6 +328,43 @@
 			>
 		</div>
 	</details>
+
+	{#if cv}
+		<details class="contact" open>
+			<summary>Trayectoria (prototipo)</summary>
+			<p class="kv-note">
+				Se muestra en la página del perfil, en «Trayectoria». Una cosa por línea (salvo la
+				afiliación).
+			</p>
+			<label class="kv-field"
+				><span>Afiliación</span><input
+					name="affiliation"
+					bind:value={values.text.affiliation}
+				/></label
+			>
+			<label class="kv-field"
+				><span>Formación</span><textarea
+					name="education"
+					rows="3"
+					bind:value={values.text.education}></textarea></label
+			>
+			<label class="kv-field"
+				><span>Experiencia</span><textarea
+					name="experience"
+					rows="3"
+					bind:value={values.text.experience}></textarea></label
+			>
+			<label class="kv-field"
+				><span>Habilidades</span><textarea name="skills" rows="3" bind:value={values.text.skills}
+				></textarea></label
+			>
+		</details>
+	{:else}
+		<!-- Apagado: lo ya cargado viaja igual, así guardar no lo borra. -->
+		{#each ['affiliation', 'education', 'experience', 'skills'] as key (key)}
+			<input type="hidden" name={key} value={values.text[key] ?? ''} />
+		{/each}
+	{/if}
 
 	<label class="kv-check">
 		<input type="checkbox" name="unlisted" bind:checked={values.unlisted} />

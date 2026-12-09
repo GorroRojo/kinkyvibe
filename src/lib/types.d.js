@@ -116,7 +116,8 @@
  * }} AmiguesPostData */
 // `noindex: true`: una persona que pidió no aparecer en buscadores (fuera del sitemap y de
 // IndexNow; `profileNoindex` en src/lib/server/objects/types/perfil.js).
-// TODO affiliation, education, experience, skill
+// affiliation, education, experience, skills: prototipo `perfil_cv` (trayectoria; `cvOf` en
+// src/lib/server/amigues/profiles.js).
 
 /**
  * @typedef ProcessedPost

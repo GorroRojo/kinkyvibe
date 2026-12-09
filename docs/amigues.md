@@ -183,6 +183,15 @@ tipo `perfil` rechaza el campo en los otros.
 - Lo prueban `perfil-noindex.test.js` (al lado de la ruta del perfil), `sitemap.test.js` e
   `indexnow.test.js`.
 
+## Trayectoria (prototipo)
+
+Con el interruptor `perfil_cv` (apagado), el editor del panel suma «Trayectoria»: afiliación (una
+línea) y formación, experiencia y habilidades (una cosa por línea). La página del perfil la muestra
+en «Trayectoria», dentro del `h-resume` que ya tiene, con `p-affiliation`, `p-education`,
+`p-experience` y `p-skill`. Son campos del tipo `perfil` (sin migración); apagado, viajan ocultos
+en el formulario para que guardar no los borre. `cvOf` en `src/lib/server/amigues/profiles.js`.
+Mi rincón y el conector todavía no los editan.
+
 ## Privacidad de los lugares
 
 Cada lugar tiene un nivel por defecto (`venue_privacy`; sin elegir: **la dirección completa**,

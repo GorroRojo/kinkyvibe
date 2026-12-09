@@ -194,6 +194,11 @@ const perfil = {
 		bday: { kind: 'text', label: 'Cumpleaños', max: 40 },
 		gender_identity: { kind: 'text', label: 'Identidad de género', max: 100 },
 		job_title: { kind: 'text', label: 'Ocupación', max: 100 },
+		// Trayectoria (prototipo, interruptor `perfil_cv`): una cosa por línea, salvo la afiliación.
+		affiliation: { kind: 'text', label: 'Afiliación', max: 200 },
+		education: { kind: 'longtext', label: 'Formación', max: 2000 },
+		experience: { kind: 'longtext', label: 'Experiencia', max: 2000 },
+		skills: { kind: 'longtext', label: 'Habilidades', max: 2000 },
 		tags: { kind: 'list', label: 'Etiquetas', max: TAGS_MAX },
 		authors: { kind: 'list', label: 'Autores', max: 20 },
 		// Fechas como estaban escritas en la ficha (algunas no son fechas ISO válidas).

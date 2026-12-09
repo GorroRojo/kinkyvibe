@@ -9,7 +9,8 @@ import {
 	rememberProfilePage
 } from '$lib/server/amigues/pages.js';
 import { createClaim } from '$lib/server/amigues/claims.js';
-import { resolveProfileSlug } from '$lib/server/amigues/profiles.js';
+import { cvOf, resolveProfileSlug } from '$lib/server/amigues/profiles.js';
+import { perfilCvEnabled } from '$lib/server/flags.js';
 import { clientAddress, clientHash } from '$lib/server/tickets/safeguards.js';
 import { contentForProfilePage } from '$lib/server/personas/index.js';
 import { siteWikiPosts, wikiLinkedTags } from '$lib/server/wiki/site.js';
@@ -59,7 +60,7 @@ export async function load({ params, platform, locals, setHeaders }) {
 		await postsP;
 		error(404, 'Not found');
 	}
-	const [page, pronouns, participa, follow, linksHereList] = await Promise.all([
+	const [page, pronouns, participa, follow, linksHereList, cvOn] = await Promise.all([
 		profilePageFrom(db, found, locals, { posts: postsP }),
 		// Los pronombres de las @menciones del texto.
 		postsP.then((posts) => mentionPronouns(platform, posts)),
@@ -71,7 +72,9 @@ export async function load({ params, platform, locals, setHeaders }) {
 			console.error('[amigues] sigo:', e);
 			return undefined;
 		}),
-		linksHereP
+		linksHereP,
+		// La trayectoria (prototipo, interruptor `perfil_cv`).
+		perfilCvEnabled(platform)
 	]);
 	if (page.private) setHeaders({ 'cache-control': 'private, no-store' });
 	// No listado o «No aparecer en buscadores»: además del meta `robots`, la cabecera (la leen
@@ -89,7 +92,16 @@ export async function load({ params, platform, locals, setHeaders }) {
 		console.error('[og] tarjeta del perfil:', e);
 		return null;
 	});
-	return { ...page, pronouns, participa, follow, wikiTags, ogCard, linksHere: linksHereList };
+	return {
+		...page,
+		pronouns,
+		participa,
+		follow,
+		wikiTags,
+		ogCard,
+		linksHere: linksHereList,
+		cv: cvOn ? cvOf(found.object.data) : null
+	};
 }
 
 /** @type {import("./$types").Actions} */
