@@ -1,4 +1,4 @@
-# 0061. Los eventos se nombran por su id; el slug queda solo como dirección
+# 0064. Los eventos se nombran por su id; el slug queda solo como dirección
 
 - Fecha: 2026-12-09
 - Estado: **Propuesta, espera gorrite.** Es el diseño, sin código. Reemplaza la opción A del PR

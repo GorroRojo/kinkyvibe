@@ -91,7 +91,7 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
   `.md` lo reemplaza 0032)
 - [0011](0011-etiquetas.md): Sistema de etiquetas (30/9)
 - [0032](0032-borrar-los-md.md): Los `.md` se borran ya, no un mes después (11/10)
-- [0061](0061-eventos-por-id.md): Los eventos se nombran por su id; el slug queda solo como
+- [0064](0064-eventos-por-id.md): Los eventos se nombran por su id; el slug queda solo como
   dirección (**propuesta, espera gorrite**; 9/12)
 
 ### Series, lugares, roles y campos
