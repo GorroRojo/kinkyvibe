@@ -228,6 +228,7 @@ describe('url-cambiar: más casos del aviso y de la redirección', () => {
 	it('un material o un evento con propinas no se cambia', async () => {
 		const m = await newMaterial('guia-con-propinas');
 		const ev = await newEvent('fiesta-con-propinas');
+		/** @param {string} category @param {string} slug */
 		const tip = (category, slug) =>
 			t.db
 				.prepare(
