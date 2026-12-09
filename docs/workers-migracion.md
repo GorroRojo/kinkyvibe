@@ -530,7 +530,7 @@ un aviso más de «🔔 Mis avisos»: **«Fallas del sitio»**, apagado por defe
 «Telegram para admins» prendidos y `TELEGRAM_BOT_TOKEN`. Todo queda adentro del Worker: sin
 servicios de afuera ni secretos nuevos. En el horario de silencio (23 a 9) sale igual, sin sonido.
 Código en `src/lib/server/vigilancia/`; los textos, en Ajustes → Textos del bot
-([telegram.md](telegram.md#los-avisos-que-salen-pr-2-adminnotifyjs)).
+([telegram.md](telegram.md#los-avisos-que-salen-adminnotifyjs)).
 
 **Errores** (`errores.js`, `avisos.js`):
 

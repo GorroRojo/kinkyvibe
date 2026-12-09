@@ -53,10 +53,45 @@ export const PURCHASE_FAILURES = Object.freeze({
 	pago: 'no se pudo aplicar un pago a su orden',
 	pago_no_coincide: 'un pago no coincide con su orden (monto o medio de pago)',
 	gratis: 'no se pudieron emitir entradas gratis',
-	mail_entradas: 'no salió el mail con las entradas de una compra aprobada'
+	mail_entradas: 'no salió el mail con las entradas de una compra aprobada',
+	cupo_pasado:
+		'un pago llegó con la reserva vencida y ya no había cupo (o no se pudo revisar); la orden quedó aprobada y en «Para revisar»',
+	cobro_doble:
+		'llegó otro pago aprobado para una orden ya pagada (posible cobro doble); quedó en «Para revisar»',
+	puerta_cupo: 'una venta de la puerta sin conexión pasó el cupo; quedó en «Para revisar»'
 });
 
 /** @typedef {keyof typeof PURCHASE_FAILURES} PurchaseFailure */
+
+/**
+ * «Cupo pasado» en un pago (plan `lanzamiento-avisos-venta`): el código para avisar según lo que
+ * devolvió `applyPayment`, o `null`. Un pago tardío aprobado que quedó marcado `late_payment` (pasó
+ * el cupo o no se pudo revisar) es `cupo_pasado`; otro pago aprobado para una orden ya pagada
+ * (`flagged`, `duplicate_payment`) es `cobro_doble`.
+ *
+ * @param {{ outcome: string, newlyApproved: boolean, order: { needs_review?: string | null } | null }} result
+ * @returns {PurchaseFailure | null}
+ */
+export function paymentReviewFailure(result) {
+	if (result.outcome === 'flagged') return 'cobro_doble';
+	if (result.newlyApproved && result.order?.needs_review === 'late_payment') return 'cupo_pasado';
+	return null;
+}
+
+/**
+ * Una venta de la puerta sin conexión que, al sincronizarse, pasó el cupo (el del tipo o el evento
+ * agotado): `puerta_cupo`. Los demás límites (precio, cierre, más de 10…) no se avisan: los ve
+ * quien está en la puerta y quedan en «Para revisar».
+ *
+ * @param {readonly { kind: string, reason?: string }[] | null | undefined} limits
+ * @returns {PurchaseFailure | null}
+ */
+export function doorReviewFailure(limits) {
+	const over = (limits ?? []).some(
+		(l) => l.kind === 'capacity' || (l.kind === 'closed' && l.reason === 'soldout')
+	);
+	return over ? 'puerta_cupo' : null;
+}
 
 /** Como mucho un aviso por código en cada ventana de este largo (fija, alineada a la hora). */
 export const THROTTLE_SECONDS = 30 * 60;
