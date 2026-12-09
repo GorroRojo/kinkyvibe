@@ -24,6 +24,8 @@
  * @typedef {{ day: string, compra: number, venta: number, source: string, fetchedAt: number }} MepRate
  */
 
+import { arDayKey } from '$lib/utils/dates.js';
+
 export const DOLARAPI_URL = 'https://dolarapi.com/v1/dolares/bolsa';
 export const ARGENTINADATOS_BASE = 'https://api.argentinadatos.com/v1/cotizaciones/dolares/bolsa';
 
@@ -36,8 +38,6 @@ export const MAX_RATE = 10_000_000;
 /** Un dato de DolarApi con más días que esto es viejo: no se guarda como el de hoy. */
 export const MAX_LIVE_AGE_DAYS = 5;
 
-/** Argentina: UTC−3 todo el año. */
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -47,7 +47,7 @@ const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
  * @param {number} ms
  */
 export function arDay(ms) {
-	return new Date(ms - AR_OFFSET_MS).toISOString().slice(0, 10);
+	return arDayKey(ms);
 }
 
 /**
