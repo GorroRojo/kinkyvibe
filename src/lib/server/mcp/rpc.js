@@ -26,6 +26,7 @@ import { PROFILES_TOOL } from './perfiles.js';
 import { ACCOUNTS_DETAIL_TOOL } from './gastos.js';
 import { PERSON_TOOL } from './personas.js';
 import { AUDIT_TOOL, FLAGS_TOOL, HEALTH_TOOL } from './sitio.js';
+import { BOT_USAGE_TOOL, VISITS_TOOL } from './estadisticas.js';
 
 /** Versiones del protocolo que entiende el servidor, la más nueva primero. */
 export const PROTOCOL_VERSIONS = Object.freeze(['2025-11-25', '2025-06-18', '2025-03-26']);
@@ -49,8 +50,8 @@ const INSTRUCTIONS =
 	'propinas y el Fondo, `perfiles` para los perfiles por aprobar, los pedidos «Es mi perfil» y ' +
 	'a quiénes invitar, `gastos` para los gastos y el reparto de un evento o las cuentas del año, ' +
 	'`persona` para la ficha de una persona con sus notas, `registro` para lo que hicieron les ' +
-	'admins, `interruptores` para los interruptores y `salud` para cómo anda el sitio. Los datos ' +
-	'de ' +
+	'admins, `interruptores` para los interruptores, `salud` para cómo anda el sitio, ' +
+	'`uso_del_bot` para el bot de Telegram y `visitas` para las visitas del sitio. Los datos de ' +
 	'compradores son privados: usalos solo para lo que pidió le admin y no los repitas de más.';
 
 /** Lo que se suma a las instrucciones con los cambios prendidos. */
@@ -90,7 +91,9 @@ const READ_TOOLS = {
 	persona: PERSON_TOOL,
 	registro: AUDIT_TOOL,
 	interruptores: FLAGS_TOOL,
-	salud: HEALTH_TOOL
+	salud: HEALTH_TOOL,
+	uso_del_bot: BOT_USAGE_TOOL,
+	visitas: VISITS_TOOL
 };
 
 /**
@@ -114,7 +117,9 @@ function readToolList() {
 		{ ...PERSON_TOOL.definition, annotations: first.annotations },
 		{ ...AUDIT_TOOL.definition, annotations: first.annotations },
 		{ ...FLAGS_TOOL.definition, annotations: first.annotations },
-		{ ...HEALTH_TOOL.definition, annotations: first.annotations }
+		{ ...HEALTH_TOOL.definition, annotations: first.annotations },
+		{ ...BOT_USAGE_TOOL.definition, annotations: first.annotations },
+		{ ...VISITS_TOOL.definition, annotations: first.annotations }
 	].map(withForms);
 }
 
