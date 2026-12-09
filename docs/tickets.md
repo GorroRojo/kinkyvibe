@@ -90,9 +90,9 @@ meta_venta: plata:250000 # opcional: la meta de venta del panel (plata:<pesos ne
    - **Cada entrada** (datos para el evento): nombre (como le conocen, no el del documento; «Tu nombre», el de quien compra, también lo aclara) y **pronombres (obligatorios**, hasta 40 letras; el servidor también lo exige). Al lado de "Pronombres" hay un **?** chiquito y gris (está por las dudas) que abre <https://pronombr.es> en **otra pestaña** (`target="_blank" rel="noopener"`), para no perder lo escrito. La entrada 1 copia el nombre y los pronombres de quien compra hasta que se editen ahí (sin JavaScript, si quedan vacíos se usan los de quien compra).
    - Tipo, **¿Cómo querés pagar tu entrada?** (ver [Precio](#precio-fondo-código-y-recargo)) o, en un tipo a la gorra, **¿Cuánto querés pagar por entrada?**, cantidad, código de descuento opcional (botón **Aplicar**, que valida en el servidor y muestra el total en el resumen; no aparece con un tipo a la gorra), medio de pago y la casilla de +18/condiciones.
    - **Medio de pago:** dos tarjetas del mismo alto, una al lado de la otra (en el celu, una debajo de la otra), y la explicación de cada medio debajo, en un lugar reservado (las dos explicaciones ocupan la misma celda y solo se ve la elegida): elegir uno no mueve nada (la línea del recargo también reserva su lugar). Hay un test E2E que mide que no cambie ninguna posición.
-   - **Condiciones:** una sola lista con el mismo formato (`purchaseConditions` en `src/lib/utils/tickets.js`): +18, una entrada por persona, cuándo llegan las entradas, cuánto se reserva el lugar y la política de devoluciones. Hasta qué día se puede pedir la devolución va aparte, a la vista, arriba de la casilla (ver [Política de devoluciones](#política-de-devoluciones)).
+   - **Condiciones:** una sola lista con el mismo formato (`purchaseConditions` en `src/lib/utils/tickets.js`): +18 (con la puerta, que el documento se pide solo para confirmar la edad, que el nombre de la entrada no tiene que coincidir con el del documento y que no se lee en voz alta), una entrada por persona, cuándo llegan las entradas, cuánto se reserva el lugar y la política de devoluciones. Hasta qué día se puede pedir la devolución va aparte, a la vista, arriba de la casilla (ver [Política de devoluciones](#política-de-devoluciones)).
    - **Borrador en `sessionStorage`:** lo que se va completando (tipo, opción, cantidad, datos de quien compra —DNI incluido—, cada entrada, código, medio de pago y el paso, si los anteriores siguen bien) se guarda en `sessionStorage` y se restaura si la página se recarga; se borra cuando la compra sale bien (redirección a MP, a la transferencia o a las entradas). Se incluye el DNI porque `sessionStorage` es solo de esa pestaña, no se comparte con otras ni sobrevive a cerrarla, y no guarda nada que la persona no haya escrito ya en esa misma página; perder el DNI en una recarga era justamente lo molesto. **Nunca `localStorage`** (quedaría en la compu después de cerrar). La casilla de +18 no se guarda. Si el servidor devuelve el formulario con errores, mandan esos valores.
-   - Con **Mercado Pago**: el servidor valida, **reserva cupo por 20 minutos** creando una orden `pending` y crea una _preferencia_ de Checkout Pro. La persona va al checkout de Mercado Pago.
+   - Con **Mercado Pago**: el servidor valida, **reserva cupo por 20 minutos** creando una orden `pending` y crea una _preferencia_ de Checkout Pro. La persona va al checkout de Mercado Pago. Solo se la manda a un link `https` de Mercado Pago (o de este sitio, el checkout simulado de dev), como con PayPal y las propinas (`isSafeCheckoutUrl`): si MP devolviera otro, la compra falla como si MP no respondiera (502 y la orden se cancela).
    - Con **transferencia**: ver [Transferencia](#transferencia).
    - Si el **total queda en $ 0** (código de 100 %, o $ 0 a la gorra con mínimo 0): no pasa por Mercado Pago; se emiten las entradas en el momento (con los mismos límites de intentos). **Una orden gratis por mail y evento** (aprobada o reservada vigente), salvo que la cuenta con sesión sea la de ese mail: la controla la misma sentencia que el cupo (`freeOnce` en `reserveOrder`) y la página responde «Con este mail ya se pidieron entradas gratis para este evento. Si es tu mail, entrá a tu cuenta con ese mail para pedir más.» (`FREE_ONCE_MESSAGE`). La puerta y la carga a mano no tienen este tope.
 2. **Cupo sin sobreventa:** la reserva es una única sentencia `INSERT … SELECT … WHERE vendidas + reservadas + cantidad <= cupo` (o sin límite si el tipo no tiene cupo). D1 ejecuta cada sentencia de forma atómica y en serie, así que dos compras simultáneas no pueden pasarse. Cuentan las órdenes aprobadas y las reservas vigentes.
@@ -103,7 +103,9 @@ meta_venta: plata:250000 # opcional: la meta de venta del panel (plata:<pesos ne
 7. **Código corto de cada entrada** (`tickets.code`): 6 caracteres de un alfabeto sin ambiguos (`23456789ABCDEFGHJKMNPQRSTUVWXYZ`: sin 0/O, 1/I/L), único por evento (índice único en la base), al azar (31⁶ ≈ 887 millones). Se elige dentro del mismo `INSERT` que emite la entrada entre tres candidatos al azar no usados en el evento, así que un choque nunca hace fallar la aprobación de un pago. Sirve para tipearlo en la puerta si el QR no se puede escanear: el control de ingreso lo acepta con o sin "KV-", espacios o guiones, y lee O como 0 e I/L como 1 (letras que los códigos no usan). No reemplaza al token del QR para ver la entrada: solo lo usan les admins en el control de ingreso.
 8. **Admin** (`/admin/ventas`): vendidas/cupo, reservas y recaudación bruta por tipo, y por evento **Fondo usado**, **Aportes al fondo** y **Neto del fondo**; por evento, la ficha `/admin/eventos/<slug>` con pestañas (Resumen, Editar, Ventas, Puerta, Códigos, Mails y Preguntas; Ventas tiene las vistas Totales con ventas por día y cómo pagaron y Órdenes (que también confirma las transferencias), y Mails las vistas Mandar un aviso y Plantillas, ver [panel.md](panel.md)): la lista de órdenes, exportar CSV (`/admin/eventos/<slug>/ordenes.csv`) y reenviar el mail. El control de ingreso es el modo puerta (punto 9).
 9. **Modo puerta** (check-in): `/admin/checkin` elige el evento (hoy primero, después los próximos y los de los últimos 60 días, con cuántes entraron; con un solo evento hoy entra directo a ese, con «Otro evento» para volver a la lista, ver docs/panel.md) y abre `/admin/eventos/<slug>/ingreso`: pantalla completa y oscura, sin menús del panel (`bare: true`), con la pantalla siempre prendida (Screen Wake Lock, que se vuelve a pedir al volver a la pestaña). Arriba, el botón **?** abre la guía para quien está en la puerta ([Puerta: cómo hacerla](#puerta-cómo-hacerla)).
+   - **Hoy se usa sobre todo en la compu** (gorrite, Mesa 8/12): la Puerta se abre más en una computadora que en el celu. Al diseñar o cambiar algo de la Puerta, que ande bien con mouse y teclado y en pantalla ancha, sin dejar de lado el celu (lo que dice «el celu» en esta sección vale también para la compu).
    - **En la compu, la lista al costado** (pantalla de 1100 px o más; pedido de gorrite, 22/11): todas las entradas del evento con buscador y «Faltan / Adentro / Todas», con ✨ en quienes vienen por primera vez y la hora de ingreso (`DoorList.svelte`). Sale de la lista que la Puerta ya guarda para sin conexión (`door.list`), así que no pide nada nuevo al servidor. Tocar una fila abre «Ver compra»; «Marcar» en una que falta la marca como un escaneo (con su código). En «Ver compra» (también en el celu), cada entrada que falta tiene «Marcar ingreso» y, si faltan varias, «Marcar a las N que faltan» (una detrás de la otra, como escaneos); las de quienes vienen por primera vez llevan ✨ «primera vez».
+   - **Pauta del documento**: la tarjeta en verde (entra o se vendió) dice «Documento solo si dudás de la edad: el nombre no tiene que coincidir con el de la entrada y no se lee en voz alta.» (`DOOR_ID_GUIDELINE` en `src/lib/utils/tickets.js`, en `DoorResult.svelte`; la guía del botón **?** dice lo mismo en «Si hay un problema»). Las condiciones de compra llevan la misma aclaración.
    - **Con la entrada abierta ahora** (gorrite, Mesa, 22/11): debajo de los botones, «Con la entrada abierta ahora (N)» con el nombre y el tipo de quienes tienen la página de su entrada abierta en el celu desde hace menos de 5 minutos (probablemente están por llegar), sin les que ya entraron. Viene con la lista (`openNow` de `GET …/ingreso/lista` y de `/puerta/<slug>/lista`, cada 2 minutos), no se guarda en el celu y sin conexión no se muestra. Cómo se anota: [Entrada abierta](#entrada-abierta).
    - **Contador** "18 de 31 adentro" con el detalle por tipo y, abajo, «✨ 7 / 12 primerices ya llegaron»: cuántas personas que vienen por primera vez ya entraron, de cuántas tienen entrada aprobada (pedido de Pau, 22/11; `firstInsideCount` en `door.js`, `first` de los contadores; en una parte de un taller no va, y sin conexión lo cuenta el celu con su lista, `localCounts`). Solo aparece si de alguien se sabe; y **escáner** de QR con la cámara (API `BarcodeDetector`: Chrome en Android, Edge), con linterna y cambio de cámara si el celu los tiene. En iPhone (Safari no tiene `BarcodeDetector`) se puede escanear con la cámara del sistema: abre la página de la entrada, que a les admins les muestra el botón "Marcar ingreso" (a quien no es admin no: el form action llama a `requireAdmin`, hay tests).
    - **Resultado** en grande con vibración (y sonido opcional, apagado por defecto): verde "Adelante", amarillo "Ya ingresó" (hora y quién), rosa "Anulada", "De otro evento" o "QR inválido". Muestra la persona, pronombres, tipo, quién compró y su **email**, el **DNI parcial** (últimos 3; al tocarlo se ve completo y queda en el registro de actividad como `order.reveal_dni`, sin el número), el código y **"Primera vez en <serie>"**. "Deshacer" (queda como `checkin.undo`). Tocar el resultado abre la **compra completa**: estado, medio de pago, montos, fondo, descuento, todas las entradas de la orden con su ingreso, fechas y link a la orden.
@@ -333,7 +335,7 @@ barra. Sin interruptor: el que tenía (`extras`) se sacó porque ya estaba prend
 que llegue en el formulario se ignora). El editor muestra la sección en crear, duplicar y editar,
 no en la importación de la planilla.
 
-**En el evento** (sección **Entradas** del editor, «Extras», `ExtrasField.svelte` y
+**En el evento** (sección **Entradas** del editor, «Extras», dentro de `TicketsEditor.svelte` (prop `showExtras`) y
 `src/lib/utils/extrasEditor.js`; en el evento, la clave `extras` junto a `tickets`):
 
 ```yaml
@@ -467,7 +469,7 @@ Personas que la organización no admite en los eventos que organiza Kinky Vibe (
 
 - **Dónde se cargan:** Comunidad › **Avisos de puerta** (`/admin/comunidad/avisos-de-puerta`), solo admins (`requireAdmin` en la página y en cada acción). Es el único lugar donde se ve el motivo.
 - **Quién es:** un aviso es de un **mail** y, si el mail es de una cuenta (no borrada), también de esa **cuenta**; nunca de un nombre. Siempre se guarda el **hash** del mail (`email_hash`; `noticeEmailHash`: SHA-256 de `puerta:aviso:<mail normalizado>`, con un prefijo propio para que no se cruce con los otros hashes de mail de la base) y, si hay cuenta, también `account_id`. Coincide con las órdenes de esa cuenta y con las órdenes cuyo mail da el mismo hash (también el mail actual de la cuenta, si cambió). Para avisar alcanza con comparar, así que el mail no se guarda como texto, sino como código; el panel tampoco puede mostrarlo: la fila dice «Mail (guardado como código)» y se encuentra con «¿Hay un aviso para este mail?» (por POST, para que el mail no quede en la dirección). Límite conocido: quien tenga acceso a la base y sospeche de un mail puede confirmar si tiene aviso calculando el hash.
-- **Coincide por quien compró, no por quien entra:** se mira la orden (su cuenta y su mail), porque las entradas no tienen mail de titular. Todas las entradas de una compra hecha por una persona con aviso lo muestran (también las de sus amigues), y una persona con aviso que entra con una entrada comprada por otra persona no aparece. Lo dice «Cómo funciona» en el panel.
+- **Coincide por quien compró, no por quien entra:** se mira la orden (su cuenta y su mail), porque las entradas solo tienen mail propio si se pasaron a otra persona ([Pasar una entrada](#pasar-una-entrada)) y eso no se mira. Todas las entradas de una compra hecha por una persona con aviso lo muestran (también las de sus amigues), y una persona con aviso que entra con una entrada comprada por otra persona no aparece. Lo dice «Cómo funciona» en el panel.
 - **El mail se compara exacto**, salvo mayúsculas y espacios al principio y al final (`normalizeEmail`). Si la persona usa otras variantes de su mail, se carga un aviso por cada una.
 - **Es un registro propio de la organización, con vencimiento:** borrar la cuenta (`deleteAccount`, que no se toca acá) no lo apaga. La cuenta queda marcada como borrada y sin mail, y las órdenes sin cuenta, pero el aviso sigue por el hash del mail (compras nuevas sin sesión con ese mail y las entradas que ya tenía) hasta que vence o une admin lo quita. Si la fila de la cuenta se borrara de verdad, `account_id` pasa a `NULL` y queda el hash.
 - **Dos admins a la vez:** si dos cargan el mismo mail al mismo tiempo, el índice único deja entrar a uno y al otro le dice «Ya hay un aviso vigente…» (no un error).
@@ -623,21 +625,59 @@ Lo guardado vuelve al formulario con `answerFormValue`. Sirve en cualquier estad
 
 #### Pasar una compra a otro evento
 
-«Pasar a otro evento…», en «Más» de una compra aprobada (solo admins; decisión
-[0060](decisiones/0060-pasar-una-compra-a-otro-evento.md), plan `mover-compra-evento`; código en
+«Pasar a otro evento…», en «Más» de una compra aprobada (solo admins; decisiones
+[0060](decisiones/0060-pasar-una-compra-a-otro-evento.md) y
+[0062](decisiones/0062-diferencia-al-pasar-una-compra.md), planes `mover-compra-evento` y
+`mover-compra-diferencia`; código en
 `src/lib/server/admin/orderMove.js` y `OrderMove.svelte`). **No es público**: nada en el sitio, los
 textos de políticas ni los mails a quien compra lo ofrece.
 
 - **Elegir**: al abrirlo, la tarjeta pide `ordenes/mover` (los eventos con entradas, sin el de la
   compra: los próximos primero y después los que ya pasaron, sin límite de tiempo) y se elige el
   evento, el tipo y el tramo. «Revisar» (acción `move` sin `confirm`) muestra los dos precios de
-  lista, la diferencia, lo pagado y el cupo del tipo (y del tramo) en el evento nuevo, con los
-  límites que pasaría. No se puede con extras, sin aprobar, al mismo evento ni si la cuenta de
-  alguno de los dos eventos está cerrada en Gastos y reparto.
-- **La plata no cambia**: la orden queda con sus montos (más caro no se cobra, más barato no se
-  devuelve) y, como todo suma por `orders.event_slug`, pasa entera al evento nuevo. Los
-  reembolsos de MP siguen andando (van por la orden). El código de descuento cuenta igual (va por
-  código).
+  lista de las entradas, los extras (cuáles pasan), lo pagado (y lo ya devuelto), lo que costaría
+  en el evento nuevo y la diferencia, y el cupo del tipo (y del tramo) en el evento nuevo, con los
+  límites que pasaría. No se puede sin aprobar, al mismo evento ni si la cuenta de alguno de los
+  dos eventos está cerrada en Gastos y reparto.
+- **La diferencia** (`movePlan`): precio de lista de las entradas en el evento nuevo menos el que
+  se pagó, menos lo no entregado de los extras que no pasan. El Fondo, el aporte, el descuento y
+  el recargo quedan como se pagaron (A CONFIRMAR, decisión 0062). A la gorra no hay diferencia.
+  La parte de las entradas nunca pasa de lo que se pagó por ellas (`total` sin el recargo ni el
+  aporte al Fondo: con un código o el descuento del Fondo puede ser menos que la diferencia de
+  lista), y lo devuelto nunca pasa de lo que `refunded_amount` puede anotar (`total` menos lo ya
+  devuelto).
+- **Más barato** (dos botones): «Devolver la diferencia ($ X)» (`difference=refund`) o «No
+  devolver». Lo devuelto nunca pasa de lo que queda de la compra (lo pagado menos lo ya devuelto).
+  - Mercado Pago (con número de pago): reembolso **parcial** por la API (`refundPayment` con
+    `amount`) **antes** de pasarla, con la clave `move-diff-<orden>-<n>` (n: cuántos pases tuvo;
+    la misma hasta que el pase sale). Si MP da error, se le pregunta por el pago: si lo
+    reembolsado ya lo incluye, cuenta como hecho; si no, no cambia nada. Sale el mail «Te
+    devolvimos la diferencia» (`buildDifferenceRefundEmail`), aparte del de las entradas.
+  - Transferencia, efectivo, PayPal u otro: no se llama a nadie; la tarjeta dice cuánto devolver a
+    mano.
+  - En los dos, la misma tanda del pase anota lo devuelto en `orders.refunded_amount` (la tarjeta lo
+    muestra como «Reembolso parcial») y el historial tiene «Diferencia devuelta» (a mano, «Diferencia
+    para devolver a mano»: queda anotado y restado, pero devolverlo lo hace le admin). La tanda deja
+    `refunded_amount` en lo visto al revisar más la diferencia (no suma a lo que haya): si el aviso
+    de MP del reembolso parcial llegó antes y ya anotó el total de MP, el pase sale igual y no se
+    cuenta dos veces. Si la tanda no
+    pasa después de devolver por MP (otra compra ocupó el lugar), se anota igual, una vez, con una
+    fila «Diferencia devuelta (el pase no salió)» y `order.move_refund` en Actividad; reintentar
+    con la misma diferencia no le pide de nuevo a MP.
+- **Más caro**: se pasa igual, sin cobrar la diferencia. «Cobrar la diferencia» con un link de
+  pago llega en el segundo PR del plan `mover-compra-diferencia`.
+- **El resto de la plata**: la orden queda con sus montos y, como todo suma por
+  `orders.event_slug`, pasa entera al evento nuevo, menos lo devuelto: Ventas, Estadísticas (por
+  fecha de compra), «Entradas este mes» (el mes del evento nuevo), Gastos y reparto y la ganancia
+  (que restan `refunded_amount`), el conector (`reembolso_parcial`) y el CSV (`reembolso_parcial`).
+  Los extras que se quedan en el evento de antes también cuentan, con la orden, en el nuevo (Órdenes,
+  CSV, Gastos y Ventas › Totales los listan por el evento de la orden); la barra sigue mirando el
+  evento del extra. Los reembolsos de MP siguen andando (van por
+  la orden y devuelven lo que queda). El código de descuento cuenta igual (va por código).
+- **Extras**: los que el evento nuevo tiene (mismo id) y le alcanza el tope pasan con la compra
+  (`order_extras.event_slug`, con lo entregado). Los demás quedan en el evento de antes (ya no se
+  canjean: la entrada es de otro evento) y lo no entregado entra en la diferencia. La tanda no
+  pasa si mientras tanto se entregó un extra o cambió lo devuelto.
 - **Cupo**: en la misma sentencia que pasa la orden (como `reserveOrder`); si no alcanza, se
   confirma con la clave de «Pasar límites» y queda `tickets.override` en Actividad. El lugar
   liberado empuja la lista de espera del evento de antes (`queueWaitlistAdvance`).
@@ -653,9 +693,60 @@ textos de políticas ni los mails a quien compra lo ofrece.
   los códigos cambiados y los ingresos borrados (con fecha y quién); lo que hace falta para volver
   va guardado en la misma fila y no se muestra. Las filas de la orden pasan al evento nuevo, así
   la tarjeta sigue mostrando su historial. «Deshacer» la vuelve al evento de antes con los mismos
-  controles (y el mismo diálogo si pasa un límite), le devuelve los ingresos y los códigos (si
-  siguen libres) y vuelve a mandar el mail. Actividad anota `order.move`.
+  controles (y el mismo diálogo si pasa un límite), le devuelve los ingresos, los códigos (si
+  siguen libres; no a una entrada que se pasó a otra persona después, ver
+  [Pasar una entrada](#pasar-una-entrada)) y los extras que pasaron, y vuelve a mandar el mail.
+  Actividad anota `order.move` (con lo devuelto y los extras). **Un pase con plata devuelta no se
+  deshace**: el historial dice «se devolvió plata: no se deshace» y el servidor lo rechaza.
 - Después de pasarla, la página va a Órdenes del evento nuevo, a esa compra, con el aviso arriba.
+
+#### Pasar una entrada
+
+«Pasar la entrada» en cada entrada de una compra aprobada que no ingresó (solo admins, como todo
+Órdenes; plan `pasar-entrada`, gorrite 29/11; `src/lib/server/tickets/pass.js`): nombre,
+pronombres y mail de la persona nueva (obligatorios, con las reglas de la compra) y un paso de
+confirmación. Antes de cambiar nada se revisa que el mail pueda llegar («No fui yo», dominio que no
+recibe correo). En una sola tanda:
+
+- La entrada queda a nombre de la persona nueva, con su mail en `tickets.holder_email` (migración
+  0088), y sale con **token y código nuevos**: el QR, el link y el código de antes dejan de andar
+  (en la puerta con conexión y en la página de la entrada). Un celu de la puerta sin conexión con la
+  lista vieja todavía reconoce el QR de antes hasta que la vuelve a bajar.
+- `tickets.link_version + 1`: el link de los formularios de esa entrada cambia y el de antes deja de
+  andar ([formularios.md](formularios.md#el-link-personal)); se borra su marca de «ya respondió».
+- Se borran las respuestas de esa entrada a las preguntas de inscripción (eran de la persona de
+  antes): las de «una vez por entrada» y, en una compra de una sola entrada, también las de «una vez
+  por compra».
+- Queda en el historial de la compra («Editado por…», con lo de antes y lo de después y la marca
+  «entrada pasada») y **no se deshace**: el QR de antes ya no anda y a la persona nueva ya le llegó
+  el suyo; para volver atrás, se pasa de nuevo. Actividad anota `ticket.pass` con el número de
+  entrada, sin el nombre ni el mail.
+
+Después le sale **en el momento** el mail «Te pasaron una entrada» (plantilla `pass`, editable como
+las demás; `sendPassEmail` en `index.js`): su entrada con el QR nuevo, sin el precio ni los códigos
+combo (son de quien compró) y, en «Antes del evento», el link para responder sus preguntas (si el
+evento tiene) y su link a cada formulario «quienes tenían entrada» del evento que ya le salió a esa
+compra y está abierto. Si el mail no sale, el panel lo
+dice: se reintenta pasándosela de nuevo.
+
+**Sus preguntas** (`/entradas/t/<token>/preguntas`): solo para una entrada pasada (si no, 404), con
+las preguntas de esa entrada, los mismos campos (`SignupFieldInputs`) y la misma validación que la
+compra; se guardan en `order_answers` como las de la compra (las ven Órdenes, el CSV, la puerta y
+les organizadores). La protege el token de la entrada, como su página. Se pueden cambiar mientras la
+compra esté aprobada.
+
+**Quien compró** deja de ver esa entrada en sus mails (reenviar, recordatorios, cambio de fecha,
+link de la transmisión), en la página de la compra y en «Mis entradas» del bot (`buyerTickets` en
+`orders.js`; si todas se pasaron, esos mails no le salen). **Límite:** los mails automáticos que
+salen después (recordatorios, cambio de fecha, link de la transmisión, formularios) no le llegan a
+la persona nueva: van por compra a quien compró. El link de la transmisión está en la página de su
+entrada.
+
+**Con «Pasar a otro evento»:** una compra con una entrada pasada se mueve con su titular, su mail,
+su token y su versión (el `UPDATE` de `orderMove.js` no los toca). Si una entrada se pasó después de
+mover la compra, «Deshacer» el pase de evento no le devuelve el código ni los ingresos de antes (eran
+de la persona de antes): el pase guarda el `link_version` de cada entrada (`versions`, en la misma
+fila del historial) y los compara al volver.
 
 #### Varias compras a la vez
 
@@ -791,7 +882,11 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
   solo las aprobadas, por fuente (MP online, transferencias online, la puerta por medio de pago, lo
   cargado a mano), con **preventa** (online y a mano) y **puerta** sin el recargo de MP (lo pagó
   quien compró y se lo quedó MP) ni los aportes al Fondo. Las reembolsadas y las transferencias sin
-  confirmar no cuentan (se dice cuántas son).
+  confirmar no cuentan (se dice cuántas son). Lo devuelto de una compra que sigue aprobada
+  (`refunded_amount`: un reembolso parcial de MP o la diferencia de un pase a otro evento) se resta
+  de lo de las entradas (aunque sea de un extra; tope `total`, como «Recaudado») y la página dice cuánto: «Ya se restaron
+  $ X devueltos de N compras que siguen en pie…». Antes no se restaba: una cuenta cerrada con un
+  reembolso parcial puede avisar que cambiaron las ventas.
 - **El Fondo**, sin casillas, orden por orden: con el descuento del Fondo, el Fondo pone lo que
   cubrió (`fondo_amount`); con una solidaria, el aporte es del Fondo (`fondo_contribution`); el
   resto, nada. Una línea con el neto: «Fondo: cubrió $ X en descuentos − recibió $ Y en aportes =
@@ -1294,7 +1389,7 @@ En la pestaña **Órdenes** de la ficha (`/admin/eventos/<slug>/ordenes`), cada 
   migración 0069; el acumulado, idempotente) sin cambiar nada más: la orden sigue aprobada, las
   entradas siguen valiendo y no se manda ningún mail. En la pestaña Órdenes la orden dice
   «Reembolso parcial en Mercado Pago: $ X (quedan $ Y)» (y, si MP la informó, «MP se quedó
-  $ Z» en el desglose); el CSV de órdenes todavía no lo trae, y se resta de «Recaudado», de lo neto y de los totales del panel y de Estadísticas
+  $ Z» en el desglose); el CSV de órdenes lo trae en `reembolso_parcial`, y se resta de «Recaudado», de lo neto, de los totales del panel y de Estadísticas, y de Gastos y reparto y la ganancia (`eventIncome`, que dice cuánto se restó)
   (`REVENUE_SQL`). Un reembolso total sigue pasando la orden a `refunded`, como siempre.
   Código: `paymentAmounts` y `recordPaymentAmounts` en `src/lib/server/tickets/orders.js`.
 - **«Reembolsar todas» (evento cancelado, decisión [0051](decisiones/0051-reembolsar-todas-evento-cancelado.md)):** en la pestaña Órdenes de un evento con `status: cancelado`, arriba, un bloque con cuántas órdenes de Mercado Pago quedan sin reembolsar y por cuánto en total (`refundAllPreview` en `src/lib/server/admin/refunds.js`: aprobadas, `payment_method = 'mercadopago'`, con número de pago y compradas online). El total, cada orden del resumen y la Actividad usan **lo que queda por devolver** de cada orden: su total menos el reembolso parcial ya hecho en MP (`refunded_amount`, `orderRevenue` / `REVENUE_SQL`); una orden a la que no le queda nada no se cuenta ni se le pide a MP. El pedido a MP sigue siendo el reembolso total (body vacío): MP no deja que lo reembolsado de un pago pase lo pagado, así que nunca devuelve de más. Lo mismo en «Reembolsar…» de una orden: el monto que muestra es lo que queda. Solo admins. «Reembolsar todas…» abre la confirmación en la misma página: hay que escribir **REEMBOLSAR**, y el servidor rechaza si el evento no está cancelado o si la cantidad o el total que vio le admin ya no son los de ahora. La acción `refundAll` (`eventActions.js`) las reembolsa **de a 10 por pedido** (`REFUND_ALL_BATCH`), una después de otra y en orden de compra, cada una con **el mismo paso que «Reembolsar…»** (`refundFromPanel`: MP con `refund-<orden>` y después `refundOrder`; `afterRefund`: Actividad `order.refund`, el mismo mail «Reembolsamos tu compra» y la lista de espera). Si quedan más, «Seguir con las N que faltan» continúa después de la última vista. Nunca reembolsa dos veces (lo reembolsado no se vuelve a pedir; dos pedidos a la vez mandan la misma clave a MP y marcan la orden una vez). Si `refundPayment` da error (o se corta), se consulta el pago (`getPayment`): si MP ya lo tiene reembolsado, la orden se marca con el mismo `refundOrder` y cuenta como hecha; si no, se vuelve a leer la orden (si el webhook la marcó mientras tanto, «ya estaba»). Esto vale también para «Reembolsar…» de una orden. Lo que MP rechaza queda aprobado y el resumen pide revisar el pago en Mercado Pago antes de devolverlo a mano (para no pagarlo dos veces). Un error en una orden no corta la tanda (queda «not-marked», para revisar), y el resumen y la Actividad se anotan igual. Un «Seguir» con una orden que no es de este evento se rechaza (400) en vez de volver a empezar sin el control de cantidad y total; cada tanda queda en Actividad (`event.refund_all`) y en el log. Las aprobadas que no son de MP online (puerta, carga a mano, transferencia) se listan aparte como **«Para devolver a mano»** y no se tocan; las sin cargo solo se cuentan.
@@ -1441,7 +1536,7 @@ panel o, si la persona lo prefiere, un taller grabado. Cancelar no reembolsa ni 
 | Página y formulario de compra                    | `(content)/calendario/[event]/entradas/`, `TicketPurchase.svelte`, `components/purchase/`          |
 | Webhook                                          | `src/routes/api/mercadopago/webhook/+server.js`                                                    |
 | Páginas públicas (estado, entrada, QR, simulado) | `src/routes/entradas/`                                                                             |
-| Admin y control de ingreso                       | `src/routes/(authed)/admin/ventas/`, `admin/eventos/[slug]/`, `QrScanner.svelte`                   |
+| Admin y control de ingreso                       | `src/routes/(authed)/admin/ventas/`, `admin/eventos/[slug]/`, `DoorScanner.svelte`                 |
 | Tests                                            | `src/lib/server/tickets/*.test.js`, `tests/tickets/` (E2E)                                         |
 
 ## Variables de entorno

@@ -132,6 +132,9 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
 - [0060](0060-pasar-una-compra-a-otro-evento.md): Pasar una compra a otro evento sin reembolso:
   solo admins desde Órdenes, no público, la plata queda como se pagó y pasa al evento nuevo;
   cambia en parte 0044 (29/11)
+- [0062](0062-diferencia-al-pasar-una-compra.md): La diferencia al pasar una compra a otro evento:
+  devolverla (MP por la API, el resto a mano) o cobrarla con un link de pago; los extras pasan si
+  el evento nuevo los tiene; cambia 0060 (8/12)
 
 ### Propinas
 
@@ -158,6 +161,8 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
   el bot (11/10)
 - [0041](0041-telegram-para-admins.md): Telegram para admins: estado de la venta y avisos
   (organizadores, más adelante) (12/10)
+- [0061](0061-bot-tarjeta-compacta.md): El bot manda la tarjeta compacta (como un ítem de las
+  listas del sitio), no el texto de la página; cambia en parte 0029 (8/12)
 - [0058](0058-detalle-de-cada-venta.md): El aviso «Cada venta» por Telegram lleva el detalle de
   la compra (cambia en parte 0041) (5/11)
 - [0043](0043-lo-que-sigo-en-el-panel.md): «Lo que sigo» en el panel: les admins ven lo que sigue
