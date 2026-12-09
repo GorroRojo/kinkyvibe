@@ -19,7 +19,12 @@ import {
 	transferInfo
 } from '$lib/server/tickets/index.js';
 import { orderReference } from '$lib/utils/tickets.js';
-import { getOrder, getOrderTickets, isValidOrderId } from '$lib/server/tickets/orders.js';
+import {
+	buyerTickets,
+	getOrder,
+	getOrderTickets,
+	isValidOrderId
+} from '$lib/server/tickets/orders.js';
 import { workshopPartsList } from '$lib/server/tickets/workshopParts.js';
 import { getPaypalGateway } from '$lib/server/paypal/gateway.js';
 import { settleAndProcess } from '$lib/server/paypal/process.js';
@@ -107,7 +112,8 @@ export async function load({ params, url, platform, fetch, cookies, depends }) {
 		mineP,
 		mineP.then(async (mine) =>
 			mine && current.status === 'approved'
-				? (await getOrderTickets(db, current.id)).map((t) => ({ token: t.token }))
+				? // Sin las que se pasaron a otra persona (pass.js): su QR es de quien la recibió.
+					buyerTickets(await getOrderTickets(db, current.id)).map((t) => ({ token: t.token }))
 				: []
 		),
 		Promise.all([configP, mineP]).then(([config, mine]) =>

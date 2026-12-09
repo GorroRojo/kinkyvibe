@@ -229,6 +229,9 @@ describe('la hora del resumen', () => {
 		expect(w.from).toBe(Date.parse('2031-01-07T09:00:00-03:00'));
 		// A las 2 de la mañana de Argentina ya es otro día en UTC, pero no en Argentina.
 		expect(argentinaDate(Date.parse('2031-01-08T23:30:00-03:00'))).toBe('2031-01-08');
+		// El cambio de día cae a las 03:00 UTC, ni un milisegundo antes ni después.
+		expect(argentinaDate(Date.parse('2031-01-09T02:59:59.999Z'))).toBe('2031-01-08');
+		expect(argentinaDate(Date.parse('2031-01-09T03:00:00Z'))).toBe('2031-01-09');
 	});
 });
 

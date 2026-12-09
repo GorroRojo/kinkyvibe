@@ -1283,17 +1283,23 @@ button {
 }
 
 /* Tablas de Markdown (docs/enlaces.md), cada una en su `<div class="tabla-md">`
-   ($lib/utils/markdownExtras.js): encabezados violetas, líneas finas, todas las celdas con el
-   mismo relleno y arriba, cada encabezado alineado como su columna (`:--`, `:-:`, `--:`), números
-   del mismo ancho y, si no entra en el celu, se desliza de costado adentro de su caja (nunca la
-   página). En una capa (`@layer`): cualquier regla sin capa le gana, así que lo que un texto se
-   pone en su propio <style> (`td { padding: 1em }`…) sigue mandando. */
+   ($lib/utils/markdownExtras.js): encabezados violetas y centrados, líneas finas, todas las
+   celdas con el mismo relleno y centradas en alto, números del mismo ancho. La tabla mide lo que
+   pide su contenido (una tabla chica no se estira) y va centrada en la columna del texto; en la
+   compu, si su contenido lo pide, puede ser más ancha que el texto (hasta 64rem, sin pasarse de
+   la pantalla). Si no entra (el celu), se desliza de costado adentro de su caja, nunca la página.
+   En una capa (`@layer`): cualquier regla sin capa le gana, así que lo que un texto se pone en su
+   propio <style> (`td { padding: 1em }`…) sigue mandando. */
 @layer textos-markdown {
 	.content .tabla-md {
-		overflow-x: auto;
+		/* El ancho de la caja: el del texto, o más en material y la Kinkipedia (abajo). */
+		--tabla-ancho: 100%;
+		width: var(--tabla-ancho);
 		margin-block: 1em;
+		margin-inline: calc((100% - var(--tabla-ancho)) / 2);
+		overflow-x: auto;
 		> table {
-			width: 100%;
+			margin-inline: auto;
 			border-collapse: collapse;
 			color: var(--ink);
 			font-variant-numeric: tabular-nums;
@@ -1301,28 +1307,35 @@ button {
 		th,
 		td {
 			text-align: start;
-			vertical-align: top;
+			vertical-align: middle;
 			padding: var(--space-3xs) var(--space-xs);
 			border-bottom: 1px solid var(--line);
 		}
 		th {
-			vertical-align: bottom;
+			text-align: center;
 			font-weight: 700;
 			color: var(--2-dark);
 		}
 	}
+	/* Material y Kinkipedia (el texto centrado, con lugar a los costados): la caja puede pasarse
+	   del texto, centrada en él. Los eventos tienen su columna al costado: ahí, el ancho del texto.
+	   Tampoco en un texto con notas al pie: el margen es de las notas (.nota-al-lado) y una tabla
+	   ancha les quedaría encima. */
+	.content:not(.texto) > .kv-texto-libre:not(:has(.nota-al-lado)) .tabla-md {
+		--tabla-ancho: max(100%, min(100vw - 2 * var(--space-m), 64rem));
+	}
 }
-/* La alineación que pide la tabla misma (`:--`, `:-:`, `--:`) va fuera de la capa: le gana a un
-   `td { text-align: … }` general del <style> del texto, porque es lo que se escribió para esa
-   columna (encabezado incluido). */
+/* La alineación que pide la tabla misma para sus celdas (`:--`, `:-:`, `--:`) va fuera de la
+   capa: le gana a un `td { text-align: … }` general del <style> del texto, porque es lo que se
+   escribió para esa columna. Los encabezados van siempre centrados. */
 .content .tabla-md {
-	[align='left'] {
+	td[align='left'] {
 		text-align: left;
 	}
-	[align='center'] {
+	td[align='center'] {
 		text-align: center;
 	}
-	[align='right'] {
+	td[align='right'] {
 		text-align: right;
 	}
 }
