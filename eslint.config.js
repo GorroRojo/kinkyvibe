@@ -18,6 +18,7 @@ export default [
 			'build/',
 			'.svelte-kit/',
 			'.wrangler/',
+			'coverage/',
 			'package/',
 			'.env',
 			'.env.*',
