@@ -59,12 +59,34 @@ lo guarda y lo dibuja el sitio.
 | `:::nombre[título]` … `:::`           | Un bloque que envuelve texto (`:::aviso-de-contenido`, `:::columnas`).                     | directivas          | —                         |
 
 - **Tablas y notas al pie** (las de GFM) se dibujan igual en los dos caminos del cuerpo (HTML
-  libre y la lista corta) y en la vista previa del panel. Las tablas, como las del sitio
-  (encabezados violetas, líneas finas, se deslizan de costado en el celu); una `<table class="…">`
-  escrita a mano no toma ese estilo. Las notas van al final, en castellano («Notas», solo para
-  lectores de pantalla, y «Volver a la referencia 1»), sin ancla ni lugar en el índice. Código:
-  `src/lib/utils/footnotes.js`; en la lista corta, la limpieza deja solo `<section
-class="footnotes">`, el título escondido y las marcas `data-footnote-…` de los links.
+  libre y la lista corta; la vista previa del panel las muestra simples, con las notas al final).
+  Código: `src/lib/utils/markdownExtras.js` (lo que se suma al HTML), `footnotes.js` (los textos
+  de las notas) y `footnotesClient.js` (el toque en el número); estilos en `style.scss`.
+  - **Tablas:** cada tabla de Markdown va en su `<div class="tabla-md">`, que se desliza de
+    costado si no entra en el celu (nunca la página). Encabezados violetas, líneas finas, todas
+    las celdas con el mismo relleno y arriba, números del mismo ancho y cada encabezado alineado
+    como su columna (`:--`, `:-:`, `--:`). Ese estilo va en una capa de CSS (`@layer
+textos-markdown`): lo que un texto se pone en su propio `<style>` (`td { padding: 1em }`,
+    `td:first-child { text-align: center }`) le gana, así que un texto que ya estilaba su tabla
+    se sigue viendo como antes (con el encabezado violeta). La alineación escrita en la tabla
+    sí le gana a un `td { text-align }` general del texto. Una `<table>` escrita a mano en HTML
+    libre queda como está, sin la caja ni este estilo.
+  - **Notas al pie:** en el espíritu de las notas a mano de «La necesidad del exceso» (un
+    `<small class="footnote">` debajo del párrafo), para leer la nota sin bajar hasta el final.
+    Al armar el HTML, al lado de cada número (`<sup><a data-footnote-ref>`) va una copia de su
+    nota, `<span class="nota-al-lado" role="note">`, y el número la nombra con `aria-controls`.
+    En pantallas anchas (desde 80rem, en material y en la Kinkipedia; los eventos tienen su
+    columna al costado) la copia va en el margen derecho, al lado de la línea de su número, y
+    tocar el número la resalta. Más angosto (y en los eventos) está cerrada: tocar el número (o
+    Enter con el teclado) la abre ahí mismo, debajo de la línea, sin saltar, y otro toque la cierra (`aria-expanded` en el número, para lectores de
+    pantalla). La lista del final queda igual («Notas», solo para lectores de pantalla, y
+    «Volver a la referencia 1»; sin ancla ni lugar en el índice): es lo que usa quien no tiene
+    JS, quien toca con Ctrl/Cmd, y lo único que sale al imprimir (las copias no se imprimen).
+    No hay copia (el número es solo el link al final) si el número está en una tabla o un título,
+    o si la nota tiene algo que no entra en un párrafo (una lista, un bloque de código).
+  - En la lista corta, la limpieza deja solo `<section class="footnotes">`, el título escondido y
+    las marcas `data-footnote-…` de los links; la caja de las tablas y las copias de las notas se
+    suman después de limpiar.
 - **`[[a|b]]` y las secciones** (`src/lib/utils/wikiLink.js`), en los dos caminos y en la vista
   previa: como los `[[…]]` de siempre, llevan a la Kinkipedia (`/wiki/<término>`). Sin texto
   propio, un enlace a una sección se ve «Consentimiento > En la práctica» (como en Obsidian), y

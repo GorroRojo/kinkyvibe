@@ -1,8 +1,7 @@
 <script>
 	import '$lib/admin/panel-forms.scss';
 	import { enhance } from '$app/forms';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card } from '$lib/components/ui';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
 	import { csvFilename } from '$lib/admin/csv.js';
 	import { FIELD_CSV_COLUMNS, FIELD_KIND_LABELS } from '$lib/utils/signupFields.js';

@@ -2,17 +2,15 @@
 	/**
 	 * «Ver el archivo que se va a guardar»: el markdown que genera el formulario, plegado. Movido
 	 * desde /admin/eventos/nuevo y PostEditor, que lo tenían igual.
-	 *
-	 * `savesToDb`: lo que se guarda va a la base (no es un archivo del repo): el título lo dice ($lib/admin/saveCopy.js).
+	 * El título viene de $lib/admin/saveCopy.js.
 	 */
 	import { saveCopy } from '$lib/admin/saveCopy.js';
 
 	export let content = '';
-	export let savesToDb = false;
 </script>
 
 <details>
-	<summary>{saveCopy(savesToDb).filePreview}</summary>
+	<summary>{saveCopy().filePreview}</summary>
 	<pre class="markdown">{content}</pre>
 </details>
 

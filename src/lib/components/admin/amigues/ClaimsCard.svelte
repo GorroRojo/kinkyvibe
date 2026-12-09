@@ -11,8 +11,7 @@
 	import { fmtDateTime } from '$lib/admin/format.js';
 	import { accountHref, profileHref } from '$lib/admin/links.js';
 	import { KIND_LABELS } from '$lib/utils/perfiles.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card } from '$lib/components/ui';
 
 	/** @type {import('$lib/server/amigues/claims.js').AdminClaim[]} */
 	export let claims;

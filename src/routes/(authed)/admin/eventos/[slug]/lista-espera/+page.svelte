@@ -8,10 +8,8 @@
 	import { askConfirm } from '$lib/admin/confirm.js';
 	import { eventHref } from '$lib/admin/nav.js';
 	import { endHoldSubmit } from '$lib/admin/waitlistConfirm.js';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Badge, Card, EmptyState } from '$lib/components/ui';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import { argDateList, argTime } from '$lib/utils/dates.js';
 
