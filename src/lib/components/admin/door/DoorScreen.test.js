@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { render } from 'svelte/server';
 import DoorScreen from './DoorScreen.svelte';
+import DoorList from './DoorList.svelte';
 
 /** @param {Record<string, unknown>} extra */
 const data = (extra) => ({
@@ -55,6 +56,12 @@ describe('DoorScreen', () => {
 			expect(out).toMatch(/^(<!--[^>]*-->)*<main class="door-root/);
 			expect(out.trimEnd()).toMatch(/<\/main>(<!--[^>]*-->)*$/);
 		}
+	});
+
+	it('la lista de la compu va adentro de ese <main>: una sección con nombre, no un <aside>', () => {
+		const out = render(DoorList, { props: { list: [] } }).body;
+		expect(out).toMatch(/<section class="door-list[^"]*" aria-label="Entradas del evento"/);
+		expect(out).not.toContain('<aside');
 	});
 
 	it('con un link de puerta: ningún link al panel, sin pasar límites y con su vencimiento', () => {
