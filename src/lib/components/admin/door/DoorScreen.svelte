@@ -2347,13 +2347,18 @@
 			min-height: 100dvh;
 		}
 	}
-	/* En la compu: la Puerta y, al costado, la lista de entradas (DoorList). */
+	/* En la compu: la Puerta y, al costado, la lista de entradas (DoorList). La lista se lleva el
+	   ancho que sobra (es lo que más se mira en una compu y así no corta los nombres largos), hasta
+	   un tope para que en una pantalla muy ancha no quede todo pegado a los bordes. */
 	@media (min-width: 1100px) {
 		.door-root {
 			display: grid;
-			grid-template-columns: minmax(0, 40rem) minmax(20rem, 28rem);
-			justify-content: center;
+			grid-template-columns: minmax(0, 40rem) minmax(20rem, 1fr);
 			gap: var(--space-m);
+			max-width: 100rem;
+			margin-inline: auto;
+			padding-inline: var(--space-m);
+			box-sizing: border-box;
 		}
 		.door {
 			margin: 0;
