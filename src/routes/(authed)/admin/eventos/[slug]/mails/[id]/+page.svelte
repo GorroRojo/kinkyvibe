@@ -4,7 +4,7 @@
 	 * editor y la vista previa están en MailTemplateEditor; acá lo vacío = la plantilla general.
 	 */
 	import { page } from '$app/stores';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge } from '$lib/components/ui';
 	import MailTemplateEditor from '$lib/components/admin/MailTemplateEditor.svelte';
 
 	export let data;

@@ -1,5 +1,5 @@
 /**
- * «Cobrar la diferencia» al pasar una compra a un evento más caro (decisión 0061, orderMove.js):
+ * «Cobrar la diferencia» al pasar una compra a un evento más caro (decisión 0062, orderMove.js):
  * un link de pago de Mercado Pago por exactamente la diferencia, atado a la orden (tabla
  * `order_charges`, migración 0090).
  *

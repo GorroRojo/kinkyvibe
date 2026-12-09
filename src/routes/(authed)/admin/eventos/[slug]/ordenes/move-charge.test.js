@@ -1,5 +1,5 @@
 /**
- * «Pasar a otro evento…» con «Cobrar la diferencia» (decisión 0061; orderMove.js y charges.js): la
+ * «Pasar a otro evento…» con «Cobrar la diferencia» (decisión 0062; orderMove.js y charges.js): la
  * compra pasa al evento más caro, queda un cobro pendiente con un link de pago de Mercado Pago por
  * exactamente la diferencia, le sale el mail con el link y, si se paga (webhook), queda cobrado en
  * el historial sin tocar la orden. Mercado Pago simulado y datos inventados.

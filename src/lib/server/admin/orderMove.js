@@ -4,7 +4,7 @@
  * público: ni el sitio ni los mails ni las políticas lo ofrecen.
  *
  * - La plata: por defecto queda como se pagó (`orders` no toca montos). Si el evento nuevo sale
- *   más barato, une admin puede elegir «Devolver la diferencia» (decisión 0061): con Mercado Pago,
+ *   más barato, une admin puede elegir «Devolver la diferencia» (decisión 0062): con Mercado Pago,
  *   un reembolso PARCIAL por la API (antes de pasarla; si MP no acepta, no cambia nada); con
  *   transferencia, efectivo u otro medio, el panel dice cuánto devolver a mano. En los dos casos
  *   queda en `orders.refunded_amount` (lo reembolsado de una orden que sigue aprobada, el mismo
@@ -273,15 +273,28 @@ export async function movePlan(db, { order, to, now = Date.now() }) {
 	const extrasBack = extras
 		.filter((e) => !e.travels)
 		.reduce((s, e) => s + (e.quantity - e.delivered) * e.unit, 0);
-	const diff = after === null ? null : after - before - extrasBack;
+	// Lo que de verdad se pagó por las entradas: sin el recargo (de MP) ni el aporte (es del Fondo).
+	// Con un código o el descuento del Fondo puede ser menos que la diferencia de lista: la parte de
+	// las entradas nunca devuelve más que eso (ni el aporte al Fondo, ni el recargo).
+	const ticketsPaid = Math.max(
+		0,
+		Number(order.total) -
+			Number(order.surcharge_amount ?? 0) -
+			Number(order.fondo_contribution ?? 0)
+	);
+	const diff = after === null ? null : Math.max(after - before, -ticketsPaid) - extrasBack;
 	const paid = orderPaid(order);
 	const refunded = Number(order.refunded_amount ?? 0);
 	// Una diferencia ya devuelta por MP en un pase que no salió (misma clave): ya está en `refunded`
 	// y «Devolver» solo la anota en este pase.
 	const pending = await refundOnly(db, order.id, await refundKeyFor(db, order.id));
 	const refundPending = pending?.amount ?? 0;
+	// Nunca más de lo que se puede anotar: `refunded_amount` tiene tope en `total` (como el aviso de
+	// MP, `recordPaymentAmounts`), así no sale plata que las cuentas no ven.
 	const refund =
-		diff !== null && diff < 0 ? Math.max(0, Math.min(-diff, paid - refunded + refundPending)) : 0;
+		diff !== null && diff < 0
+			? Math.max(0, Math.min(-diff, Number(order.total) - refunded + refundPending))
+			: 0;
 	return {
 		ok: true,
 		plan: {
@@ -645,11 +658,10 @@ export async function moveOrder(
 		db
 			.prepare(
 				`UPDATE orders SET event_slug = ?2, ticket_type = ?3, ticket_tier = ?4, updated_at = ?5,
-					refunded_amount = CASE WHEN ?12 > 0 THEN MIN(COALESCE(refunded_amount, 0) + ?12, total)
-						ELSE refunded_amount END
+					refunded_amount = CASE WHEN ?12 > 0 THEN MIN(?13 + ?12, total) ELSE refunded_amount END
 				WHERE id = ?1 AND status = 'approved' AND event_slug = ?6 AND ticket_type = ?7
 					AND ticket_tier IS ?8
-					AND COALESCE(refunded_amount, 0) = ?13
+					AND COALESCE(refunded_amount, 0) IN (?13, MIN(?13 + ?12, total))
 					AND (SELECT COALESCE(SUM(delivered), 0) FROM order_extras WHERE order_id = ?1) = ?14
 					AND (SELECT COUNT(*) FROM order_extras WHERE order_id = ?1) = ?15
 					AND NOT EXISTS (SELECT 1 FROM event_account_closings WHERE event_slug IN (?2, ?6))
@@ -680,7 +692,10 @@ export async function moveOrder(
 				plan.capacity.capacity,
 				plan.capacity.tier?.quantity ?? null,
 				addRefund,
-				// Lo que se vio al revisar: si cambió (otro reembolso, una entrega), no se pasa.
+				// Lo que se vio al revisar: si cambió (otro reembolso, una entrega), no se pasa. Con lo
+				// devuelto ya sumado también vale: el aviso de MP del reembolso parcial
+				// (`recordPaymentAmounts`) puede llegar antes que esta tanda y anota el total de MP. Por
+				// eso `refunded_amount` queda en lo visto + la diferencia (no se suma dos veces).
 				plan.refunded,
 				deliveredNow,
 				plan.extras.length
@@ -764,7 +779,7 @@ export async function moveOrder(
 		// de nuevo y la orden muestra lo devuelto.
 		const only =
 			refunded && refunded.via === 'mercadopago' && !refunded.recorded
-				? await recordRefundOnly(db, { order, refunded, by, now })
+				? await recordRefundOnly(db, { order, refunded, base: plan.refunded, by, now })
 				: null;
 		const money = only
 			? ` Ojo: la diferencia (${formatARS(only.amount)}) ya se devolvió por Mercado Pago y quedó anotada en la compra.`
@@ -830,12 +845,18 @@ const METHOD_TEXT = {
 function refundChange(r, key) {
 	return {
 		key,
-		label: key === REFUND_KEY ? 'Diferencia devuelta' : 'Diferencia devuelta (el pase no salió)',
+		// A mano, el panel solo lo anota: se debe hasta que le admin lo devuelve, y así lo dice.
+		label:
+			key !== REFUND_KEY
+				? 'Diferencia devuelta (el pase no salió)'
+				: r.via === 'mercadopago'
+					? 'Diferencia devuelta'
+					: 'Diferencia para devolver a mano',
 		before: '',
 		after:
 			r.via === 'mercadopago'
 				? `${formatARS(r.amount)} por Mercado Pago`
-				: `${formatARS(r.amount)} a mano (${METHOD_TEXT[r.method] ?? r.method})`
+				: `${formatARS(r.amount)} (${METHOD_TEXT[r.method] ?? r.method})`
 	};
 }
 
@@ -880,10 +901,12 @@ async function refundOnly(db, orderId, key) {
  * deja una fila en el historial, en una tanda y una sola vez por clave (si el pase de otre admin
  * con la misma clave salió, ya está anotada ahí y no se hace nada). `null` si no anotó nada.
  * @param {D1Database} db
- * @param {{ order: Order, refunded: MoveRefund, by: string, now: number }} input
+ * `base`: lo devuelto que se vio al revisar. Queda `base + amount` (o lo que ya hubiera, si es más):
+ * el aviso de MP del reembolso parcial puede haberlo anotado antes, y no se suma dos veces.
+ * @param {{ order: Order, refunded: MoveRefund, base: number, by: string, now: number }} input
  * @returns {Promise<MoveRefund | null>}
  */
-async function recordRefundOnly(db, { order, refunded, by, now }) {
+async function recordRefundOnly(db, { order, refunded, base, by, now }) {
 	const change = { ...refundChange(refunded, REFUND_ONLY_KEY), refund: refunded };
 	const fresh = /** @type {Order | null} */ (
 		await db.prepare('SELECT * FROM orders WHERE id = ?1').bind(order.id).first()
@@ -902,13 +925,13 @@ async function recordRefundOnly(db, { order, refunded, by, now }) {
 				.bind(order.id, refunded.key, fresh.event_slug, now, by, JSON.stringify([change])),
 			db
 				.prepare(
-					`UPDATE orders SET refunded_amount = MIN(COALESCE(refunded_amount, 0) + ?3, total)
+					`UPDATE orders SET refunded_amount = MAX(COALESCE(refunded_amount, 0), MIN(?7 + ?3, total))
 					WHERE id = ?1 AND ${WITH_KEY} = 1 AND EXISTS (SELECT 1 FROM order_edits
 						WHERE order_id = ?1 AND at = ?4 AND by = ?5
 							AND json_extract(changes, '$[0].key') = ?6
 							AND json_extract(changes, '$[0].refund.key') = ?2)`
 				)
-				.bind(order.id, refunded.key, refunded.amount, now, by, REFUND_ONLY_KEY)
+				.bind(order.id, refunded.key, refunded.amount, now, by, REFUND_ONLY_KEY, base)
 		]);
 		return results[0].meta.changes === 1 ? refunded : null;
 	} catch (error) {

@@ -5,7 +5,7 @@
  * 2. NUNCA confía en el body: con el id del pago pide el pago a la API de MP y lo aplica a la
  *    orden de su `external_reference` (chequeando monto y moneda), de forma idempotente. Si el
  *    `external_reference` es `propina:<id>`, lo aplica a esa propina (docs/propinas.md); si es
- *    `diferencia:<id>`, a ese cobro de la diferencia de un pase (charges.js, decisión 0061).
+ *    `diferencia:<id>`, a ese cobro de la diferencia de un pase (charges.js, decisión 0062).
  * 3. Contesta 200 rápido; el email se manda en segundo plano (`waitUntil`).
  *
  * Errores transitorios (base, API de MP) devuelven 5xx para que MP reintente.

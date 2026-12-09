@@ -19,7 +19,7 @@
  * marca o desmarca facturadas, marca revisadas y reenvía el mail, de a tandas. `loadedAt` es
  * cuándo se leyeron las órdenes: desde ahí pregunta `ordenes/nuevas` por compras nuevas.
  *
- * «Cobrar la diferencia» de un pase (decisión 0061): cada compra trae sus cobros (`charges`) y
+ * «Cobrar la diferencia» de un pase (decisión 0062): cada compra trae sus cobros (`charges`) y
  * «Reenviar link» (`chargeLink`) vuelve a mandar el link de una pendiente.
  *
  * DNI: la página solo trae los últimos 3 dígitos de cada orden. El completo sale de a uno con la
@@ -77,7 +77,7 @@ export async function load({ locals, url, params, platform, setHeaders }) {
 		transferPending: waiting.has(r.id),
 		// «Editar»: los cambios guardados, del más nuevo al más viejo (orderEdits.js).
 		edits: edits.get(r.id) ?? [],
-		// Las diferencias a cobrar de un pase (charges.js, decisión 0061).
+		// Las diferencias a cobrar de un pase (charges.js, decisión 0062).
 		charges: (charges.get(r.id) ?? []).map((c) => ({
 			id: c.id,
 			amount: c.amount,

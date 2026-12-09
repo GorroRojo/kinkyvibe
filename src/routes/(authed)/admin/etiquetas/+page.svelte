@@ -18,10 +18,8 @@
 		Trash2,
 		X
 	} from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
+	import { Badge, Card, PageHeader } from '$lib/components/ui';
 	import PublishStatus from '$lib/components/admin/PublishStatus.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
 	import TagTreeNode from '$lib/components/admin/tags/TagTreeNode.svelte';
 	import TagGraph from '$lib/components/admin/tags/TagGraph.svelte';

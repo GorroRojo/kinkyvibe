@@ -984,7 +984,7 @@ export function buildRefundEmail({ order, event, typeName, contactEmail, origin,
 
 /**
  * Aviso de que le devolvimos la diferencia al pasar su compra a un evento más barato (solo
- * Mercado Pago, que la devuelve por la API; decisión 0061). La compra sigue valiendo: las entradas
+ * Mercado Pago, que la devuelve por la API; decisión 0062). La compra sigue valiendo: las entradas
  * del evento nuevo le llegan en su propio mail. Sin texto propio (no hay plantilla editable).
  *
  * @param {{
@@ -1024,7 +1024,7 @@ export function buildDifferenceRefundEmail({ order, event, amount, contactEmail,
 }
 
 /**
- * El link para pagar la diferencia al pasar su compra a un evento más caro (decisión 0061): un
+ * El link para pagar la diferencia al pasar su compra a un evento más caro (decisión 0062): un
  * botón al checkout de Mercado Pago por exactamente la diferencia y hasta cuándo vale. Las entradas
  * del evento nuevo le llegan en su propio mail. Sin texto propio (no hay plantilla editable).
  *

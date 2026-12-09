@@ -1,5 +1,5 @@
 /**
- * «Pasar a otro evento…» con la diferencia (decisión 0061, orderMove.js): lo pagado contra lo que
+ * «Pasar a otro evento…» con la diferencia (decisión 0062, orderMove.js): lo pagado contra lo que
  * costaría en el evento nuevo, «Devolver la diferencia» (reembolso parcial por Mercado Pago con
  * clave de idempotencia, o anotado para devolver a mano) o «No devolver», y los extras (los que el
  * evento nuevo tiene pasan; los demás entran en la diferencia). Mercado Pago simulado y datos
@@ -86,7 +86,15 @@ import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { ADMINS } from '$lib/server/auth.js';
 import { listAudit } from '$lib/server/admin/audit.js';
 import { editsByOrder } from '$lib/server/admin/orderEdits.js';
-import { getOrder, issueTicketsStatements, reserveOrder } from '$lib/server/tickets/orders.js';
+import {
+	getOrder,
+	issueTicketsStatements,
+	listOrders,
+	recordPaymentAmounts,
+	reserveOrder
+} from '$lib/server/tickets/orders.js';
+import { extrasByOrder } from '$lib/server/tickets/extras.js';
+import { eventIncome } from '$lib/admin/reparto.js';
 import { actions } from './+page.server.js';
 
 /** @type {Awaited<ReturnType<typeof createTestDB>>} */
@@ -283,9 +291,11 @@ describe('pasar una compra con la diferencia', () => {
 		expect(fake.diffMails).toEqual([]);
 		expect((await row(order.id)).refunded_amount).toBe(6000);
 		const [edit] = (await editsByOrder(t.db, 'fiesta-b')).get(order.id) ?? [];
-		expect(edit.changes.find((c) => c.key === 'move.refund')?.after).toContain(
-			'a mano (transferencia)'
-		);
+		// A mano queda como algo que se debe, no como ya devuelto.
+		expect(edit.changes.find((c) => c.key === 'move.refund')).toMatchObject({
+			label: 'Diferencia para devolver a mano',
+			after: expect.stringContaining('(transferencia)')
+		});
 	});
 
 	it('si Mercado Pago no acepta, la compra no cambia', async () => {
@@ -433,5 +443,118 @@ describe('pasar una compra con la diferencia', () => {
 		await move(order.id, 'fiesta-b', 'refund');
 		expect(fake.refunds[0].amount).toBe(3000);
 		expect((await row(order.id)).refunded_amount).toBe(16000);
+	});
+
+	it('con un código grande, nunca devuelve más de lo que se pagó por las entradas', async () => {
+		const order = await approvedOrder();
+		// $ 16.000 de lista con un código de $ 12.000: se pagaron $ 4.000. La diferencia de lista
+		// con Fiesta B es $ 6.000, pero se devuelve lo pagado por las entradas, no más.
+		await t.db
+			.prepare(
+				`UPDATE orders SET discount_code = 'PRUEBA', discount_amount = 12000, total = 4000
+				WHERE id = ?1`
+			)
+			.bind(order.id)
+			.run();
+		const r = await review(order.id, 'fiesta-b');
+		expect(r.orderMove.preview).toMatchObject({ paid: 4000, diff: -4000, refund: 4000 });
+		await move(order.id, 'fiesta-b', 'refund');
+		expect(fake.refunds[0].amount).toBe(4000);
+		expect((await row(order.id)).refunded_amount).toBe(4000);
+	});
+
+	it('el aporte al Fondo y el recargo no se devuelven con la diferencia', async () => {
+		const order = await approvedOrder();
+		// Solidaria con código: lista $ 16.000 + aporte $ 1.600 − código $ 14.000 + recargo $ 100.
+		await t.db
+			.prepare(
+				`UPDATE orders SET fondo_option = 'solidaria', fondo_contribution = 1600, subtotal = 17600,
+					discount_code = 'PRUEBA', discount_amount = 14000, surcharge_amount = 100, total = 3700
+				WHERE id = ?1`
+			)
+			.bind(order.id)
+			.run();
+		const r = await review(order.id, 'fiesta-b');
+		// Por las entradas se pagaron $ 3.700 − $ 100 − $ 1.600 = $ 2.000.
+		expect(r.orderMove.preview).toMatchObject({ diff: -2000, refund: 2000 });
+	});
+
+	it('si el aviso de MP del reembolso parcial llega antes que la tanda, no se cuenta dos veces', async () => {
+		const order = await approvedOrder();
+		// El webhook anota lo que MP tiene reembolsado mientras el pase todavía no se guardó.
+		fake.onRefund = async () => {
+			fake.onRefund = null;
+			await recordPaymentAmounts(
+				t.db,
+				order.id,
+				/** @type {any} */ ({
+					id: '123',
+					status: 'approved',
+					transaction_amount_refunded: fake.refunded
+				})
+			);
+		};
+		const done = await move(order.id, 'fiesta-b', 'refund');
+		expect(done.orderMove.ok).toBe(true);
+		expect(await row(order.id)).toMatchObject({ event_slug: 'fiesta-b', refunded_amount: 6000 });
+		// Y otro aviso después tampoco cambia nada.
+		await recordPaymentAmounts(
+			t.db,
+			order.id,
+			/** @type {any} */ ({
+				id: '123',
+				status: 'approved',
+				transaction_amount_refunded: 6000
+			})
+		);
+		expect((await row(order.id)).refunded_amount).toBe(6000);
+	});
+
+	it('si el aviso de MP llega antes y el pase no sale, lo devuelto se anota una sola vez', async () => {
+		const order = await approvedOrder();
+		fake.capacityB = 2;
+		fake.onRefund = async () => {
+			fake.onRefund = null;
+			await recordPaymentAmounts(
+				t.db,
+				order.id,
+				/** @type {any} */ ({
+					id: '123',
+					status: 'approved',
+					transaction_amount_refunded: fake.refunded
+				})
+			);
+			await t.db
+				.prepare(
+					`INSERT INTO orders (id, event_slug, ticket_type, quantity, unit_price, subtotal, total,
+						payment_method, buyer_name, buyer_email, status, created_at, updated_at, expires_at)
+					VALUES ('KV-OTRA', 'fiesta-b', 'general', 1, 5000, 5000, 5000, 'transferencia', 'Otra',
+						'otra@example.com', 'approved', 1, 1, 1)`
+				)
+				.run();
+		};
+		const first = await move(order.id, 'fiesta-b', 'refund');
+		expect(first.status).toBe(409);
+		expect(await row(order.id)).toMatchObject({ event_slug: 'fiesta-a', refunded_amount: 6000 });
+	});
+
+	it('las cuentas: la plata (menos lo devuelto y con los extras que se quedan) va al evento nuevo', async () => {
+		const order = await approvedOrder({
+			method: 'transferencia',
+			extras: [
+				{ id: 'trago', name: 'Trago', price: 1000, quantity: 2, delivered: 1 },
+				{ id: 'remera', name: 'Remera', price: 5000, quantity: 2, delivered: 1 }
+			]
+		});
+		expect((await move(order.id, 'fiesta-b', 'refund')).orderMove.ok).toBe(true);
+		const income = async (/** @type {string} */ slug) =>
+			eventIncome(await listOrders(t.db, slug), await extrasByOrder(t.db, slug));
+		const b = await income('fiesta-b');
+		// $ 16.000 de entradas − $ 11.000 devueltos; $ 12.000 de extras (los dos, con la orden).
+		expect(b).toMatchObject({ gross: 5000, presale: 5000, extras: 12000 });
+		expect(b.partial).toEqual({ orders: 1, amount: 11000 });
+		expect(b.extrasLines.map((x) => x.id).sort()).toEqual(['remera', 'trago']);
+		const a = await income('fiesta-a');
+		expect(a).toMatchObject({ gross: 0, extras: 0, extrasLines: [] });
 	});
 });

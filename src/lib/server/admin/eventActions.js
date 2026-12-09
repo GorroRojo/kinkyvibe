@@ -1044,7 +1044,7 @@ export const eventTicketActions = {
 		};
 	},
 
-	// «Reenviar link» de una diferencia pendiente (orderMove.js, decisión 0061): crea el link de
+	// «Reenviar link» de una diferencia pendiente (orderMove.js, decisión 0062): crea el link de
 	// pago si no se pudo al pasarla y se lo vuelve a mandar a quien compró.
 	chargeLink: async ({ locals, url, params, platform, request, fetch }) => {
 		requireAdmin(locals, url);

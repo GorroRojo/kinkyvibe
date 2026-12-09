@@ -343,7 +343,7 @@ describe('pasar una compra a otro evento', () => {
 	});
 
 	it('no se puede con una cuenta cerrada, sin aprobar ni sin ser admin', async () => {
-		// Con extras ahora sí se puede (decisión 0061): lo prueba move-difference.test.js.
+		// Con extras ahora sí se puede (decisión 0062): lo prueba move-difference.test.js.
 		const closedCase = await approvedOrder({ email: 'cerrada@example.com' });
 		await t.db
 			.prepare(

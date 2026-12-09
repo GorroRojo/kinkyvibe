@@ -10,16 +10,13 @@
 		SearchX,
 		X
 	} from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card, EmptyState, PageHeader } from '$lib/components/ui';
 	import CapacityBar from '$lib/components/admin/panel/CapacityBar.svelte';
 	import GoalProgress from '$lib/components/admin/panel/GoalProgress.svelte';
 	import { goalProgress } from '$lib/utils/salesGoal.js';
 	import { formatSignedARS } from '$lib/utils/money.js';
 	import { pastProfitHint, profitLabel } from '$lib/admin/ganancia.js';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import { eventHref, eventPanelLink } from '$lib/admin/nav.js';
 	import { dateParts, eventBadges, shortDate, timeRange } from '$lib/admin/eventFormat.js';
 	import {

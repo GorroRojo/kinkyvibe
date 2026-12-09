@@ -1,7 +1,7 @@
 <script>
 	/**
 	 * Las diferencias a cobrar de una compra que se pasó a un evento más caro («Cobrar la
-	 * diferencia», decisión 0061, $lib/server/tickets/charges.js): pendiente (con «Copiar link» y
+	 * diferencia», decisión 0062, $lib/server/tickets/charges.js): pendiente (con «Copiar link» y
 	 * «Reenviar link», `?/chargeLink`) o cobrada. Si no se paga, la compra no cambia.
 	 *
 	 * Props: `o` (la orden, con `charges`), `form` (el de la página, para el mensaje de

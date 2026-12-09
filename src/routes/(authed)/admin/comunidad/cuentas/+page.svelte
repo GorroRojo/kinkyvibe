@@ -12,14 +12,10 @@
 	import { argDate } from '$lib/utils/dates.js';
 	import { accountHref } from '$lib/admin/links.js';
 	import { PROFILES_HREF } from '$lib/admin/perfiles.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
 	import { csvFilename } from '$lib/admin/csv.js';
-	import { Table } from '$lib/components/ui';
+	import { Badge, Card, EmptyState, PageHeader, Table } from '$lib/components/ui';
 
 	export let data;
 

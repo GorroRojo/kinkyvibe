@@ -1,5 +1,5 @@
 -- Migration number: 0090 	 2026-12-08T23:55:00.000Z
--- «Cobrar la diferencia» al pasar una compra a un evento más caro (decisión 0061; plan
+-- «Cobrar la diferencia» al pasar una compra a un evento más caro (decisión 0062; plan
 -- `mover-compra-diferencia`). Número 0090: #710 usa la 0088 y #750 la 0089 (sin mergear).
 --
 -- Una fila por cobro de una diferencia: un link de pago de Mercado Pago (Checkout Pro) por
