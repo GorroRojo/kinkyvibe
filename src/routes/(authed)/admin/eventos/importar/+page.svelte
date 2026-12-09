@@ -5,6 +5,7 @@
 	import ChipCombobox from '$lib/components/admin/ChipCombobox.svelte';
 	import TicketsEditor from '$lib/components/admin/TicketsEditor.svelte';
 	import Notice from '$lib/components/ui/Notice.svelte';
+	import { PageHeader } from '$lib/components/ui';
 	import UnsavedChanges from '$lib/components/admin/panel/UnsavedChanges.svelte';
 	import '$lib/components/admin/admin.scss';
 	import { formatARS } from '$lib/utils/money.js';
@@ -583,9 +584,10 @@
 </svelte:head>
 
 <div class="importar">
-	<p class="back"><a href="/admin/eventos/agenda">← Agenda</a></p>
-
-	<h1>Importar eventos desde la planilla</h1>
+	<PageHeader
+		title="Importar eventos desde la planilla"
+		back={{ href: '/admin/eventos/agenda', label: 'Agenda' }}
+	/>
 
 	{#if !data.dbOn}
 		<p class="global-error" role="alert">Sin base de datos: no se puede importar.</p>
@@ -978,17 +980,9 @@
 		padding: 0 var(--space-xs) 4em;
 		font-size: var(--step-0);
 	}
-	h1 {
-		font-size: var(--step-3);
-		margin: 0.3em 0;
-	}
 	h2 {
 		font-size: var(--step-2);
 		margin: 0.5em 0 0.2em;
-	}
-	.back {
-		margin: 0.5em 0 0;
-		font-size: var(--step--1);
 	}
 	.small {
 		font-size: var(--step--1);
