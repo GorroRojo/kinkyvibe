@@ -122,3 +122,34 @@ describe('código y listas', () => {
 		);
 	});
 });
+
+// Como en la semilla: «La necesidad del exceso» (notas al pie) y la guía de canes (tabla). Si se
+// pierden los `id` o los `href="#…"`, la llamada ya no lleva a la nota ni la nota vuelve; si se
+// pierde la tabla, la guía queda sin comparación. Antes era una prueba de Playwright en cada PR.
+describe('notas al pie y tablas escritas a mano', () => {
+	it('la llamada y la nota conservan sus `id` y sus `href="#…"`', async () => {
+		const out = await html(
+			'Un texto con grasa<sup><a href="#nota" id="nota-ref">1</a></sup> y sigue.\n\n' +
+				'<small id="nota" class="footnote"><sup>1</sup> La nota inventada. ' +
+				'<a href="#nota-ref">[volver]</a></small>\n'
+		);
+		expect(out).toContain('<sup><a href="#nota" id="nota-ref">1</a></sup>');
+		expect(out).toContain('<small id="nota" class="footnote">');
+		expect(out).toContain('<a href="#nota-ref">[volver]</a></small>');
+	});
+
+	it('la tabla conserva encabezados y celdas', async () => {
+		const out = await html(
+			'## Madera vs Plástico\n\n<table class="materiales">\n    <thead>\n        <tr>\n' +
+				'            <th> </th>\n            <th>Madera</th>\n            <th>Plástico</th>\n' +
+				'        </tr>\n    </thead>\n    <tbody>\n        <tr class="good">\n' +
+				'            <th>Apto para juego fuerte</th>\n            <td>Rattan, Forsythia</td>\n' +
+				'            <td>Lexan</td>\n        </tr>\n    </tbody>\n</table>\n'
+		);
+		expect(out).toContain('<table class="materiales">');
+		expect(out).toMatch(/<thead>\s*<tr>\s*<th> <\/th>\s*<th>Madera<\/th>\s*<th>Plástico<\/th>/);
+		expect(out).toMatch(
+			/<tr class="good">\s*<th>Apto para juego fuerte<\/th>\s*<td>Rattan, Forsythia<\/td>/
+		);
+	});
+});
