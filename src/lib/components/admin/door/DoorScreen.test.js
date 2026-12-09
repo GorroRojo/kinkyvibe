@@ -44,7 +44,7 @@ describe('DoorScreen', () => {
 		expect(out).toContain('/admin/eventos/fiesta-inventada/ordenes');
 		expect(out).toContain('Cargar entradas a mano');
 		expect(out).toContain('Vender igual (pasa un límite)');
-		expect(out).not.toContain('Cerrar la puerta en este celu');
+		expect(out).not.toContain('Cerrar la puerta en este dispositivo');
 	});
 
 	it('con un link de puerta: ningún link al panel, sin pasar límites y con su vencimiento', () => {
@@ -58,7 +58,7 @@ describe('DoorScreen', () => {
 		expect(out).not.toContain('Vender igual (pasa un límite)');
 		expect(out).toContain('que lo haga une admin');
 		expect(out).toContain('Link de puerta «voluntarie 1»');
-		expect(out).toContain('Cerrar la puerta en este celu');
+		expect(out).toContain('Cerrar la puerta en este dispositivo');
 		// La guía, en su versión para el link.
 		expect(out).toContain('no lo reenvíes');
 	});

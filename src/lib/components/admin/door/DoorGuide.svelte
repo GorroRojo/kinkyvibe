@@ -11,20 +11,22 @@
 
 <div class="guide">
 	<p class="lead">
-		Lo que hace falta para hacer la puerta desde este celu. Ante la duda, frená la fila un segundo y
-		preguntale a une organizadore: es mejor que adivinar.
+		Lo que hace falta para hacer la puerta desde este dispositivo. Ante la duda, frená la fila un
+		segundo y preguntale a une organizadore: es mejor que adivinar.
 	</p>
 
 	<h3>Antes de abrir</h3>
 	<ul>
 		<li>
 			Abrí esta pantalla <strong>con conexión</strong> y esperá el cartel verde «Listo para sin conexión»:
-			la lista de entradas queda guardada en el celu por si se corta.
+			la lista de entradas queda guardada en este dispositivo por si se corta.
 		</li>
-		<li>Celu con batería (o cargador a mano) y el brillo alto. La pantalla no se apaga sola.</li>
 		<li>
-			Tené un plan B en papel: si el celu se queda sin batería, anotá nombre y código de cada
-			persona y cargalo después.
+			Celu o compu con batería (o cargador a mano) y el brillo alto. La pantalla no se apaga sola.
+		</li>
+		<li>
+			Tené un plan B en papel: si te quedás sin batería, anotá nombre y código de cada persona y
+			cargalo después.
 		</li>
 	</ul>
 
@@ -99,8 +101,8 @@
 			> con cosas pendientes.
 		</li>
 		<li>
-			Si otro celu ya había marcado esa entrada, al sincronizar sale un aviso: cuenta el primer
-			ingreso.
+			Si otro dispositivo ya había marcado esa entrada, al sincronizar sale un aviso: cuenta el
+			primer ingreso.
 		</li>
 	</ul>
 
@@ -125,8 +127,8 @@
 			</li>
 		{:else}
 			<li>
-				No prestes tu sesión ni el celu con el panel abierto a otra persona: si hace falta alguien
-				más en la puerta, mejor un link de puerta (se crea en la ficha del evento).
+				No prestes tu sesión ni el celu o la compu con el panel abierto a otra persona: si hace
+				falta alguien más en la puerta, mejor un link de puerta (se crea en la ficha del evento).
 			</li>
 		{/if}
 	</ul>

@@ -133,7 +133,7 @@
 	$: base = data.doorBase;
 	/** Puerta con link (sin cuenta): sin nada del panel. */
 	$: linkMode = Boolean(data.doorLink);
-	/** «Cerrar la puerta en este celu» borra lo guardado: no con cosas por sincronizar o sin registrar. */
+	/** «Cerrar la puerta en este dispositivo» borra lo guardado: no con cosas por sincronizar o sin registrar. */
 	$: canLeave = pending === 0 && door.failed.length === 0;
 	$: backHref = eventHref(data.slug);
 	$: ordersHref = eventHref(data.slug, 'ordenes');
@@ -195,7 +195,7 @@
 	let purchaseError = '';
 
 	$: pct = counts.total ? Math.round((counts.inside / counts.total) * 100) : 0;
-	// Sin quienes ya entraron en este celu desde la última lista. Sin conexión, nada: no es «ahora».
+	// Sin quienes ya entraron en este dispositivo desde la última lista. Sin conexión, nada: no es «ahora».
 	$: insideIds = new Set(door.list.filter((t) => t.at).map((t) => t.ticketId));
 	$: openNowShown = online && !serverDown ? openNow.filter((o) => !insideIds.has(o.ticketId)) : [];
 	$: pending = door.queue.length + door.sales.length;
@@ -251,11 +251,11 @@
 	}
 
 	// --- Puerta con link: lo guardado en el celu no dura más que el link ---
-	/** Por qué se cerró la puerta con link en este celu ('' mientras anda). */
+	/** Por qué se cerró la puerta con link en este dispositivo ('' mientras anda). */
 	let linkEnded = '';
 	/**
 	 * El link venció o el servidor dice que ya no sirve (403: revocado, vencido, de otro evento):
-	 * se borra la lista guardada en este celu (nombres, mails), los ingresos marcados sin conexión y
+	 * se borra la lista guardada en este dispositivo (nombres, mails), los ingresos marcados sin conexión y
 	 * los últimos escaneos (`forgetLinkDoor`). Las ventas sin mandar **quedan** (una venta que pasó
 	 * no se pierde, decisión 0035): se muestran para que une admin las cargue. Un celu sin conexión
 	 * no se entera de que lo revocaron: borra al vencer o la próxima vez que habla con el servidor.
@@ -312,7 +312,7 @@
 	}
 
 	/**
-	 * Puerta con link: borra la cookie del link y la lista guardada en este celu (nombres, mails;
+	 * Puerta con link: borra la cookie del link y la lista guardada en este dispositivo (nombres, mails;
 	 * solo sin nada pendiente ni ventas sin registrar: el botón se apaga si hay) y vuelve a /puerta.
 	 */
 	async function leaveLink() {
@@ -598,7 +598,7 @@
 					by: t.by
 				}))
 		});
-		// Una venta sin conexión que todavía no se sincronizó solo está en este celu.
+		// Una venta sin conexión que todavía no se sincronizó solo está en este dispositivo.
 		if (!online || isPendingSaleTicket(card.ticketId)) {
 			purchase = local();
 			return;
@@ -634,7 +634,7 @@
 
 	// --- Descartar una venta sin conexión que todavía no se mandó (UX V12) ---
 	/**
-	 * Solo saca la venta de la cola de este celu: no toca el servidor ni la plata. Pregunta antes en
+	 * Solo saca la venta de la cola de este dispositivo: no toca el servidor ni la plata. Pregunta antes en
 	 * la página (`askConfirm`, nunca `window.confirm`). Una venta que ya se sincronizó es una orden:
 	 * se revisa (y si hace falta se reembolsa) desde el panel. Con un link de puerta no se descarta:
 	 * las ventas sin mandar nunca se borran del celu (decisión 0035), las carga o las descarta une admin.
@@ -651,7 +651,7 @@
 		try {
 			ok = await askConfirm({
 				title: `¿Descartar la venta de ${sale.buyer}?`,
-				text: `${sale.quantity} × ${sale.type}${sale.total === null ? '' : `, ${formatARS(sale.total)}`} (${METHOD_TEXT[sale.method] ?? sale.method}, a las ${hhmm(sale.at)}). Todavía no se mandó al servidor: se borra solo de este celu y sus entradas dejan de contar como adentro. Si cobraste, devolvé la plata a mano.`,
+				text: `${sale.quantity} × ${sale.type}${sale.total === null ? '' : `, ${formatARS(sale.total)}`} (${METHOD_TEXT[sale.method] ?? sale.method}, a las ${hhmm(sale.at)}). Todavía no se mandó al servidor: se borra solo de este dispositivo y sus entradas dejan de contar como adentro. Si cobraste, devolvé la plata a mano.`,
 				confirmLabel: 'Descartar la venta',
 				cancelLabel: 'No, dejarla',
 				tone: 'permanent'
@@ -682,7 +682,7 @@
 		e.preventDefault();
 		const ok = await askConfirm({
 			title: 'Estás sin conexión',
-			text: 'Si salís, la Puerta no vuelve a cargar hasta que haya conexión. Lo que marcaste y vendiste queda guardado en este celu.',
+			text: 'Si salís, la Puerta no vuelve a cargar hasta que haya conexión. Lo que marcaste y vendiste queda guardado en este dispositivo.',
 			confirmLabel: 'Salir igual',
 			cancelLabel: 'Quedarme'
 		});
@@ -704,10 +704,10 @@
 				...door,
 				list: mergeServerList(body.tickets, door.queue, door.sales),
 				savedAt: body.at,
-				// Hasta cuándo queda la lista en este celu: después se borra sola (salvo lo que falta
+				// Hasta cuándo queda la lista en este dispositivo: después se borra sola (salvo lo que falta
 				// sincronizar, `pruneOldDoorLists`).
 				keepUntil: Number(body.keepUntil) || null,
-				// Hasta cuándo puede quedar la marca de los avisos de puerta en este celu (decisión
+				// Hasta cuándo puede quedar la marca de los avisos de puerta en este dispositivo (decisión
 				// 0053; con un link el servidor no manda ni la marca ni esto).
 				noticeUntil: Number(body.noticeUntil) || null
 			};
@@ -1101,7 +1101,7 @@
 	})();
 
 	/**
-	 * Venta sin conexión (decisión 0035): queda en este celu con un id propio, sus entradas cuentan
+	 * Venta sin conexión (decisión 0035): queda en este dispositivo con un id propio, sus entradas cuentan
 	 * como adentro acá y se manda sola cuando vuelve la conexión. Si con lo que se sabe en el celu
 	 * pasaría un límite, se avisa antes (como con conexión), pero se puede guardar igual.
 	 * @param {HTMLFormElement} formEl
@@ -1204,7 +1204,7 @@
 			notes,
 			stamp: Date.now()
 		});
-		say('Venta guardada en este celu: se manda sola cuando vuelva la conexión.');
+		say('Venta guardada en este dispositivo: se manda sola cuando vuelva la conexión.');
 	}
 
 	/**
@@ -1373,12 +1373,12 @@
 			</div>
 		{/if}
 		{#if linkEnded}
-			<!-- Puerta con link que ya no anda: se borró lo guardado en este celu. -->
+			<!-- Puerta con link que ya no anda: se borró lo guardado en este dispositivo. -->
 			<div class="banner warn" role="alert">
 				<TriangleAlert size={20} />
 				<span>
-					<strong>{linkEnded}</strong> Se borró la lista guardada en este celu. Pedile un link nuevo
-					a une organizadore. <a href="/puerta">Ir al inicio de la puerta</a>
+					<strong>{linkEnded}</strong> Se borró la lista guardada en este dispositivo. Pedile un
+					link nuevo a une organizadore. <a href="/puerta">Ir al inicio de la puerta</a>
 				</span>
 			</div>
 			{#if door.sales.length}
@@ -1595,7 +1595,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="muted">Todavía no escaneaste nada en este celu.</p>
+				<p class="muted">Todavía no escaneaste nada en este dispositivo.</p>
 			{/if}
 		</section>
 
@@ -1695,8 +1695,8 @@
 		<form method="POST" action="?/sell" class="stack" on:submit|preventDefault={submitSale}>
 			{#if !online}
 				<p class="warn-note" role="note">
-					<WifiOff size={18} aria-hidden="true" /> Sin conexión: la venta queda en este celu como «pendiente
-					de sincronizar» y se manda sola cuando vuelva la conexión.
+					<WifiOff size={18} aria-hidden="true" /> Sin conexión: la venta queda en este dispositivo como
+					«pendiente de sincronizar» y se manda sola cuando vuelva la conexión.
 				</p>
 			{/if}
 			{#if !data.doorSales}
@@ -1851,7 +1851,7 @@
 				{:else}
 					<!-- Sin conexión el DNI no se guarda en el celu (como la lista, que solo tiene los
 					     últimos 3). -->
-					<p class="muted small dni-off">DNI: sin conexión no se guarda en el celu.</p>
+					<p class="muted small dni-off">DNI: sin conexión no se guarda en este dispositivo.</p>
 				{/if}
 			</div>
 			<label class="field">
@@ -1903,9 +1903,9 @@
 				</p>
 			{:else}
 				<p class="muted small">
-					Las entradas quedan adentro en este celu. Cuando vuelva la conexión se crea la compra
-					aprobada ({saleMethod === 'efectivo' ? 'efectivo' : 'transferencia'}, en la puerta); si
-					mientras tanto se llenó el cupo, se guarda igual y queda en «Para revisar».
+					Las entradas quedan adentro en este dispositivo. Cuando vuelva la conexión se crea la
+					compra aprobada ({saleMethod === 'efectivo' ? 'efectivo' : 'transferencia'}, en la
+					puerta); si mientras tanto se llenó el cupo, se guarda igual y queda en «Para revisar».
 				</p>
 			{/if}
 		</form>
@@ -1918,7 +1918,7 @@
 		{:else}
 			{#if purchaseError}<p class="error">{purchaseError}</p>{/if}
 			{#if purchase.offline}<p class="muted">
-					Sin conexión: solo los datos guardados en este celu.
+					Sin conexión: solo los datos guardados en este dispositivo.
 				</p>{/if}
 			<dl class="facts">
 				{#if purchase.status}<dt>Estado</dt>
@@ -2073,13 +2073,13 @@
 					: ''}
 			</button>
 			<p class="muted small">
-				La lista de entradas se guarda en este celu para seguir validando si se corta la conexión.
-				Los ingresos marcados y las ventas hechas sin conexión se mandan solos cuando vuelve. Vibra
-				al escanear; pantalla siempre prendida mientras esta página está abierta.
+				La lista de entradas se guarda en este dispositivo para seguir validando si se corta la
+				conexión. Los ingresos marcados y las ventas hechas sin conexión se mandan solos cuando
+				vuelve. Vibra al escanear; pantalla siempre prendida mientras esta página está abierta.
 			</p>
 			{#if linkMode}
 				<button type="button" class="link-btn" on:click={leaveLink} disabled={!canLeave}>
-					Cerrar la puerta en este celu
+					Cerrar la puerta en este dispositivo
 				</button>
 				{#if !canLeave}
 					<p class="muted small">
@@ -2089,7 +2089,7 @@
 				{/if}
 			{:else}
 				{#if door.sales.length}
-					<!-- Ventas sin conexión que todavía no se mandaron: se pueden descartar de este celu. -->
+					<!-- Ventas sin conexión que todavía no se mandaron: se pueden descartar de este dispositivo. -->
 					<h3 class="sub">Ventas sin sincronizar</h3>
 					<ul class="queued">
 						{#each door.sales as q (q.id)}
@@ -2109,8 +2109,8 @@
 						{/each}
 					</ul>
 					<p class="muted small">
-						Descartar solo la borra de este celu. Las que ya se mandaron son órdenes: se revisan en
-						Órdenes.
+						Descartar solo la borra de este dispositivo. Las que ya se mandaron son órdenes: se
+						revisan en Órdenes.
 					</p>
 				{/if}
 				<a class="link-btn" href={ordersHref}>Ver todas las órdenes del evento</a>
