@@ -12,13 +12,9 @@
 	import { formatARS } from '$lib/utils/money.js';
 	import { argDate } from '$lib/utils/dates.js';
 	import { foldText } from '$lib/utils/text.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
 	import Stat from '$lib/components/admin/panel/Stat.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
-	import { Table } from '$lib/components/ui';
+	import { Badge, Card, EmptyState, PageHeader, Table } from '$lib/components/ui';
 
 	export let data;
 

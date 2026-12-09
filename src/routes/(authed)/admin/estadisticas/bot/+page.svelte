@@ -15,9 +15,8 @@
 		parsePeriod,
 		periodText
 	} from '$lib/admin/statsPeriod.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
 	import PeriodFilter from '$lib/components/admin/stats/PeriodFilter.svelte';
-	import { Card, EmptyState, Notice, Table } from '$lib/components/ui';
+	import { Card, EmptyState, Notice, PageHeader, Table } from '$lib/components/ui';
 
 	export let data;
 

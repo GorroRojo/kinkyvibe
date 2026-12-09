@@ -7,8 +7,7 @@
 	import '$lib/admin/panel-forms.scss';
 	import { Download, Inbox, Shuffle } from '@lucide/svelte';
 	import BarList from '$lib/components/admin/panel/BarList.svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import { Badge, Button, Card, EmptyState } from '$lib/components/ui';
+	import { Badge, Button, Card, EmptyState, PageHeader } from '$lib/components/ui';
 	import { PRIVACY_LABELS, isPhotoKey, photoFile, showAnswer } from '$lib/utils/formularios.js';
 
 	/** @type {import('./$types').PageData} */

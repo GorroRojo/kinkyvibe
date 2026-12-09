@@ -9,10 +9,7 @@
 	import { DoorClosed } from '@lucide/svelte';
 	import { fmtDate } from '$lib/admin/format.js';
 	import { accountHref } from '$lib/admin/links.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import { Badge } from '$lib/components/ui';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
+	import { Badge, Card, EmptyState, PageHeader } from '$lib/components/ui';
 
 	export let data;
 	/** @type {any} */
