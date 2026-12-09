@@ -1401,11 +1401,16 @@ faltan. Solo admins: ni les organizadores ni la página pública la ven. Código
 `src/lib/server/admin/invoiced.js`; migración 0076 (`orders.invoiced_at`, `orders.invoiced_by`).
 
 - **Qué compra es para facturar** (`TO_INVOICE_SQL` / `countsForInvoicing`): aprobada
-  (`status = 'approved'`) y con plata que no se devolvió entera: lo que se pagó, entradas **y
-  extras** (`total + extras_amount`), menos los reembolsos parciales de MP, mayor que 0
-  (`INVOICE_AMOUNT_SQL`). Ese es también el monto que muestra cada compra en la lista
-  (auditoría de plata 2026-12, R2: antes mostraba solo `total`, sin los extras ni el reembolso
-  parcial, y dejaba afuera una compra con las entradas en $ 0 por un código y extras pagados). Cualquier canal y medio: online, puerta
+  (`status = 'approved'`), con `total > 0` y que no se devolvió entera. El monto, el que muestra
+  cada compra en la lista (`INVOICE_AMOUNT_SQL`), es **lo de las entradas**: `total` (con el
+  recargo de MP) menos lo devuelto (`refunded_amount`, `REVENUE_SQL`). **Los extras no se
+  facturan** (gorrite, Mesa 9/12: «los extras van a la barra directamente comúnmente, así que no
+  haría falta facturarlos»): una compra con las entradas en $ 0 (código 100 %) y solo extras
+  pagados no aparece. Lo devuelto en un reembolso parcial se resta primero de las entradas (la
+  regla de «Recaudado»); **A CONFIRMAR** con gorrite cómo se reparte un reembolso parcial entre
+  entradas y extras (`plata-reembolso-parcial-extras`): si cambia, cambia este monto. Antes la
+  lista mostraba `total` entero, sin restar el reembolso parcial (auditoría de plata 2026-12, R2).
+  Cualquier canal y medio: online, puerta
   y cargada a mano cobrada. No entran las cortesías ni lo que salió $ 0 a la gorra (el canal
   `cortesia` de la [regla de canales](#canal-de-venta-una-sola-regla)), las reservas sin pagar ni
   las reembolsadas.

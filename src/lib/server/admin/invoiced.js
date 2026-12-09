@@ -5,14 +5,17 @@
  * organizadores y la página pública nunca la ven.
  *
  * Qué compra es «para facturar» ({@link TO_INVOICE_SQL}, {@link countsForInvoicing}): una orden
- * aprobada con plata de por medio que no se devolvió entera: lo que se pagó (entradas y extras,
- * `total + extras_amount`) menos el reembolso parcial de MP ({@link INVOICE_AMOUNT_SQL}) mayor que
- * 0. Ese es también el monto que muestra la lista (auditoría de plata 2026-12, R2).
+ * aprobada con plata **por las entradas** que no se devolvió entera: `total` mayor que 0 y lo pagado
+ * por las entradas menos el reembolso parcial ({@link INVOICE_AMOUNT_SQL}) mayor que 0. Ese es
+ * también el monto que muestra la lista (auditoría de plata 2026-12, R2). Los extras no se facturan
+ * (gorrite, Mesa 9/12: «los extras van a la barra directamente comúnmente, así que no haría falta
+ * facturarlos»): una compra con las entradas en $ 0 y solo extras no aparece.
  * Entra cualquier canal y medio (online, puerta, cargada a mano). No entran las cortesías ni lo
  * que salió $ 0 a la gorra, las reservas sin pagar ni las reembolsadas.
  *
  * Marcarla no toca `updated_at` (el panel y el bot lo usan como el momento de la venta).
  */
+import { REVENUE_SQL, orderRevenue } from '$lib/utils/salesGoal.js';
 import { MONTHS_ES, arClock, arMonthWindow, AR_UTC_OFFSET_MS } from '$lib/utils/dates.js';
 import { orderReference } from '$lib/utils/tickets.js';
 import { saleChannel } from '$lib/utils/saleChannel.js';
@@ -22,28 +25,26 @@ import { logAdminAction } from '$lib/server/admin/audit.js';
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 
 /**
- * Lo que hay que facturar de una orden, en SQL: lo que se pagó (las entradas y los extras, que van
- * en el mismo pago) menos el reembolso parcial hecho en Mercado Pago.
+ * Lo que hay que facturar de una orden, en SQL: lo que se pagó por las entradas (`total`, con el
+ * recargo de MP) menos lo devuelto (`refunded_amount`), sin los extras. Lo devuelto se resta
+ * primero de las entradas y solo lo que pase de `total` sería de los extras: es la regla que hoy
+ * usa «Recaudado» (`REVENUE_SQL`) y la recomendada a gorrite (A CONFIRMAR, Mesa 9/12,
+ * `plata-reembolso-parcial-extras`).
  */
-export const INVOICE_AMOUNT_SQL = `MAX(0, total + COALESCE(extras_amount, 0) - COALESCE(refunded_amount, 0))`;
+export const INVOICE_AMOUNT_SQL = REVENUE_SQL;
 
 /** La condición de una orden «para facturar», sobre la tabla `orders` (con o sin alias). */
-export const TO_INVOICE_SQL = `status = 'approved' AND ${INVOICE_AMOUNT_SQL} > 0`;
+export const TO_INVOICE_SQL = `status = 'approved' AND total > 0 AND ${INVOICE_AMOUNT_SQL} > 0`;
 
 /** Cuántas compras sin facturar trae la lista como mucho (las más viejas). */
 export const INVOICE_LIST_LIMIT = 500;
 
 /**
  * {@link INVOICE_AMOUNT_SQL} sobre una orden ya leída.
- * @param {{ total: number, extras_amount?: number | null, refunded_amount?: number | null }} order
+ * @param {{ total: number, refunded_amount?: number | null }} order
  */
 export function invoiceAmount(order) {
-	return Math.max(
-		0,
-		(Number(order.total) || 0) +
-			(Number(order.extras_amount) || 0) -
-			(Number(order.refunded_amount) || 0)
-	);
+	return orderRevenue(order);
 }
 
 /**
@@ -51,7 +52,7 @@ export function invoiceAmount(order) {
  * @param {{ status: string, total: number, extras_amount?: number | null, refunded_amount?: number | null }} order
  */
 export function countsForInvoicing(order) {
-	return order.status === 'approved' && invoiceAmount(order) > 0;
+	return order.status === 'approved' && Number(order.total) > 0 && invoiceAmount(order) > 0;
 }
 
 /**
@@ -209,7 +210,7 @@ export async function invoicedFromPanel(
 
 /** Lo que trae cada fila de la lista de Compras para facturar. */
 const ROW_SQL = `SELECT o.id, o.event_slug, o.buyer_name, o.payment_method, o.channel, o.status,
-	o.total, o.extras_amount, o.refunded_amount, o.quantity, o.created_at, o.invoiced_at, o.invoiced_by,
+	o.total, o.refunded_amount, o.quantity, o.created_at, o.invoiced_at, o.invoiced_by,
 	(SELECT ev.title FROM objects ev WHERE ev.type = 'evento' AND ev.slug = o.event_slug) AS event_title,
 	${EVENT_START_SQL} AS event_start
 	FROM orders o`;
@@ -241,7 +242,7 @@ function toRow(r) {
 			channel: /** @type {string | null} */ (r.channel),
 			payment_method: /** @type {string | null} */ (r.payment_method)
 		}),
-		// Lo que hay que facturar (entradas y extras, menos un reembolso parcial).
+		// Lo que hay que facturar (las entradas, menos un reembolso parcial; sin los extras).
 		total: invoiceAmount(/** @type {any} */ (r)),
 		quantity: Number(r.quantity),
 		createdAt,
