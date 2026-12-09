@@ -1,4 +1,4 @@
-# 0061. Historial en todo guardado; se borra con el perfil de una cuenta borrada
+# 0063. Historial en todo guardado; se borra con el perfil de una cuenta borrada
 
 - Fecha: 2026-12-09
 - Estado: Aceptada. Decidido por gorrite en la Mesa (9/12): «quiero que se pueda deshacer». Cambia

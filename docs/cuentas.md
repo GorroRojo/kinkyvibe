@@ -72,7 +72,7 @@ tiene además, abajo de todo, "Entrar al panel" (`/login`) para el equipo.
     sin los proyectos de los que eran parte, sin su fila de gestión, sus bloqueos ni sus invitaciones
     de proyectos pendientes, **sin ninguna de sus versiones viejas del historial** (todas las de
     `object_revisions`: de Mi rincón, del panel, de una importación; queda solo la versión vacía de
-    ese momento; decisión [0061](decisiones/0061-historial-en-todo-guardado.md)), y con
+    ese momento; decisión [0063](decisiones/0063-historial-en-todo-guardado.md)), y con
     `created_by` y `updated_by` = `cuenta:borrada` (el mismo para
     todas las cuentas borradas, así nada los vincula entre sí). La fila queda, borrada (borrado
     suave), solo para que la dirección no la use otra persona;
@@ -571,7 +571,7 @@ aprobar").
   tanda que el perfil (opción `also` de `saveObject()`): o entran los dos o ninguno.
 
 - **Historial**: todo guardado de un perfil deja su versión en `object_revisions` (la escribe
-  `saveObject()`, decisión [0061](decisiones/0061-historial-en-todo-guardado.md)); lo de Mi rincón
+  `saveObject()`, decisión [0063](decisiones/0063-historial-en-todo-guardado.md)); lo de Mi rincón
   (también las imágenes que sube una cuenta) con `source = 'cuenta'`. Si alguien escribe algo en un
   perfil y después lo borra, les admins pueden ver qué decía (`historial` del conector) y
   deshacerlo. Al borrar la cuenta, **todas** las versiones viejas de sus perfiles de persona se

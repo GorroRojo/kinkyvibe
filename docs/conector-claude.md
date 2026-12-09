@@ -326,7 +326,7 @@ el control de que nadie guardó en el medio y lo que sigue a un guardado). Lo qu
   material, perfil y etiqueta con sus relaciones, así lo primero que se cambie después se puede
   deshacer.
 - **Historial en todo guardado**: `saveObject()` deja la versión de todo guardado de todo objeto
-  (decisión [0061](decisiones/0061-historial-en-todo-guardado.md)). Lo que pide el conector queda
+  (decisión [0063](decisiones/0063-historial-en-todo-guardado.md)). Lo que pide el conector queda
   como «Claude, confirmado por …» también en la Kinkipedia, el lugar de un evento, los perfiles, las
   etiquetas y la biblioteca (`panelSource()` en `src/lib/server/contenido/author.js`). Lo guardado
   desde Mi rincón sale con origen «Mi rincón».
