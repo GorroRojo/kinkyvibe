@@ -1,8 +1,8 @@
 /**
  * «¿Es esta persona?» en «Vender en puerta» (docs/tickets.md): una venta con mail deja a alguien
  * que «ya compró»; en la venta siguiente, al escribir su nombre aparece la sugerencia (sin el
- * mail), se elige con flechas + Enter y la venta sale con su mail. Esc cierra la lista sin cerrar
- * la hoja. Datos inventados (@example.com). Con TICKETS_SHOTS_DIR guarda capturas (compu y celu).
+ * mail), se elige con flechas + Enter, completa los pronombres, avisa del DNI que ya tenemos (solo
+ * los últimos 3) y la venta sale con su mail. Esc cierra la lista sin cerrar la hoja. Datos inventados (@example.com). Con TICKETS_SHOTS_DIR guarda capturas (compu y celu).
  */
 import { expect, test } from '@playwright/test';
 import { ticketsE2EEvent } from './event.js';
@@ -46,6 +46,7 @@ test('sugiere a quien ya compró, se elige con el teclado y no muestra el mail',
 	await page.getByRole('button', { name: 'Vender en puerta' }).first().click();
 	await nameInput.fill(name);
 	await sheet.getByLabel('Pronombres (opcional)').fill('elle');
+	await sheet.getByLabel('DNI (opcional)').fill('30111123');
 	await sheet.getByLabel('Email (opcional)').fill(email);
 	await sellButton.click();
 	await expect(page.getByText(/ya adentro/).first()).toBeVisible();
@@ -58,6 +59,7 @@ test('sugiere a quien ya compró, se elige con el teclado y no muestra el mail',
 	await expect(option).toBeVisible();
 	await expect(option).toContainText('(elle)');
 	await expect(list).not.toContainText('@');
+	await expect(list).not.toContainText('30111');
 	await snap(page, 'puerta-persona-sugerencias');
 
 	// Esc cierra la lista y la hoja sigue abierta.
@@ -76,6 +78,10 @@ test('sugiere a quien ya compró, se elige con el teclado y no muestra el mail',
 		sheet.getByRole('status').filter({ hasText: 'le llegan las entradas' })
 	).toContainText(name);
 	await expect(nameInput).toHaveValue(name);
+	await expect(sheet.getByLabel('Pronombres (opcional)')).toHaveValue('elle');
+	const dniInput = sheet.getByLabel('DNI (opcional)');
+	await expect(dniInput).toHaveValue('');
+	await expect(dniInput).toHaveAccessibleDescription('DNI: el que ya tenemos (termina en 123)');
 	await expect(sheet.getByLabel('Email (opcional)')).toHaveCount(0);
 	await expect(sheet.getByLabel('Mandarle las entradas por mail')).toBeChecked();
 	await snap(page, 'puerta-persona-elegida');
@@ -88,6 +94,13 @@ test('sugiere a quien ya compró, se elige con el teclado y no muestra el mail',
 	await page.getByRole('button', { name: 'Vender en puerta' }).first().click();
 	await nameInput.pressSequentially(name.slice(0, 8), { delay: 20 });
 	await option.first().click();
+	await expect(sheet.getByText('DNI: el que ya tenemos (termina en 123)')).toBeVisible();
+	// Un DNI escrito manda: el aviso se va.
+	await dniInput.fill('40111222');
+	await expect(sheet.getByText('DNI: el que ya tenemos')).toHaveCount(0);
+	await dniInput.fill('');
 	await sheet.getByRole('button', { name: 'No es esta persona' }).click();
 	await expect(sheet.getByLabel('Email (opcional)')).toBeVisible();
+	await expect(sheet.getByText('DNI: el que ya tenemos')).toHaveCount(0);
+	await expect(sheet.getByLabel('Pronombres (opcional)')).toHaveValue('');
 });

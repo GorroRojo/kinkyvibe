@@ -633,11 +633,14 @@ export function doorActions(getActor) {
 			const priceProblem = actor.link ? linkSalePriceProblem(type, unitPrice) : null;
 			if (priceProblem) return bad(priceProblem);
 			// «¿Es esta persona?» (solo une admin del panel): la persona elegida pone su mail y su
-			// cuenta en la orden. Si quien vende escribió un mail, manda ese. Ver doorPerson.js.
+			// cuenta en la orden y, si el DNI quedó vacío, el que ya tenemos. Si quien vende escribió
+			// un mail, manda ese (y no se usa la persona); un DNI escrito manda. Ver doorPerson.js.
 			const personRef = actor.link || buyer.email ? null : form.get('person');
 			const person = personRef ? await resolvePersonRef(db, personRef) : null;
 			const personLost = Boolean(personRef) && !person;
-			const saleBuyer = person ? { ...buyer, email: person.email } : buyer;
+			const saleBuyer = person
+				? { ...buyer, email: person.email, dni: buyer.dni || person.dni || null }
+				: buyer;
 			const sendEmail = person ? form.get('send_email') === 'on' : parsed.sale.sendEmail;
 
 			// Límites (solo anticipadas, cupo, máximo por venta): une admin los puede pasar si confirmó

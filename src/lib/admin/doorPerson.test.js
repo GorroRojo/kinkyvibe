@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { personDetail, personKey, shouldSuggestPerson } from './doorPerson.js';
+import { personDetail, personDniHint, personKey, shouldSuggestPerson } from './doorPerson.js';
 
 describe('shouldSuggestPerson', () => {
 	const on = { online: true, enabled: true };
@@ -39,5 +39,17 @@ describe('personDetail', () => {
 			'Último evento: Fiesta de prueba · tiene cuenta'
 		);
 		expect(personDetail({ lastEvent: null, hasAccount: false })).toBe('');
+	});
+});
+
+describe('personDniHint', () => {
+	it('con DNI guardado y el campo vacío: los últimos 3', () => {
+		expect(personDniHint({ dniTail: '123' }, '')).toBe('DNI: el que ya tenemos (termina en 123)');
+		expect(personDniHint({ dniTail: '123' }, '  ')).toBe('DNI: el que ya tenemos (termina en 123)');
+	});
+	it('nada si se escribió otro DNI, si no tenemos su DNI o si no hay persona', () => {
+		expect(personDniHint({ dniTail: '123' }, '40111222')).toBe('');
+		expect(personDniHint({ dniTail: '' }, '')).toBe('');
+		expect(personDniHint(null, '')).toBe('');
 	});
 });

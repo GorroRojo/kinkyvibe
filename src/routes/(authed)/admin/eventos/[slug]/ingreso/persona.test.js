@@ -1,7 +1,7 @@
 /**
  * «¿Es esta persona?» en «Vender en puerta»: las sugerencias (GET …/ingreso/persona, solo admins,
- * sin mail, teléfono ni DNI, con tope por minuto) y la venta con la persona elegida (el servidor
- * pone su mail y su cuenta en la orden). Ignorar la sugerencia deja la venta como siempre. Datos
+ * sin mail, teléfono ni DNI completo, con tope por minuto) y la venta con la persona elegida (el
+ * servidor pone su mail, su cuenta y, si el DNI quedó vacío, el que ya tenemos en la orden). Ignorar la sugerencia deja la venta como siempre. Datos
  * inventados (example.com); D1 de miniflare.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -116,13 +116,17 @@ async function sell(fields) {
  * @param {string} name
  * @param {string} email
  */
-async function pastBuyer(name, email, { slug = 'fiesta-vieja', pronouns = 'elle' } = {}) {
+async function pastBuyer(
+	name,
+	email,
+	{ slug = 'fiesta-vieja', pronouns = 'elle', dni = /** @type {string | null} */ ('30123456') } = {}
+) {
 	const r = await sellAtDoor(t.db, {
 		eventSlug: slug,
 		type: { id: 'general', name: 'General', price: 8000, fondo: 0, capacity: null, gorra: null },
 		quantity: 1,
 		holders: [{ name, pronouns }],
-		buyer: { name, pronouns, email, dni: '30123456' },
+		buyer: { name, pronouns, email, dni },
 		method: 'efectivo',
 		by: 'admin-de-prueba'
 	});
@@ -172,10 +176,47 @@ describe('nameMatch y pickPeople (puras)', () => {
 		expect(picked.map((p) => p.ref)).not.toContain('o:o3');
 		expect(picked.map((p) => p.ref)).not.toContain('o:o1');
 	});
+	it('sin pronombres en la compra que coincidió: los de su compra más nueva o los de su cuenta', () => {
+		const orders = [
+			{
+				id: 'o1',
+				name: 'Mara',
+				pronouns: '',
+				email: 'a@example.com',
+				eventSlug: 's',
+				at: 9,
+				accountId: null
+			},
+			{
+				id: 'o2',
+				name: 'Otra',
+				pronouns: 'elle',
+				email: 'a@example.com',
+				eventSlug: 's',
+				at: 5,
+				accountId: null
+			},
+			{
+				id: 'o3',
+				name: 'Mara B',
+				pronouns: null,
+				email: 'b@example.com',
+				eventSlug: 's',
+				at: 4,
+				accountId: null
+			}
+		];
+		const accounts = [{ id: 'c1', email: 'b@example.com', name: 'Mara B', pronouns: 'ella' }];
+		const picked = pickPeople(orders, accounts, 'mara');
+		expect(picked.map((p) => [p.name, p.pronouns])).toEqual([
+			['Mara', 'elle'],
+			['Mara B', 'ella']
+		]);
+	});
 });
 
 describe('GET …/ingreso/persona', () => {
-	it('sugiere quien ya compró y quien tiene cuenta, sin mail, teléfono ni DNI', async () => {
+	it('sugiere quien ya compró y quien tiene cuenta, sin mail, teléfono ni DNI completo', async () => {
 		await pastBuyer('Mariela Inventada', 'mariela@example.com');
 		await account(ACCOUNT, 'marisol@example.com', { name: 'Marisol De Prueba', pronouns: 'ella' });
 		const r = await suggest('mari');
@@ -188,19 +229,29 @@ describe('GET …/ingreso/persona', () => {
 					name: 'Mariela Inventada',
 					pronouns: 'elle',
 					lastEvent: 'Fiesta vieja de prueba',
-					hasAccount: false
+					hasAccount: false,
+					dniTail: '456'
 				}),
 				expect.objectContaining({
 					name: 'Marisol De Prueba',
 					pronouns: 'ella',
 					lastEvent: null,
-					hasAccount: true
+					hasAccount: true,
+					dniTail: ''
 				})
 			])
 		);
-		expect(r.text).not.toMatch(/@|example\.com|30123456|456/);
+		// Del DNI, solo los últimos 3 (como «Buscar persona»); el completo nunca.
+		expect(r.text).not.toMatch(/@|example\.com|30123|123456/);
 		for (const s of body.results) {
-			expect(Object.keys(s).sort()).toEqual(['hasAccount', 'lastEvent', 'name', 'pronouns', 'ref']);
+			expect(Object.keys(s).sort()).toEqual([
+				'dniTail',
+				'hasAccount',
+				'lastEvent',
+				'name',
+				'pronouns',
+				'ref'
+			]);
 		}
 	});
 
@@ -279,6 +330,53 @@ describe('vender con la persona elegida', () => {
 			.bind(SLUG)
 			.all();
 		expect(results.map((r) => r.buyer_email)).toEqual(['escrito@example.com', '']);
+	});
+
+	it('con el DNI vacío pone el que ya tenemos (el de su compra más nueva que lo tenga)', async () => {
+		await pastBuyer('Mariela Inventada', 'mariela@example.com', { dni: '30123456' });
+		// Una compra más nueva, sin DNI: no lo borra.
+		await pastBuyer('Mariela Inventada', 'mariela@example.com', { slug: 'otra', dni: null });
+		const [s] = JSON.parse((await suggest('mariela')).text).results;
+		expect(s.dniTail).toBe('456');
+		expect((await sell({ name: 'Mariela Inventada', person: s.ref })).sale.ok).toBe(true);
+		const order = await t.db
+			.prepare(`SELECT buyer_dni FROM orders WHERE event_slug = ?1`)
+			.bind(SLUG)
+			.first();
+		expect(order?.buyer_dni).toBe('30123456');
+	});
+
+	it('un DNI escrito manda; sin DNI guardado queda vacío', async () => {
+		await pastBuyer('Mariela Inventada', 'mariela@example.com', { dni: '30123456' });
+		await pastBuyer('Mirta Sin Dni', 'mirta@example.com', { dni: null });
+		const [mariela] = JSON.parse((await suggest('mariela')).text).results;
+		const [mirta] = JSON.parse((await suggest('mirta')).text).results;
+		expect(mirta.dniTail).toBe('');
+		await sell({ name: 'Mariela Inventada', person: mariela.ref, dni: '40.111.222' });
+		await sell({ name: 'Mirta Sin Dni', person: mirta.ref });
+		const { results } = await t.db
+			.prepare(`SELECT buyer_dni FROM orders WHERE event_slug = ?1 ORDER BY created_at, rowid`)
+			.bind(SLUG)
+			.all();
+		expect(results.map((r) => r.buyer_dni)).toEqual(['40111222', null]);
+	});
+
+	it('una cuenta sin compras no trae DNI (el guardado en la cuenta no se lee)', async () => {
+		await account(OTHER_ACCOUNT, 'nueva@example.com', {
+			name: 'Persona Nueva',
+			pronouns: 'elle',
+			dni: '30999765'
+		});
+		const r = await suggest('persona nu');
+		expect(r.text).not.toMatch(/765|30999/);
+		const [s] = JSON.parse(r.text).results;
+		expect(s).toMatchObject({ pronouns: 'elle', dniTail: '' });
+		await sell({ name: 'Persona Nueva', person: s.ref });
+		const order = await t.db
+			.prepare(`SELECT buyer_dni FROM orders WHERE event_slug = ?1`)
+			.bind(SLUG)
+			.first();
+		expect(order?.buyer_dni).toBeNull();
 	});
 
 	it('la pantalla sabe si ofrece sugerencias (une admin del panel sí)', async () => {

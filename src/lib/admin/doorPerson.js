@@ -49,3 +49,16 @@ export function personDetail(s) {
 	if (s.hasAccount) parts.push('tiene cuenta');
 	return parts.join(' · ');
 }
+
+/**
+ * El aviso debajo del DNI con una persona elegida que ya tiene DNI guardado (en una compra): al
+ * vender con el campo vacío, el servidor pone ese. Si quien vende escribe otro, manda el escrito y
+ * el aviso se va. '' si no hay nada que decir.
+ *
+ * @param {{ dniTail?: string } | null} person
+ * @param {string} typedDni
+ */
+export function personDniHint(person, typedDni) {
+	if (!person?.dniTail || String(typedDni ?? '').trim()) return '';
+	return `DNI: el que ya tenemos (termina en ${person.dniTail})`;
+}

@@ -67,6 +67,7 @@
 	import {
 		PERSON_DEBOUNCE_MS,
 		personDetail,
+		personDniHint,
 		personKey,
 		shouldSuggestPerson
 	} from '$lib/admin/doorPerson.js';
@@ -1065,10 +1066,13 @@
 	// --- «¿Es esta persona?» (solo une admin con conexión; ver $lib/admin/doorPerson.js) ---
 	/**
 	 * @typedef {{ ref: string, name: string, pronouns: string, lastEvent: string | null,
-	 *   hasAccount: boolean }} PersonSuggestion
+	 *   hasAccount: boolean, dniTail: string }} PersonSuggestion
 	 */
 	let saleName = '';
 	let salePronouns = '';
+	let saleDni = '';
+	/** Los pronombres que completó la persona elegida (se sacan si no era ella). */
+	let autoPronouns = '';
 	/** @type {PersonSuggestion[]} */
 	let people = [];
 	let personActive = -1;
@@ -1088,7 +1092,10 @@
 
 	function onSaleName() {
 		// Escribir otra cosa después de elegir: ya no es esa persona (vuelve a ser como siempre).
-		if (person && saleName !== person.name) person = null;
+		if (person && saleName !== person.name) {
+			person = null;
+			dropAutoPronouns();
+		}
 		closePeople();
 		if (person || !shouldSuggestPerson(saleName, { online, enabled: Boolean(data.personSuggest) }))
 			return;
@@ -1116,7 +1123,7 @@
 	function pickPerson(s) {
 		person = s;
 		saleName = s.name;
-		if (!salePronouns.trim()) salePronouns = s.pronouns;
+		if (!salePronouns.trim() && s.pronouns) salePronouns = autoPronouns = s.pronouns;
 		saleEmail = '';
 		closePeople();
 	}
@@ -1133,13 +1140,26 @@
 		else closePeople();
 	}
 
+	/** Saca los pronombres que puso la persona elegida, si nadie los cambió. */
+	function dropAutoPronouns() {
+		if (autoPronouns && salePronouns === autoPronouns) salePronouns = '';
+		autoPronouns = '';
+	}
+
 	function notThisPerson() {
 		person = null;
+		dropAutoPronouns();
 		closePeople();
 	}
 
-	// Sin conexión no hay sugerencias y la venta queda como siempre (la cola no lleva la persona).
-	$: if (!online && (person || people.length)) notThisPerson();
+	// Sin conexión no hay sugerencias y la venta queda como siempre (la cola no lleva la persona;
+	// los pronombres que ya se completaron quedan: siguen siendo los de quien está comprando).
+	$: if (!online && (person || people.length)) {
+		person = null;
+		autoPronouns = '';
+		closePeople();
+	}
+	$: dniHint = personDniHint(person, saleDni);
 	/** Extras de la venta (id → cantidad; decisión 0056). @type {Record<string, number>} */
 	let saleExtras = Object.fromEntries((data.extras ?? []).map((x) => [x.id, 0]));
 	$: saleExtrasAmount = (data.extras ?? []).reduce(
@@ -1320,6 +1340,7 @@
 		saleEmail = '';
 		saleName = '';
 		salePronouns = '';
+		saleDni = '';
 		notThisPerson();
 		amountFor = '';
 		saleExtras = Object.fromEntries((data.extras ?? []).map((x) => [x.id, 0]));
@@ -1984,7 +2005,14 @@
 				{#if online}
 					<label class="field">
 						<span>DNI (opcional)</span>
-						<input name="dni" inputmode="numeric" autocomplete="off" />
+						<input
+							name="dni"
+							inputmode="numeric"
+							autocomplete="off"
+							bind:value={saleDni}
+							aria-describedby={dniHint ? 'dni-guardado' : undefined}
+						/>
+						{#if dniHint}<span class="muted small" id="dni-guardado">{dniHint}</span>{/if}
 					</label>
 				{:else}
 					<!-- Sin conexión el DNI no se guarda en el celu (como la lista, que solo tiene los
