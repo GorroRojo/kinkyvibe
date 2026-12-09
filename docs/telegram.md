@@ -311,6 +311,15 @@ funciones que `/calendario`).
 - Con `telegram_enriquecido`: «📤 Mandar a un chat» en cada evento y el link directo a un evento
   (abajo, «Mensajes enriquecidos y compartir»).
 
+### El bot en el sitio (0044)
+
+Discreto, como pidió gorrite: «Bot de Telegram» en el pie (Redes, abajo del canal) y, en
+`/calendario`, la línea «¿Usás Telegram? Preguntale al bot de Kinky Vibe por los próximos
+eventos.» abajo de la de las series. Los dos van a `https://t.me/<bot>` y solo se ven con el
+interruptor `telegram_bot` prendido y `TELEGRAM_BOT_USERNAME` cargado (`publicBot` en
+`src/lib/server/telegram/web.js`, que lo manda el layout de `(content)` como `bot`). La tarjeta
+«Telegram» de Mi rincón → Lo que sigo ya estaba (vincular la cuenta, arriba en «Fase 2»).
+
 ## Textos del bot (lo edita el panel)
 
 Pedido de gorrite (11/10): «¿Dónde puedo editar el wording de todas las cosas del bot?». En

@@ -91,7 +91,7 @@
 	export let form;
 
 	/** El evento se guarda en la base y se ve enseguida. */
-	const copy = saveCopy(data.savesToDb);
+	const copy = saveCopy();
 
 	// «¿Es parte de una serie?» al duplicar un evento que no está en ninguna: crear una serie nueva con el nombre sugerido, agregarlo a una que existe o no.
 	const seriesPrompt = data.seriesPrompt;
@@ -440,10 +440,7 @@
 			submitting = false;
 			submittingMode = '';
 			confirming = false;
-			if (result.type === 'success')
-				announce(
-					'¡Listo! ' + savedSummary({ savedToDb: result.data?.savedToDb, pr: result.data?.publish })
-				);
+			if (result.type === 'success') announce('¡Listo! ' + savedSummary());
 			if (result.type === 'failure') {
 				publishError = String(result.data?.error ?? 'No se pudo guardar.');
 				if (result.data?.slugError) {
@@ -542,64 +539,32 @@
 					{#if form.mode === 'borrador'}
 						El evento se guardó como <strong>no listado</strong>: no aparece en el calendario, pero
 						se puede ver con el link.
-					{:else if form.publish && form.publish.state !== 'merged' && !form.savedToDb}
-						El evento se guardó y se <strong>publica</strong> solo cuando pasen las pruebas.
 					{:else}
 						El evento se <strong>publicó</strong>.
 					{/if}
 				</p>
 				<p>
-					{form.savedToDb
-						? 'Ya está en'
-						: form.publish
-							? 'Cuando se publique va a estar en'
-							: 'Va a estar en'}
+					Ya está en
 					<a href={form.eventUrl} target="_blank" rel="noreferrer"
 						><strong>kinkyvibe.ar{form.eventUrl}</strong></a
 					>
 				</p>
-				{#if form.savedToDb}
-					<p class="note" id="done-db">
-						✅ Ya se ve en el sitio.{#if form.publish}{' '}La imagen copiada del original tarda unos
-							minutos: <PublishStatus pr={form.publish} />{/if}
-					</p>
-				{:else}
-					<p class="note">
-						⏳ {#if form.publish}<PublishStatus pr={form.publish} />{:else}El sitio tarda unos
-							minutos (normalmente entre 2 y 5) en actualizarse.{/if} Si el link da error al principio,
-						esperá un poco y recargá. Si pasan más de 15 minutos, avisale a
-						<a href="https://t.me/Gorro_Rojo">@Gorro_Rojo</a>.
-					</p>
-				{/if}
+				<p class="note" id="done-db">
+					✅ Ya se ve en el sitio.{#if form.publish}{' '}La imagen copiada del original tarda unos
+						minutos: <PublishStatus pr={form.publish} />{/if}
+				</p>
 				{#if form.venueSaved}
 					<p class="note" id="done-venue">📍 El lugar quedó elegido para el evento.</p>
 				{/if}
 				{#each form.warnings ?? [] as warning}
 					<Notice tone="warn">{warning}</Notice>
 				{/each}
-				{#if form.savedToDb}
-					<p class="small">
-						Guardado en la base, con historial{#if form.publish}{' '}· La imagen va en el
-							<a href={form.publish.url} target="_blank" rel="noreferrer"
-								>PR #{form.publish.number}</a
-							>{/if}.
-					</p>
-				{:else}<p class="small">
-						{#if form.publish}Guardado en el <a
-								href={form.publish.url}
-								target="_blank"
-								rel="noreferrer">PR #{form.publish.number}</a
-							>{:else}Cambio guardado en GitHub: <a
-								href={form.commitUrl}
-								target="_blank"
-								rel="noreferrer">ver el commit</a
-							>{/if}
-						· Archivos: {#each form.files ?? [] as f, i}<code>{f}</code>{i <
-							(form.files?.length ?? 0) - 1
-								? ', '
-								: ''}{/each}
-					</p>{/if}
-				{#if form.savedToDb && form.slug}
+				<p class="small">
+					Guardado en la base, con historial{#if form.publish}{' '}· La imagen va en el
+						<a href={form.publish.url} target="_blank" rel="noreferrer">PR #{form.publish.number}</a
+						>{/if}.
+				</p>
+				{#if form.slug}
 					<p class="buttons" id="done-next">
 						<a class="button" href={eventHref(form.slug)}>Abrir el evento</a>
 						<a class="button secondary" href={eventHref(form.slug, 'editar')}>Seguir editando</a>
@@ -608,7 +573,7 @@
 				<p class="buttons">
 					<a
 						class="button"
-						class:secondary={form.savedToDb && form.slug}
+						class:secondary={form.slug}
 						href="/admin/eventos/nuevo"
 						data-sveltekit-reload>Cargar otro evento</a
 					>
@@ -936,7 +901,7 @@
 					</dl>
 					<!-- Lo atado al original en la base (eventos/duplicar.js); el mismo que la agenda. -->
 					<CopyChoices options={data.copyOptions ?? []} id="copiar" />
-					<FilePreview content={generated.md} savesToDb={data.savesToDb} />
+					<FilePreview content={generated.md} />
 
 					<div class="bar publish">
 						<button
