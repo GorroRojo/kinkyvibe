@@ -55,6 +55,7 @@ export { TICKET_CODE_LENGTH, normalizeTicketCode };
  *   email_problem_at?: number | null,
  *   refunded_at?: number | null, refunded_by?: string | null,
  *   mp_fee_amount?: number | null, refunded_amount?: number | null,
+ *   charged_amount?: number, charged_fee_amount?: number,
  *   client_hash?: string | null, needs_review?: 'late_payment' | 'duplicate_payment' | null,
  *   review_detail?: string | null, channel?: 'online' | 'puerta' | 'manual',
  *   admin_note?: string | null, ticket_tier?: string | null,

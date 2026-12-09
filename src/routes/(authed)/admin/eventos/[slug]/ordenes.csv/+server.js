@@ -100,6 +100,11 @@ async function entriesCsv({ locals, url, params, platform }, only) {
 		// Lo devuelto de una compra que sigue en pie (`refunded_amount`: reembolso parcial de MP o la
 		// diferencia de un pase a otro evento); lo cobrado es `total` + `monto_extras` − esto.
 		'reembolso_parcial',
+		// Lo cobrado aparte con «Cobrar la diferencia» al pasarla a un evento más caro (los cobros
+		// aprobados menos lo devuelto de ellos, `charged_amount`; decisión 0062) y la comisión de MP
+		// de esos pagos: lo cobrado en total es `total` + `monto_extras` − `reembolso_parcial` + esto.
+		'diferencia_cobrada',
+		'comision_mp_diferencia',
 		// Cuándo se marcó «Facturada» (vacío = sin facturar).
 		'facturada',
 		'pago_mp',
@@ -166,6 +171,12 @@ async function entriesCsv({ locals, url, params, platform }, only) {
 				o.refunded_at ? (o.refunded_by ?? 'Mercado Pago') : '',
 				first && o.status === 'approved' && Number(o.refunded_amount ?? 0) > 0
 					? Number(o.refunded_amount)
+					: '',
+				first && o.status === 'approved' && Number(o.charged_amount ?? 0) > 0
+					? Number(o.charged_amount)
+					: '',
+				first && o.status === 'approved' && Number(o.charged_amount ?? 0) > 0
+					? Number(o.charged_fee_amount ?? 0)
 					: '',
 				o.invoiced_at ? new Date(o.invoiced_at) : '',
 				o.mp_payment_id,

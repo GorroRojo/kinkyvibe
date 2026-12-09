@@ -97,6 +97,12 @@ export async function load({ locals, url, params, platform, setHeaders, fetch })
 		(s, o) => s + (o.status === 'approved' ? Number(o.refunded_amount) || 0 : 0),
 		0
 	);
+	// Lo cobrado aparte con «Cobrar la diferencia» al pasar compras (decisión 0062): ya está en
+	// `revenue` (REVENUE_SQL) y su comisión de MP en `mpFee`.
+	const charged = orders.reduce(
+		(s, o) => s + (o.status === 'approved' ? Number(o.charged_amount) || 0 : 0),
+		0
+	);
 	return {
 		chart,
 		types,
@@ -107,6 +113,7 @@ export async function load({ locals, url, params, platform, setHeaders, fetch })
 			mpFee,
 			mpFeeEstimated,
 			partialRefunds,
+			charged,
 			held: heldBreakdown(orders, now)
 		},
 		// Avance contra la meta de venta (`meta_venta`; la de plata, neta de la comisión de MP), o

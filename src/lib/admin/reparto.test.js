@@ -92,6 +92,49 @@ describe('eventIncome con lo devuelto de órdenes que siguen aprobadas', () => {
 	});
 });
 
+describe('eventIncome con las diferencias cobradas aparte (decisión 0062)', () => {
+	it('suma `charged_amount` en su fila de MP y antes del evento, menos su comisión', () => {
+		const income = eventIncome([
+			// Transferencia que pagó aparte $ 4.000 de diferencia (MP cobró $ 300 de comisión).
+			order({
+				payment_method: 'transferencia',
+				total: 10000,
+				charged_amount: 4000,
+				charged_fee_amount: 300
+			}),
+			// MP con recargo, una diferencia y un reembolso parcial de la compra.
+			order({
+				total: 10600,
+				surcharge_amount: 600,
+				refunded_amount: 1000,
+				charged_amount: 2000,
+				charged_fee_amount: 150
+			}),
+			// Reembolsada entera: no cuenta nada, tampoco lo cobrado aparte.
+			order({ status: 'refunded', total: 10000, charged_amount: 3000 })
+		]);
+		expect(income.gross).toBe(10000 + 4000 + (10600 - 1000) + 2000);
+		expect(income.mpFee).toBe(300 + 600 + 150);
+		expect(income.presale).toBe(10000 + (4000 - 300) + (10000 - 1000) + (2000 - 150));
+		expect(income.charged).toEqual({ orders: 2, amount: 6000 });
+		const row = income.rows.find((r) => r.key === 'diferencia');
+		expect(row).toMatchObject({ orders: 2, tickets: 0, amount: 6000, mpFee: 450 });
+		expect(row?.label).toBe('Diferencias cobradas al pasar compras (Mercado Pago)');
+		// La fila de la transferencia no se lleva lo cobrado por MP.
+		expect(income.rows.find((r) => r.key === 'transferencia')?.amount).toBe(10000);
+	});
+
+	it('en el reparto, sin elegir, lo tiene quien tiene lo de Mercado Pago', () => {
+		const income = eventIncome([
+			order({ total: 10000, charged_amount: 4000, charged_fee_amount: 300 })
+		]);
+		const account = { ...emptyAccount(), holders: { mercadopago: 'Ana' } };
+		const r = computeAccount(income, account);
+		const ana = r.parties.find((p) => p.name === 'Ana');
+		expect(ana?.held).toBe(10000 + 4000 - 300);
+	});
+});
+
 describe('el Fondo, orden por orden', () => {
 	it('cubrió más de lo que recibió: el Fondo le pasa la diferencia al evento', () => {
 		const income = eventIncome([

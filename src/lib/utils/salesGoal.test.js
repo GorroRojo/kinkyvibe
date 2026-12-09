@@ -12,7 +12,9 @@ import {
 	goalToForm,
 	netRevenue,
 	orderMpFee,
+	orderRevenue,
 	parseSalesGoal,
+	paymentRevenue,
 	salesGoalProblem,
 	storedSalesGoal
 } from './salesGoal.js';
@@ -122,6 +124,31 @@ describe('lo neto: lo cobrado menos la comisión de Mercado Pago', () => {
 		expect(netRevenue({ revenue: 100000, mpFee: 2000 })).toBe(98000);
 		expect(netRevenue({ revenue: 0, mpFee: 0 })).toBe(0);
 		expect(netRevenue({ revenue: 10, mpFee: 50 })).toBe(0);
+	});
+});
+
+describe('lo cobrado aparte con una diferencia (decisión 0062)', () => {
+	it('orderRevenue suma `charged_amount`; paymentRevenue es solo lo del pago de la orden', () => {
+		const o = { total: 10000, refunded_amount: 1500, charged_amount: 4000 };
+		expect(paymentRevenue(o)).toBe(8500);
+		expect(orderRevenue(o)).toBe(12500);
+		expect(orderRevenue({ total: 10000 })).toBe(10000);
+		// Todo devuelto del pago de la orden: queda lo cobrado aparte.
+		expect(orderRevenue({ total: 5000, refunded_amount: 9000, charged_amount: 2000 })).toBe(2000);
+	});
+
+	it('orderMpFee suma la comisión de las diferencias, sea cual sea el medio de la orden', () => {
+		expect(
+			orderMpFee({ payment_method: 'transferencia', surcharge_amount: 0, charged_fee_amount: 300 })
+		).toBe(300);
+		expect(
+			orderMpFee({
+				payment_method: 'mercadopago',
+				surcharge_amount: 360,
+				mp_fee_amount: 350,
+				charged_fee_amount: 150
+			})
+		).toBe(500);
 	});
 });
 

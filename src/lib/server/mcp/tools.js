@@ -194,6 +194,9 @@ export function orderForClaude(o) {
 		// Lo devuelto de una compra que sigue en pie (reembolso parcial de MP o la diferencia de un
 		// pase a otro evento), como «Reembolso parcial» en la tarjeta.
 		reembolso_parcial: o.refundedAmount || undefined,
+		// Lo cobrado aparte con «Cobrar la diferencia» al pasarla a un evento más caro (decisión
+		// 0062): ya está en los totales de la venta.
+		diferencia_cobrada: o.chargedAmount || undefined,
 		cambio_de_precio: o.priceChange || undefined,
 		nota: o.note || undefined,
 		entradas: o.holders.length

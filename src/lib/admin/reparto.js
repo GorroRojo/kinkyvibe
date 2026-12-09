@@ -56,6 +56,9 @@ import { formatARS as fmtARS } from '$lib/utils/money.js';
  * @prop {ExtraIncome[]} extrasLines los extras, uno por uno (si se tienen las filas de
  *   `order_extras`)
  * @prop {{ orders: number, amount: number }} refunded reembolsadas: no cuentan (con sus extras)
+ * @prop {{ orders: number, amount: number }} [charged] lo cobrado aparte con «Cobrar la diferencia»
+ *   al pasar una compra a un evento más caro (decisión 0062; `charged_amount`), ya sumado en
+ *   `gross` y en `presale` (sin su comisión de MP, que va en `mpFee`) y en la fila `diferencia`
  * @prop {{ orders: number, amount: number }} [partial] lo devuelto de órdenes que siguen aprobadas
  *   (`refunded_amount`: reembolsos parciales de MP y la diferencia de «Pasar a otro evento»), ya
  *   restado de lo de arriba (las fotos de antes no lo tienen)
@@ -70,7 +73,8 @@ const SOURCE_LABELS = /** @type {Record<string, string>} */ ({
 	'puerta-transferencia': 'Puerta: transferencia',
 	'puerta-mercadopago': 'Puerta: Mercado Pago',
 	'puerta-otro': 'Puerta: otro medio',
-	manual: 'Cargadas a mano en el panel'
+	manual: 'Cargadas a mano en el panel',
+	diferencia: 'Diferencias cobradas al pasar compras (Mercado Pago)'
 });
 
 /** Quién puede tener plata o pagar algo, además de las personas: la caja de Kinky Vibe. */
@@ -114,7 +118,12 @@ const int = (x) => {
  * diferencia de «Pasar a otro evento», decisión 0062) se resta de lo que entró (`partial` dice
  * cuánto), igual que en «Recaudado» (`REVENUE_SQL`).
  *
- * @param {(Pick<Order, 'status' | 'quantity' | 'total' | 'payment_method' | 'channel' | 'surcharge_amount' | 'fondo_amount' | 'fondo_contribution'> & { id?: string, extras_amount?: number | null, refunded_amount?: number | null })[]} orders
+ * Lo cobrado aparte con «Cobrar la diferencia» (`charged_amount`, migración 0090, decisión 0062)
+ * es plata de la orden, del evento en el que está: va en su propia fila (`diferencia`, siempre
+ * Mercado Pago, sea cual sea el medio de la orden) y en lo de antes del evento (`presale`), menos
+ * la comisión que cobró MP por esos pagos (`charged_fee_amount`, en `mpFee`: no tienen recargo).
+ *
+ * @param {(Pick<Order, 'status' | 'quantity' | 'total' | 'payment_method' | 'channel' | 'surcharge_amount' | 'fondo_amount' | 'fondo_contribution'> & { id?: string, extras_amount?: number | null, refunded_amount?: number | null, charged_amount?: number | null, charged_fee_amount?: number | null })[]} orders
  * @param {Map<string, { id: string, name: string, price: number, quantity: number }[]>} [extrasByOrder]
  * @returns {Income}
  */
@@ -132,6 +141,7 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 		extras: 0,
 		refunded: { orders: 0, amount: 0 },
 		partial: { orders: 0, amount: 0 },
+		charged: { orders: 0, amount: 0 },
 		awaiting: { orders: 0, amount: 0 }
 	};
 	/** @type {Map<string, ExtraIncome>} */
@@ -193,6 +203,30 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 		// Lo que pagó por las entradas: sin el recargo (de MP) ni el aporte (del Fondo) ni lo devuelto.
 		out[part === 'puerta' ? 'door' : 'presale'] += total - fee - contribution - back;
 		out.extras += extras;
+		// Lo cobrado aparte (una diferencia de un pase): su fila, siempre de MP y antes del evento.
+		const charged = Math.max(0, int(o.charged_amount));
+		if (charged > 0) {
+			const chargedFee = Math.max(0, int(o.charged_fee_amount));
+			const c = by.get('diferencia') ?? {
+				key: 'diferencia',
+				label: incomeLabel('diferencia'),
+				part: /** @type {'preventa'} */ ('preventa'),
+				orders: 0,
+				tickets: 0,
+				amount: 0,
+				extras: 0,
+				mpFee: 0
+			};
+			c.orders += 1;
+			c.amount += charged;
+			c.mpFee += chargedFee;
+			by.set('diferencia', c);
+			out.charged.orders += 1;
+			out.charged.amount += charged;
+			out.gross += charged;
+			out.mpFee += chargedFee;
+			out.presale += charged - chargedFee;
+		}
 		if (extras > 0 && o.id) {
 			for (const x of extrasByOrder.get(o.id) ?? []) {
 				const amount = int(x.price) * int(x.quantity);
@@ -229,6 +263,10 @@ export function cleanIncome(raw) {
 		partial: {
 			orders: int(raw.partial?.orders),
 			amount: int(raw.partial?.amount)
+		},
+		charged: {
+			orders: int(raw.charged?.orders),
+			amount: int(raw.charged?.amount)
 		}
 	};
 }
@@ -965,8 +1003,12 @@ export function computeAccount(income, data) {
 	}
 	// La plata cobrada: cada fuente la tiene alguien (sin el recargo de MP: se lo quedó MP), con los
 	// extras de esa fuente (entraron con el mismo pago). Sin elegir, la Caja KV.
+	// Las diferencias cobradas entran a la misma cuenta de Mercado Pago que las ventas online: sin
+	// elegir, las tiene quien tiene esas.
 	for (const row of income.rows) {
-		party(data.holders[row.key] || CAJA).held += row.amount + int(row.extras) - row.mpFee;
+		const holder =
+			data.holders[row.key] || (row.key === 'diferencia' ? data.holders.mercadopago : '') || CAJA;
+		party(holder).held += row.amount + int(row.extras) - row.mpFee;
 	}
 	for (const x of data.otherIncome) if (x.amount > 0) party(x.heldBy || CAJA).held += x.amount;
 	/**

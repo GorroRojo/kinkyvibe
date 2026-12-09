@@ -31,6 +31,7 @@
 	import OrderEditor from './OrderEditor.svelte';
 	import OrderHistory from './OrderHistory.svelte';
 	import OrderMove from './OrderMove.svelte';
+	import OrderCharges from './OrderCharges.svelte';
 	import { announceResult } from '$lib/admin/announce.js';
 	import {
 		EMAIL_PROBLEM,
@@ -155,6 +156,7 @@
 				o.refundedAmount
 			)} (quedan {formatARS(left)})
 		</p>{/if}
+	{#if o.charges?.length}<OrderCharges {o} {form} />{/if}
 	{#if o.priceChange}<p class="admin-note">{o.priceChange}</p>{/if}
 	{#if o.note}
 		<!-- Nota de la carga a mano o de la venta en la puerta (solo en el panel). -->
@@ -298,6 +300,13 @@
 								Las entradas quedan anuladas (el control de ingreso las rechaza), se libera el cupo y
 								el uso del código, sale de los totales y le avisamos por mail.
 							</p>
+							{#if o.chargedAmount}
+								<p class="note">
+									Además le devolvemos por Mercado Pago la diferencia que pagó aparte ({formatARS(
+										o.chargedAmount
+									)}).
+								</p>
+							{/if}
 							<form method="POST" action="?/refund" use:enhance={submitRefund}>
 								<input type="hidden" name="order" value={o.id} />
 								<button

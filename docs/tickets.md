@@ -664,8 +664,42 @@ textos de políticas ni los mails a quien compra lo ofrece.
     pasa después de devolver por MP (otra compra ocupó el lugar), se anota igual, una vez, con una
     fila «Diferencia devuelta (el pase no salió)» y `order.move_refund` en Actividad; reintentar
     con la misma diferencia no le pide de nuevo a MP.
-- **Más caro**: se pasa igual, sin cobrar la diferencia. «Cobrar la diferencia» con un link de
-  pago llega en el segundo PR del plan `mover-compra-diferencia`.
+- **Más caro** (dos botones): «Cobrar la diferencia ($ X)» (`difference=charge`) o «Pasar igual,
+  sin cobrar la diferencia». Cobrarla (`src/lib/server/tickets/charges.js`, tabla
+  `order_charges`, migración 0090):
+  - En la misma tanda del pase se crea un cobro pendiente por **exactamente** la diferencia, atado
+    a la orden y a la fila del historial («Diferencia a cobrar»). Hace falta que la compra tenga
+    mail.
+  - Después se crea la preferencia de Checkout Pro (la misma integración de las entradas y las
+    propinas: `external_reference` `diferencia:<id>`, un ítem, vuelta a `/entradas/<orden>/estado`,
+    vence a los 14 días, A CONFIRMAR) con la clave `charge-<id>-<vence>`, y sale el mail «Falta
+    pagar la diferencia» con el botón «Pagar $ X» (`buildDifferenceChargeEmail`).
+  - La tarjeta muestra «Diferencia a cobrar: $ X, pendiente» con «Copiar link» y «Reenviar link»
+    (acción `chargeLink`: crea el link si no se pudo al pasarla, lo renueva si venció y lo vuelve
+    a mandar; queda `order.charge_link` en Actividad).
+  - El webhook de MP reconoce `diferencia:` (como `propina:`) y lo aplica al cobro
+    (`applyChargePayment`: monto y moneda exactos, la máquina de estados de las órdenes,
+    idempotente). Pagada: «Diferencia cobrada» en el historial y `order.charge_paid` en Actividad.
+    La compra no cambia: si no se paga, no cambia nada más.
+  - Las cuentas: lo cobrado queda sumado en la orden (`charged_amount`, menos lo devuelto del
+    cobro en MP; `charged_fee_amount`, la comisión que cobró MP), en la misma tanda que el cambio
+    del cobro (`syncOrderChargesStatement`). Con eso suma en «Recaudado» (`REVENUE_SQL`; Ventas ›
+    Totales dice «con $ X de diferencias cobradas aparte»), lo neto y la meta (`MP_FEE_SQL`),
+    Estadísticas, «Entradas este mes», Gastos y reparto y la ganancia (fila «Diferencias cobradas
+    al pasar compras (Mercado Pago)», sin recargo: su comisión se resta), Personas, el CSV
+    (`diferencia_cobrada`, `comision_mp_diferencia`) y el conector (`diferencia_cobrada`). El aviso
+    de MP guarda la comisión y un reembolso parcial del cobro; uno total o un contracargo lo pasa a
+    reembolsado y deja de sumar. Se pagó con un pago aparte: lo de facturar y lo que se puede
+    devolver del pago de la orden siguen siendo solo lo suyo (`PAYMENT_REVENUE_SQL`).
+  - Compras para facturar: cada cobro aprobado es otra fila («Diferencia», en el mes en que se
+    pagó) con su casilla (`order.charge_invoiced` en Actividad).
+  - «Reembolsar…» y «Reembolsar todas»: con la orden reembolsada, cada diferencia cobrada se
+    devuelve por MP (reembolso total del pago, clave `refund-charge-<id>`) y las pendientes se
+    anulan; el mensaje lo dice, y si MP no acepta, queda cobrada para hacerla a mano. En la lista
+    «Para devolver a mano» se ve lo cobrado aparte.
+  - Pasarla de nuevo: lo pagado aparte está en «Se pagó» y se resta de la diferencia nueva; una
+    diferencia sin pagar se anula (la reemplaza la del pase nuevo; «Diferencia a cobrar anulada» en
+    el historial, no se deshace).
 - **El resto de la plata**: la orden queda con sus montos y, como todo suma por
   `orders.event_slug`, pasa entera al evento nuevo, menos lo devuelto: Ventas, Estadísticas (por
   fecha de compra), «Entradas este mes» (el mes del evento nuevo), Gastos y reparto y la ganancia
@@ -696,8 +730,10 @@ textos de políticas ni los mails a quien compra lo ofrece.
   controles (y el mismo diálogo si pasa un límite), le devuelve los ingresos, los códigos (si
   siguen libres; no a una entrada que se pasó a otra persona después, ver
   [Pasar una entrada](#pasar-una-entrada)) y los extras que pasaron, y vuelve a mandar el mail.
-  Actividad anota `order.move` (con lo devuelto y los extras). **Un pase con plata devuelta no se
-  deshace**: el historial dice «se devolvió plata: no se deshace» y el servidor lo rechaza.
+  Actividad anota `order.move` (con lo devuelto o cobrado y los extras). **Un pase con plata
+  devuelta o con una diferencia a cobrar no se deshace** (tampoco la fila «Diferencia cobrada»):
+  el historial dice «se devolvió plata: no se deshace» o «se cobra una diferencia: no se
+  deshace» y el servidor lo rechaza.
 - Después de pasarla, la página va a Órdenes del evento nuevo, a esa compra, con el aviso arriba.
 
 #### Pasar una entrada

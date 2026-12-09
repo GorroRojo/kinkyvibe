@@ -1081,6 +1081,57 @@ export function buildDifferenceRefundEmail({ order, event, amount, contactEmail,
 }
 
 /**
+ * El link para pagar la diferencia al pasar su compra a un evento más caro (decisión 0062): un
+ * botón al checkout de Mercado Pago por exactamente la diferencia y hasta cuándo vale. Las entradas
+ * del evento nuevo le llegan en su propio mail. Sin texto propio (no hay plantilla editable).
+ *
+ * @param {{
+ *   order: import('./orders.js').Order,
+ *   event: { title: string },
+ *   amount: number,
+ *   payUrl: string,
+ *   expiresAt: number,
+ *   contactEmail: string,
+ *   origin?: string
+ * }} input `event`: el evento nuevo
+ */
+export function buildDifferenceChargeEmail({
+	order,
+	event,
+	amount,
+	payUrl,
+	expiresAt,
+	contactEmail,
+	origin
+}) {
+	const subject = `Falta pagar la diferencia · ${event.title}`;
+	const until = argDateTimeLong(new Date(expiresAt));
+	const html = mailLayout({
+		origin,
+		label: 'Diferencia',
+		titleHtml: 'Falta pagar la diferencia',
+		contentHtml: `<p>Hola ${escapeHtml(order.buyer_name)}, tu compra ahora es para <strong>${escapeHtml(event.title)}</strong>, que sale más. La diferencia es <strong>${escapeHtml(formatARS(amount))}</strong> y la podés pagar con Mercado Pago.</p>
+		<p>El link vale hasta el ${escapeHtml(until)}.</p>`,
+		button: { href: payUrl, label: `Pagar ${formatARS(amount)}` },
+		afterHtml: `<p style="${SMALL}">Las entradas del evento nuevo te llegan en otro mail.<br>${purchaseNumber(order)}<br>Si tenés alguna duda, respondé este mail o escribinos a ${escapeHtml(contactEmail)}.</p>`,
+		whyHtml: WHY_BOUGHT,
+		contactEmail
+	});
+	const text = [
+		'Falta pagar la diferencia',
+		'',
+		`Hola ${order.buyer_name}, tu compra ahora es para ${event.title}, que sale más. La diferencia es ${formatARS(amount)} y la podés pagar con Mercado Pago:`,
+		payUrl,
+		`El link vale hasta el ${until}.`,
+		'',
+		'Las entradas del evento nuevo te llegan en otro mail.',
+		purchaseNumber(order),
+		`Dudas: respondé este mail o escribinos a ${contactEmail}.`
+	].join('\n');
+	return { subject, html, text };
+}
+
+/**
  * Email con los datos para transferir (orden `awaiting_transfer`). Sin DNI ni datos de otras
  * entradas: solo lo necesario para pagar.
  *

@@ -6,7 +6,7 @@
 	 */
 	import '$lib/admin/panel-forms.scss';
 	import { CheckCheck } from '@lucide/svelte';
-	import { Card, EmptyState, PageHeader } from '$lib/components/ui';
+	import { Badge, Card, EmptyState, PageHeader } from '$lib/components/ui';
 	import InvoicedCheck from '$lib/components/admin/InvoicedCheck.svelte';
 	import { eventHref } from '$lib/admin/nav.js';
 	import { fmtDate, fmtDateTime } from '$lib/admin/format.js';
@@ -59,7 +59,7 @@
 				<p class="kv-note">Este mes no tiene compras facturadas.</p>
 			{/if}
 			<ul class="list">
-				{#each g.orders as o (o.id)}
+				{#each g.orders as o (o.key)}
 					<li>
 						<div class="main">
 							<div class="kv-row">
@@ -68,16 +68,23 @@
 								>
 								<b class="num">{formatARS(o.total)}</b>
 								<b>{o.name}</b>
+								{#if o.chargeId}<Badge tone="info">Diferencia</Badge>{/if}
 							</div>
 							<div class="muted small">
 								<a href={eventHref(o.slug, 'ordenes')}>{o.event}</a
 								>{#if o.eventStart}{' '}({fmtDate(o.eventStart)}){/if}
-								· comprada {fmtDateTime(o.createdAt)} · {PAYMENT_METHOD[o.method] ?? o.method} · {SALE_CHANNEL_SINGULAR[
-									o.channel
-								]}
+								{#if o.chargeId}
+									· diferencia de un pase a este evento, pagada aparte {fmtDateTime(o.createdAt)} · Mercado
+									Pago
+								{:else}
+									· comprada {fmtDateTime(o.createdAt)} · {PAYMENT_METHOD[o.method] ?? o.method} · {SALE_CHANNEL_SINGULAR[
+										o.channel
+									]}
+								{/if}
 							</div>
 						</div>
 						<InvoicedCheck
+							chargeId={o.chargeId ?? ''}
 							orderId={o.id}
 							bind:invoicedAt={o.invoicedAt}
 							bind:invoicedBy={o.invoicedBy}

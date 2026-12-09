@@ -79,6 +79,9 @@ export async function eventOrderRows(db, slug, config, now = Date.now()) {
 		// Reembolso parcial hecho desde el panel de MP (la orden sigue aprobada; migración 0069) y la
 		// comisión que informó MP (null = no la informó: se estima con el recargo).
 		refundedAmount: o.status === 'approved' ? (o.refunded_amount ?? 0) : 0,
+		// Lo cobrado aparte con «Cobrar la diferencia» (los cobros aprobados menos lo devuelto de
+		// ellos; migración 0090): «Reembolsar…» lo devuelve por MP aparte (charges.js).
+		chargedAmount: o.status === 'approved' ? Number(o.charged_amount ?? 0) : 0,
 		mpFee:
 			o.payment_method === 'mercadopago' || o.payment_method === 'paypal'
 				? (o.mp_fee_amount ?? null)

@@ -5,7 +5,8 @@
  * nada (las páginas se ven como antes).
  *
  * - lo que entró, sumado en SQL por evento, canal y medio de pago (con lo devuelto de las que
- *   siguen aprobadas, `refunded_amount`, con su tope por orden): `eventIncome` es lineal en cada
+ *   siguen aprobadas, `refunded_amount`, con su tope por orden, y lo cobrado aparte con una
+ *   diferencia, `charged_amount` y su comisión): `eventIncome` es lineal en cada
  *   columna, así que sumar las órdenes antes de pasárselas da lo mismo que pasarlas una por
  *   una (lo que importa para la ganancia; la cantidad de órdenes por fuente no se usa);
  * - lo guardado de cada cuenta (`event_accounts`);
@@ -52,7 +53,9 @@ export function profitsQuery(slugs) {
 									SUM(COALESCE(fondo_contribution, 0)) AS fondo_contribution,
 									SUM(COALESCE(extras_amount, 0)) AS extras_amount,
 									SUM(MIN(MAX(COALESCE(refunded_amount, 0), 0), MAX(total, 0)))
-										AS refunded_amount
+										AS refunded_amount,
+									SUM(MAX(COALESCE(charged_amount, 0), 0)) AS charged_amount,
+									SUM(MAX(COALESCE(charged_fee_amount, 0), 0)) AS charged_fee_amount
 								FROM orders WHERE status = 'approved' AND ${where}
 								GROUP BY event_slug, channel, payment_method`
 							)
