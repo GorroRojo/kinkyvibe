@@ -12,6 +12,7 @@ import { authorLinksFrom } from '$lib/utils/jsonLd.js';
 import { wikiLinkedTags } from '$lib/server/wiki/site.js';
 import { linksHere } from '$lib/server/contenido/loQueEnlaza.js';
 import { materialCard } from '$lib/server/ogObjeto.js';
+import { noaiPorPostEnabled } from '$lib/server/flags.js';
 
 /** @type {import("./$types").PageServerLoad} */
 export async function load({ params, platform, locals, setHeaders }) {
@@ -44,8 +45,12 @@ export async function load({ params, platform, locals, setHeaders }) {
 	const related = currentRelated(relatedPostsFor(post.meta, posts));
 	// Lo demás, a la par. La venta mira solo qué eventos son y cuándo empiezan (el lugar vinculado
 	// cambia el «Dónde», nada más): no espera a los lugares.
-	const [withPlaces, ticketStates, pronouns, personas, wikiTags, linksHereList] = await Promise.all(
-		[
+	// Prototipo «noai» por publicación: `noai: true` en los datos del material (va a `extra`).
+	const noaiAsked = [true, 'true', 'sí', 'si', 'yes', '1'].includes(
+		/** @type {{ noai?: unknown }} */ (post.meta).noai
+	);
+	const [withPlaces, ticketStates, pronouns, personas, wikiTags, linksHereList, noaiOn] =
+		await Promise.all([
 			// Un lugar vinculado manda sobre el «Dónde» del .md de cada evento.
 			relatedWithVenuePlaces(getDB(platform), related),
 			// «Comprar entradas» / «Agotadas» en las tarjetas de "Más cosas de…".
@@ -55,9 +60,10 @@ export async function load({ params, platform, locals, setHeaders }) {
 			personasForPage(platform, post.meta),
 			// Las etiquetas cuyo chip lleva a la Kinkipedia.
 			wikiLinkedTags(platform, post.meta?.tags).catch(() => []),
-			linksHereP
-		]
-	);
+			linksHereP,
+			// Prototipo «noai» por publicación (interruptor `noai_por_post`, apagado).
+			noaiAsked ? noaiPorPostEnabled(platform) : false
+		]);
 	// Sin portada, la vista previa propia del material (docs/compartir.md); si falla, la por defecto.
 	const ogCard = await materialCard(platform, params.post, { meta: post.meta, wikiTags }).catch(
 		(e) => {
@@ -79,6 +85,7 @@ export async function load({ params, platform, locals, setHeaders }) {
 		// de la lista que ve cualquiera, nunca de lo que ve quien tiene sesión.
 		authorLinks: authorLinksFrom(post.meta.authors, posts, post.meta.postID),
 		wikiTags,
-		linksHere: linksHereList
+		linksHere: linksHereList,
+		noai: noaiAsked && Boolean(noaiOn)
 	};
 }

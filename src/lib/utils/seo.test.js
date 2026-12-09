@@ -672,4 +672,12 @@ describe('seoTags', () => {
 			expect(tags).not.toHaveProperty(key);
 		}
 	});
+	it('noai suma «noai, noimageai» a robots (prototipo noai_por_post)', () => {
+		const img = { url: 'https://sitio.test/a.webp' };
+		expect(asMap(seoTags({ ...base, image: img, noai: true })).robots).toBe('noai, noimageai');
+		expect(asMap(seoTags({ ...base, image: img, noai: true, noindex: true })).robots).toBe(
+			'noindex, noai, noimageai'
+		);
+		expect(asMap(seoTags({ ...base, image: img }))).not.toHaveProperty('robots');
+	});
 });

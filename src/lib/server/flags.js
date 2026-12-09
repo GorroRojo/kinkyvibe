@@ -229,6 +229,17 @@ export const FLAGS = Object.freeze({
 			'(docs/estilo.md, «Carrusel de la portada»). `?carrousel` lo muestra apagado solo en ' +
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
+	},
+	noai_por_post: {
+		label: '«noai» por publicación (prototipo)',
+		description:
+			'Prototipo para mirar: un material con `noai: true` en sus datos le pide a las ' +
+			'herramientas de IA que no usen su texto ni sus imágenes para entrenar (etiqueta ' +
+			'«robots: noai, noimageai») y lo dice al pie. Apagado, no cambia nada.',
+		tech:
+			'`noai` del material (va a `extra`, sin migración), seoTags() en src/lib/utils/seo.js. ' +
+			'robots.txt sigue igual (docs/seo.md).',
+		envVar: 'NOAI_POR_POST_ENABLED'
 	}
 });
 
@@ -439,6 +450,15 @@ export function fediversoEnabled(platform) {
  */
 export function carruselPortadaEnabled(platform) {
 	return isFlagOn(getDB(platform), 'carrusel_portada');
+}
+
+/**
+ * Atajo para las rutas: ¿está prendido el prototipo de «noai» por publicación? (docs/seo.md).
+ *
+ * @param {App.Platform | undefined} platform
+ */
+export function noaiPorPostEnabled(platform) {
+	return isFlagOn(getDB(platform), 'noai_por_post');
 }
 
 /**

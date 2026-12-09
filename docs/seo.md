@@ -168,6 +168,12 @@ todos, sin grupo propio: `Googlebot`, `Bingbot`, `OAI-SearchBot` y `ChatGPT-User
 aparecer (con link) en las respuestas de ChatGPT, Perplexity, Claude y Google sin que sus textos
 entren a un entrenamiento. Lo cuida `robots.test.js`; para sumar uno nuevo, a las dos listas.
 
+**Prototipo «noai» por publicación** (interruptor `noai_por_post`, apagado): un material con
+`noai: true` en sus datos lleva `<meta name="robots" content="noai, noimageai">` y una línea al pie
+(«Pedimos que este texto y sus imágenes no se usen para entrenar IA.»). `noai` y `noimageai` no
+son estándar (salieron de DeviantArt, 2022) y pocos bots les hacen caso: es una señal más, no
+reemplaza a `robots.txt`.
+
 `robots.txt` es un pedido, no una barrera: algunos bots (Bytespider, por ejemplo) no le hacen caso.
 **Paso opcional en el panel de Cloudflare (gorrite)**: el ajuste para bloquear bots de IA
 («Block AI bots», en Security › Bots o en AI Crawl Control, según cómo lo muestre el panel)

@@ -40,6 +40,8 @@
 	/** @type {string | null | undefined} */
 	export let ogUrl = undefined;
 	export let noindex = false;
+	/** prototipo `noai_por_post`: «robots: noai, noimageai» */
+	export let noai = false;
 	/** @type {Readonly<Required<import('$lib/utils/seo.js').PreviewImage>> | null | undefined} */
 	export let card = undefined;
 
@@ -56,7 +58,8 @@
 			card ?? cardImage('default', linkPreviewOf($page.data))
 		),
 		type,
-		noindex
+		noindex,
+		noai
 	});
 </script>
 
