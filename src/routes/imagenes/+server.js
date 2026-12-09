@@ -22,6 +22,7 @@
  */
 import { error, json } from '@sveltejs/kit';
 import { getDB } from '$lib/server/db';
+import { panelSource } from '$lib/server/contenido/author.js';
 import { readBytesCapped } from '$lib/server/http/body.js';
 import { imageAccess } from '$lib/server/media/access.js';
 import {
@@ -51,6 +52,14 @@ import {
 import { currentSiteTags } from '$lib/utils/siteTags.js';
 
 const NO_STORE = { 'cache-control': 'private, no-store' };
+
+/**
+ * De dónde viene la subida, para el historial (lo escribe saveObject()): Mi rincón o el panel
+ * (o el conector de Claude, con `panelSource`).
+ * @param {{ role: string }} access
+ */
+const uploadSource = (access) =>
+	access.role === 'admin' ? panelSource('panel') : { source: /** @type {const} */ ('cuenta') };
 
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ locals, platform, url }) {
@@ -171,7 +180,7 @@ export async function POST({ locals, platform, request }) {
 				db,
 				platform?.env?.MEDIA,
 				{ bytes, title: String(form.get('name') ?? ''), name: file.name },
-				{ actor: access.actor }
+				{ actor: access.actor, ...uploadSource(access) }
 			);
 			return json({ file: saved, created }, { status: created ? 201 : 200, headers: NO_STORE });
 		} catch (e) {
@@ -221,7 +230,7 @@ export async function POST({ locals, platform, request }) {
 				// Sus colores, sacados en el navegador (JSON; storeImage guarda solo los válidos).
 				colors: String(form.get('colors') ?? '').slice(0, 200)
 			},
-			{ actor: access.actor }
+			{ actor: access.actor, ...uploadSource(access) }
 		);
 		return json({ image, created }, { status: created ? 201 : 200, headers: NO_STORE });
 	} catch (e) {

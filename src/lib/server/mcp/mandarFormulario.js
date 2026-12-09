@@ -28,7 +28,7 @@ import {
 } from '$lib/server/formularios/store.js';
 import { parseLocalDate } from '$lib/server/tickets/discounts.js';
 import { mailsPaused } from '$lib/server/emergencia.js';
-import { argDeadline } from '$lib/utils/dates.js';
+import { arClock, argDeadline } from '$lib/utils/dates.js';
 import { oneLine } from '$lib/utils/formularios.js';
 import { FORM_TYPE, findForm, overlapsSurvey } from './formularios.js';
 import { failMessage, isFail, runPanelAction } from './objetos.js';
@@ -383,5 +383,5 @@ export async function applyFormSend(ctx, p, { confirmedBy, request, who, refused
  * @param {number} at
  */
 function localInput(at) {
-	return new Date(at - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
+	return arClock(at).toISOString().slice(0, 16);
 }
