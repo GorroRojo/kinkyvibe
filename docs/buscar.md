@@ -6,9 +6,9 @@ si cambiás cómo se busca en cualquier lado, cambiá esto en el mismo PR. La gu
 sitio, el bot o el panel sale de acá (ver «La guía visible», abajo). Por qué es así:
 [0046](decisiones/0046-sintaxis-de-busqueda.md).
 
-> **Estado (28/10):** acordado con gorrite ([0046](decisiones/0046-sintaxis-de-busqueda.md)),
-> todavía no hecho en todos lados: la columna «Hoy» de cada tabla dice dónde ya anda, y cada PR que
-> lo aplica la actualiza.
+> Las tablas de operadores de este archivo las arma `npm run buscar:doc` desde el registro
+> (`OPERATORS` y `HELP_ROWS` en `searchSyntax.js`; ver «El registro de operadores», abajo): no se
+> editan a mano. La columna «Dónde» dice en qué buscadores anda cada uno.
 
 ## Los tres buscadores
 
@@ -69,11 +69,17 @@ propios, pero **todo lo que existe en los tres se escribe igual**.
 
 ### Texto
 
-| Escribís         | Qué hace                                                                                                                                                        | Ejemplo                | Hoy               |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ----------------- |
-| palabras sueltas | Tienen que estar todas, en cualquier campo y orden. Sitio y bot: perdona errores de tipeo y prefijos.                                                           | `cuerdas suspension`   | sitio, bot, panel |
-| `"frase"`        | Esas palabras juntas y en ese orden.                                                                                                                            | `"reduccion de danos"` | sitio, bot, panel |
-| `-palabra`       | Sin esa palabra. También `-"frase"`, `-#etiqueta`, `-evento:` (sin eventos) y `-evento:latex` (sin los eventos que dicen «latex»). Sola, muestra todo lo demás. | `taller -online`       | sitio, bot, panel |
+Las **palabras sueltas** tienen que estar todas, en cualquier campo y orden (sitio y bot: perdona
+errores de tipeo y prefijos): `cuerdas suspension`. Además:
+
+<!-- registro: texto -->
+
+| Escribís | Qué hace                                                                                                                            | Ejemplo                | Dónde             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ----------------- |
+| `"…"`    | Esas palabras juntas y en ese orden.                                                                                                | `"reducción de daños"` | sitio, bot, panel |
+| `-`      | Sin esa palabra (también -#etiqueta, -evento: o -evento:latex, que saca solo los eventos con «latex»). Sola, muestra todo lo demás. | `taller -online`       | sitio, bot, panel |
+
+<!-- /registro -->
 
 - **Dónde se buscan las palabras** (sitio y bot): el título y sus otros nombres, las etiquetas
   (con sus otros nombres), les autores, el resumen, **todo el cuerpo**, y en un evento también el
@@ -98,10 +104,14 @@ propios, pero **todo lo que existe en los tres se escribe igual**.
 
 ### Etiquetas y personas
 
-| Escribís                  | Qué hace                                                                                                                                       | Ejemplo    | Hoy               |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------- |
-| `#etiqueta` o `etiqueta:` | Con esa etiqueta, por su nombre o sus otros nombres (alias). Varias: tienen que estar todas.                                                   | `#shibari` | sitio, bot, panel |
-| `@nombre`                 | Sitio y bot: su ficha y lo que esa persona firma (material, Kinkipedia) u organiza (eventos, cuando el dato está). Panel: personas y perfiles. | `@gorrite` | sitio, bot, panel |
+<!-- registro: etiquetas -->
+
+| Escribís                  | Qué hace                                                          | Ejemplo    | Dónde             |
+| ------------------------- | ----------------------------------------------------------------- | ---------- | ----------------- |
+| `#etiqueta` · `etiqueta:` | Con esa etiqueta (o una hija), por su nombre o sus otros nombres. | `#shibari` | sitio, bot, panel |
+| `@nombre`                 | Lo que esa persona firma u organiza. No va en la guía del panel.  | `@gorrite` | sitio, bot, panel |
+
+<!-- /registro -->
 
 - La etiqueta se busca **con su árbol**: `#cuerdas` trae también lo etiquetado con una etiqueta
   hija (como ya hace el bot con `siteTagManager`).
@@ -116,13 +126,17 @@ propios, pero **todo lo que existe en los tres se escribe igual**.
 
 ### Tipo de resultado
 
-| Escribís                      | Qué hace                                | Hoy               |
-| ----------------------------- | --------------------------------------- | ----------------- |
-| `evento:` (`eventos:`, `e:`)  | Solo eventos.                           | sitio, bot, panel |
-| `material:` (`m:`)            | Solo material.                          | sitio, bot, panel |
-| `wiki:`, `kinkipedia:` (`w:`) | Solo la Kinkipedia (entradas y series). | sitio, bot, panel |
-| `serie:` (`series:`, `s:`)    | Solo series.                            | sitio, bot, panel |
-| `amigues:` (`a:`)             | Solo amigues.                           | sitio, bot, panel |
+<!-- registro: tipo -->
+
+| Escribís                           | Qué hace                                   | Ejemplo                    | Dónde             |
+| ---------------------------------- | ------------------------------------------ | -------------------------- | ----------------- |
+| `evento:` · `eventos:` · `e:`      | Solo eventos.                              | `evento: cuerdas`          | sitio, bot, panel |
+| `material:` · `materiales:` · `m:` | Solo material. No va en la guía del panel. | `material: consentimiento` | sitio, bot, panel |
+| `wiki:` · `kinkipedia:` · `w:`     | Solo la Kinkipedia (entradas y series).    | `wiki: aftercare`          | sitio, bot, panel |
+| `serie:` · `series:` · `s:`        | Solo series.                               | `serie: picantearla`       | sitio, bot, panel |
+| `amigues:` · `amigue:` · `a:`      | Solo amigues.                              | `amigues: cuerdas`         | sitio, bot, panel |
+
+<!-- /registro -->
 
 - Van en cualquier lugar de lo escrito, con o sin espacio después de los dos puntos, en singular o
   plural.
@@ -136,14 +150,23 @@ propios, pero **todo lo que existe en los tres se escribe igual**.
 
 ### Lugar y fechas (solo eventos)
 
-| Escribís                            | Qué hace                                                                    | Ejemplo                           | Hoy                                |
-| ----------------------------------- | --------------------------------------------------------------------------- | --------------------------------- | ---------------------------------- |
-| `lugar:`                            | Eventos en ese lugar (el nombre público del lugar, su barrio o su ciudad).  | `lugar: palermo`                  | sitio, bot, panel                  |
-| `hoy`, `mañana`, `semana`, `finde`  | Eventos en esos días (hora de Argentina). `esta semana` = `semana`.         | `finde #cuerdas`                  | sitio, bot, panel                  |
-| `cuando:`                           | Un día de la semana (el próximo) o una fecha `d/m` o `d/m/aaaa`.            | `cuando: sabado`, `cuando: 15/10` | sitio, bot, panel                  |
-| un mes, `este mes`, `mes que viene` | Eventos de ese mes (el próximo con ese nombre). También `cuando:noviembre`. | `noviembre #cuerdas`              | sitio, bot (panel: solo `cuando:`) |
-| `cuando:a..b`                       | Un rango de fechas, como en GitHub. Igual que `desde:a hasta:b`.            | `cuando:1/11..30/11`              | sitio, bot, panel                  |
+<!-- registro: fechas -->
 
+| Escribís                              | Qué hace                                                                 | Ejemplo          | Dónde             |
+| ------------------------------------- | ------------------------------------------------------------------------ | ---------------- | ----------------- |
+| `hoy` · `mañana` · `semana` · `finde` | Eventos de esos días.                                                    | `fiesta finde`   | sitio, bot, panel |
+| `lugar:`                              | Eventos en ese lugar (su nombre, barrio o ciudad).                       | `lugar: palermo` | sitio, bot, panel |
+| `cuando:`                             | Eventos ese día, esa fecha (15/10), ese mes o en un rango (1/11..30/11). | `cuando: sabado` | sitio, bot, panel |
+| `desde:`                              | Eventos desde ese día.                                                   | `desde: 1/11`    | sitio, bot, panel |
+| `hasta:`                              | Eventos hasta ese día.                                                   | `hasta: hoy`     | sitio, bot, panel |
+
+<!-- /registro -->
+
+- Un **mes** (`noviembre`), `este mes` o `mes que viene` sueltos: los eventos de ese mes (el
+  próximo con ese nombre), en el sitio y el bot; en el panel, solo con `cuando:` (`cuando:noviembre`).
+  `esta semana` = `semana`. Las fechas son en hora de Argentina.
+- `cuando:a..b` es un rango de fechas, como en GitHub: lo mismo que `desde:a hasta:b`
+  (`cuando:1/11..30/11`).
 - **Regla de respaldo** (sitio y bot): si una palabra de fecha suelta (`finde`, `noviembre`) no
   deja ningún resultado, se busca como texto, para que «finde» encuentre «Finde de cuerdas». Con `cuando:`
   nunca se cae a texto. En el panel la fecha manda siempre (como hoy); por eso ahí un mes suelto
@@ -151,14 +174,26 @@ propios, pero **todo lo que existe en los tres se escribe igual**.
 
 ### Solo en el panel
 
-| Escribís                      | Qué hace                                                                                                                                             |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `>texto`                      | Solo acciones (tiene que ir al principio).                                                                                                           |
-| `orden:` + texto              | Solo órdenes, por nombre, mail, DNI o referencia `KV-…`.                                                                                             |
-| `orden:pendiente`, `estado:…` | Órdenes en ese estado: `pendiente`, `transferencia`, `aprobada`, `rechazada`, `cancelada`, `reembolsada`, `vencida` (también en plural o masculino). |
-| `tipo:a,b`                    | Solo esos tipos: `orden`, `persona`, `perfil`, `etiqueta`, `entrada`, `codigo`, `accion`, `evento`.                                                  |
-| `evento:latex puerta`         | La palabra de pestaña al final (`puerta`, `ordenes`, `mail`, `ventas`, `duplicar`) lleva directo a esa pestaña del primer evento.                    |
-| una referencia, DNI o código  | `KV-…`, un DNI o el código de una entrada se reconocen solos, sin operador.                                                                          |
+<!-- registro: panel -->
+
+| Escribís               | Qué hace                                                                                 | Ejemplo               |
+| ---------------------- | ---------------------------------------------------------------------------------------- | --------------------- |
+| `@nombre` · `persona:` | Solo personas y perfiles.                                                                | `persona: ana`        |
+| `orden:`               | Solo órdenes (o las de ese estado).                                                      | `orden: pendiente`    |
+| `estado:`              | Órdenes en ese estado.                                                                   | `estado: aprobada`    |
+| `tipo:`                | Solo esos tipos.                                                                         | `tipo: orden,persona` |
+| `e:fiesta puerta`      | Con puerta, órdenes, mail, ventas o duplicar al final, directo a esa pestaña del evento. |                       |
+| `>tema`                | Solo acciones (tiene que ir al principio).                                               |                       |
+
+<!-- /registro -->
+
+- `orden:` + texto: órdenes por nombre, mail, DNI o referencia `KV-…`.
+- `orden:` y `estado:` con un estado: `pendiente`, `transferencia`, `aprobada`, `rechazada`,
+  `cancelada`, `reembolsada`, `vencida` (también en plural o masculino).
+- `tipo:a,b`: `orden`, `persona`, `perfil`, `etiqueta`, `entrada`, `codigo`, `accion`, `evento`.
+- La palabra de pestaña (`puerta`, `ordenes`, `mail`, `ventas`, `duplicar`) va al final de
+  `evento:…` y lleva directo a esa pestaña del primer evento.
+- Una referencia `KV-…`, un DNI o el código de una entrada se reconocen solos, sin operador.
 
 En el sitio y el bot estos se buscan como texto (`orden:` no es un operador ahí).
 
@@ -191,26 +226,26 @@ En el sitio y el bot estos se buscan como texto (`orden:` no es un operador ahí
     a armar el documento, falla.
 
   El dato «público» es un seguro: un operador que no es público (lo del panel: órdenes, personas)
-  no se puede usar en el sitio ni en el bot aunque alguien lo conecte por error. **Hoy**: la lista
-  está (`OPERATORS` en `searchSyntax.js`) y el parser la lee; el script que arma las tablas y la
-  guía desde ella, y el chequeo de la CI, quedan en `buscar-registro-doc`. Hasta entonces, estas
-  tablas se mantienen a mano, junto con la lista.
+  no se puede usar en el sitio ni en el bot aunque alguien lo conecte por error. Las tablas las
+  arma `scripts/buscar-doc.js` (`npm run buscar:doc`) entre las marcas `<!-- registro: … -->` y
+  `<!-- /registro -->`; lo de afuera (las aclaraciones) sigue escrito a mano. La CI corre
+  `node scripts/buscar-doc.js --check` en el job `plan` (también en los PRs de solo
+  documentación) y falla si el archivo no coincide con el registro.
 
 - Cada operador lleva tests del parser (lo escrito → lo entendido) y uno de punta a punta por
   buscador. Los ejemplos del registro son casos de test.
 
 ## Cómo se suma un operador
 
-Con el registro armado:
-
 1. Sumalo al registro: nombre, otras formas, qué filtra, en qué buscadores, si es público, un
    ejemplo y su explicación.
 2. Si filtra algo nuevo, implementá ese filtro (en el motor de cada buscador donde anda).
 3. Que no choque con texto común: un nombre de operador que sea una palabra frecuente (`hoy`)
    necesita la regla de respaldo.
-4. Volvé a armar este archivo y la guía con el script; la CI lo chequea.
-
-Antes del registro: agregalo a mano en la tabla que corresponde, en el parser y en la guía visible.
+4. Volvé a armar las tablas de este archivo con `npm run buscar:doc` (la CI lo chequea). Si el
+   operador es de un `kind` nuevo, decí en qué tabla va en `GROUP_BY_KIND` de
+   `scripts/buscar-doc.js` (si no, el script falla y lo dice). La guía visible no hace falta
+   tocarla: sale del registro.
 
 ## Hacia dónde va
 
@@ -279,9 +314,12 @@ línea al registro lo suma a la guía sin tocar nada más (ver «Dónde vive cad
 
 - **Sitio**: el botón «?» de la barra del buscador, y «¿Cómo buscar?» con el buscador vacío o sin
   resultados (`SearchPalette.svelte`). Cada ejemplo se puede tocar y queda escrito en el buscador;
-  escribir cierra la guía. Falta `/ayuda/buscar` (`buscar-guia-visible`).
+  escribir cierra la guía. Al pie, «Ver esta guía en una página» lleva a `/ayuda/buscar`: la
+  misma guía (`SearchGuideRows.svelte`, que comparte con el buscador) para mandar el link; cada
+  ejemplo abre el buscador con el ejemplo escrito (`searchPrefill`).
 - **Bot**: «🔎 Cómo buscar» en ❓ Ayuda (`searchHelpScreen` en `telegram/screens.js`), con cada
-  ejemplo en `<code>` para copiarlo. Falta la línea en el mensaje de Buscar.
+  ejemplo en `<code>` para copiarlo. Falta la línea en el mensaje de Buscar
+  (`buscar-guia-bot-buscar`).
 - **Panel**: «Cómo buscar» de la paleta (`SEARCH_TIPS` en `paletteActions.js`, desde
   `searchHelp('panel')`, también la pestaña y `>`; ver [panel.md](panel.md)). `helpFor` en el
   registro cambia o saca un operador de la guía de un buscador: el panel no lista `material:` y su
@@ -294,23 +332,25 @@ dice lo mismo). Para cambiar un texto de la guía, cambialo ahí y cambia en las
 ninguna línea en los archivos que las muestran (lo chequean `src/lib/utils/searchGuide.test.js` y
 `src/lib/components/SearchPalette.dom.test.js`).
 
-| Texto                                                                  | Dónde vive                                                                                                                                                                                                                                                                                                                | Sale en      |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| Cada operador: cómo se escribe, ejemplo y qué hace                     | `OPERATORS` (`example`, `help`; `helpFor` para otra explicación o sacarlo de una guía)                                                                                                                                                                                                                                    | las tres     |
-| Frases, exclusiones y palabras de fecha (`"…"`, `-`, `hoy · …`)        | `HELP_ROWS` con `engines` de los tres y `place: 'before'` (`SEARCH_BASICS`)                                                                                                                                                                                                                                               | las tres     |
-| La pestaña (`e:fiesta puerta`) y `>tema`                               | `HELP_ROWS` con `engines: ['panel']` y `place: 'after'`                                                                                                                                                                                                                                                                   | panel        |
-| El título «¿Cómo buscar?» (sitio y panel)                              | `SEARCH_GUIDE_TEXT.title`                                                                                                                                                                                                                                                                                                 | sitio, panel |
-| Qué cubre el buscador: «materiales, perfiles, eventos y la Kinkipedia» | `SEARCH_SCOPE` en `src/lib/utils/searchScope.js` (también `SEARCH_GUIDE_TEXT.scope`); desde la Kinkipedia, `SEARCH_SCOPE_BEYOND_WIKI`. Lo usan el placeholder y la línea de la paleta vacía del sitio y la Kinkipedia sin resultados; el bot tiene su copia en `inicio.ayuda` y `comandos.buscar` (chequeada por el test) | sitio, bot   |
-| «Escribí palabras sueltas o sumá alguno de estos…»                     | `SEARCH_GUIDE_TEXT.sitio.intro`                                                                                                                                                                                                                                                                                           | sitio        |
-| «Sin tildes ni mayúsculas…», `#shibari finde`, «Tocá un ejemplo…»      | `SEARCH_GUIDE_TEXT.panel` (`intro`, `combined`, `outro`)                                                                                                                                                                                                                                                                  | panel        |
-| «Probá #etiqueta, @nombre, hoy o "frase".» (paleta vacía)              | `SEARCH_GUIDE_TEXT.panel.teaser`                                                                                                                                                                                                                                                                                          | panel        |
-| La pista de la acción «Cómo buscar»                                    | `SEARCH_GUIDE_TEXT.panel.commandHint`                                                                                                                                                                                                                                                                                     | panel        |
-| «🔎 ¿Cómo buscar? En /buscar y en el modo inline…»                     | «Texto del bot» `sitio.como_buscar` en `src/lib/utils/botTexts.js` (editable desde el panel; su muestra de `{lista}` es una copia de la línea de `evento:`, chequeada por el test)                                                                                                                                        | bot          |
+| Texto                                                                                                                  | Dónde vive                                                                                                                                                                                                                                                                                                                | Sale en      |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Cada operador: cómo se escribe, ejemplo y qué hace                                                                     | `OPERATORS` (`example`, `help`; `helpFor` para otra explicación o sacarlo de una guía)                                                                                                                                                                                                                                    | las tres     |
+| Frases, exclusiones y palabras de fecha (`"…"`, `-`, `hoy · …`)                                                        | `HELP_ROWS` con `engines` de los tres y `place: 'before'` (`SEARCH_BASICS`)                                                                                                                                                                                                                                               | las tres     |
+| La pestaña (`e:fiesta puerta`) y `>tema`                                                                               | `HELP_ROWS` con `engines: ['panel']` y `place: 'after'`                                                                                                                                                                                                                                                                   | panel        |
+| El título «¿Cómo buscar?» (sitio y panel)                                                                              | `SEARCH_GUIDE_TEXT.title`                                                                                                                                                                                                                                                                                                 | sitio, panel |
+| Qué cubre el buscador: «materiales, perfiles, eventos y la Kinkipedia»                                                 | `SEARCH_SCOPE` en `src/lib/utils/searchScope.js` (también `SEARCH_GUIDE_TEXT.scope`); desde la Kinkipedia, `SEARCH_SCOPE_BEYOND_WIKI`. Lo usan el placeholder y la línea de la paleta vacía del sitio y la Kinkipedia sin resultados; el bot tiene su copia en `inicio.ayuda` y `comandos.buscar` (chequeada por el test) | sitio, bot   |
+| «Escribí palabras sueltas o sumá alguno de estos…»                                                                     | `SEARCH_GUIDE_TEXT.sitio.intro`                                                                                                                                                                                                                                                                                           | sitio        |
+| «Ver esta guía en una página» y, en `/ayuda/buscar`, «Buscá en todo el sitio: …», «Abrir el buscador» y su descripción | `SEARCH_GUIDE_TEXT.sitio.pageLink` y `SEARCH_GUIDE_TEXT.pagina` (`lead`, `open`, `description`); la página es `src/routes/(content)/ayuda/buscar/+page.svelte`                                                                                                                                                            | sitio        |
+| «Sin tildes ni mayúsculas…», `#shibari finde`, «Tocá un ejemplo…»                                                      | `SEARCH_GUIDE_TEXT.panel` (`intro`, `combined`, `outro`)                                                                                                                                                                                                                                                                  | panel        |
+| «Probá #etiqueta, @nombre, hoy o "frase".» (paleta vacía)                                                              | `SEARCH_GUIDE_TEXT.panel.teaser`                                                                                                                                                                                                                                                                                          | panel        |
+| La pista de la acción «Cómo buscar»                                                                                    | `SEARCH_GUIDE_TEXT.panel.commandHint`                                                                                                                                                                                                                                                                                     | panel        |
+| «🔎 ¿Cómo buscar? En /buscar y en el modo inline…»                                                                     | «Texto del bot» `sitio.como_buscar` en `src/lib/utils/botTexts.js` (editable desde el panel; su muestra de `{lista}` es una copia de la línea de `evento:`, chequeada por el test)                                                                                                                                        | bot          |
 
 Quién muestra cada guía (solo arma, no escribe textos):
 
 - **Sitio**: `src/lib/components/SearchPalette.svelte` (`searchHelp('sitio')` y
-  `SEARCH_GUIDE_TEXT.sitio`, que baja con el registro la primera vez que se abre la guía).
+  `SEARCH_GUIDE_TEXT.sitio`, que baja con el registro la primera vez que se abre la guía) y
+  `/ayuda/buscar`; las dos muestran las líneas con `src/lib/components/SearchGuideRows.svelte`.
 - **Bot**: `searchHelpScreen` y `searchHelpLine` en `src/lib/server/telegram/screens.js`
   (`searchHelp('bot')`, con el encabezado `sitio.como_buscar`).
 - **Panel**: `src/lib/components/admin/panel/SearchBox.svelte` (`SEARCH_TIPS` de

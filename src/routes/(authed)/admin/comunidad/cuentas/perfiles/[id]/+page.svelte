@@ -12,9 +12,7 @@
 	import { PROFILES_HREF } from '$lib/admin/perfiles.js';
 	import { VISIBILITY_LABELS, actorLabel } from '$lib/admin/cuentas.js';
 	import { KIND_LABELS, ROLE_LABELS } from '$lib/utils/perfiles.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card, PageHeader } from '$lib/components/ui';
 	import ClaimsCard from '$lib/components/admin/amigues/ClaimsCard.svelte';
 	import UndoToast from '$lib/components/admin/panel/UndoToast.svelte';
 	import DeleteLink from '$lib/components/admin/panel/DeleteLink.svelte';

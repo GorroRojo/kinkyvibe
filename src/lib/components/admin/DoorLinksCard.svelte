@@ -12,7 +12,7 @@
 	import { enhance } from '$app/forms';
 	import { askConfirm } from '$lib/admin/confirm.js';
 	import { argDateLog } from '$lib/utils/dates.js';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Card } from '$lib/components/ui';
 	import Field from '$lib/components/ui/Field.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import { Martini } from '@lucide/svelte';

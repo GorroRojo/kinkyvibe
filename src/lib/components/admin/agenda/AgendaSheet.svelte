@@ -20,10 +20,8 @@
 		SquareArrowOutUpRight,
 		StickyNote
 	} from '@lucide/svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
+	import { Badge, Card, EmptyState } from '$lib/components/ui';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import UndoToast from '$lib/components/admin/panel/UndoToast.svelte';
 	import DayNoteChip from './DayNoteChip.svelte';
 	import SheetFilters from './SheetFilters.svelte';

@@ -946,7 +946,18 @@ export const SEARCH_GUIDE_TEXT = Object.freeze({
 	scope: SEARCH_SCOPE,
 	/** El buscador del sitio (SearchPalette.svelte): el párrafo de arriba de la lista. */
 	sitio: Object.freeze({
-		intro: `Escribí palabras sueltas o sumá alguno de estos. ${TRY_EXAMPLE}`
+		intro: `Escribí palabras sueltas o sumá alguno de estos. ${TRY_EXAMPLE}`,
+		/** El link al pie de la guía, a la misma guía en /ayuda/buscar (para mandarla). */
+		pageLink: 'Ver esta guía en una página'
+	}),
+	/** /ayuda/buscar: la guía del sitio en una página, con el mismo `title` y `sitio.intro`. */
+	pagina: Object.freeze({
+		/** El párrafo de arriba, antes de `sitio.intro`. */
+		lead: `Buscá en todo el sitio: ${SEARCH_SCOPE}.`,
+		/** El botón que abre el buscador (los ejemplos también lo abren, ya escritos). */
+		open: 'Abrir el buscador',
+		/** La descripción de la página para los buscadores y al compartir el link. */
+		description: `Cómo buscar en Kinky Vibe: palabras, frases, etiquetas, personas, tipos y fechas.`
 	}),
 	/** La paleta del panel (SearchBox.svelte) y su acción «Cómo buscar» (paletteActions.js). */
 	panel: Object.freeze({

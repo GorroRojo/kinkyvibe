@@ -87,7 +87,7 @@
 	{#if survey}<p class="kicker">Encuesta</p>{/if}
 	{#if form?.sent}
 		<h1 id="form-title">¡Gracias!</h1>
-		<Notice tone="ok" role="status">
+		<Notice surface="sitio" tone="ok" role="status">
 			{#if form.repeated}
 				Ya teníamos tu respuesta: con una alcanza. ¡Gracias por tomarte el tiempo!
 			{:else}
@@ -98,7 +98,10 @@
 		{#if form.series}
 			{@const s = form.series}
 			<!-- «Avisame cuando haya otra edición» (docs/formularios.md): qué pasó con el aviso. -->
-			<Notice tone={s.state === 'error' ? 'error' : s.state === 'none' ? 'warn' : 'ok'}>
+			<Notice
+				surface="sitio"
+				tone={s.state === 'error' ? 'error' : s.state === 'none' ? 'warn' : 'ok'}
+			>
 				{#if s.state === 'confirmed'}
 					Listo: te avisamos cuando haya otra edición.
 				{:else if s.state === 'none'}
@@ -130,7 +133,9 @@
 		{:else if keyState === 'used'}
 			<p>Ya contestaste. ¡Gracias!</p>
 		{:else}
-			<Notice tone="error" role="alert">Este link no es válido. Revisá que esté completo.</Notice>
+			<Notice surface="sitio" tone="error" role="alert"
+				>Este link no es válido. Revisá que esté completo.</Notice
+			>
 		{/if}
 	{:else if data.access === 'account' && !data.signedIn}
 		<h1 id="form-title">{heading}</h1>
@@ -152,7 +157,7 @@
 				Respondés como {data.memberEmail}.
 			{/if}
 		</p>
-		{#if form?.error}<Notice tone="error" role="alert">{form.error}</Notice>{/if}
+		{#if form?.error}<Notice surface="sitio" tone="error" role="alert">{form.error}</Notice>{/if}
 		<!-- Con una «Foto», multipart: así la foto llega también sin JavaScript. -->
 		<form
 			method="POST"

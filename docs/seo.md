@@ -451,7 +451,15 @@ comprimido con gzip (lo que viaja es parecido: Cloudflare manda brotli, `/calend
   (ahorra tarjetas, no datos); (b) además, el servidor manda 20 y «Ver más» pide las siguientes
   (ahorra las dos cosas, pero los filtros por etiqueta tendrían que pedir al servidor); (c)
   dejarlo así.
-- El panel de etiquetas armado recién al abrirlo en celu (en compu sigue visible): −20 a −41 KB.
+- ~~El panel de etiquetas armado recién al abrirlo en celu~~ **Ya estaba hecho** (commit
+  `819618bbf`, 11/10, «Listas: barra de filtros con chips y el árbol de etiquetas en una hoja en
+  el celu»). El árbol (`TagTree`) no viaja en el HTML de ninguna página: `PostList` arranca con
+  `width = 0`, así que en el servidor la lista nunca es «ancha» y `FilterBar` no lo arma; en el
+  celu, la hoja de `TagBar` lo arma recién al abrirla (`{#if sheetOpen}`); en compu aparece en la
+  columna de la izquierda al hidratar. Medido el 8/12 en la base local (`npm run db:semilla`),
+  tamaño del árbol armado (`#tagfilters`, sin comprimir), que es lo que no viaja en el HTML:
+  `/todo` 34,8 KB, `/material` 23,9 KB, `/amigues` 19,4 KB (`/calendario` no tiene árbol). HTML
+  del servidor hoy (dev, con el CSS adentro): 285,7, 270,4, 240,0 y 148,8 KB, sin `#tagfilters`.
 - Íconos de las tarjetas con un sprite SVG (`<use href>`) o una máscara CSS: −15 a −45 KB en las
   listas (comprimido casi no cambia: gzip ya comprime lo repetido; ganaría un DOM más chico).
   Se probó en #334 y gorrite decidió no hacerlo por ahora.
