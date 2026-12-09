@@ -7,7 +7,7 @@
 	import { onMount } from 'svelte';
 	import { deserialize } from '$app/forms';
 	import { argDateLog, argTime } from '$lib/utils/dates.js';
-	import { dropLinkDoor, forgetAllLinkDoors } from '$lib/admin/doorOffline.js';
+	import { dropLinkDoor, forgetAllLinkDoors, pruneOldDoorLists } from '$lib/admin/doorOffline.js';
 	import { formatARS } from '$lib/utils/money.js';
 
 	/** @type {import('./$types').PageData} */
@@ -47,6 +47,9 @@
 		// mails, los ingresos marcados, los últimos escaneos), salvo las ventas sin mandar. Nunca lo
 		// de la puerta del panel.
 		if (!data.current) left = forgetAllLinkDoors(store());
+		// Con un link vivo: las puertas guardadas que pasaron dos días después de su evento, sin
+		// nada por sincronizar, se borran (`pruneOldDoorLists`).
+		else pruneOldDoorLists(store());
 		const token = window.location.hash.slice(1);
 		if (!token) return;
 		// Que el token no quede en la barra, en el historial ni en una captura de pantalla.

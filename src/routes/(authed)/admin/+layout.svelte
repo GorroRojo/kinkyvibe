@@ -52,7 +52,7 @@
 		X
 	} from '@lucide/svelte';
 	import logo from '../../logo.png';
-	import { pruneDoorNotices } from '$lib/admin/doorOffline.js';
+	import { pruneDoorNotices, pruneOldDoorLists } from '$lib/admin/doorOffline.js';
 	import { logoutHref as logoutLink } from '$lib/utils/authLinks.js';
 	import SearchBox from '$lib/components/admin/panel/SearchBox.svelte';
 	import ShortcutTip from '$lib/components/admin/panel/ShortcutTip.svelte';
@@ -279,7 +279,10 @@
 		saveSidebarMode(user?.login, sidebarMode);
 		// Avisos de puerta (decisión 0053): las listas sin conexión de eventos ya pasados no se
 		// quedan con la marca en este celu.
+		// Y las listas de puertas que pasaron dos días después del evento se borran enteras, salvo
+		// las que tienen algo sin sincronizar (`pruneOldDoorLists`).
 		try {
+			pruneOldDoorLists(window.localStorage);
 			pruneDoorNotices(window.localStorage);
 		} catch {
 			// sin almacenamiento
