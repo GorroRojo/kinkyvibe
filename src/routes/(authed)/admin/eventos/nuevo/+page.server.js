@@ -164,8 +164,6 @@ export async function load({ locals, url, platform, fetch }) {
 		transferReady: transfer,
 		fondoPercent,
 		takenSlugs: takenSlugsInBundle(),
-		// Todo se guarda en la base (decisión 0032); la clave queda mientras el formulario la lea.
-		savesToDb: true,
 		mock: isMockMode()
 	};
 }
@@ -455,8 +453,6 @@ export const actions = {
 				venueSaved: venueSaved.ok && venueSaved.changed,
 				commitUrl: commit.url,
 				publish: commit.pr ?? null,
-				// Todo se guarda en la base (ya se ve).
-				savedToDb: true,
 				eventUrl: `/calendario/${slug}`,
 				files: files.filter((f) => !f.delete).map((f) => f.path),
 				deleted,

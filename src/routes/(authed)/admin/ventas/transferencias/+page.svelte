@@ -14,11 +14,8 @@
 	import { csvFilename } from '$lib/admin/csv.js';
 	import { formatARS } from '$lib/utils/money.js';
 	import { transferRuleText } from '$lib/utils/transferDeadline.js';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card, EmptyState, PageHeader } from '$lib/components/ui';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import OverrideDialog from '$lib/components/admin/panel/OverrideDialog.svelte';
 	import ReopenTransferButton from '$lib/components/admin/panel/ReopenTransferButton.svelte';
 

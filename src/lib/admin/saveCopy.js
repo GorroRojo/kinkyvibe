@@ -48,23 +48,18 @@ const DB = Object.freeze({
 });
 
 /**
- * Los textos de guardar. El argumento no cuenta: lo siguen pasando algunos formularios
- * (`data.savesToDb`, siempre `true`) hasta que se limpien.
+ * Los textos de guardar.
  *
- * @param {unknown} [_savesToDb]
  * @returns {Readonly<SaveCopy>}
  */
-export function saveCopy(_savesToDb) {
+export function saveCopy() {
 	return DB;
 }
 
 /**
  * La confirmación corta de la barra de guardar (y la que se anuncia a los lectores de pantalla)
- * después de guardar bien. Todo va a la base, así que es siempre la misma; el argumento (lo que
- * devolvió el guardado) queda hasta que los formularios dejen de pasarlo.
- *
- * @param {{ savedToDb?: boolean | null, pr?: unknown }} [_result]
+ * después de guardar bien. Todo va a la base, así que es siempre la misma.
  */
-export function savedSummary(_result) {
+export function savedSummary() {
 	return 'Guardado. Se ve enseguida en el sitio.';
 }

@@ -14,8 +14,7 @@
 	 */
 	import { tick } from 'svelte';
 	import { Copy } from '@lucide/svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
+	import { Badge, EmptyState } from '$lib/components/ui';
 	import { announce } from '$lib/admin/announce.js';
 	import { copyText } from '$lib/admin/ordersView.js';
 

@@ -6,10 +6,7 @@
 	 */
 	import { page } from '$app/stores';
 	import { ExternalLink, EyeOff, Pencil } from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
+	import { Badge, Card, EmptyState, PageHeader } from '$lib/components/ui';
 	import { dateParts, timeRange } from '$lib/admin/eventFormat.js';
 	import { thumbnailUrl } from '$lib/utils/seo.js';
 

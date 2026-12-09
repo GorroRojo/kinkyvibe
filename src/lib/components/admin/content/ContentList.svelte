@@ -18,19 +18,15 @@
 		SearchX,
 		X
 	} from '@lucide/svelte';
-	import PageHeader from '$lib/components/admin/panel/PageHeader.svelte';
-	import Card from '$lib/components/admin/panel/Card.svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge, Card, EmptyState, PageHeader, TagChip } from '$lib/components/ui';
 	import CsvButton from '$lib/components/admin/panel/CsvButton.svelte';
 	import { SITE_URL } from '$lib/utils/site.js';
-	import EmptyState from '$lib/components/admin/panel/EmptyState.svelte';
 	import PublishStatus from '$lib/components/admin/PublishStatus.svelte';
 	import { csvFilename } from '$lib/admin/csv.js';
 	import { contentAdminHref } from '$lib/admin/nav.js';
 	import { thumbnailUrl } from '$lib/utils/seo.js';
 	import { canonicalTag, siteTags } from '$lib/utils/adminTags.js';
 	import { filterContentRows, topTags } from '$lib/utils/contentPosts.js';
-	import TagChip from '$lib/components/TagChip.svelte';
 
 	/** @type {'material'|'amigues'} */
 	export let category;

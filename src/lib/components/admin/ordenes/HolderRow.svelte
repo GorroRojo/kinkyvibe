@@ -7,7 +7,7 @@
 	 * `answers` (las de esa entrada) y `onFilter` (ver AnswerList).
 	 */
 	import { CircleCheck } from '@lucide/svelte';
-	import Badge from '$lib/components/admin/panel/Badge.svelte';
+	import { Badge } from '$lib/components/ui';
 	import AnswerList from './AnswerList.svelte';
 
 	/** @type {import('$lib/admin/ordersView.js').ViewHolder} */
