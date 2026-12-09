@@ -335,7 +335,7 @@ barra. Sin interruptor: el que tenía (`extras`) se sacó porque ya estaba prend
 que llegue en el formulario se ignora). El editor muestra la sección en crear, duplicar y editar,
 no en la importación de la planilla.
 
-**En el evento** (sección **Entradas** del editor, «Extras», `ExtrasField.svelte` y
+**En el evento** (sección **Entradas** del editor, «Extras», dentro de `TicketsEditor.svelte` (prop `showExtras`) y
 `src/lib/utils/extrasEditor.js`; en el evento, la clave `extras` junto a `tickets`):
 
 ```yaml
@@ -1533,7 +1533,7 @@ panel o, si la persona lo prefiere, un taller grabado. Cancelar no reembolsa ni 
 | Página y formulario de compra                    | `(content)/calendario/[event]/entradas/`, `TicketPurchase.svelte`, `components/purchase/`          |
 | Webhook                                          | `src/routes/api/mercadopago/webhook/+server.js`                                                    |
 | Páginas públicas (estado, entrada, QR, simulado) | `src/routes/entradas/`                                                                             |
-| Admin y control de ingreso                       | `src/routes/(authed)/admin/ventas/`, `admin/eventos/[slug]/`, `QrScanner.svelte`                   |
+| Admin y control de ingreso                       | `src/routes/(authed)/admin/ventas/`, `admin/eventos/[slug]/`, `DoorScanner.svelte`                 |
 | Tests                                            | `src/lib/server/tickets/*.test.js`, `tests/tickets/` (E2E)                                         |
 
 ## Variables de entorno

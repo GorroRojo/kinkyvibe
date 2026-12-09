@@ -236,20 +236,20 @@ en el `personas:` de ese evento. Solo las de sus eventos.
 
 ## Dónde está el código
 
-| Qué                              | Dónde                                                                                                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reglas puras de roles            | `src/lib/utils/personas.js`                                                                                                                                |
-| Quién se muestra, editor, perfil | `src/lib/server/personas/index.js`                                                                                                                         |
-| Lista de roles                   | `src/lib/server/personas/roles.js`                                                                                                                         |
-| Respuestas para organizadores    | `src/lib/server/personas/organiza.js`, `src/routes/(content)/mi-rincon/perfiles/[slug]/respuestas/`                                                        |
-| Entrada y acciones del panel     | `src/lib/server/personas/admin.js`                                                                                                                         |
-| Reglas puras de preguntas        | `src/lib/utils/signupFields.js`, `src/lib/utils/questions.js` (en común con los formularios)                                                               |
-| Preguntas y respuestas en D1     | `src/lib/server/tickets/signupFields.js`                                                                                                                   |
-| Componentes públicos             | `PersonasConRol.svelte`, `ParticipacionesPorRol.svelte`, `SignupFieldInputs.svelte`                                                                        |
-| Lista única (md ⇄ base)          | `src/lib/utils/personasList.js` (y `personasPicker.js`, el formulario)                                                                                     |
-| Componentes del panel            | `admin/event-form/PersonasSection.svelte`, `PersonasField.svelte`, `forms/SignupQuestionsEditor.svelte`, `OrderAnswers.svelte`, `GeneralFieldScope.svelte` |
-| Migración                        | `migrations/0018_personas_eventos.sql`, `0026_preguntas_alcance.sql`, `0083_preguntas_etiqueta_corta.sql`, `0084_preguntas_todos_los_tipos.sql`            |
-| Datos de demo (solo preview)     | `scripts/demo/n3-personas.sql`                                                                                                                             |
+| Qué                              | Dónde                                                                                                                                                             |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reglas puras de roles            | `src/lib/utils/personas.js`                                                                                                                                       |
+| Quién se muestra, editor, perfil | `src/lib/server/personas/index.js`                                                                                                                                |
+| Lista de roles                   | `src/lib/server/personas/roles.js`                                                                                                                                |
+| Respuestas para organizadores    | `src/lib/server/personas/organiza.js`, `src/routes/(content)/mi-rincon/perfiles/[slug]/respuestas/`                                                               |
+| Entrada y acciones del panel     | `src/lib/server/personas/admin.js`                                                                                                                                |
+| Reglas puras de preguntas        | `src/lib/utils/signupFields.js`, `src/lib/utils/questions.js` (en común con los formularios)                                                                      |
+| Preguntas y respuestas en D1     | `src/lib/server/tickets/signupFields.js`                                                                                                                          |
+| Componentes públicos             | `PersonasConRol.svelte`, `ParticipacionesPorRol.svelte`, `SignupFieldInputs.svelte`                                                                               |
+| Lista única (md ⇄ base)          | `src/lib/utils/personasList.js` (y `personasPicker.js`, el formulario)                                                                                            |
+| Componentes del panel            | `admin/event-form/PersonasSection.svelte`, `PersonasField.svelte`, `forms/SignupQuestionsEditor.svelte`, `ordenes/AnswersView.svelte`, `GeneralFieldScope.svelte` |
+| Migración                        | `migrations/0018_personas_eventos.sql`, `0026_preguntas_alcance.sql`, `0083_preguntas_etiqueta_corta.sql`, `0084_preguntas_todos_los_tipos.sql`                   |
+| Datos de demo (solo preview)     | `scripts/demo/n3-personas.sql`                                                                                                                                    |
 
 ## Cómo probarlo
 
