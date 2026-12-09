@@ -36,6 +36,7 @@ import { siteOrigin } from '$lib/server/tickets/index.js';
 import { parseReminders, reopenRemindersForNewStart } from '$lib/server/tickets/reminders.js';
 import { getSalesSettings } from '$lib/server/tickets/settings.js';
 import { queueWaitlistAdvance } from '$lib/server/tickets/waitlistEngine.js';
+import { slugChangeAction, slugChangeState } from '$lib/server/admin/slugChangeRoutes.js';
 
 /**
  * @template {{ params: { slug: string } }} E
@@ -77,7 +78,13 @@ export async function load(event) {
 		}),
 		lastEdit(db, event.params.slug)
 	]);
-	return { ...base, partes, lastEdit: edited };
+	return {
+		...base,
+		partes,
+		lastEdit: edited,
+		// El formulario «Dirección de la página», sin esperar.
+		direccion: slugChangeState(event.platform, 'evento', event.params.slug)
+	};
 }
 
 /**
@@ -222,6 +229,7 @@ export const actions = {
 		])
 	),
 	save: saveWithDateChange,
+	direccion: slugChangeAction('evento', (slug) => `/admin/eventos/${slug}/editar`),
 
 	// La lista entera de partes (2 en adelante), en orden: sumar, sacar y reordenar.
 	partes_guardar: (event) =>

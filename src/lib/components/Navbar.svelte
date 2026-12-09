@@ -10,7 +10,7 @@
 	<ul>
 		{#each links as { icon, name, sub, href, target = undefined }}
 			<li class:current={isSectionActive($page.url.pathname, href)}>
-				<a {href} {target} tabindex="0">
+				<a {href} {target}>
 					<span>
 						<span><svelte:component this={icon} size="1em" /></span>
 						{name}
@@ -104,9 +104,15 @@
 	nav a:focus span {
 		translate: 0 0;
 	}
+	/* El anillo de foco del sitio (style.scss), solo con teclado. Antes era
+	   `2px solid var(--color)`, pero `--color` está en el <span> y no en el <a>: el contorno
+	   quedaba inválido y el foco no se veía (WCAG 2.4.7). */
 	nav a:focus {
-		outline: 2px solid var(--color);
 		border: 0;
+	}
+	nav a:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
 	}
 
 	nav li small {
@@ -159,7 +165,6 @@
 					&:hover span,
 					a:hover span,
 					a:focus {
-						outline: none;
 						span {
 							translate: 0 0.3em;
 						}

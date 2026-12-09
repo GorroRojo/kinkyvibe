@@ -610,7 +610,7 @@
 		place-items: center;
 		aspect-ratio: 16 / 10;
 		background: var(--surface-2);
-		color: var(--accent-dark);
+		color: var(--accent-text);
 	}
 	.thumb img {
 		width: 100%;

@@ -374,3 +374,152 @@ describe('tablas de apoyo (`also`)', () => {
 		]);
 	});
 });
+
+describe('historial (object_revisions) en cada guardado', () => {
+	/** @param {number} id */
+	const history = async (id) =>
+		(
+			await t.db
+				.prepare(
+					`SELECT version, title, deleted_at, saved_by, source, confirmed_by FROM object_revisions
+					WHERE object_id = ?1 ORDER BY version`
+				)
+				.bind(id)
+				.all()
+		).results;
+
+	it('crear, editar, borrar y deshacer dejan una versión cada uno, con su origen', async () => {
+		const o = await newLugar();
+		await saveObject(
+			t.db,
+			{ id: o.id, type: 'lugar', version: 1, title: 'Salón Renombrado' },
+			{ ...ctx, source: 'cuenta' }
+		);
+		await saveObject(t.db, { id: o.id, type: 'lugar', version: 2, deleted: true }, ctx);
+		await saveObject(
+			t.db,
+			{ id: o.id, type: 'lugar', version: 3, deleted: false },
+			{ ...ctx, source: 'deshacer' }
+		);
+		expect(await history(o.id)).toEqual([
+			{
+				version: 1,
+				title: 'Salón Inventado',
+				deleted_at: null,
+				saved_by: ctx.actor,
+				source: 'panel',
+				confirmed_by: null
+			},
+			{
+				version: 2,
+				title: 'Salón Renombrado',
+				deleted_at: null,
+				saved_by: ctx.actor,
+				source: 'cuenta',
+				confirmed_by: null
+			},
+			{
+				version: 3,
+				title: 'Salón Renombrado',
+				deleted_at: ctx.now,
+				saved_by: ctx.actor,
+				source: 'panel',
+				confirmed_by: null
+			},
+			{
+				version: 4,
+				title: 'Salón Renombrado',
+				deleted_at: null,
+				saved_by: ctx.actor,
+				source: 'deshacer',
+				confirmed_by: null
+			}
+		]);
+	});
+
+	it('vale para todos los tipos: perfiles, imágenes, etiquetas', async () => {
+		const perfil = await saveObject(
+			t.db,
+			{ type: 'perfil', title: 'Perfil Inventado', data: { kind: 'persona' } },
+			ctx
+		);
+		const imagen = await saveObject(
+			t.db,
+			{
+				type: 'imagen',
+				slug: 'b'.repeat(64),
+				title: 'foto inventada',
+				data: { key: `img/${'b'.repeat(64)}.webp`, mime: 'image/webp', size: 100 }
+			},
+			{ ...ctx, source: 'cuenta' }
+		);
+		const etiqueta = await saveObject(
+			t.db,
+			{ type: 'etiqueta', title: 'Etiqueta Inventada', data: { key: 'Etiqueta Inventada' } },
+			{ ...ctx, source: 'import' }
+		);
+		for (const [o, source] of /** @type {const} */ ([
+			[perfil, 'panel'],
+			[imagen, 'cuenta'],
+			[etiqueta, 'import']
+		])) {
+			expect((await history(o.id)).map((r) => [r.version, r.source])).toEqual([[1, source]]);
+		}
+	});
+
+	it('un cambio de Claude guarda quién lo confirmó (solo con source claude)', async () => {
+		const o = await saveObject(
+			t.db,
+			{ type: 'lugar', title: 'Salón Inventado' },
+			{ ...ctx, source: 'claude', confirmedBy: 'Mel Inventade' }
+		);
+		const p = await saveObject(
+			t.db,
+			{ type: 'lugar', title: 'Otro Salón' },
+			{ ...ctx, confirmedBy: 'no-va' }
+		);
+		expect((await history(o.id))[0]).toMatchObject({
+			source: 'claude',
+			confirmed_by: 'Mel Inventade'
+		});
+		expect((await history(p.id))[0]).toMatchObject({ source: 'panel', confirmed_by: null });
+	});
+
+	it('un origen desconocido no guarda nada', async () => {
+		const error = await caught(() =>
+			saveObject(
+				t.db,
+				{ type: 'lugar', title: 'Salón Inventado' },
+				{ ...ctx, source: /** @type {any} */ ('otro') }
+			)
+		);
+		expect(error).toBeInstanceOf(ObjectError);
+		expect(error.code).toBe('invalid');
+		const n = await t.db.prepare('SELECT COUNT(*) AS n FROM objects').first();
+		expect(n?.n).toBe(0);
+	});
+
+	it('`revision: false` guarda sin versión en el historial (solo eso)', async () => {
+		const o = await saveObject(
+			t.db,
+			{ type: 'lugar', title: 'Salón Inventado' },
+			{ ...ctx, revision: false }
+		);
+		expect(o.version).toBe(1);
+		expect(await history(o.id)).toEqual([]);
+		const error = await caught(() =>
+			saveObject(
+				t.db,
+				{ type: 'lugar', title: 'Otro' },
+				{ ...ctx, revision: /** @type {any} */ (true) }
+			)
+		);
+		expect(error.code).toBe('invalid');
+	});
+
+	it('si el guardado no entra (conflicto de versión), tampoco queda la versión', async () => {
+		const o = await newLugar();
+		await caught(() => saveObject(t.db, { id: o.id, type: 'lugar', version: 7, title: 'X' }, ctx));
+		expect((await history(o.id)).map((r) => r.version)).toEqual([1]);
+	});
+});

@@ -218,3 +218,24 @@ describe('saveObjects', () => {
 		expect(await saveObjects(t.db, [], ctx)).toEqual([]);
 	});
 });
+
+describe('saveObjects() y el historial', () => {
+	it('deja una versión por objeto (salvo los que van con `revision: false`)', async () => {
+		const saved = await saveObjects(
+			t.db,
+			[
+				{ input: { type: 'lugar', title: 'Salón Uno' } },
+				{ input: { type: 'lugar', title: 'Salón Dos' }, revision: false },
+				{ input: { type: 'lugar', title: 'Salón Tres' } }
+			],
+			{ ...ctx, source: 'import' }
+		);
+		const { results } = await t.db
+			.prepare('SELECT object_id, version, source FROM object_revisions ORDER BY object_id')
+			.all();
+		expect(results).toEqual([
+			{ object_id: saved[0].id, version: 1, source: 'import' },
+			{ object_id: saved[2].id, version: 1, source: 'import' }
+		]);
+	});
+});
