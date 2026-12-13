@@ -121,7 +121,8 @@ export async function renderProfileBody(
 ) {
 	const text = String(body ?? '').trim();
 	if (!text) return '';
-	const html = renderPreviewHtml(resolveMediaImports(text, resolveMedia));
+	// Las notas al pie sin prefijo en sus `id`: se lo pone la limpieza (./sanitize.js).
+	const html = renderPreviewHtml(resolveMediaImports(text, resolveMedia), { clobberPrefix: '' });
 	// Miles de elementos uno adentro de otro rompen rehype (se queda sin pila): vacío, no un error.
 	if (tooDeepToRender(html, 'corta')) return '';
 	return String(await (firstImageEager ? profilePageProcessor : processor).process(html));

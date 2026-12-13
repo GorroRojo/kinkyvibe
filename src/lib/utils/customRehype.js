@@ -3,6 +3,7 @@ import { headingRank } from 'hast-util-heading-rank';
 import { hasProperty } from 'hast-util-has-property';
 import { findAndReplace } from 'hast-util-find-and-replace';
 import { h } from 'hastscript';
+import { isFootnoteLabelId } from './footnotes.js';
 
 const cornerRightUpIcon = {
 	// <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-corner-right-up">
@@ -87,7 +88,12 @@ export default function customRehype() {
 			// hast-util-heading-rank 3 tipa con @types/hast 3 y el resto del pipeline (rehype 12)
 			// sigue en hast 2: el nodo es el mismo, solo difieren los tipos (en hast 2
 			// `properties` es opcional). Mirar solo `tagName` no cambia entre versiones.
-			if (headingRank(/** @type {any} */ (node)) && hasProperty(node, 'id')) {
+			if (
+				headingRank(/** @type {any} */ (node)) &&
+				hasProperty(node, 'id') &&
+				// El título de las notas al pie es solo para lectores de pantalla: sin anclas.
+				!isFootnoteLabelId(node.properties?.id)
+			) {
 				node.children.unshift({
 					type: 'element',
 					tagName: 'a',
