@@ -40,8 +40,10 @@
 		<a href={links.google} target="_blank" rel="noopener">Google</a>
 		<span aria-hidden="true">·</span>
 		<a href={links.webcal}>Apple/Outlook</a>
-		<span aria-hidden="true">·</span>
-		<button type="button" on:click={copy}>{copied ? 'Copiado' : 'Copiar link'}</button>
+		<span class="js-only" aria-hidden="true">·</span>
+		<button type="button" class="js-only" on:click={copy}
+			>{copied ? 'Copiado' : 'Copiar link'}</button
+		>
 	</p>
 	<p class="visually-hidden" role="status">{copyStatus}</p>
 {:else}
@@ -55,7 +57,7 @@
 				>Google Calendar</a
 			>
 			<a class="pill-btn ghost" href={links.webcal}>Apple / Outlook</a>
-			<button class="pill-btn ghost" type="button" on:click={copy}
+			<button class="pill-btn ghost js-only" type="button" on:click={copy}
 				><Copy size={16} aria-hidden="true" />{copied ? 'Copiado' : 'Copiar link'}</button
 			>
 		</div>

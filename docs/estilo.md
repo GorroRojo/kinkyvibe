@@ -166,6 +166,20 @@ Lo que no se ve pero se oye. Nada de esto cambia cómo se ve la página.
 - Los íconos decorativos (`SimpleIcon`, Lucide) llevan `aria-hidden`; las viñetas dibujadas con
   `content` llevan texto alternativo vacío (`content: '+ ' / ''`).
 
+## Sin JavaScript
+
+El sitio público tiene que poder leerse sin JavaScript (plan, `sin-js`): las páginas salen
+enteras del servidor, con sus estilos, y la navegación son links comunes.
+
+- **Lo que solo anda con JS lleva `.js-only`** (buscador, filtros y etiquetas de las listas,
+  «Copiar link», «Compartir», flechas del calendario que no son links). Sin JS, un `<noscript>`
+  del layout público (`src/routes/(content)/+layout.svelte`) lo esconde, en vez de dejar botones
+  que no hacen nada. Con JS ese `<noscript>` no cuenta: nada cambia.
+- **Si hay una forma sin JS, va en un `<noscript>` al lado** del botón con `.js-only`: «Ver más»
+  de las listas (`PostList`) es, sin JS, un link a la misma lista entera (`?ver=todo`).
+- La compra de entradas ya era así: sin JS se ven los tres pasos juntos (`TicketPurchase`,
+  [tickets.md](tickets.md)).
+
 ## Toque
 
 - En el celu, todo lo que se toca mide al menos 44px (`--tap`). Para algo chico (un chip, un
