@@ -29,6 +29,7 @@
 	} from '$lib/utils/navigation.js';
 	import { browser } from '$app/environment';
 	import { applyAccountSpeedChange, initReadingSpeed } from '$lib/utils/readingSpeed.js';
+	import { siteNavLinks } from '$lib/utils/siteNav.js';
 	export let data;
 	// La velocidad de lectura de la persona (la de la cuenta gana sobre la del navegador), después de
 	// hidratar: el servidor ya dibujó los minutos de siempre. $lib/utils/readingSpeed.js. Solo
@@ -54,6 +55,14 @@
 		appliedMember = member;
 	}
 	$: cuentaLink = accountLink(data);
+	// El menú del sitio: con el interruptor `jerarquia_nav`, ordenado y con peso según las visitas
+	// (src/lib/utils/siteNav.js; docs/estilo.md, «Jerarquía del menú»).
+	const NAV_ICONS = { BookOpen, Heart, CalendarRange, ShoppingCart, Globe };
+	$: jerarquia = Boolean(data.jerarquiaNav);
+	$: navLinks = siteNavLinks(jerarquia).map((l) => ({
+		...l,
+		icon: NAV_ICONS[/** @type {keyof typeof NAV_ICONS} */ (l.icon)]
+	}));
 	togglePositiveTagFilterFn.update(
 		() =>
 			function (checked, tag) {
@@ -106,7 +115,7 @@
 {/if}
 
 <header data-sitio>
-	<div id="me">
+	<div id="me" class:jerarquia>
 		<ul id="redes">
 			<!-- el buscador global reemplaza acá al link de Cafecito y a los íconos de
 			     Telegram/Instagram (todos siguen en el footer) -->
@@ -149,21 +158,7 @@
 		</div>
 	</div>
 	<div>
-		<Navbar
-			links={[
-				{ icon: BookOpen, name: 'Material', sub: 'Textos y Materiales', href: '/material' },
-				{ icon: Heart, name: 'Amigues', sub: 'Emprendimientos y Profesionales', href: '/amigues' },
-				{ icon: CalendarRange, name: 'Calendario', sub: 'Talleres y Eventos', href: '/calendario' },
-				{
-					icon: ShoppingCart,
-					name: 'Tienda',
-					sub: 'Juguetes e Implementos',
-					href: 'https://tienda.kinkyvibe.ar',
-					target: '_blank'
-				},
-				{ icon: Globe, name: 'Kinkipedia', sub: 'Enciclopedia Fetichista', href: '/wiki' }
-			]}
-		/>
+		<Navbar links={navLinks} {jerarquia} />
 	</div>
 </header>
 {#if $page.url.pathname != '/' && !ownBackLink($page.url.pathname)}
@@ -428,6 +423,19 @@
 	#user a.cuenta:hover {
 		box-shadow: none;
 		text-decoration: underline;
+	}
+	/* Interruptor `jerarquia_nav` (docs/estilo.md, «Jerarquía del menú»): «¿Todo gratis?» lleva a
+	   otro sitio y no es la acción principal de la página: botón secundario (blanco con borde y
+	   texto rosa), no la píldora violeta llena, que le ganaba al logo y al menú. */
+	#me.jerarquia #user a:not(.cuenta) {
+		background: var(--surface);
+		color: var(--1);
+		box-shadow: inset 0 0 0 2px var(--1);
+	}
+	#me.jerarquia #user a:not(.cuenta):hover {
+		background: var(--1-tint);
+		color: var(--1-ink);
+		box-shadow: inset 0 0 0 2px var(--1);
 	}
 
 	#me li a {

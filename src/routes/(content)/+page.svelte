@@ -27,6 +27,12 @@
 	// servidor, con su estilo y sus colores (src/lib/server/carrusel.js); apagado, ninguna.
 	$: carrusel = data.carrusel ?? [];
 
+	// Interruptor `jerarquia_nav` (docs/estilo.md, «Jerarquía del menú»): la fila del calendario
+	// (lo más visitado) queda fuerte; Material y Amigues, en violeta pálido. El «ver más» de todas,
+	// rosa (es un botón). Apagado, las filas alternan violeta y rosa como siempre.
+	$: jerarquia = Boolean(data.jerarquiaNav);
+	$: quietRow = jerarquia ? 'var(--2-tint)' : undefined;
+
 	// Los textos de la vista previa (los del panel; docs/compartir.md).
 	$: previewTexts = linkPreviewOf($page.data).texts;
 	// La organización (schema.org, jsonLd.js): nombre, logo, contacto público y redes oficiales; y
@@ -102,8 +108,9 @@
 					(/** @type {{ meta: { category: string; }; }} */ p) => p.meta.category == 'material'
 				)
 				.slice(0, 9)}
-			--color-1="var(--1)"
-			--color-2="var(--2-dark)"
+			--color-1={quietRow ?? 'var(--1)'}
+			--color-2={jerarquia ? 'var(--1)' : 'var(--2-dark)'}
+			--cardrow-title={jerarquia ? 'var(--2-dark)' : 'var(--1)'}
 			href="/material"
 		/>
 	</div>
@@ -115,8 +122,9 @@
 			items={allPosts
 				.filter((/** @type {{ meta: { category: string; }; }} */ p) => p.meta.category == 'amigues')
 				.slice(0, 9)}
-			--color-1="var(--2-dark)"
+			--color-1={quietRow ?? 'var(--2-dark)'}
 			--color-2="var(--1)"
+			--cardrow-title="var(--2-dark)"
 			href="/amigues"
 		/>
 	</div>

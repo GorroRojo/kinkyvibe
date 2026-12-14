@@ -229,6 +229,20 @@ export const FLAGS = Object.freeze({
 			'(docs/estilo.md, «Carrusel de la portada»). `?carrousel` lo muestra apagado solo en ' +
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
+	},
+	jerarquia_nav: {
+		label: 'Menú por lo más visitado',
+		description:
+			'El menú del sitio ordenado por lo que más se visita: Calendario primero y destacado, ' +
+			'después Material y Amigues, y la Kinkipedia y la Tienda más chicas, al final. Los colores ' +
+			'siguen una sola regla: rosa para lo que se hace (botones), violeta para ir y para «estás ' +
+			'acá». En la portada, la fila del calendario queda fuerte y las de Material y Amigues, más ' +
+			'tranquilas. Apagado, el menú y la portada se ven como siempre.',
+		tech:
+			'src/lib/utils/siteNav.js (orden y peso), Navbar.svelte, el encabezado de ' +
+			'(content)/+layout.svelte y las filas de la portada (docs/estilo.md, «Jerarquía del ' +
+			'menú»). Sin migración.',
+		envVar: 'JERARQUIA_NAV_ENABLED'
 	}
 });
 
@@ -439,6 +453,16 @@ export function fediversoEnabled(platform) {
  */
 export function carruselPortadaEnabled(platform) {
 	return isFlagOn(getDB(platform), 'carrusel_portada');
+}
+
+/**
+ * Atajo para las rutas: ¿está prendido el menú por lo más visitado? (docs/estilo.md, «Jerarquía
+ * del menú»).
+ *
+ * @param {App.Platform | undefined} platform
+ */
+export function jerarquiaNavEnabled(platform) {
+	return isFlagOn(getDB(platform), 'jerarquia_nav');
 }
 
 /**
