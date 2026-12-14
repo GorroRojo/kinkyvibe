@@ -437,6 +437,36 @@ sin guardarlo).
   vienen con el árbol de etiquetas, que el layout ya leyó (recordado 30 s por isolate). Nada de
   mirar imágenes en cada visita.
 
+### Jerarquía del menú
+
+Detrás del interruptor `jerarquia_nav` (apagado por defecto; [interruptores.md](interruptores.md)).
+Propuesta para gorrite, **A CONFIRMAR**: «nadie aprieta en Amigues y Kinkipedia tanto como en
+Material y Calendario, sin embargo están al mismo nivel visualmente».
+
+**Orden y peso por visitas** (Estadísticas › Visitas, 30 días al 14/12/2026, solo totales): las
+páginas del calendario suman más de 8.600 visitas; Amigues unas 1.300 (la mitad, el perfil de Kinky
+Vibe); Material unas 1.050; la portada de la Kinkipedia 331 (ninguna entrada llega al top 20).
+El orden y el peso salen de `src/lib/utils/siteNav.js`:
+
+| Peso       | Secciones          | Compu                                                    | Celu (barra de abajo)                        |
+| ---------- | ------------------ | -------------------------------------------------------- | -------------------------------------------- |
+| principal  | Calendario         | primera, más grande, con el subtítulo siempre a la vista | primera, en negrita, con el ícono más grande |
+| normal     | Material, Amigues  | como siempre, en violeta                                 | en violeta, sin negrita                      |
+| secundaria | Kinkipedia, Tienda | al final, más chicas, grises y sin negrita               | al final, grises y sin negrita (mismo ancho) |
+
+**Regla de color para el énfasis**: rosa (`--1`) = **hacer algo** (botones, «ver más», comprar);
+violeta (`--2`, `--2-dark`) = **ir a algún lado y estás acá** (links, menú); gris (`--muted`) = lo
+secundario. Con el interruptor:
+
+- Los links del menú pasan del rosa al violeta (`--2-dark`); «estás acá» sigue siendo la tarjeta
+  blanca con texto violeta.
+- «¿Todo gratis?» del encabezado pasa de la píldora violeta llena (lo más fuerte de la pantalla,
+  para un link a otro sitio) al botón secundario: blanco con borde y texto rosa.
+- En la portada, la fila del calendario queda fuerte (violeta oscuro); las de Material y Amigues van
+  en violeta pálido (`--2-tint`, título en `--2-dark`). El «ver más» de todas las filas, rosa.
+
+Apagado, el menú, el encabezado y la portada se ven como siempre.
+
 ## Componentes
 
 Un componente por concepto, en [`src/lib/components/ui/`](../src/lib/components/ui/), con un solo

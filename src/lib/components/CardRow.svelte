@@ -118,9 +118,11 @@
 
 		overflow: visible;
 
-		color: var(--color-1, var(--2));
+		/* `--cardrow-title`: el color del título si el fondo de la fila es pálido (la portada con
+		   el interruptor `jerarquia_nav`); si no, el de la fila. */
+		color: var(--cardrow-title, var(--color-1, var(--2)));
 		background: white;
-		border: 3px var(--color-1, var(--2)) solid;
+		border: 3px var(--cardrow-title, var(--color-1, var(--2))) solid;
 		border-radius: var(--radius-m);
 	}
 	/* same pill as the site's buttons; inside the row (a negative `right` used to push the

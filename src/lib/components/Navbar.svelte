@@ -4,12 +4,18 @@
 	import SearchButton from './SearchButton.svelte';
 	import { isSectionActive } from '$lib/utils/navigation.js';
 	export let links;
+	/** El interruptor `jerarquia_nav`: cada link trae su `tier` (src/lib/utils/siteNav.js). */
+	export let jerarquia = false;
 </script>
 
-<nav aria-label="Secciones del sitio">
+<nav aria-label="Secciones del sitio" class:jerarquia>
 	<ul>
-		{#each links as { icon, name, sub, href, target = undefined }}
-			<li class:current={isSectionActive($page.url.pathname, href)}>
+		{#each links as { icon, name, sub, href, target = undefined, tier = 'normal' }}
+			<li
+				class:current={isSectionActive($page.url.pathname, href)}
+				class:principal={jerarquia && tier === 'principal'}
+				class:secundaria={jerarquia && tier === 'secundaria'}
+			>
 				<a {href} {target}>
 					<span>
 						<span><svelte:component this={icon} size="1em" /></span>
@@ -127,6 +133,36 @@
 	nav a:focus small {
 		scale: 1;
 	}
+	/* Interruptor `jerarquia_nav` (docs/estilo.md, «Jerarquía del menú»): el peso sigue a las
+	   visitas. Los links del menú van en violeta (violeta = ir; el rosa queda para los botones);
+	   «estás acá» sigue siendo la tarjeta blanca. Principal (Calendario): más grande y con su
+	   subtítulo siempre a la vista. Secundarias (Kinkipedia, Tienda): más chicas, grises y sin
+	   negrita, al final. */
+	nav.jerarquia li:not(.current) a span {
+		--color: var(--2-dark);
+	}
+	nav.jerarquia li.secundaria:not(.current) a span {
+		--color: var(--muted);
+	}
+	nav.jerarquia li.principal a {
+		font-size: 1.35em;
+	}
+	nav.jerarquia li.principal a > span {
+		translate: 0 0;
+	}
+	nav.jerarquia li.principal small {
+		scale: 1;
+	}
+	nav.jerarquia li.secundaria {
+		max-width: 8em;
+	}
+	nav.jerarquia li.secundaria a {
+		font-size: 1em;
+		font-weight: normal;
+	}
+	nav.jerarquia li:not(.secundaria) + li.secundaria {
+		margin-inline-start: var(--space-s);
+	}
 	/* 681–1024px: menú más compacto para que ninguna etiqueta se parta en dos líneas */
 	@media screen and (min-width: 681px) and (max-width: 1024px) {
 		nav {
@@ -203,6 +239,29 @@
 					}
 				}
 			}
+		}
+	}
+	@media screen and (max-width: 680px) {
+		/* En la barra de abajo, el mismo tamaño para todas (cada una necesita su zona de toque):
+		   la principal en negrita y con el ícono más grande, las secundarias en gris y sin negrita. */
+		nav.jerarquia li.principal a,
+		nav.jerarquia li.secundaria a {
+			font-size: inherit;
+		}
+		nav.jerarquia li.principal a > span {
+			translate: 0 0.3em;
+		}
+		nav.jerarquia li.principal:not(.current) a > span > span {
+			scale: 1.8;
+		}
+		nav.jerarquia li:not(.principal) a > span {
+			font-weight: normal;
+		}
+		nav.jerarquia li.secundaria {
+			max-width: none;
+		}
+		nav.jerarquia li:not(.secundaria) + li.secundaria {
+			margin-inline-start: 0;
 		}
 	}
 	/* 341–400px: etiquetas un poco más chicas para que entren junto al botón de búsqueda */
