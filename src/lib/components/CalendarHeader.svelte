@@ -76,9 +76,16 @@
 				<ArrowLeft />
 			</a>
 		{:else}
-			<button on:click={set_prev_month} aria-label="Mes anterior"> <ArrowLeft /> </button>
+			<button class="js-only" on:click={set_prev_month} aria-label="Mes anterior">
+				<ArrowLeft />
+			</button>
 		{/if}
-		<button on:click={set_today} aria-label="Ir al mes actual" disabled={view_is_same_month}>
+		<button
+			class="js-only"
+			on:click={set_today}
+			aria-label="Ir al mes actual"
+			disabled={view_is_same_month}
+		>
 			<Home />
 		</button>
 		{#if next_linked}
@@ -91,7 +98,9 @@
 				<ArrowRight />
 			</a>
 		{:else}
-			<button on:click={set_next_month} aria-label="Mes siguiente"> <ArrowRight /> </button>
+			<button class="js-only" on:click={set_next_month} aria-label="Mes siguiente">
+				<ArrowRight />
+			</button>
 		{/if}
 	</div>
 </div>
