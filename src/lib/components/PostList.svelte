@@ -152,7 +152,10 @@
 	let allowed = null;
 	// Con texto en la búsqueda se ve todo lo que encontró; sin texto (aunque haya etiquetas
 	// elegidas, también desde `?tags=`), de a `limit`. Cambiar las etiquetas vuelve a los primeros.
-	$: capped = limit > 0 && $searchText.trim() == '';
+	// `?ver=todo`: todo de una, sin «Ver más» (el link de «Ver más» sin JavaScript).
+	$: showAll = $page.url.searchParams.get('ver') == 'todo';
+	$: allHref = withAll($page.url);
+	$: capped = limit > 0 && !showAll && $searchText.trim() == '';
 	$: tagsKey = $filteredTags.join(',');
 	$: (tagsKey, (shownLimit = limit));
 	$: cappedPosts = capped ? tagFilteredPosts.slice(0, shownLimit) : tagFilteredPosts;
@@ -162,6 +165,12 @@
 		? cappedPosts.filter((p) => /**@type {Set<string>}*/ (allowed).has(p.path))
 		: cappedPosts;
 	$: ((prevShown = shownPosts), (prevDisplay = $userConfig.display_type));
+	/** @param {URL} url la misma dirección con `?ver=todo`, al principio de la lista */
+	function withAll(url) {
+		const next = new URL(url);
+		next.searchParams.set('ver', 'todo');
+		return `${next.search}#posts`;
+	}
 	onMount(() => {
 		mounted = true;
 		return () => clearTimeout(releaseTimer);
@@ -291,11 +300,11 @@
 		on:keydown|capture={remember}
 	>
 		{#if outerFilteredPosts.length > 0 || searching}
-			<div class="search">
+			<div class="search js-only">
 				<TagSearch posts={outerFilteredPosts} />
 			</div>
 		{/if}
-		<div id="filterbar">
+		<div id="filterbar" class="js-only">
 			<FilterBar
 				{wide}
 				event_toggle={pastEventsToggle ??
@@ -336,9 +345,17 @@
 				</ul>
 				{#if hiddenCount > 0}
 					<div class="more">
-						<button type="button" class="pill-btn ghost" on:click={() => (shownLimit += limit)}>
+						<button
+							type="button"
+							class="pill-btn ghost js-only"
+							on:click={() => (shownLimit += limit)}
+						>
 							Ver más ({hiddenCount})
 						</button>
+						<!-- Sin JavaScript, la misma lista entera (`?ver=todo`). -->
+						<noscript>
+							<a class="pill-btn ghost" href={allHref} rel="nofollow">Ver más ({hiddenCount})</a>
+						</noscript>
 					</div>
 				{/if}
 			</div>
