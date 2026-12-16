@@ -51,7 +51,7 @@ Todo va detrás del interruptor `tienda` (apagado por defecto; [interruptores.md
   de las categorías). Sin productos con stock, o con el interruptor apagado, no se ve nada.
 - **Solo lee el espejo**, nunca la tienda, y en **una consulta** por página, en la misma ida a la
   base que el resto de la página (las tandas automáticas): la del perfil, por `brand_key` (índice
-  de la migración 0095; sin aplicarla anda igual, recorriendo la tabla); la del término, con las
+  de la migración 0096; sin aplicarla anda igual, recorriendo la tabla); la del término, con las
   categorías de la etiqueta (por el índice de `key`) y los productos (recorre el espejo, unas 1.200
   filas). Si la consulta falla, la página sale sin la sección. Sin JavaScript anda igual (son
   links).

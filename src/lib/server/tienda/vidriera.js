@@ -77,7 +77,7 @@ function toProducts(rows) {
 
 /**
  * Los productos de las marcas de un perfil (por la clave normalizada: «Mr. H. Kinks» y
- * «mr h kinks» son la misma). Usa el índice de `brand_key` (migración 0095). Sin marcas, `null`
+ * «mr h kinks» son la misma). Usa el índice de `brand_key` (migración 0096). Sin marcas, `null`
  * sin consultar nada.
  *
  * @param {D1Database} db
