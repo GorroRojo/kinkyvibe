@@ -26,6 +26,7 @@
  *   comienzo (ver {@link reminderSchedule}).
  */
 
+import { arClock } from '$lib/utils/dates.js';
 import { DEFAULT_MAIL_BATCH_SIZE } from './batchSize.js';
 import { STALE_CLAIM_MS, expireStaleClaims, pendingSendSql, sendBatch } from './sendState.js';
 
@@ -40,7 +41,6 @@ import { STALE_CLAIM_MS, expireStaleClaims, pendingSendSql, sendBatch } from './
 
 /** Argentina no tiene horario de verano desde 2009: UTC−3 todo el año. */
 const AR_OFFSET = '-03:00';
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const MAX_REMINDERS = 5;
 
@@ -129,7 +129,7 @@ export function parseReminders(json) {
 export function reminderDueAt(r, start) {
 	if (r.kind === 'hours_before') return start - r.hours * 60 * 60 * 1000;
 	// Fecha del evento en Argentina, menos `days` días, a la hora `time` de Argentina.
-	const local = new Date(start - AR_OFFSET_MS);
+	const local = arClock(start);
 	local.setUTCDate(local.getUTCDate() - r.days);
 	const date = local.toISOString().slice(0, 10);
 	return Date.parse(`${date}T${r.time}:00${AR_OFFSET}`);

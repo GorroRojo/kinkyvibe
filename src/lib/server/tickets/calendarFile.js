@@ -16,7 +16,7 @@
  */
 import { buildEventIcs } from '$lib/utils/icsFeed.js';
 import { salePlaceText } from '$lib/utils/eventPlace.js';
-import { eventEnd, parseSiteDate } from '$lib/utils/dates.js';
+import { arClock, eventEnd, parseSiteDate } from '$lib/utils/dates.js';
 
 /** Lo que dice el .ics de un evento online que todavía no tiene el link de la transmisión. */
 export const ONLINE_ICS_NOTE =
@@ -162,7 +162,7 @@ export function googleCalendarUrl(event) {
  * @param {Date} d
  */
 function argIso(d) {
-	const s = new Date(d.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 19);
+	const s = arClock(d.getTime()).toISOString().slice(0, 19);
 	return `${s}-03:00`;
 }
 

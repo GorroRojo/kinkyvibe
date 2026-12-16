@@ -39,7 +39,6 @@ import {
 } from '$lib/server/etiquetas/wikiPages.js';
 import { clearTagSourceCache } from '$lib/server/etiquetas/source.js';
 import { tagSlug } from '$lib/utils/tagSlug.js';
-import { revisionStatement } from './revisions.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/objects/read.js').StoredObject} StoredObject */
@@ -299,15 +298,12 @@ export async function planFichaWrite(db, file, { superadmin }) {
  */
 export async function applyFichaWrite(db, w, actor) {
 	const e = /** @type {FichaFile} */ (w.existing);
-	const also = (/** @type {import('$lib/server/objects/save.js').SavedRef} */ self) => [
-		revisionStatement(db, self, 'panel')
-	];
 	if (w.category === 'amigues') {
 		if (w.remove) {
 			return saveObject(
 				db,
 				{ id: e.object.id, type: PROFILE_TYPE, version: e.object.version, deleted: true },
-				{ actor, also }
+				{ actor, source: 'panel' }
 			);
 		}
 		return saveObject(
@@ -322,7 +318,7 @@ export async function applyFichaWrite(db, w, actor) {
 				// Volver a crear un perfil borrado es deshacer el borrado.
 				...(e.object.deleted_at !== null ? { deleted: false } : {})
 			},
-			{ actor, also }
+			{ actor, source: 'panel' }
 		);
 	}
 	const data = w.remove
@@ -336,7 +332,7 @@ export async function applyFichaWrite(db, w, actor) {
 		return await saveObject(
 			db,
 			{ id: e.object.id, type: TAG_TYPE, version: e.object.version, title: e.object.title, data },
-			{ actor, also }
+			{ actor, source: 'panel' }
 		);
 	} finally {
 		// El sitio lee las páginas de la wiki con el árbol de etiquetas (recordado unos segundos).

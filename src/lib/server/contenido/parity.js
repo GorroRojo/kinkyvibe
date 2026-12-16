@@ -15,6 +15,8 @@
  * Funciones puras. Solo imports relativos.
  */
 
+import { arDayKey } from '../../utils/dates.js';
+
 /** @param {unknown} v */
 const isBlank = (v) =>
 	v === undefined ||
@@ -51,8 +53,7 @@ function realEnd(/** @type {unknown} */ start, /** @type {unknown} */ end) {
 	const s = Date.parse(String(start ?? ''));
 	const e = Date.parse(String(end ?? ''));
 	if (Number.isNaN(e)) return end;
-	const day = (/** @type {number} */ ms) =>
-		new Date(ms - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+	const day = arDayKey;
 	const fixed = !Number.isNaN(s) && e < s && day(e) === day(s) ? e + 24 * 60 * 60 * 1000 : e;
 	return new Date(fixed).toISOString();
 }

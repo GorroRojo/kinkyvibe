@@ -6,6 +6,7 @@ import {
 	getPayment,
 	itemDetail,
 	mpDate,
+	refundPayment,
 	signWebhook,
 	signatureManifest,
 	verifyWebhookSignature
@@ -228,5 +229,37 @@ describe('preferencia', () => {
 		expect(/** @type {any} */ (fetch.mock.calls[0])[0]).toBe(
 			'https://api.mercadopago.com/v1/payments/123'
 		);
+	});
+});
+
+describe('refundPayment', () => {
+	/** @param {any[]} calls */
+	const client = (calls) => ({
+		accessToken: 'TEST-token',
+		fetch: /** @type {any} */ (
+			async (/** @type {string} */ url, /** @type {RequestInit} */ init) => {
+				calls.push({ url, init });
+				return new Response('{"id":1,"status":"approved"}', { status: 201 });
+			}
+		)
+	});
+
+	it('total: body vacío y la clave de idempotencia', async () => {
+		/** @type {any[]} */
+		const calls = [];
+		await refundPayment(client(calls), '123', 'refund-x');
+		expect(calls[0].url).toBe('https://api.mercadopago.com/v1/payments/123/refunds');
+		expect(calls[0].init.body).toBeUndefined();
+		expect(calls[0].init.headers['X-Idempotency-Key']).toBe('refund-x');
+	});
+
+	it('parcial: manda el monto; un monto inválido no sale', async () => {
+		/** @type {any[]} */
+		const calls = [];
+		await refundPayment(client(calls), '123', 'move-diff-x-0', 6000);
+		expect(JSON.parse(calls[0].init.body)).toEqual({ amount: 6000 });
+		await expect(refundPayment(client(calls), '123', 'k', 0)).rejects.toThrow('monto');
+		await expect(refundPayment(client(calls), '123', 'k', 10.5)).rejects.toThrow('monto');
+		expect(calls).toHaveLength(1);
 	});
 });

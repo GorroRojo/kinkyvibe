@@ -61,7 +61,8 @@ import {
 } from '$lib/server/telegram/adminNotify.js';
 import { pruneUso } from '$lib/server/telegram/uso.js';
 import { resendUnsentOrderEmails } from '$lib/server/tickets/unsentOrders.js';
-import { reconcilePendingPayments } from '$lib/server/tickets/reconcile.js';
+import { reconcileFailed, reconcilePendingPayments } from '$lib/server/tickets/reconcile.js';
+import { reportPurchaseFailure } from '$lib/server/telegram/purchaseAlerts.js';
 import { runIndexNow } from '$lib/server/seo/indexnow.js';
 import { sitePosts } from '$lib/server/contenido/posts.js';
 import { logMailsPaused, mailsPaused, ticketsPausedMessage } from '$lib/server/emergencia.js';
@@ -105,12 +106,27 @@ export async function POST({ request, platform, url, fetch }) {
 		});
 		// Conciliación con MP: órdenes cuyo webhook no llegó. Antes del reintento de mails y aparte:
 		// si falla, lo demás sale igual. Sigue con las pausas (es plata que ya entró).
+		// Si falla entera o se corta por fallas seguidas, aviso por Telegram («Fallas en compras»,
+		// uno cada media hora como mucho): si no, la corrida sale bien y nadie se entera.
 		let reconciled = null;
+		/** @type {unknown} */
+		let reconcileOutcome;
 		try {
 			const c = await reconcilePendingPayments({ db, origin: siteOrigin(url), fetch, platform });
+			reconcileOutcome = c;
 			if (!('skipped' in c)) reconciled = c;
 		} catch (error) {
 			logDBError('cron conciliación con MP', error);
+			reconcileOutcome = error instanceof Error ? error : new Error(String(error));
+		}
+		if (reconcileFailed(reconcileOutcome)) {
+			await reportPurchaseFailure({
+				db,
+				platform,
+				code: 'conciliacion',
+				origin: siteOrigin(url),
+				fetch
+			});
 		}
 		// El mail con las entradas que no salió al aprobarse la orden: aparte de la tanda (tiene su
 		// propio tope) y si falla, lo demás sale igual.

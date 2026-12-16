@@ -47,7 +47,7 @@ import { escapeHtml } from './escape.js';
  *   flag?: 'lista_espera' }} TemplateDef
  * `flag`: el mail es de algo que sale detrás de un interruptor (src/lib/server/flags.js); con el
  * interruptor apagado, el panel lo marca «prueba» (docs/panel.md).
- * @typedef {'tickets' | 'transfer' | 'stream' | 'reminder' | 'refund' | 'date_change'
+ * @typedef {'tickets' | 'pass' | 'transfer' | 'stream' | 'reminder' | 'refund' | 'date_change'
  *   | WaitlistTemplateId} TemplateId
  * @typedef {'waitlist_confirm' | 'waitlist_offer' | 'waitlist_reminder' | 'waitlist_expired'
  *   | 'waitlist_ended' | 'waitlist_closed'} WaitlistTemplateId
@@ -88,6 +88,8 @@ export const WHY_RESERVED = 'Te llega porque reservaste entradas en kinkyvibe.ar
 /** Por qué llegan los mails de entradas gratis (nadie compró: alguien las pidió con este mail). */
 export const WHY_FREE =
 	'Te llega porque se pidieron entradas gratis con este mail en kinkyvibe.ar.';
+/** Por qué le llega a alguien la entrada que le pasaron («Pasar la entrada», pass.js). */
+export const WHY_PASSED = 'Te llega porque te pasaron una entrada en kinkyvibe.ar.';
 /** Por qué llegan los mails de la lista de espera. */
 export const WHY_WAITLIST = 'Te llega porque te anotaste en una lista de espera de kinkyvibe.ar.';
 export const WHY_WAITLIST_CONFIRM =
@@ -191,6 +193,37 @@ export const EMAIL_TEMPLATES = Object.freeze([
 				note: 'Sin texto propio: cómo se usa el QR en la puerta (o, si es online, cómo llega el link).'
 			},
 			why: { default: WHY_BOUGHT }
+		}
+	},
+	{
+		id: 'pass',
+		label: 'Entrada que te pasaron',
+		when: 'Cuando une admin pasa una entrada a otra persona desde Órdenes («Pasar la entrada»), a esa persona.',
+		fixed:
+			'Evento con fecha y lugar, instrucciones para la puerta (o el link de la transmisión), la entrada con su QR nuevo, código y link, los links para responder las preguntas de la compra y los formularios del evento que ya salieron (si hay), número de compra y política de devoluciones. Sin el precio.',
+		vars: [
+			{ ...V.nombre, label: 'nombre de quien recibe la entrada' },
+			V.evento,
+			V.fecha,
+			V.lugar,
+			V.tipo
+		],
+		defaults: {
+			subject: 'Tu entrada para {{evento}}',
+			heading: 'Te pasaron una entrada',
+			body: 'Hola {{nombre}}, esta entrada para **{{evento}}** ahora es tuya.'
+		},
+		extras: {
+			label: { default: 'Tu entrada' },
+			button: {
+				default: 'Ver mi entrada',
+				note: 'En un evento online con el link cargado, el botón lleva a la transmisión y dice «Entrar a la transmisión».'
+			},
+			help: {
+				default: '',
+				note: 'Sin texto propio: cómo se usa el QR en la puerta (o, si es online, cómo llega el link).'
+			},
+			why: { default: WHY_PASSED }
 		}
 	},
 	{
