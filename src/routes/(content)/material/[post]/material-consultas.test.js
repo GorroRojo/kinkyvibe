@@ -247,3 +247,26 @@ describe('la página de un material, en pocas tandas', () => {
 		await expect(materialPage('no-existe-inventado')).rejects.toMatchObject({ status: 404 });
 	});
 });
+
+describe('una dirección cambiada desde el panel (url-cambiar)', () => {
+	it('la vieja da un 301 a la de hoy; una que nunca existió, 404', async () => {
+		const { saveObject } = await import('$lib/server/objects/save.js');
+		const { changeObjectSlug } = await import('$lib/server/objects/slugChange.js');
+		const m = await saveObject(
+			t.db,
+			{ type: 'material', title: 'Guía Que Se Mudó', slug: 'guia-direccion-vieja' },
+			{ actor: ADMIN.login }
+		);
+		await changeObjectSlug(t.db, {
+			type: 'material',
+			id: m.id,
+			newSlug: 'guia-direccion-nueva',
+			actor: ADMIN.login
+		});
+		await expect(materialPage('guia-direccion-vieja')).rejects.toMatchObject({
+			status: 301,
+			location: '/material/guia-direccion-nueva'
+		});
+		await expect(materialPage('guia-que-nunca-existio')).rejects.toMatchObject({ status: 404 });
+	});
+});

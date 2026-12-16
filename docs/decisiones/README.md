@@ -88,9 +88,14 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
 ### Contenido, objetos y etiquetas
 
 - [0004](0004-modelo-de-contenido.md): Modelo de contenido, propuesta 6 (30/9; cuándo se borran los
-  `.md` lo reemplaza 0032)
+  `.md` lo reemplaza 0032; el historial de una cuenta borrada, 0063)
 - [0011](0011-etiquetas.md): Sistema de etiquetas (30/9)
 - [0032](0032-borrar-los-md.md): Los `.md` se borran ya, no un mes después (11/10)
+- [0063](0063-historial-en-todo-guardado.md): Todo guardado de todo objeto deja su versión en el
+  historial (se puede deshacer); al borrar una cuenta se borran las versiones viejas de sus
+  perfiles de persona; cambia en parte 0004 (9/12)
+- [0064](0064-eventos-por-id.md): Los eventos se nombran por su id; el slug queda solo como
+  dirección (**propuesta, espera gorrite**; 9/12)
 
 ### Series, lugares, roles y campos
 
@@ -132,6 +137,9 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
 - [0060](0060-pasar-una-compra-a-otro-evento.md): Pasar una compra a otro evento sin reembolso:
   solo admins desde Órdenes, no público, la plata queda como se pagó y pasa al evento nuevo;
   cambia en parte 0044 (29/11)
+- [0062](0062-diferencia-al-pasar-una-compra.md): La diferencia al pasar una compra a otro evento:
+  devolverla (MP por la API, el resto a mano) o cobrarla con un link de pago; los extras pasan si
+  el evento nuevo los tiene; cambia 0060 (8/12)
 
 ### Propinas
 
@@ -158,6 +166,8 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
   el bot (11/10)
 - [0041](0041-telegram-para-admins.md): Telegram para admins: estado de la venta y avisos
   (organizadores, más adelante) (12/10)
+- [0061](0061-bot-tarjeta-compacta.md): El bot manda la tarjeta compacta (como un ítem de las
+  listas del sitio), no el texto de la página; cambia en parte 0029 (8/12)
 - [0058](0058-detalle-de-cada-venta.md): El aviso «Cada venta» por Telegram lleva el detalle de
   la compra (cambia en parte 0041) (5/11)
 - [0043](0043-lo-que-sigo-en-el-panel.md): «Lo que sigo» en el panel: les admins ven lo que sigue

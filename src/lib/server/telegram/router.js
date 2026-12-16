@@ -27,6 +27,7 @@ import {
 	findByNavId,
 	navId,
 	parseStartParam,
+	findTagByDeepId,
 	startLink,
 	startParam
 } from './nav.js';
@@ -504,7 +505,12 @@ async function siteDocResult(state, ctx, deps) {
 	}
 	// Estadísticas: la cosa abierta, solo si es pública (uso.js), sin quién.
 	trackUso(deps.usage, 'objeto', objectKey(doc, found.source));
-	return { screen: docScreen(doc, found.source.extras.get(doc.h), ctx, { back }) };
+	return {
+		screen: docScreen(doc, found.source.extras.get(doc.h), ctx, {
+			back,
+			tagNames: found.source.prepared.tags
+		})
+	};
 }
 
 /**
@@ -529,7 +535,14 @@ async function sectionResult(state, ctx, deps) {
 	if (state.screen === 'section') {
 		return { screen: sectionScreen(state.section, view, state.page, ctx, source.extras) };
 	}
-	const screen = sectionDocScreen(state.section, view, state, ctx, source.extras);
+	const screen = sectionDocScreen(
+		state.section,
+		view,
+		state,
+		ctx,
+		source.extras,
+		source.prepared.tags
+	);
 	if (screen && deps.usage) {
 		const doc = view.all.find((d) => docHash(d) === state.hash);
 		trackUso(deps.usage, 'objeto', objectKey(doc, source));
@@ -837,6 +850,14 @@ async function startScreen(param, ctx, deps, message, accounts) {
 		const r = await personalScreen(target, chatId, ctx, deps, accounts);
 		return 'screen' in r ? r.screen : noticeScreen(escapeHtml(r.toast));
 	}
+	if (target.screen === 'follow_tag') {
+		// «⭐ Seguir ↗» de una búsqueda sin resultados en un grupo: la misma búsqueda (la etiqueta),
+		// acá en privado, donde sí aparece «⭐ Seguir». Sin contarla otra vez en las estadísticas.
+		const tm = await siteTags(deps);
+		const tag = tm ? findTagByDeepId(tm, target.deep) : null;
+		if (!tag || !ctx.site) return noticeScreen(htmlOf('errores.no_disponible'));
+		return siteSearchScreen(tag, 0, ctx, deps);
+	}
 	if (target.screen === 'tickets') {
 		const r = await ticketsResult(
 			{ screen: 'tickets', view: 'u', page: 0 },
@@ -1065,8 +1086,6 @@ async function planInline(inlineQuery, deps) {
 	try {
 		return await planInlineQuery(inlineQuery, {
 			...deps.inline,
-			// Enriquecidos solo con el token: sin él no hay vuelta atrás si Telegram los rechaza.
-			rich: Boolean(deps.inline.rich && deps.media),
 			origin: deps.origin,
 			now: deps.now,
 			...(deps.usage ? { onEmpty: () => trackUso(deps.usage, 'sin_resultados', 'inline') } : {})

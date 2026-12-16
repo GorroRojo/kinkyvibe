@@ -56,7 +56,6 @@ import {
 	logVenueResubmitted
 } from '$lib/server/admin/accountEvents.js';
 import { approvalOf, clearRejectionStatement } from '$lib/server/amigues/approvals.js';
-import { revisionStatement } from '$lib/server/contenido/revisions.js';
 import { parseCoordinate, reviewState } from '$lib/utils/venues.js';
 import {
 	canHaveProfiles,
@@ -473,15 +472,15 @@ export async function createProfile(db, accountId, input, { now = Date.now() } =
 				{
 					actor: accountActor(accountId),
 					now,
+					// Historial (T31): cada guardado desde Mi rincón deja su versión.
+					source: 'cuenta',
 					also: (self) => [
 						db
 							.prepare(
 								`INSERT INTO profile_managers (profile_id, account_id, role, created_at)
 								SELECT id, ?1, 'owner', ?2 FROM objects WHERE type = ?3 AND slug = ?4`
 							)
-							.bind(accountId, now, self.type, self.slug),
-						// Historial (T31): cada guardado desde Mi rincón deja su versión.
-						revisionStatement(db, self, 'cuenta')
+							.bind(accountId, now, self.type, self.slug)
 					]
 				}
 			);
@@ -533,7 +532,7 @@ export async function updateProfile(db, accountId, slug, input, { now = Date.now
 				actor: accountActor(accountId),
 				now,
 				// Historial: si alguien escribe algo y después lo borra, les admins ven qué decía.
-				also: (self) => [revisionStatement(db, self, 'cuenta')]
+				source: 'cuenta'
 			}
 		);
 		// Un perfil ya aprobado sale al toque (decisión 0022: se aprueba una vez) y avisa en
@@ -602,7 +601,7 @@ export async function deleteProfile(
 		await saveObject(
 			db,
 			{ id: managed.profile.id, type: PROFILE_TYPE, version, deleted: true },
-			{ actor: accountActor(accountId), now }
+			{ actor: accountActor(accountId), now, source: 'cuenta' }
 		);
 		return { ok: true };
 	} catch (error) {
@@ -1141,7 +1140,7 @@ async function changeMemberships(db, personaId, accountId, now, change, also = [
 					version: persona.version,
 					edges: { [MEMBER_EDGE]: next }
 				},
-				{ actor: accountActor(accountId), now, also: () => also }
+				{ actor: accountActor(accountId), now, source: 'cuenta', also: () => also }
 			);
 			return { ok: true };
 		} catch (error) {
@@ -1639,6 +1638,8 @@ async function saveFresh(db, id, input, context) {
  * Suelta los perfiles de una cuenta que se va a borrar:
  * - sus perfiles de persona (también los que ya había borrado) se vacían y se borran: sin
  *   presentación, pronombres, links, imagen ni texto de búsqueda, con el nombre «Perfil borrado»,
+ *   sin su historial (se borran todas sus versiones viejas de `object_revisions`; queda solo la
+ *   vacía),
  *   sin los proyectos de los que era parte y con `created_by`/`updated_by` neutros
  *   (`DELETED_ACTOR`). La fila queda (borrado suave) para que la dirección no se reuse; se van
  *   también su fila de gestión y sus bloqueos de proyectos;
@@ -1657,7 +1658,7 @@ async function saveFresh(db, id, input, context) {
  * @param {{ now?: number }} [opts]
  */
 export async function releaseAccountProfiles(db, accountId, { now = Date.now() } = {}) {
-	const context = { actor: DELETED_ACTOR, now };
+	const context = { actor: DELETED_ACTOR, now, source: /** @type {const} */ ('cuenta') };
 	// Todas sus filas de gestión, también de perfiles ya borrados (una persona que borró antes
 	// tiene que quedar vacía igual).
 	const { results } = await db
@@ -1682,7 +1683,7 @@ export async function releaseAccountProfiles(db, accountId, { now = Date.now() }
 					version,
 					title: DELETED_TITLE,
 					data: { kind: 'persona' },
-					edges: { [MEMBER_EDGE]: [] },
+					edges: { [MEMBER_EDGE]: [], avatar: [] },
 					deleted: true
 				}),
 				{
@@ -1690,10 +1691,10 @@ export async function releaseAccountProfiles(db, accountId, { now = Date.now() }
 					createdBy: DELETED_ACTOR,
 					also: () => [
 						db.prepare('DELETE FROM profile_managers WHERE profile_id = ?1').bind(p.id),
-						// Las versiones que guardó la persona desde Mi rincón se van con su perfil.
-						db
-							.prepare("DELETE FROM object_revisions WHERE object_id = ?1 AND source = 'cuenta'")
-							.bind(p.id),
+						// Privacidad (gorrite, Mesa 9/12): TODAS las versiones viejas del perfil se van con
+						// él (las de Mi rincón, del panel, de una importación…). Queda solo la versión
+						// vacía que escribe este guardado (saveObject() la agrega después de `also`).
+						db.prepare('DELETE FROM object_revisions WHERE object_id = ?1').bind(p.id),
 						db.prepare('DELETE FROM profile_member_blocks WHERE persona_id = ?1').bind(p.id),
 						db.prepare('DELETE FROM profile_member_invites WHERE persona_id = ?1').bind(p.id)
 					]

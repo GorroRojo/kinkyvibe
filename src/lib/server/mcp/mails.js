@@ -24,6 +24,7 @@ import { pendingFormCount } from '$lib/server/formularios/send.js';
 import { getForm } from '$lib/server/formularios/store.js';
 import { argDeadline } from '$lib/utils/dates.js';
 import { ToolInputError, resolveEvent } from './tools.js';
+import { hasBuyerEmailSql } from '$lib/server/tickets/mailAddress.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
 /** @typedef {import('./tools.js').ToolOutput} ToolOutput */
@@ -124,8 +125,8 @@ async function ticketMails(ctx, slug) {
 		ctx,
 		`SELECT COUNT(*) AS approved,
 			SUM(email_sent_at IS NOT NULL AND email_problem IS NULL) AS sent,
-			SUM(email_sent_at IS NULL AND TRIM(COALESCE(buyer_email, '')) = '') AS no_address,
-			SUM(email_sent_at IS NULL AND TRIM(COALESCE(buyer_email, '')) != '') AS unsent,
+			SUM(email_sent_at IS NULL AND NOT (${hasBuyerEmailSql()})) AS no_address,
+			SUM(email_sent_at IS NULL AND ${hasBuyerEmailSql()}) AS unsent,
 			SUM(email_sent_at IS NOT NULL AND email_problem IN ('bounced', 'suppressed')) AS bounced,
 			SUM(email_sent_at IS NOT NULL AND email_problem = 'complained') AS complained,
 			MIN(email_sent_at) AS first, MAX(email_sent_at) AS last

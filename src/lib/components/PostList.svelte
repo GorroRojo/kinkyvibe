@@ -18,6 +18,7 @@
 		filterPosts,
 		readSearchParams,
 		tagCoverage,
+		tagsWithoutEffect,
 		writeSearchParams
 	} from '$lib/utils/postSearch';
 	import { listMotion } from '$lib/utils/listMotion';
@@ -94,10 +95,8 @@
 			.filter(([tag, instances]) => {
 				const kept = coverage.get(canonicalTag($tagManager, tag)) ?? instances;
 				if (kept < posts.length || filteredTags.includes(tag)) {
-					$redundantTags.delete(tag);
 					return true;
 				} else {
-					$redundantTags.add(tag);
 					const parents = $tagManager.get(tag)?.parents ?? [];
 					return filteredTags.some((ft) => parents.includes(ft));
 				}
@@ -106,6 +105,8 @@
 	}
 
 	$: visibleTags.set(getVisibleTags(tagFilteredPosts, $filteredTags));
+	// Las madres que tampoco cambiarían nada: el árbol (TagGroup) no muestra su chip y abre sus hijas.
+	$: redundantTags.set(tagsWithoutEffect(tagFilteredPosts, $tagManager));
 	/**@type ProcessedPost[]*/
 	$: tagFilteredPosts = filterPosts(
 		outerFilteredPosts,

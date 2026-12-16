@@ -191,6 +191,9 @@ export function orderForClaude(o) {
 			o.status === 'refunded'
 				? { cuando: iso(o.refundedAt), por: o.refundedBy || 'desde Mercado Pago' }
 				: undefined,
+		// Lo devuelto de una compra que sigue en pie (reembolso parcial de MP o la diferencia de un
+		// pase a otro evento), como «Reembolso parcial» en la tarjeta.
+		reembolso_parcial: o.refundedAmount || undefined,
 		cambio_de_precio: o.priceChange || undefined,
 		nota: o.note || undefined,
 		entradas: o.holders.length

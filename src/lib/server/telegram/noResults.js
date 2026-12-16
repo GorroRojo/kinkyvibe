@@ -9,8 +9,9 @@
  * 2. **La sección más cercana** (Material, Kinkipedia, Amigues, Series o el calendario) con sus
  *    botones de siempre; si la etiqueta está en esa sección, ya filtrada por ella.
  * 3. **Lo que viene**: unos pocos próximos eventos, con la línea de la lista de resultados.
- * 4. **«⭐ Seguir»** cuando lo buscado es una etiqueta (solo por chat privado y con «Lo que sigo»
- *    prendido): el mismo `follow` que el botón del sitio y que «Seguir» en una tarjeta (seguir.js).
+ * 4. **«⭐ Seguir»** cuando lo buscado es una etiqueta (con «Lo que sigo» prendido): por chat
+ *    privado, el mismo `follow` que el botón del sitio y que «Seguir» en una tarjeta (seguir.js);
+ *    en un grupo, un link al chat privado (`?start=et-<etiqueta>`) que busca lo mismo ahí.
  *
  * Todo sale del índice público de la búsqueda (inlineSource.js) y del árbol de etiquetas del
  * sitio, con las funciones de siempre (las sugerencias, en searchSuggest.js sobre `search`;
@@ -20,7 +21,7 @@
 import { resolveTag } from '$lib/server/sigo/targets.js';
 import { fold } from '$lib/utils/search';
 import { truncate } from './keyboards.js';
-import { encodeNav, shortHash } from './nav.js';
+import { encodeNav, shortHash, startLink, startParam } from './nav.js';
 import { upcomingEvents } from './inline.js';
 import { suggestSearches, tagRelatives, usedTags } from './searchSuggest.js';
 import { isHttps, miniAppUrl } from './screens.js';
@@ -182,6 +183,20 @@ function sectionButton(section, ctx) {
 export const offersFollow = (help, ctx) => Boolean(help.tag && ctx.sigo && ctx.chat === 'private');
 
 /**
+ * En un grupo, «⭐ Seguir <etiqueta> ↗»: el link al chat privado que busca la etiqueta ahí
+ * (`?start=et-<etiqueta>`), donde sí se puede seguir. `null` si no corresponde (en privado, sin
+ * etiqueta, con «Lo que sigo» apagado o sin el usuario del bot).
+ *
+ * @param {NoResultsHelp} help
+ * @param {ScreenCtx} ctx
+ * @returns {string | null}
+ */
+export function followLink(help, ctx) {
+	if (!help.tag || !ctx.sigo || ctx.chat !== 'group') return null;
+	return startLink(ctx.botUsername, startParam({ screen: 'follow_tag', tag: help.tag.key }));
+}
+
+/**
  * La pantalla de una búsqueda sin resultados: lo dice, ofrece parecidos, la sección más cercana,
  * lo que viene y «⭐ Seguir» si lo buscado es una etiqueta. Corta, para un teléfono.
  *
@@ -193,7 +208,8 @@ export const offersFollow = (help, ctx) => Boolean(help.tag && ctx.sigo && ctx.c
  * @returns {Screen}
  */
 export function noResultsScreen(query, help, ctx, { extras = new Map(), following = false } = {}) {
-	const follow = offersFollow(help, ctx);
+	const link = followLink(help, ctx);
+	const follow = offersFollow(help, ctx) || Boolean(link);
 	const nombre = help.tag ? truncate(help.tag.title, 30) : '';
 	const parts = [botText('sitio.sin_resultados', { busqueda: truncate(query, 60) })];
 	if (help.suggestions.length) parts.push(botText('sitio.sugerencias'));
@@ -214,7 +230,9 @@ export function noResultsScreen(query, help, ctx, { extras = new Map(), followin
 			callback_data: encodeNav({ screen: 'site_results', query: s.query, page: 0 })
 		}
 	]);
-	if (follow && help.tag) {
+	if (link) {
+		rows.push([{ text: `${botText('sitio.boton_seguir', { nombre })} ↗`, url: link }]);
+	} else if (follow && help.tag) {
 		rows.push([
 			following
 				? { text: botText('seguir.boton_ya', { nombre }), disabled: {} }

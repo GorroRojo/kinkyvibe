@@ -32,7 +32,7 @@ import { argFormat } from '$lib/utils/dates.js';
 import { parseDocument } from 'yaml';
 import { ToolInputError } from './tools.js';
 import {
-	EDIT_TYPES,
+	HISTORY_TYPES,
 	LOG_TYPE,
 	OBJECT_TYPE_OF,
 	TYPE_TEXT,
@@ -40,6 +40,8 @@ import {
 	findTarget,
 	imageTitle,
 	oneLine,
+	runPanelAction,
+	failMessage,
 	valueText
 } from './objetos.js';
 import { PostChangeError, short } from './editarPost.js';
@@ -83,7 +85,9 @@ const SOURCE_TEXT = /** @type {Record<string, string>} */ ({
 	partes: 'partes del taller',
 	migracion: 'migración',
 	demo: 'demo',
-	claude: 'conector de Claude'
+	claude: 'conector de Claude',
+	// Lo que guarda una cuenta desde Mi rincón (y vaciar sus perfiles al borrarla).
+	cuenta: 'Mi rincón'
 });
 
 /** Las relaciones que se muestran y se devuelven, con su nombre. */
@@ -177,14 +181,14 @@ export const HISTORY_TOOL = {
 		name: 'historial',
 		title: 'Historial de un objeto',
 		description:
-			'Las últimas versiones de un evento, material, perfil, lugar, etiqueta o entrada de la ' +
-			'Kinkipedia: número de versión, cuándo, quién (y si fue Claude, quién lo confirmó) y qué ' +
+			'Las últimas versiones de un evento, material, perfil, lugar, etiqueta, entrada de la ' +
+			'Kinkipedia o imagen de la biblioteca: número de versión, cuándo, quién (y si fue Claude, quién lo confirmó) y qué ' +
 			'campos cambiaron. Sirve para elegir a qué versión volver con la operación `deshacer` ' +
 			'(`a_version`). Marca a cuál vuelve `deshacer` si no se dice.',
 		inputSchema: {
 			type: 'object',
 			properties: {
-				tipo: { type: 'string', enum: [...EDIT_TYPES] },
+				tipo: { type: 'string', enum: [...HISTORY_TYPES] },
 				objeto: { type: 'string', description: 'La dirección (slug) o el nombre.' },
 				limite: { type: 'integer', minimum: 1, maximum: 50, default: 10 }
 			},
@@ -198,7 +202,7 @@ export const HISTORY_TOOL = {
 	 * @returns {Promise<ToolOutput>}
 	 */
 	async run(ctx, args) {
-		const tipo = editType(args.tipo);
+		const tipo = editType(args.tipo, HISTORY_TYPES);
 		const { object, slug } = await findTarget(ctx, tipo, oneLine(args.objeto, 200));
 		const limite =
 			typeof args.limite === 'number' ? Math.min(50, Math.max(1, Math.floor(args.limite))) : 10;
@@ -301,7 +305,7 @@ export function textChanges(a, b) {
  * @returns {Promise<import('./edicion.js').Plan>}
  */
 export async function planUndo(ctx, args) {
-	const tipo = editType(args.tipo);
+	const tipo = editType(args.tipo, HISTORY_TYPES);
 	const { object, slug } = await findTarget(ctx, tipo, oneLine(args.objeto, 200));
 	const wanted = args.a_version;
 	/** @type {Revision | null} */
@@ -468,6 +472,30 @@ export async function planUndo(ctx, args) {
 				}
 			};
 		}
+		if (tipo === 'imagen') {
+			const changes = imageChanges(object, rev);
+			const back = {
+				id: object.id,
+				version: object.version,
+				title: rev.title,
+				alt: typeof rev.data.alt === 'string' ? rev.data.alt : ''
+			};
+			if (!changes.length)
+				throw new ToolInputError(
+					`Ya está como en la versión ${rev.version}: no hay nada que deshacer (el nombre y el texto alternativo son los mismos).`
+				);
+			return {
+				...common,
+				base: String(object.version),
+				changes,
+				warnings: [],
+				links: linksFor(tipo, slug),
+				apply: async (c) => {
+					const r = await saveLibraryEdit(c, back);
+					return r.ok ? r : { ok: false, stale: r.conflict, message: r.message };
+				}
+			};
+		}
 		if (tipo === 'etiqueta') {
 			const { op, changes } = planTagChange(
 				object,
@@ -547,7 +575,59 @@ export function linksFor(tipo, slug) {
 			return { panel: `/admin/comunidad/perfiles/${s}`, publico: `/amigues/${slug}` };
 		case 'etiqueta':
 			return { panel: '/admin/etiquetas' };
+		case 'imagen':
+			return { panel: '/admin/contenido/biblioteca' };
 		default:
 			return { panel: `/admin/etiquetas/wiki/${s}`, publico: `/wiki/${slug}` };
 	}
+}
+
+/**
+ * Qué vuelve atrás de una imagen: su nombre y su texto alternativo (lo que cambia «Editar» de
+ * Contenido › Biblioteca). El archivo, sus copias y sus colores no cambian nunca.
+ *
+ * @param {StoredObject} object
+ * @param {Revision} rev
+ */
+export function imageChanges(object, rev) {
+	const alt = (/** @type {Record<string, unknown>} */ d) =>
+		typeof d.alt === 'string' ? d.alt : '';
+	/** @type {{ campo: string, antes: string, despues: string }[]} */
+	const changes = [];
+	if (rev.title !== object.title)
+		changes.push({ campo: 'nombre', antes: object.title, despues: rev.title });
+	if (alt(rev.data) !== alt(object.data))
+		changes.push({
+			campo: 'texto alternativo',
+			antes: alt(object.data) || '(vacío)',
+			despues: alt(rev.data) || '(vacío)'
+		});
+	return changes;
+}
+
+/**
+ * «Editar» de Contenido › Biblioteca, como lo usa le admin (con su versión, el historial y
+ * Actividad), a nombre de la conexión.
+ *
+ * @param {ToolContext} ctx
+ * @param {{ id: number, version: number, title: string, alt: string }} change
+ * @returns {Promise<{ ok: true, warnings: string[] } | { ok: false, message: string, conflict: boolean }>}
+ */
+async function saveLibraryEdit(ctx, { id, version, title, alt }) {
+	const { actions } =
+		await import('../../../routes/(authed)/admin/contenido/biblioteca/+page.server.js');
+	const form = new FormData();
+	form.set('id', String(id));
+	form.set('version', String(version));
+	form.set('title', title);
+	form.set('alt', alt);
+	const r = /** @type {any} */ (
+		await runPanelAction(ctx, actions.editar, {
+			path: '/admin/contenido/biblioteca?/editar',
+			params: {},
+			form
+		})
+	);
+	if (r?.edited) return { ok: true, warnings: [] };
+	return { ok: false, message: failMessage(r), conflict: r?.status === 409 };
 }

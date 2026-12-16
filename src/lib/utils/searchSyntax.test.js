@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	OPERATORS,
+	arDay,
 	SEARCH_BASICS,
 	operatorLabel,
 	parseSearch,
@@ -77,5 +78,13 @@ describe('«¿Cómo buscar?» (searchHelp, desde el registro)', () => {
 				expect(pq.words).toEqual(['fiesta']);
 			} else expect(pq.operators).toBe(true);
 		}
+	});
+});
+
+describe('arDay (día de Argentina)', () => {
+	it('cambia de día a las 03:00 UTC, ni un milisegundo antes ni después', () => {
+		const midnight = Date.parse('2026-10-01T03:00:00Z');
+		expect(arDay(midnight - 1)).toBe('2026-09-30');
+		expect(arDay(midnight)).toBe('2026-10-01');
 	});
 });

@@ -92,7 +92,7 @@ import {
 import { DRAFT_TYPES, planDraft } from './borradores.js';
 import { LIBRARY_TOOLS } from './biblioteca.js';
 import { linksFor, planUndo } from './historial.js';
-import { EDIT_TYPES, LOG_TYPE, TYPE_TEXT, editType, findTarget } from './objetos.js';
+import { HISTORY_TYPES, LOG_TYPE, TYPE_TEXT, editType, findTarget } from './objetos.js';
 import { ToolInputError, resolveEvent } from './tools.js';
 import { FORM_TYPE, planFormCreate, planFormEdit } from './formularios.js';
 import {
@@ -139,9 +139,9 @@ const BASE_PROPERTIES = {
 	},
 	tipo: {
 		type: 'string',
-		enum: [...EDIT_TYPES],
+		enum: [...HISTORY_TYPES],
 		description:
-			'En `editar_objeto` y `deshacer`: qué es el objeto. En `crear_borrador`: evento, material, perfil, lugar o etiqueta.'
+			'En `editar_objeto` y `deshacer`: qué es el objeto (`imagen` solo en `deshacer`: vuelve su nombre y su texto alternativo). En `crear_borrador`: evento, material, perfil, lugar o etiqueta.'
 	},
 	objeto: {
 		type: 'string',

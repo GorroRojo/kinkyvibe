@@ -4,8 +4,9 @@
  * sea cual sea la cantidad de eventos (nada de una consulta por evento). Sin la migración 0078,
  * nada (las páginas se ven como antes).
  *
- * - lo que entró, sumado en SQL por evento, canal y medio de pago: `eventIncome` es lineal en
- *   cada columna, así que sumar las órdenes antes de pasárselas da lo mismo que pasarlas una por
+ * - lo que entró, sumado en SQL por evento, canal y medio de pago (con lo devuelto de las que
+ *   siguen aprobadas, `refunded_amount`, con su tope por orden): `eventIncome` es lineal en cada
+ *   columna, así que sumar las órdenes antes de pasárselas da lo mismo que pasarlas una por
  *   una (lo que importa para la ganancia; la cantidad de órdenes por fuente no se usa);
  * - lo guardado de cada cuenta (`event_accounts`);
  * - la regla por defecto del lugar de cada evento (`venue_cost_rules`): sin cuenta guardada, la
@@ -49,7 +50,9 @@ export function profitsQuery(slugs) {
 									SUM(COALESCE(surcharge_amount, 0)) AS surcharge_amount,
 									SUM(COALESCE(fondo_amount, 0)) AS fondo_amount,
 									SUM(COALESCE(fondo_contribution, 0)) AS fondo_contribution,
-									SUM(COALESCE(extras_amount, 0)) AS extras_amount
+									SUM(COALESCE(extras_amount, 0)) AS extras_amount,
+									SUM(MIN(MAX(COALESCE(refunded_amount, 0), 0), MAX(total, 0)))
+										AS refunded_amount
 								FROM orders WHERE status = 'approved' AND ${where}
 								GROUP BY event_slug, channel, payment_method`
 							)

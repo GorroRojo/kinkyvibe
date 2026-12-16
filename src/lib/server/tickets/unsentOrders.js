@@ -23,6 +23,7 @@
  *   (`stopped`); con dos 5xx, también. La ventana de 48 h pone el techo.
  */
 import { EMAIL_GRACE_MS } from '../admin/inicio.js';
+import { hasBuyerEmailSql } from './mailAddress.js';
 import { hitRateLimit, releaseRateLimitHit } from '../db/rateLimit.js';
 import { isFreeOrder, unconfirmedMailAllowed } from '../email/suppressions.js';
 import { sendOrderEmailResult } from './index.js';
@@ -70,7 +71,7 @@ export async function resendUnsentOrderEmails({
 		.prepare(
 			`SELECT * FROM orders
 			WHERE status = 'approved' AND email_sent_at IS NULL
-				AND buyer_email IS NOT NULL AND TRIM(buyer_email) != ''
+				AND ${hasBuyerEmailSql('orders')}
 				AND updated_at >= ?1 AND updated_at <= ?2
 				AND COALESCE((SELECT SUM(r.hits) FROM rate_limits r
 					WHERE r.bucket = 'mail:reintento-entradas:' || orders.id
