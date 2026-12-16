@@ -914,7 +914,8 @@ export const PREVIEW_SCREENS = Object.freeze([
 	},
 	{
 		id: 'admin_aviso_tienda',
-		label: 'Avisos (admins): la tienda (ventas, bajas, sin stock y el resumen diario)',
+		label:
+			'Avisos (admins): la tienda (ventas, bajas, sin stock, el resumen diario y los archivos)',
 		keys: [
 			'admin.tienda_venta',
 			'admin.tienda_producto',
@@ -929,7 +930,8 @@ export const PREVIEW_SCREENS = Object.freeze([
 			'admin.tienda_sin_stock',
 			'admin.tienda_sin_stock_producto',
 			'admin.tienda_resumen',
-			'admin.tienda_sin_enviar'
+			'admin.tienda_sin_enviar',
+			'admin.tienda_archivos_error'
 		],
 		build: (t) => {
 			const orden = { orden: '1234', total: '$ 23.000' };
@@ -955,7 +957,8 @@ export const PREVIEW_SCREENS = Object.freeze([
 					[
 						t('admin.tienda_resumen', { hora: '9:00', ventas: 4, total: '$ 92.000' }),
 						t('admin.tienda_sin_enviar', { cantidad: 2 })
-					].join('\n')
+					].join('\n'),
+					t('admin.tienda_archivos_error', { orden: '1234' })
 				].join('\n\n'),
 				buttons: [[{ text: t('admin.boton_panel'), link: true }]]
 			};

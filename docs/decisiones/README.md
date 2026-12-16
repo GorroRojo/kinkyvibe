@@ -201,3 +201,5 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
   avisos de la tienda solo dicen «cambió» y se vuelve a pedir el producto (16/12)
 - [0067](0067-avisos-de-la-tienda.md): Avisos de la tienda a admins por Telegram (ventas con nombre,
   mail y envío; bajas; sin stock; resumen diario), sin guardar órdenes (16/12)
+- [0068](0068-archivos-digitales-de-la-tienda.md): Archivos digitales de la tienda por mail (links
+  de Drive, una vez por orden); entregada en la tienda solo si todo es digital (16/12)
