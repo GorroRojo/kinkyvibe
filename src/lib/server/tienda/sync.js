@@ -6,7 +6,11 @@
  *   La corren el cron de las 06:00 UTC y «Sincronizar ahora».
  * - {@link syncOne}: vuelve a pedir un producto a la API (o lo borra del espejo si ya no existe).
  *   La usan los avisos de la tienda: nunca se guarda lo que trae el aviso.
- * - {@link registerWebhooks}: registra los avisos de productos que falten.
+ * - {@link registerWebhooks}: registra los avisos de productos y de órdenes que falten.
+ *
+ * Las dos sincronizaciones miran también qué productos **se quedaron sin stock** (de más de 0 a 0,
+ * {@link stockOuts}) y se los pasan a `onStockOut` (el aviso «Sin stock en la tienda»,
+ * ./avisos.js). Solo los que ya estaban en el espejo: la primera sincronización no avisa nada.
  *
  * Cada página se guarda con UNA sentencia (`json_each` sobre la página en JSON), así una
  * sincronización completa son unas pocas consultas aunque haya miles de productos.
@@ -20,12 +24,22 @@ import { brandKey } from './marcas.js';
 /** @typedef {import('./api.js').ApiProduct} ApiProduct */
 /** @typedef {import('./api.js').TiendaApi} TiendaApi */
 
-/** Los avisos que registra «Conectar avisos de la tienda». */
+/**
+ * Los avisos que registra «Conectar avisos de la tienda»: los de productos (el espejo) y los de
+ * órdenes (los avisos a admins por Telegram; `order/updated` para ver los reembolsos).
+ */
 export const WEBHOOK_EVENTS = Object.freeze([
 	'product/created',
 	'product/updated',
-	'product/deleted'
+	'product/deleted',
+	'order/paid',
+	'order/cancelled',
+	'order/updated'
 ]);
+
+/** Un producto que se quedó sin stock: solo lo que va en el aviso. */
+/** @typedef {{ id: number, name: string, url: string }} StockOut */
+/** @typedef {(products: StockOut[]) => unknown} OnStockOut */
 
 /**
  * @typedef {{
@@ -155,34 +169,78 @@ export async function upsertRows(db, rows) {
 }
 
 /**
+ * El stock que tenía cada producto en el espejo (los que no estaban, no aparecen).
+ *
+ * @param {D1Database} db
+ * @param {number[]} ids
+ * @returns {Promise<Map<number, number | null>>}
+ */
+async function stocksBefore(db, ids) {
+	if (!ids.length) return new Map();
+	const { results } = await db
+		.prepare('SELECT id, stock FROM tienda_productos WHERE id IN (SELECT value FROM json_each(?1))')
+		.bind(JSON.stringify(ids))
+		.all();
+	return new Map(results.map((r) => [Number(r.id), r.stock === null ? null : Number(r.stock)]));
+}
+
+/**
+ * Los productos publicados que se quedaron sin stock: estaban en el espejo con stock mayor que 0
+ * y ahora tienen 0. Un producto nuevo en el espejo (o la primera sincronización) no cuenta, ni
+ * uno sin límite de stock. Pura.
+ *
+ * @param {MirrorRow[]} rows
+ * @param {Map<number, number | null>} before
+ * @returns {StockOut[]}
+ */
+export function stockOuts(rows, before) {
+	return rows
+		.filter((r) => r.published === 1 && r.stock === 0 && Number(before.get(r.id) ?? 0) > 0)
+		.map((r) => ({ id: r.id, name: r.name, url: r.url }));
+}
+
+/**
  * Sincronización completa: todas las páginas y, solo si llegaron todas, borra del espejo lo que
  * no vino (productos borrados en la tienda). Si una página falla, tira y no borra nada.
  *
  * @param {D1Database} db
  * @param {TiendaApi} api
- * @param {{ now?: () => number }} [opts]
- * @returns {Promise<{ count: number, removed: number, pages: number }>}
+ * @param {{ now?: () => number, onStockOut?: OnStockOut }} [opts] `onStockOut`: los que se
+ *   quedaron sin stock, una sola vez al final (también si una página falló: lo de las anteriores
+ *   ya quedó guardado)
+ * @returns {Promise<{ count: number, removed: number, pages: number, outOfStock: number }>}
  */
-export async function fullSync(db, api, { now = Date.now } = {}) {
+export async function fullSync(db, api, { now = Date.now, onStockOut } = {}) {
 	const start = now();
 	let count = 0;
 	let pages = 0;
-	for (let page = 1; page <= MAX_PAGES; page++) {
-		const products = await api.listProducts(page);
-		pages = page;
-		count += await upsertRows(
-			db,
-			products.map((p) => productToRow(p, start))
-		);
-		if (products.length < PER_PAGE) break;
-		if (page === MAX_PAGES)
-			throw new Error(`tienda: más de ${MAX_PAGES} páginas; no se borra nada`);
+	/** @type {StockOut[]} */
+	const outs = [];
+	try {
+		for (let page = 1; page <= MAX_PAGES; page++) {
+			const products = await api.listProducts(page);
+			pages = page;
+			const rows = products.map((p) => productToRow(p, start));
+			const before = onStockOut
+				? await stocksBefore(
+						db,
+						rows.map((r) => r.id)
+					)
+				: new Map();
+			count += await upsertRows(db, rows);
+			outs.push(...stockOuts(rows, before));
+			if (products.length < PER_PAGE) break;
+			if (page === MAX_PAGES)
+				throw new Error(`tienda: más de ${MAX_PAGES} páginas; no se borra nada`);
+		}
+	} finally {
+		if (outs.length && onStockOut) await onStockOut(outs);
 	}
 	const removed = await db
 		.prepare('DELETE FROM tienda_productos WHERE synced_at < ?1')
 		.bind(start)
 		.run();
-	return { count, removed: Number(removed.meta?.changes ?? 0), pages };
+	return { count, removed: Number(removed.meta?.changes ?? 0), pages, outOfStock: outs.length };
 }
 
 /**
@@ -191,16 +249,20 @@ export async function fullSync(db, api, { now = Date.now } = {}) {
  * @param {D1Database} db
  * @param {TiendaApi} api
  * @param {number} id
- * @param {number} [now]
+ * @param {{ now?: number, onStockOut?: OnStockOut }} [opts]
  * @returns {Promise<'guardado' | 'borrado'>}
  */
-export async function syncOne(db, api, id, now = Date.now()) {
+export async function syncOne(db, api, id, { now = Date.now(), onStockOut } = {}) {
 	const product = await api.getProduct(id);
 	if (!product || Number(product.id) !== id) {
 		await db.prepare('DELETE FROM tienda_productos WHERE id = ?1').bind(id).run();
 		return 'borrado';
 	}
-	await upsertRows(db, [productToRow(product, now)]);
+	const row = productToRow(product, now);
+	const before = onStockOut ? await stocksBefore(db, [id]) : new Map();
+	await upsertRows(db, [row]);
+	const outs = stockOuts([row], before);
+	if (outs.length && onStockOut) await onStockOut(outs);
 	return 'guardado';
 }
 

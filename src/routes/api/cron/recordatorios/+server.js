@@ -12,7 +12,8 @@
  * los avisos de "Avisame si se repite" (ver $lib/server/series/notify.js), la encuesta de después
  * de cada evento y los links de formularios (ver $lib/server/formularios/send.js), una vez por hora la salud
  * del webhook del bot (ver $lib/server/telegram/webhookHealth.js), el resumen diario de
- * ventas para admins por Telegram (ver $lib/server/telegram/adminNotify.js) y el registro automático
+ * ventas para admins por Telegram (ver $lib/server/telegram/adminNotify.js; la parte de la tienda,
+ * $lib/server/tienda/avisos.js) y el registro automático
  * de los comandos del bot de Telegram (ver $lib/server/telegram/commandsSync.js) y borra las filas
  * por persona de las estadísticas de uso del bot de más de 180 días (ver
  * $lib/server/telegram/uso.js) y avisa por IndexNow las páginas públicas que cambiaron (ver
@@ -34,6 +35,8 @@
  * responde 503 (nunca queda abierto).
  */
 import { json } from '@sveltejs/kit';
+import { runTiendaDailySummary } from '$lib/server/tienda/avisos.js';
+import { tiendaApi, tiendaConfig } from '$lib/server/tienda/config.js';
 import { env } from '$env/dynamic/private';
 import { getDB, logDBError } from '$lib/server/db';
 import {
@@ -205,6 +208,24 @@ export async function POST({ request, platform, url, fetch }) {
 		} catch (error) {
 			logDBError('cron avisos de admins', error);
 		}
+		// La tienda en el resumen diario (docs/tienda.md): las órdenes pagadas desde ayer y las que
+		// falta enviar, a quien prendió «Resumen diario». Con el interruptor `tienda` y las variables
+		// de Tiendanube. Aparte: si falla, lo demás ya salió.
+		let telegramTienda = null;
+		const tienda = tiendaConfig();
+		if (tienda) {
+			try {
+				telegramTienda = await runTiendaDailySummary({
+					db,
+					api: tiendaApi(tienda, fetch),
+					origin: siteOrigin(url),
+					token: env.TELEGRAM_BOT_TOKEN,
+					fetch
+				});
+			} catch (error) {
+				logDBError('cron resumen de la tienda', error);
+			}
+		}
 		// El día del evento y los recordatorios (el evento de mañana, falta el lugar o el link), a
 		// la misma hora y solo a quien los prendió. Aparte del resumen diario.
 		let telegramAdminDia = null;
@@ -291,6 +312,7 @@ export async function POST({ request, platform, url, fetch }) {
 				...(forms ? { forms } : {}),
 				...(telegramAdmin ? { telegramAdmin } : {}),
 				...(telegramAdminDia ? { telegramAdminDia } : {}),
+				...(telegramTienda ? { telegramTienda } : {}),
 				...(telegramUsoBorradas ? { telegramUsoBorradas } : {}),
 				...('skipped' in indexNow ? {} : { indexNow }),
 				...(doorNotices && (doorNotices.expired || doorNotices.reminded) ? { doorNotices } : {}),

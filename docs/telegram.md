@@ -914,11 +914,12 @@ falla la base) el bot le contesta **exactamente lo mismo que a un comando o bot�
 - **Solo cantidades**: las consultas son `SUM`/`COUNT` sobre `orders` (y la lista de espera); nunca
   leen nombres, mails, DNI, titulares, códigos ni tokens (`admin-privacy.test.js` llena la base con
   todo eso y revisa que no aparezca en ninguna pantalla). Lo de cada compra, en el panel.
-- **🔔 Mis avisos**: nueve tipos (resumen diario, cada venta, cada transferencia, día del evento,
-  recordatorios, cambios de Claude, fallas en compras, fallas del sitio y cada deploy), **todos
-  apagados al empezar**; tocar uno lo prende o lo apaga (✅/⬜). Se guarda por id de GitHub en
-  `telegram_admin_notices` (migración `0054`, sin fila = apagado): volver a vincular no borra lo
-  elegido. Salen los nueve (abajo).
+- **🔔 Mis avisos**: once tipos (resumen diario, cada venta, cada transferencia, día del evento,
+  recordatorios, cambios de Claude, fallas en compras, fallas del sitio, cada deploy, ventas de la
+  tienda y sin stock en la tienda), **todos apagados al empezar**; tocar uno lo prende o lo apaga
+  (✅/⬜). Se guarda por id de GitHub en `telegram_admin_notices` (migración `0054`, sin fila =
+  apagado): volver a vincular no borra lo elegido. Salen los once (abajo; los dos de la tienda, en
+  «Avisos de la tienda»).
 - Los textos están en «Textos del bot» (sección «Estado y avisos (admins)»), con sus pantallas en
   la vista previa.
 
@@ -1174,6 +1175,28 @@ prende en «🔔 Mis avisos».
   variables → Actions → New repository secret, `DEPLOY_NOTIFY_SECRET`). Después, prender «Cada
   deploy» en «🔔 Mis avisos». Sin el secreto en GitHub, el workflow no hace nada; sin el del
   Worker, el workflow falla con 503 (se ve en Actions).
+
+### Avisos de la tienda
+
+Los de la tienda online (Tiendanube): `src/lib/server/tienda/avisos.js`, detalle en
+[tienda.md](tienda.md) («Avisos a admins»). Mismas reglas que los demás (`noticeRecipients`,
+`deliverOnce`, `telegram_admin_sent`, sin sonido de noche) y además el interruptor `tienda`.
+
+- **Ventas de la tienda** (`tienda_ventas`, letra `n`): cada orden pagada, con sus productos,
+  cantidades y el total; abajo, en un bloque que se despliega, el nombre, el mail y la forma de
+  envío de quien compró (aprobado por gorrite el 16/12, como el detalle de «Cada venta» de 0058).
+  Nunca el teléfono, el documento, la dirección ni los datos del pago: la orden pasa por
+  `tiendaOrderSummary` y `tiendaBuyerDetail` (lista cerrada) antes del texto. También las bajas de
+  una orden **pagada**: cancelada, reembolsada (toda o una parte) o con el pago anulado; solo el
+  número y el total.
+- **Sin stock en la tienda** (`tienda_sin_stock`, letra `k`): un producto publicado que pasó de
+  tener stock a 0 (lo ve el espejo, en un aviso de producto o en una sincronización). Con «Ver en
+  el panel ↗» a Ventas › Tienda.
+- **Resumen diario**: a quien prendió «Resumen diario», un mensaje aparte de la tienda con las
+  órdenes pagadas desde ayer a las 9 y su total, y cuántas pagadas falta enviar. Sin nada que
+  contar, no sale.
+- Los textos están en «Textos del bot» (`admin.tienda_*`, `admin.aviso_tienda_*`), con su
+  pantalla en la vista previa.
 
 ### Puesta en marcha del estado y los avisos (la hace gorrite)
 

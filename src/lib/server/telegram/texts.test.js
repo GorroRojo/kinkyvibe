@@ -45,7 +45,8 @@ const SOURCES = [
 	...readdirSync(DIR)
 		.filter((f) => f.endsWith('.js') && !f.endsWith('.test.js') && !f.includes('fixtures'))
 		.map((f) => readFileSync(new URL(f, DIR), 'utf8')),
-	readFileSync(new URL('../sigo/notify.js', import.meta.url), 'utf8')
+	readFileSync(new URL('../sigo/notify.js', import.meta.url), 'utf8'),
+	readFileSync(new URL('../tienda/avisos.js', import.meta.url), 'utf8')
 ].join('\n');
 
 const KEYS = new Set(BOT_TEXT_FIELDS.map((f) => f.key));
@@ -67,9 +68,14 @@ for (const m of SOURCES.matchAll(/:\s*'(seguir\.[a-z_]+)'/g)) literal.add(m[1]);
 for (const m of SOURCES.matchAll(/'(seguir\.aviso_[a-z]+)'/g)) literal.add(m[1]);
 // Los de la página de la Mini App, por nombre (`TEXT_KEYS` de miniapp.js).
 for (const m of SOURCES.matchAll(/'(miniapp\.[a-z_]+)'/g)) literal.add(m[1]);
-/** Las que se arman: `eventos.titulo_<lista>`, `eventos.vacio_<lista>` y `comandos.<comando>`. */
+/**
+ * Las que se arman: `eventos.titulo_<lista>`, `eventos.vacio_<lista>`, `comandos.<comando>` y
+ * `admin.tienda_<baja>` (los avisos de la tienda, ../tienda/avisos.js).
+ */
 const LISTS = ['hoy', 'semana', 'finde', 'proximos'];
+const BAJAS = ['cancelada', 'reembolsada', 'reembolso_parcial', 'anulada'];
 const built = new Set([
+	...BAJAS.map((b) => `admin.tienda_${b}`),
 	...LISTS.flatMap((l) => [`eventos.titulo_${l}`, `eventos.vacio_${l}`]),
 	...[...PUBLIC_COMMANDS, ...ACCOUNT_COMMANDS].map((c) => `comandos.${c.command}`)
 ]);
@@ -87,6 +93,10 @@ describe('el registro y el código', () => {
 			"Object.freeze({ d: 'hoy', w: 'semana', f: 'finde', p: 'proximos' })"
 		);
 		expect(SOURCES).toContain('renderBotText(`comandos.${c.command}`, {}, texts)');
+		expect(SOURCES).toContain('`admin.tienda_${reason}`');
+		expect(SOURCES).toContain(
+			"@typedef {'cancelada' | 'reembolsada' | 'reembolso_parcial' | 'anulada'} BajaReason"
+		);
 	});
 
 	it('no sobra ninguna: cada clave del registro la usa el bot', () => {

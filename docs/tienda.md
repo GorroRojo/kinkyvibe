@@ -16,7 +16,9 @@ Todo va detrás del interruptor `tienda` (apagado por defecto; [interruptores.md
   en la tienda se saca del espejo): en el cron de las 06:00 UTC (después del backup, sin hacerlo
   fallar) y con **«Sincronizar ahora»** en Ventas › Tienda.
 - **Se mantiene al día** con los avisos (webhooks) de la tienda: `product/created`,
-  `product/updated` y `product/deleted` llegan a `POST /api/tienda/webhook`.
+  `product/updated` y `product/deleted` llegan a `POST /api/tienda/webhook`. Los de órdenes
+  (`order/paid`, `order/cancelled`, `order/updated`) llegan al mismo lugar y solo sirven para los
+  avisos a admins (abajo).
 - **Informe** en `/admin/ventas/tienda` (solo admins):
   - las marcas agrupadas por parecido, con productos y productos con stock, para ver las repetidas
     («Badowska» y «Badoswka»);
@@ -25,6 +27,44 @@ Todo va detrás del interruptor `tienda` (apagado por defecto; [interruptores.md
     a ningún producto.
 - **Nunca escribe en la tienda.** Renombrar marcas viene después, con vista previa y aplicar
   (ítem `tienda-marcas` del [plan](plan.md)).
+
+## Avisos a admins
+
+Por Telegram, con el bot de admins (decisión [0067](decisiones/0067-avisos-de-la-tienda.md), que
+sigue a [0041](decisiones/0041-telegram-para-admins.md) y
+[0058](decisiones/0058-detalle-de-cada-venta.md); [telegram.md](telegram.md) «Avisos de la
+tienda»). Código: `src/lib/server/tienda/avisos.js`.
+
+- **Interruptores**: `tienda` más los del bot de admins (`telegram_bot`, `telegram_admin`) y
+  `TELEGRAM_BOT_TOKEN`. Cada admin elige en «🔔 Mis avisos» (apagados por defecto).
+- **Ventas de la tienda** (`tienda_ventas`):
+  - con `order/paid` (o un `order/updated` de una orden pagada hace menos de 72 horas) se vuelve a
+    pedir la orden a la API y sale «🛍 Venta en la tienda: orden #N · total», una línea por
+    producto (hasta 20) y, en un bloque que se despliega, el nombre, el mail y la forma de envío;
+  - con `order/cancelled` o `order/updated`: si la orden **se había pagado** y ahora está
+    cancelada, reembolsada (toda o una parte) o con el pago anulado, un aviso corto con el número y
+    el total. Una orden sin pagar que la tienda cancela sola no avisa nada;
+  - lo que pasa al pagarse una orden es un paso aparte, `onTiendaOrderPaid(order, ctx)`: ahí se
+    suma después la entrega de los archivos digitales.
+- **Sin stock en la tienda** (`tienda_sin_stock`): cuando el espejo ve que un producto publicado
+  pasó de tener stock a 0 (en un aviso de producto, en el cron o en «Sincronizar ahora»). Solo
+  productos que ya estaban en el espejo: la primera sincronización no avisa nada. Varios juntos,
+  en un solo mensaje.
+- **Resumen diario**: a quien prendió «Resumen diario», desde las 9 (hora de Argentina), un mensaje
+  de la tienda: órdenes pagadas desde ayer a las 9 y su total, y cuántas pagadas (abiertas) falta
+  enviar. Dos o tres pedidos a la API por día.
+- **Nada de órdenes en D1**: la orden se pide a la API con los campos justos (`ORDER_FIELDS`: sin
+  el cliente, el teléfono, el documento, la dirección ni el pago), se usa y se descarta. Solo queda
+  la marca de lo enviado en `telegram_admin_sent` (`tienda-venta:<id>`, `tienda-baja:<id>`,
+  `tienda-reembolso-parcial:<id>`, `tienda-sin-stock:<día>:<id del producto>`,
+  `resumen:<día>:tienda`), que se borra a los 30 días.
+- **Repetidos y desordenados** (la tienda reintenta hasta 48 horas): cada aviso de orden se
+  contesta enseguida (la tienda espera 3 segundos) y en segundo plano (`waitUntil`) se pide la
+  orden y se decide por **cómo está ahora**, no por el nombre del aviso. Cada cosa sale una vez por
+  orden y admin: un `order/paid` atrasado de una orden ya cancelada no avisa la venta, y una orden
+  cancelada y después reembolsada avisa una sola baja.
+- Como el trabajo va en segundo plano, si la API falla en ese momento el aviso se pierde (no hay
+  reintento): el próximo `order/updated` de esa orden lo vuelve a intentar.
 
 ## Cómo se prende
 
@@ -44,7 +84,8 @@ Todo va detrás del interruptor `tienda` (apagado por defecto; [interruptores.md
 4. En producción, desde **kinkyvibe.ar**: «Sincronizar ahora» y después **«Conectar avisos de la
    tienda»**. Desde un preview o en local el botón no anda (registraría los avisos de la tienda real
    en un deploy de prueba): lo decide `productionWebhookUrl` (rama `main` y origen
-   `https://kinkyvibe.ar`). Conectar dos veces no duplica nada: solo registra los que faltan.
+   `https://kinkyvibe.ar`). Conectar dos veces no duplica nada: solo registra los que faltan. Si
+   ya estaban conectados los de productos, volver a tocarlo suma los de órdenes.
 
 ## Los avisos
 
@@ -80,6 +121,11 @@ Contra la documentación oficial ([intro](https://tiendanube.github.io/api-docum
 - Avisos: `POST /webhooks` con `{ event, url }` (la URL tiene que ser HTTPS y no puede ser de
   tiendanube), y la tienda espera la respuesta 3 segundos.
 
+- Órdenes (16/12): los avisos de órdenes traen solo `{ store_id, event, id }`; `status`
+  `open`/`closed`/`cancelled` (más `cancelled_at`); `payment_status` `authorized`, `pending`,
+  `paid`, `partially_paid`, `abandoned`, `refunded`, `partially_refunded` o `voided`; la tienda
+  reintenta hasta 48 horas y los avisos pueden repetirse o llegar desordenados.
+
 **Sin verificar todavía** (se ve en la primera sincronización real): si la firma de los avisos
 viene en hexadecimal (la documentación la compara con `hash_hmac` de PHP; se aceptan hexadecimal y
 base64) y la forma exacta de `categories` con `fields`.
@@ -91,6 +137,8 @@ base64) y la forma exacta de `categories` con `fields`.
 - `src/lib/server/tienda/sync.js`: el único que escribe `tienda_productos` (cada página, una sola
   sentencia con `json_each`).
 - `src/lib/server/tienda/webhook.js` y `src/routes/api/tienda/webhook/+server.js`: los avisos.
+- `src/lib/server/tienda/avisos.js`: los avisos a admins (ventas, bajas, sin stock y el resumen
+  diario).
 - `src/lib/server/tienda/marcas.js`: la clave normalizada y los grupos de marcas (iguales sin
   mayúsculas, tildes, espacios ni signos, o con 1 letra de diferencia, 2 en las de 12 letras o
   más; las de menos de 5, solo iguales).

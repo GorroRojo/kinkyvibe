@@ -199,3 +199,5 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
 
 - [0066](0066-espejo-de-la-tienda.md): Espejo de los productos de la tienda (Tiendanube) en D1; los
   avisos de la tienda solo dicen «cambió» y se vuelve a pedir el producto (16/12)
+- [0067](0067-avisos-de-la-tienda.md): Avisos de la tienda a admins por Telegram (ventas con nombre,
+  mail y envío; bajas; sin stock; resumen diario), sin guardar órdenes (16/12)

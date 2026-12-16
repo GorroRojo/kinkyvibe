@@ -1168,7 +1168,7 @@ function yesterdayEvents(events, now) {
  * @param {string} key
  * @returns {Promise<R[]>}
  */
-async function notSentYet(db, recipients, key) {
+export async function notSentYet(db, recipients, key) {
 	const out = [];
 	for (const r of recipients) {
 		const done = await db
