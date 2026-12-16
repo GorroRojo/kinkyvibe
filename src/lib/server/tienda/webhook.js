@@ -13,6 +13,10 @@
  * Contra las ráfagas: si ese producto se sincronizó hace menos de {@link RECENT_SYNC_MS}, no se
  * vuelve a pedir (la sincronización de cada noche corrige lo que se pierda).
  *
+ * Los avisos de órdenes ({@link ORDER_EVENTS}) son lo mismo, «esta orden cambió»: el cuerpo solo
+ * da el id y `onOrder` vuelve a pedir la orden a la API en segundo plano (./avisos.js), así la
+ * respuesta sale enseguida (la tienda espera 3 segundos).
+ *
  * Solo imports relativos.
  */
 import { timingSafeEqual } from '../hash.js';
@@ -20,6 +24,8 @@ import { toHex } from '../../utils/base64.js';
 
 /** Los avisos que se atienden; el resto se contesta 200 sin hacer nada. */
 export const PRODUCT_EVENTS = new Set(['product/created', 'product/updated', 'product/deleted']);
+/** Los avisos de órdenes: los avisos a admins por Telegram (./avisos.js). */
+export const ORDER_EVENTS = new Set(['order/paid', 'order/cancelled', 'order/updated']);
 /** Un producto sincronizado hace menos que esto no se vuelve a pedir (ms). */
 export const RECENT_SYNC_MS = 5000;
 /** El header de la firma, como lo escribe la documentación (los headers no distinguen mayúsculas). */
@@ -69,6 +75,7 @@ export async function validSignature(rawBody, signature, secret) {
  *     | 'no-estaba'
  *     | 'guardado'
  *     | 'borrado'
+ *     | 'orden'
  *     | 'error'
  * }} WebhookResult
  */
@@ -82,8 +89,10 @@ export async function validSignature(rawBody, signature, secret) {
  *   config: { storeId: string, appSecret: string | null },
  *   lastSyncedAt: (id: number) => Promise<number | null>,
  *   syncOne: (id: number) => Promise<'guardado' | 'borrado'>,
+ *   onOrder?: (id: number, event: string) => void,
  *   now?: number
- * }} input
+ * }} input `onOrder`: para los avisos de órdenes; no se espera (lo pone en segundo plano quien
+ *   llama). Sin él, esos avisos se contestan 200 sin hacer nada.
  * @returns {Promise<WebhookResult>}
  */
 export async function handleTiendaWebhook({
@@ -92,6 +101,7 @@ export async function handleTiendaWebhook({
 	config,
 	lastSyncedAt,
 	syncOne,
+	onOrder,
 	now = Date.now()
 }) {
 	if (config.appSecret && !(await validSignature(rawBody, signature, config.appSecret))) {
@@ -108,9 +118,16 @@ export async function handleTiendaWebhook({
 	// De otra tienda: 200 para que no reintente, sin hacer nada.
 	if (String(body.store_id ?? '') !== config.storeId)
 		return { status: 200, outcome: 'otra-tienda' };
-	if (!PRODUCT_EVENTS.has(body.event)) return { status: 200, outcome: 'otro-aviso' };
+	const isOrder = ORDER_EVENTS.has(body.event);
+	if (!PRODUCT_EVENTS.has(body.event) && !(isOrder && onOrder)) {
+		return { status: 200, outcome: 'otro-aviso' };
+	}
 	const id = Number(body.id);
 	if (!Number.isSafeInteger(id) || id <= 0) return { status: 400, outcome: 'cuerpo-invalido' };
+	if (isOrder && onOrder) {
+		onOrder(id, body.event);
+		return { status: 200, outcome: 'orden' };
+	}
 
 	const synced = await lastSyncedAt(id);
 	if (synced !== null && now - synced < RECENT_SYNC_MS) return { status: 200, outcome: 'reciente' };

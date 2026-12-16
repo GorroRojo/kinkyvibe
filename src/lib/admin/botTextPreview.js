@@ -795,7 +795,9 @@ export const PREVIEW_SCREENS = Object.freeze([
 			'admin.aviso_conector',
 			'admin.aviso_fallas',
 			'admin.aviso_fallas_sitio',
-			'admin.aviso_deploy'
+			'admin.aviso_deploy',
+			'admin.aviso_tienda_ventas',
+			'admin.aviso_tienda_stock'
 		],
 		build: (t) => ({
 			html: t('admin.avisos'),
@@ -809,6 +811,8 @@ export const PREVIEW_SCREENS = Object.freeze([
 				[{ text: `⬜ ${t('admin.aviso_fallas')}` }],
 				[{ text: `⬜ ${t('admin.aviso_fallas_sitio')}` }],
 				[{ text: `⬜ ${t('admin.aviso_deploy')}` }],
+				[{ text: `⬜ ${t('admin.aviso_tienda_ventas')}` }],
+				[{ text: `⬜ ${t('admin.aviso_tienda_stock')}` }],
 				[{ text: t('admin.boton_estado') }, { text: t('inicio.boton_inicio') }]
 			]
 		})
@@ -907,6 +911,55 @@ export const PREVIEW_SCREENS = Object.freeze([
 			].join('\n')}</blockquote>`,
 			buttons: [[{ text: t('admin.boton_panel'), link: true }]]
 		})
+	},
+	{
+		id: 'admin_aviso_tienda',
+		label: 'Avisos (admins): la tienda (ventas, bajas, sin stock y el resumen diario)',
+		keys: [
+			'admin.tienda_venta',
+			'admin.tienda_producto',
+			'admin.tienda_productos_mas',
+			'admin.tienda_comprador',
+			'admin.tienda_mail',
+			'admin.tienda_envio',
+			'admin.tienda_cancelada',
+			'admin.tienda_reembolsada',
+			'admin.tienda_reembolso_parcial',
+			'admin.tienda_anulada',
+			'admin.tienda_sin_stock',
+			'admin.tienda_sin_stock_producto',
+			'admin.tienda_resumen',
+			'admin.tienda_sin_enviar'
+		],
+		build: (t) => {
+			const orden = { orden: '1234', total: '$ 23.000' };
+			return {
+				html: [
+					`${[
+						t('admin.tienda_venta', orden),
+						t('admin.tienda_producto', { cantidad: 2, producto: 'Libro de ejemplo' }),
+						t('admin.tienda_productos_mas', { cantidad: 3 })
+					].join('\n')}\n<blockquote>${[
+						t('admin.tienda_comprador', { nombre: 'Persona de Ejemplo' }),
+						t('admin.tienda_mail', { mail: 'persona@example.com' }),
+						t('admin.tienda_envio', { envio: 'Retiro en persona' })
+					].join('\n')}</blockquote>`,
+					t('admin.tienda_cancelada', orden),
+					t('admin.tienda_reembolsada', orden),
+					t('admin.tienda_reembolso_parcial', orden),
+					t('admin.tienda_anulada', orden),
+					[
+						t('admin.tienda_sin_stock'),
+						t('admin.tienda_sin_stock_producto', { producto: 'Libro de ejemplo' })
+					].join('\n'),
+					[
+						t('admin.tienda_resumen', { hora: '9:00', ventas: 4, total: '$ 92.000' }),
+						t('admin.tienda_sin_enviar', { cantidad: 2 })
+					].join('\n')
+				].join('\n\n'),
+				buttons: [[{ text: t('admin.boton_panel'), link: true }]]
+			};
+		}
 	},
 	{
 		id: 'admin_aviso_conector',

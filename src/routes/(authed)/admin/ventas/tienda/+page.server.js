@@ -2,7 +2,7 @@
  * Ventas › Tienda: el informe del espejo de la tienda (docs/tienda.md). Solo admins (el `load` y
  * cada action llaman a `requireAdmin`: las actions no pasan por el layout). Solo lee la tienda:
  * «Sincronizar ahora» trae los productos y «Conectar avisos de la tienda» registra los avisos de
- * productos (solo desde producción). Nada de esto cambia productos en la tienda.
+ * productos y de órdenes (solo desde producción). Nada de esto cambia productos en la tienda.
  */
 import { fail } from '@sveltejs/kit';
 import { requireAdmin } from '$lib/server/auth';
@@ -15,6 +15,7 @@ import {
 	tiendaApi,
 	tiendaConfig
 } from '$lib/server/tienda/config.js';
+import { stockOutNotifier } from '$lib/server/tienda/avisos.js';
 import { buildReport, loadReportInput } from '$lib/server/tienda/reporte.js';
 import { fullSync, registerWebhooks } from '$lib/server/tienda/sync.js';
 import { plural } from '$lib/utils/plural.js';
@@ -72,7 +73,9 @@ export const actions = {
 		const r = await ready(platform);
 		if (!r.db || !r.config) return fail(400, { sync: { ok: false, message: r.error } });
 		try {
-			const result = await fullSync(r.db, tiendaApi(r.config, fetch));
+			const result = await fullSync(r.db, tiendaApi(r.config, fetch), {
+				onStockOut: stockOutNotifier(platform, r.db, url.origin)
+			});
 			await logAdminAction(r.db, locals, {
 				action: 'tienda.sync',
 				targetType: 'tienda',
@@ -126,7 +129,7 @@ export const actions = {
 				connect: {
 					ok: true,
 					message: result.created.length
-						? `Listo: la tienda avisa cuando se crea, cambia o borra un producto (${plural(result.created.length, 'aviso nuevo', 'avisos nuevos')}).`
+						? `Listo: la tienda avisa cuando se crea, cambia o borra un producto y cuando se paga, cambia o cancela una orden (${plural(result.created.length, 'aviso nuevo', 'avisos nuevos')}).`
 						: 'Ya estaban conectados: no hizo falta cambiar nada.'
 				}
 			};

@@ -1,6 +1,7 @@
 /**
- * Cliente mínimo de la API de Tiendanube (docs/tienda.md). Solo lo que usa el espejo: leer
- * productos y listar o registrar los avisos (webhooks). Nunca escribe productos.
+ * Cliente mínimo de la API de Tiendanube (docs/tienda.md). Solo lo que usan el espejo y los avisos
+ * a admins: leer productos y órdenes y listar o registrar los avisos (webhooks). Nunca escribe
+ * productos ni órdenes.
  *
  * Según la documentación oficial (https://tiendanube.github.io/api-documentation/intro, revisada
  * el 16/12/2026):
@@ -28,6 +29,29 @@ export const MAX_PAGES = 50;
 /** Los campos que usa el espejo (sin descripciones, que son lo más pesado). */
 export const PRODUCT_FIELDS =
 	'id,name,handle,brand,published,categories,images,variants,updated_at';
+/**
+ * Los campos de una orden que piden los avisos a admins (./avisos.js): sin el objeto `customer`,
+ * sin teléfono, documento, direcciones ni datos del pago. Lo que llega igual pasa por una lista
+ * cerrada antes de llegar a un texto.
+ */
+export const ORDER_FIELDS = [
+	'id',
+	'number',
+	'status',
+	'payment_status',
+	'shipping_status',
+	'cancelled_at',
+	'paid_at',
+	'updated_at',
+	'total',
+	'currency',
+	'products',
+	'contact_name',
+	'contact_email',
+	'shipping_option'
+].join(',');
+/** Lo mínimo para contar órdenes en el resumen diario. */
+export const ORDER_COUNT_FIELDS = 'id,status,payment_status,shipping_status,paid_at,total,currency';
 /** Cuántas veces se reintenta un 429, y cuánto se espera como mucho cada vez (ms). */
 const RATE_RETRIES = 3;
 const MAX_WAIT_MS = 5000;
@@ -58,6 +82,27 @@ export class TiendaApiError extends Error {
  *   }[],
  *   updated_at?: string
  * }} ApiProduct
+ */
+
+/**
+ * Una orden, con los campos de {@link ORDER_FIELDS} (todos opcionales: la API puede no mandarlos).
+ *
+ * @typedef {{
+ *   id: number,
+ *   number?: number | string,
+ *   status?: string,
+ *   payment_status?: string,
+ *   shipping_status?: string | null,
+ *   cancelled_at?: string | null,
+ *   paid_at?: string | null,
+ *   updated_at?: string | null,
+ *   total?: string | number,
+ *   currency?: string,
+ *   products?: { name?: string | Record<string, string>, quantity?: number | string }[],
+ *   contact_name?: string | null,
+ *   contact_email?: string | null,
+ *   shipping_option?: string | { name?: string } | null
+ * } & Record<string, unknown>} ApiOrder
  */
 
 /** @typedef {{ id: number, event: string, url: string }} ApiWebhook */
@@ -139,6 +184,39 @@ export function createTiendaApi({
 			if (res.status === 404) return null;
 			if (!res.ok) throw await fail(res, `el producto ${id}`);
 			return res.json();
+		},
+
+		/**
+		 * Una orden, o `null` si no existe.
+		 * @param {number} id
+		 * @returns {Promise<ApiOrder | null>}
+		 */
+		async getOrder(id) {
+			const res = await request(`/orders/${id}?fields=${ORDER_FIELDS}`);
+			if (res.status === 404) return null;
+			if (!res.ok) throw await fail(res, `la orden ${id}`);
+			return res.json();
+		},
+
+		/**
+		 * Una página de órdenes con filtros de la API (`status`, `payment_status`,
+		 * `updated_at_min`…), solo con {@link ORDER_COUNT_FIELDS}. Pasada la última, `[]`.
+		 * @param {Record<string, string>} filters
+		 * @param {number} page desde 1
+		 * @returns {Promise<ApiOrder[]>}
+		 */
+		async listOrders(filters, page) {
+			const q = new URLSearchParams({
+				...filters,
+				page: String(page),
+				per_page: String(PER_PAGE),
+				fields: ORDER_COUNT_FIELDS
+			});
+			const res = await request(`/orders?${q}`);
+			if (res.status === 404) return [];
+			if (!res.ok) throw await fail(res, `la página ${page} de órdenes`);
+			const list = await res.json();
+			return Array.isArray(list) ? list : [];
 		},
 
 		/** @returns {Promise<ApiWebhook[]>} */

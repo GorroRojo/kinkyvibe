@@ -66,7 +66,8 @@
 				Todavía no se sincronizó nunca.
 			{/if}
 			Se sincroniza sola todas las noches y, con los avisos conectados, cada vez que se crea, cambia o
-			borra un producto en la tienda.
+			borra un producto en la tienda. Los avisos de órdenes mandan por Telegram «Ventas de la tienda»
+			a les admins que lo prendieron en «🔔 Mis avisos».
 		</p>
 		{#if form?.sync}
 			<p class="kv-flash" class:bad={!form.sync.ok} role="status">{form.sync.message}</p>

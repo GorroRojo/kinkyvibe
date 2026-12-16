@@ -2615,6 +2615,18 @@
 			],
 			[
 				{
+					"text": "⬜ Ventas de la tienda",
+					"callback_data": "an:n"
+				}
+			],
+			[
+				{
+					"text": "⬜ Sin stock en la tienda",
+					"callback_data": "an:k"
+				}
+			],
+			[
+				{
 					"text": "📊 Estado",
 					"callback_data": "ax:0"
 				},
@@ -7788,6 +7800,18 @@
 						],
 						[
 							{
+								"text": "⬜ Ventas de la tienda",
+								"callback_data": "an:n"
+							}
+						],
+						[
+							{
+								"text": "⬜ Sin stock en la tienda",
+								"callback_data": "an:k"
+							}
+						],
+						[
+							{
 								"text": "📊 Estado",
 								"callback_data": "ax:0"
 							},
@@ -8105,6 +8129,18 @@
 						],
 						[
 							{
+								"text": "⬜ Ventas de la tienda",
+								"callback_data": "an:n"
+							}
+						],
+						[
+							{
+								"text": "⬜ Sin stock en la tienda",
+								"callback_data": "an:k"
+							}
+						],
+						[
+							{
 								"text": "📊 Estado",
 								"callback_data": "ax:0"
 							},
@@ -8180,6 +8216,18 @@
 							{
 								"text": "⬜ Cada deploy",
 								"callback_data": "an:p"
+							}
+						],
+						[
+							{
+								"text": "⬜ Ventas de la tienda",
+								"callback_data": "an:n"
+							}
+						],
+						[
+							{
+								"text": "⬜ Sin stock en la tienda",
+								"callback_data": "an:k"
 							}
 						],
 						[

@@ -251,13 +251,14 @@ export const FLAGS = Object.freeze({
 			'Ventas › Tienda trae los productos de la tienda online (Tiendanube) a una copia en el ' +
 			'sitio y muestra un informe: las marcas parecidas (para ver las repetidas), cuáles tienen ' +
 			'perfil en Amigues y qué material enlaza a productos de la tienda, con su stock y su precio. ' +
-			'Solo lee la tienda: no cambia nada allá. Apagado, no se sincroniza nada y los avisos de la ' +
-			'tienda se ignoran.',
+			'Con el bot de admins prendido, manda por Telegram los avisos de la tienda que cada admin ' +
+			'elija en «🔔 Mis avisos» (ventas, sin stock). Solo lee la tienda: no cambia nada allá. ' +
+			'Apagado, no se sincroniza nada y los avisos de la tienda se ignoran.',
 		tech:
 			'docs/tienda.md. Migración 0092 (tienda_productos). Variables TIENDANUBE_TOKEN (secreto) y ' +
 			'TIENDANUBE_STORE_ID; TIENDANUBE_APP_SECRET opcional (firma de los avisos). ' +
 			'/api/tienda/webhook, /api/cron/tienda (desde el cron de las 06:00 UTC) y ' +
-			'src/lib/server/tienda/.',
+			'src/lib/server/tienda/ (avisos a admins: avisos.js).',
 		envVar: 'TIENDA_ENABLED'
 	}
 });
