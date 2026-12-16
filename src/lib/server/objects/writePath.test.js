@@ -59,6 +59,23 @@ describe('camino único de escritura', () => {
 		expect(offenders).toEqual([]);
 	});
 
+	it('el historial lo escribe solo saveObject(): nadie más inserta en object_revisions', async () => {
+		const REVISION_WRITE =
+			/\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+["`]?object_revisions\b|\brevisionStatement\(/;
+		const own = new Set(['src/lib/server/objects/revisions.js', 'src/lib/server/objects/save.js']);
+		/** @type {string[]} */
+		const offenders = [];
+		for (const root of ROOTS) {
+			for await (const file of walk(root)) {
+				const rel = file.split(path.sep).join('/');
+				if (own.has(rel)) continue;
+				const match = REVISION_WRITE.exec(await readFile(file, 'utf8'));
+				if (match) offenders.push(`${rel}: ${match[0]}`);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
 	it('save.js sí escribe (si esto falla, cambió el archivo y hay que actualizar ALLOWED)', async () => {
 		const text = await readFile('src/lib/server/objects/save.js', 'utf8');
 		expect(WRITE.test(text)).toBe(true);

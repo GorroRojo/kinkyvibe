@@ -4,18 +4,17 @@
  * próximos eventos (ya filtrados por events.js: públicos y sin empezar) y el instante actual.
  */
 
-import { parseSiteDate } from '$lib/utils/dates.js';
+import { AR_UTC_OFFSET_MS, arClock, parseSiteDate } from '$lib/utils/dates.js';
 /** @typedef {import('./format.js').BotEvent} BotEvent */
 /** @typedef {'hoy' | 'semana' | 'finde'} EventWindow */
 
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 
 /** El día (número de días desde 1970) en Argentina. @param {number} ms */
-const arDay = (ms) => Math.floor((ms - AR_OFFSET_MS) / DAY);
+const arDay = (ms) => Math.floor((ms + AR_UTC_OFFSET_MS) / DAY);
 
 /** Día de la semana en Argentina (0 = domingo … 6 = sábado). @param {number} ms */
-const arWeekday = (ms) => new Date(ms - AR_OFFSET_MS).getUTCDay();
+const arWeekday = (ms) => arClock(ms).getUTCDay();
 
 /**
  * El primer y el último día (inclusive) de la ventana.

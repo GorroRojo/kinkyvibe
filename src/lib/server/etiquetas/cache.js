@@ -1,6 +1,6 @@
 /**
  * Cache-Control de lo que antes se prerenderizaba en el build y ahora se arma en cada pedido
- * porque usa las etiquetas (/api/posts, /api/search-index.json): las etiquetas (y los eventos)
+ * porque usa las etiquetas (/api/posts, /api/search-index.json y su segunda parte): las etiquetas (y los eventos)
  * salen de la base, que no se puede leer en el build. Los .ics públicos usan `icsResponse`
  * ($lib/utils/icsFeed.js, `max-age=900`).
  * Unos minutos en el navegador y en la CDN: un cambio de etiquetas se ve enseguida en las páginas

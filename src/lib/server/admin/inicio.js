@@ -13,7 +13,14 @@
  */
 import { combineQueries, mapQuery, rowsOf, runQuery } from '$lib/server/db/batch.js';
 import { orderReference } from '$lib/utils/tickets.js';
-import { argDateList } from '$lib/utils/dates.js';
+import {
+	AR_UTC_OFFSET_MS,
+	argDateList,
+	arClock,
+	arDayKey,
+	arMidnight,
+	arMonthWindow as monthWindowOf
+} from '$lib/utils/dates.js';
 import { formatARS } from '$lib/utils/money.js';
 import {
 	MP_FEE_ESTIMATED_SQL,
@@ -65,6 +72,7 @@ import { countByChannel } from '$lib/utils/saleChannel.js';
 import { fondoTipTotalsStatement, readFondoTipTotals } from '$lib/server/propinas/index.js';
 import { tipCategoryLabel } from '$lib/utils/propinas.js';
 import { SALE_AT_SQL } from './saleMonth.js';
+import { hasBuyerEmailSql } from '$lib/server/tickets/mailAddress.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /**
@@ -74,8 +82,6 @@ import { SALE_AT_SQL } from './saleMonth.js';
 /** @typedef {import('$lib/server/eventos/index.js').EventSummary} EventSummary */
 /** @typedef {import('$lib/server/tickets/config.js').EventTickets} EventTickets */
 
-/** Argentina: UTC-3 todo el año. */
-const AR_OFFSET_MS = -3 * 60 * 60 * 1000;
 /** Una orden aprobada sin mail recién cuenta como problema después de esto (el envío es async). */
 export const EMAIL_GRACE_MS = 10 * 60 * 1000;
 /** Un recordatorio que debió salir hace más de esto y no salió cuenta como fallido. */
@@ -87,7 +93,7 @@ export const REMINDER_GRACE_MS = 2 * 60 * 60 * 1000;
  */
 export function arDay(t) {
 	const ms = new Date(t).getTime();
-	return Number.isFinite(ms) ? new Date(ms + AR_OFFSET_MS).toISOString().slice(0, 10) : '';
+	return Number.isFinite(ms) ? arDayKey(ms) : '';
 }
 
 /**
@@ -95,8 +101,8 @@ export function arDay(t) {
  * @param {number} now
  */
 export function arDayStart(now) {
-	const d = new Date(now + AR_OFFSET_MS);
-	return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - AR_OFFSET_MS;
+	const d = arClock(now);
+	return arMidnight(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 }
 
 /**
@@ -104,13 +110,8 @@ export function arDayStart(now) {
  * @param {number} now
  */
 export function arMonthWindow(now) {
-	const d = new Date(now + AR_OFFSET_MS);
-	const y = d.getUTCFullYear();
-	const m = d.getUTCMonth();
-	return {
-		start: Date.UTC(y, m, 1) - AR_OFFSET_MS,
-		end: Date.UTC(m === 11 ? y + 1 : y, (m + 1) % 12, 1) - AR_OFFSET_MS
-	};
+	const d = arClock(now);
+	return monthWindowOf(d.getUTCFullYear(), d.getUTCMonth());
 }
 
 /**
@@ -363,7 +364,8 @@ export const EMAIL_PROBLEM_VISIBLE_MS = 14 * 24 * 60 * 60 * 1000;
 /**
  * Órdenes aprobadas cuyo mail con las entradas no salió (`email_sent_at` vacío), más viejas que
  * {@link EMAIL_GRACE_MS} (sin las que no tienen mail, como una venta en la puerta sin mail: no hay a
- * quién mandárselo, igual que en el reintento de unsentOrders.js), y las que salió pero Resend avisó que rebotó o lo marcaron como spam
+ * quién mandárselo; `hasBuyerEmailSql`, la misma condición que el reintento de unsentOrders.js), y
+ * las que salió pero Resend avisó que rebotó o lo marcaron como spam
  * (`problem`, de los últimos {@link EMAIL_PROBLEM_VISIBLE_MS}).
  *
  * @param {D1Database | null | undefined} db
@@ -387,7 +389,7 @@ export function unsentEmailsQuery(now) {
 				.prepare(
 					`SELECT id, event_slug, buyer_name, updated_at AS at, NULL AS email_problem FROM orders
 				WHERE status = 'approved' AND email_sent_at IS NULL AND updated_at < ?1
-					AND TRIM(buyer_email) != ''
+					AND ${hasBuyerEmailSql()}
 				UNION ALL
 				SELECT id, event_slug, buyer_name, email_problem_at AS at, email_problem FROM orders
 				WHERE email_problem IS NOT NULL AND email_problem_at > ?2 AND status = 'approved'
@@ -1720,7 +1722,7 @@ export function dayLabel(day, today) {
  * @param {number} ms
  */
 export function arTime(ms) {
-	const d = new Date(ms + AR_OFFSET_MS);
+	const d = arClock(ms);
 	return `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
 
@@ -1753,7 +1755,7 @@ export function expiringTransfersQuery(now, until) {
 				WHERE status = 'awaiting_transfer' AND expires_at > ?1 AND expires_at < ?2
 				GROUP BY event_slug, CAST((expires_at + ?3) / ?4 AS INTEGER) ORDER BY first`
 				)
-				.bind(now, until, AR_OFFSET_MS, DAY_MS)
+				.bind(now, until, AR_UTC_OFFSET_MS, DAY_MS)
 		],
 		(results) =>
 			rowsOf(results).map((r) => ({

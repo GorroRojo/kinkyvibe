@@ -75,6 +75,9 @@ describe('horario de silencio (23 a 9, hora de Argentina)', () => {
 
 	it('lee la hora de Argentina aunque el instante esté en UTC', () => {
 		expect(argentinaHour(Date.parse('2031-01-11T02:30:00Z'))).toBe(23);
+		// Medianoche de Argentina: 03:00 UTC es la hora 0, un milisegundo antes es la 23.
+		expect(argentinaHour(Date.parse('2031-01-11T03:00:00Z'))).toBe(0);
+		expect(argentinaHour(Date.parse('2031-01-11T02:59:59.999Z'))).toBe(23);
 	});
 
 	it('de 23:00 a 8:59 no se manda; desde las 9:00 y hasta las 22:59, sí', () => {

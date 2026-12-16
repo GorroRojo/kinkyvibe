@@ -528,6 +528,10 @@ describe('condiciones de compra', () => {
 		expect(list.join(' ')).toContain('taller grabado');
 		expect(list.at(-1)).toContain('contacto@example.com');
 		expect(list.at(-1)).toMatch(/nombre, sus pronombres y su email/);
+		// La pauta del documento en la puerta (plan `puerta-pauta-edad`).
+		expect(list[0]).toBe(
+			'Actividad solo para personas mayores de 18 años. Puede pedirse documento en la puerta, solo para confirmar la edad: el nombre de la entrada no tiene que coincidir con el del documento y no se lee en voz alta.'
+		);
 		const online = purchaseConditions({
 			contactEmail: 'c@example.com',
 			methods: ['mercadopago'],
