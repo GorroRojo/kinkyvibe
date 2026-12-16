@@ -194,3 +194,8 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
   (Fijados, «+ Crear», Puerta fuera de la barra, pestañas con contadores) (11/10)
 - [0042](0042-ajustes-portada-con-grupos.md): Ajustes: una portada con 4 grupos de tarjetas en vez
   de pestañas (12/10)
+
+### Tienda
+
+- [0066](0066-espejo-de-la-tienda.md): Espejo de los productos de la tienda (Tiendanube) en D1; los
+  avisos de la tienda solo dicen «cambió» y se vuelve a pedir el producto (16/12)

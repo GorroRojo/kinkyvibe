@@ -506,7 +506,8 @@ CI) va en la fase 0.
 
 ## Fase 8
 
-- `tienda` · fase 8 · algún día · tienda · La tienda: sin decidir qué se vende ni con qué · nav: tienda
+- `tienda` · fase 8 · en curso · tienda · Espejo de los productos de Tiendanube en D1 (cron de la noche, «Sincronizar ahora» y avisos de la tienda) e informe en Ventas › Tienda: marcas repetidas, perfiles y material que enlaza a productos; solo lectura, interruptor `tienda` apagado; falta que gorrite cargue las variables y aplique la migración 0092 · [tienda.md](tienda.md) · [0066](decisiones/0066-espejo-de-la-tienda.md)
+- `tienda-marcas` · fase 8 · algún día · tienda · Unificar las marcas repetidas en la tienda desde el panel, con vista previa y aplicar (depende de: tienda) · [tienda.md](tienda.md)
 
 ## Descartado
 

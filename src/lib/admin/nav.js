@@ -406,11 +406,8 @@ export const NAV = Object.freeze([
 		emoji: '🛍️',
 		label: 'Tienda',
 		area: 'ventas',
-		soon: true,
-		phase: 8,
-		soonText:
-			'Productos, precios y stock, y los pedidos con su envío. El cobro va con Mercado Pago o ' +
-			'Tiendanube, según qué se venda.'
+		soon: false,
+		flag: 'tienda'
 	},
 
 	// Comunidad
