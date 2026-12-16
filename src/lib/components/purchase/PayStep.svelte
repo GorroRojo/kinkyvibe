@@ -123,10 +123,16 @@
 {/if}
 
 <label class="accept">
-	<input type="checkbox" name="accept" required aria-invalid={errors.accept ? 'true' : undefined} />
+	<input
+		type="checkbox"
+		name="accept"
+		required
+		aria-invalid={errors.accept ? 'true' : undefined}
+		aria-describedby={errors.accept ? 'entradas-acepto-error' : undefined}
+	/>
 	<span>{acceptLabel(count)}</span>
 </label>
-{#if errors.accept}<p class="field-error">{errors.accept}</p>{/if}
+{#if errors.accept}<p class="field-error" id="entradas-acepto-error">{errors.accept}</p>{/if}
 
 <div class="pay">
 	<slot name="back" />

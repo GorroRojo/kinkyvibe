@@ -22,6 +22,7 @@
 	import CardRow from '$lib/components/CardRow.svelte';
 	import FeedLinks from '$lib/components/FeedLinks.svelte';
 	import { partLabel } from '$lib/utils/partes.js';
+	import { copyUrl } from '$lib/utils/mediaCopies.js';
 	export let data;
 	/**
 	 * El día de una barra de la grilla, para lectores de pantalla («viernes 30 de octubre»). Al
@@ -193,7 +194,10 @@
 				{@const featuredEvent =
 					events?.filter((e) => e.meta.tags.includes('KinkyVibe'))?.[0] ??
 					events?.filter((e) => e.meta.featured)?.[0]}
-				{@const background = featuredEvent?.meta?.featured}
+				<!-- Una celda mide menos de 200 px: alcanza la copia de 360 px (con la de 720 o el
+				     original, la grilla bajaba ~1 MB de más en escritorio). Sin copia, el original. -->
+				{@const background =
+					copyUrl(featuredEvent?.meta?.featured, 360) || featuredEvent?.meta?.featured}
 				<div
 					class="day"
 					class:today

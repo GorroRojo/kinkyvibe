@@ -100,11 +100,11 @@
 		"sizes": 2
 	},
 	"src/lib/components/admin/ImagePicker.svelte": {
-		"colors": 14,
+		"colors": 12,
 		"sizes": 3
 	},
 	"src/lib/components/admin/LibraryLinkPicker.svelte": {
-		"colors": 7,
+		"colors": 6,
 		"sizes": 0
 	},
 	"src/lib/components/admin/MailTemplateEditor.svelte": {
