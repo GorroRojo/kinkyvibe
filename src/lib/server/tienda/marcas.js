@@ -1,7 +1,7 @@
 /**
  * Marcas de la tienda: agrupar las escrituras de la misma marca («Badowska» y «Badoswka»,
  * «Sexshop Mayorista» y «sexshopmayorista»), para que se vean las repetidas (docs/tienda.md).
- * Solo informa: no cambia nada en la tienda.
+ * Acá solo se calcula: los cambios en la tienda los hace ./cambios.js.
  *
  * Dos marcas van juntas si su clave normalizada ({@link brandKey}) es igual o casi igual
  * ({@link similarKeys}: hasta 1 letra de diferencia, o 2 en las largas; una letra cambiada de
@@ -138,4 +138,45 @@ export function groupBrands(products) {
 			b.count - a.count ||
 			a.label.localeCompare(b.label, 'es')
 	);
+}
+
+/** El largo máximo de una marca (el mismo que guarda el espejo). */
+export const MAX_BRAND = 200;
+
+/**
+ * La marca nueva que escribió le admin, limpia: sin espacios de más ni caracteres de control, o
+ * `null` si queda vacía o es demasiado larga.
+ *
+ * @param {unknown} value
+ */
+export function cleanBrand(value) {
+	const brand = String(value ?? '')
+		// eslint-disable-next-line no-control-regex -- sacar caracteres de control es la idea
+		.replace(/[\u0000-\u001f\u007f]/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	return brand && brand.length <= MAX_BRAND ? brand : null;
+}
+
+/**
+ * @typedef {{ id: number, name: string, brand: string | null }} NamedProduct
+ * @typedef {{ id: number, name: string, from: string, to: string }} BrandChange
+ */
+
+/**
+ * La vista previa de «Unificar» o «Renombrar»: cada producto cuya marca es una de `from` (tal
+ * cual, sin espacios alrededor) y no es ya `to`, con su marca actual y la nueva. Ordenados por
+ * marca actual y nombre.
+ *
+ * @param {readonly NamedProduct[]} products
+ * @param {readonly string[]} from las escrituras que se cambian
+ * @param {string} to la marca que queda
+ * @returns {BrandChange[]}
+ */
+export function brandChanges(products, from, to) {
+	const wanted = new Set(from.map((b) => b.trim()).filter(Boolean));
+	return products
+		.map((p) => ({ id: p.id, name: p.name, from: (p.brand ?? '').trim(), to }))
+		.filter((c) => wanted.has(c.from) && c.from !== to)
+		.sort((a, b) => a.from.localeCompare(b.from, 'es') || a.name.localeCompare(b.name, 'es'));
 }
