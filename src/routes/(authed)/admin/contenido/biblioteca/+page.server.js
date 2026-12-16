@@ -14,7 +14,7 @@ import { requireAdmin } from '$lib/server/auth';
 import { getDB } from '$lib/server/db';
 import { LIBRARY_PAGE, browseLibrary, editLibraryItem } from '$lib/server/media/library.js';
 import { logAdminAction } from '$lib/server/admin/audit.js';
-import { panelRevisionStatement } from '$lib/server/contenido/author.js';
+import { panelSource } from '$lib/server/contenido/author.js';
 import { undoLibraryDeletionOf } from '$lib/server/admin/deletions.js';
 import { libraryKind } from '$lib/utils/libraryFiles.js';
 
@@ -71,7 +71,7 @@ export const actions = {
 		const res = await editLibraryItem(
 			db,
 			{ id, version, title: form.get('title'), alt: form.get('alt') },
-			{ actor: user.login, also: (self) => [panelRevisionStatement(db, self, 'panel')] }
+			{ actor: user.login, ...panelSource('panel') }
 		);
 		if (!res.ok) return fail(res.status, { error: res.error, id });
 		if (res.changed) {

@@ -18,6 +18,29 @@
 	let kind = 'percent';
 	/** @type {Record<string, string>} */
 	$: values = form?.create && 'values' in form.create ? (form.create.values ?? {}) : {};
+	// «Nuevo código» vive en `draft` y `kind` (con `bind:`), y vuelve a `values` solo cuando vuelve
+	// el formulario: vacío si se creó, lo que se mandó si hubo un error. Antes, con
+	// `value={values.x}`, cambiar «Tipo de descuento» borraba lo ya escrito en la página hidratada,
+	// y el `form.reset()` de `enhance` dejaba los dos tipos sin marcar: el código siguiente daba
+	// «Elegí porcentaje o monto fijo.» (tests/tickets/codigos-tipo.spec.js).
+	const BLANK = {
+		code: '',
+		event_slug: '',
+		value: '',
+		starts_at: '',
+		ends_at: '',
+		max_uses: '',
+		max_tickets: ''
+	};
+	/** @type {Record<string, string>} */
+	let draft = { ...BLANK };
+	$: draft = { ...BLANK, ...values };
+	$: kind = values.kind === 'fixed' ? 'fixed' : 'percent';
+	/** Sin `form.reset()`: lo vacía `draft`. @type {import('@sveltejs/kit').SubmitFunction} */
+	const keepForm =
+		() =>
+		async ({ update }) =>
+			update({ reset: false });
 	/** @type {Record<string, string>} */
 	$: errors = form?.create && 'errors' in form.create ? (form.create.errors ?? {}) : {};
 	$: titles = { ...data.titles, ...Object.fromEntries(data.events.map((e) => [e.slug, e.title])) };
@@ -107,7 +130,7 @@
 		{:else if form?.create && 'error' in form.create}
 			<p class="kv-flash bad" role="alert">{form.create.error}</p>
 		{/if}
-		<form class="kv-form" method="POST" action="?/create" use:enhance>
+		<form class="kv-form" method="POST" action="?/create" use:enhance={keepForm}>
 			<div class="kv-grid-2">
 				<label class="kv-field">
 					<span>Código</span>
@@ -118,7 +141,7 @@
 						autocomplete="off"
 						autocapitalize="characters"
 						placeholder="Ej.: AMIGUES20"
-						value={values.code ?? ''}
+						bind:value={draft.code}
 						aria-invalid={errors.code ? 'true' : undefined}
 					/>
 					<small>3 a 32 letras, números, - o _. No distingue mayúsculas.</small>
@@ -126,7 +149,7 @@
 				</label>
 				<label class="kv-field">
 					<span>Evento</span>
-					<select name="event_slug" value={values.event_slug ?? ''}>
+					<select name="event_slug" bind:value={draft.event_slug}>
 						<option value="">Todos los eventos</option>
 						{#each data.events as e (e.slug)}
 							<option value={e.slug}>{e.title}</option>
@@ -160,7 +183,7 @@
 						max={kind === 'percent' ? 100 : undefined}
 						step="1"
 						inputmode="numeric"
-						value={values.value ?? ''}
+						bind:value={draft.value}
 						aria-invalid={errors.value ? 'true' : undefined}
 					/>
 					{#if kind === 'percent'}<small
@@ -176,7 +199,7 @@
 						min="1"
 						step="1"
 						inputmode="numeric"
-						value={values.max_uses ?? ''}
+						bind:value={draft.max_uses}
 					/>
 					<small>Cantidad de compras (no de entradas) que pueden usarlo. Vacío: sin límite.</small>
 					{#if errors.max_uses}<small class="kv-error">{errors.max_uses}</small>{/if}
@@ -189,7 +212,7 @@
 						min="1"
 						step="1"
 						inputmode="numeric"
-						value={values.max_tickets ?? ''}
+						bind:value={draft.max_tickets}
 						aria-invalid={errors.max_tickets ? 'true' : undefined}
 					/>
 					<small>Cuántas entradas puede cubrir el código en una compra. Vacío: sin límite.</small>
@@ -197,12 +220,12 @@
 				</label>
 				<label class="kv-field">
 					<span>Válido desde (opcional)</span>
-					<input name="starts_at" type="datetime-local" value={values.starts_at ?? ''} />
+					<input name="starts_at" type="datetime-local" bind:value={draft.starts_at} />
 					{#if errors.starts_at}<small class="kv-error">{errors.starts_at}</small>{/if}
 				</label>
 				<label class="kv-field">
 					<span>Válido hasta (opcional)</span>
-					<input name="ends_at" type="datetime-local" value={values.ends_at ?? ''} />
+					<input name="ends_at" type="datetime-local" bind:value={draft.ends_at} />
 					<small>Hora de Argentina. Vacío: sin límite de fecha.</small>
 					{#if errors.ends_at}<small class="kv-error">{errors.ends_at}</small>{/if}
 				</label>

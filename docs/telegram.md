@@ -1095,8 +1095,11 @@ de arriba (a quién, interruptores, horario de silencio sin sonido).
   `checkout.js`), `mp_preferencia` (no se pudo crear el pago en Mercado Pago), `gratis` (no se
   pudieron emitir entradas gratis), `mp_pago` (el webhook no pudo leer un pago de Mercado Pago),
   `pago` (no se pudo aplicar un pago a su orden), `pago_no_coincide` (monto, moneda o medio no
-  coinciden con la orden, `processPayment`) y `mail_entradas` (el mail con las entradas no salió;
-  no cuenta cuando Resend dice «ahora no», que se reintenta solo).
+  coinciden con la orden, `processPayment`), `mail_entradas` (el mail con las entradas no salió;
+  no cuenta cuando Resend dice «ahora no», que se reintenta solo) y `conciliacion` (la
+  conciliación con Mercado Pago del cron de mails tiró o se cortó por fallas seguidas con MP: el
+  cron igual termina bien, así que la vigilancia de las tareas no lo ve; una orden suelta que
+  falla no avisa, se reintenta en la corrida siguiente).
 - **Cupo pasado** (plan `lanzamiento-avisos-venta`; no es una falla del sistema, pero hay que
   mirarlo durante la venta): `cupo_pasado` (un pago llegó con la reserva vencida y ya no había cupo,
   o no se pudo revisar: la orden queda aprobada y `late_payment` en «Para revisar»), `cobro_doble`

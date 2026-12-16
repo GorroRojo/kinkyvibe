@@ -36,10 +36,35 @@ function findFolded(tagManager, key) {
 }
 
 /**
+ * Sin tildes ni diéresis, para encontrar «dominacion» donde la etiqueta es «dominación». La eñe
+ * se queda como está («ano» no lleva a «año»).
+ *
+ * @param {string} s
+ */
+const unaccent = (s) =>
+	s
+		.normalize('NFD')
+		.replace(/(?<![nN])[\u0300-\u036f]|(?<=[nN])[\u0300-\u0302\u0304-\u036f]/g, '')
+		.normalize('NFC');
+
+/**
+ * El único id que coincide sin tildes (ni mayúsculas) con `key`. Con dos o más, ninguno: un
+ * link ambiguo no adivina.
+ *
+ * @param {TagManager} tagManager
+ * @param {string} key
+ */
+function findUnaccented(tagManager, key) {
+	const wanted = unaccent(key);
+	const found = tagManager.tagIDs().filter((id) => unaccent(fold(id)) === wanted);
+	return found.length === 1 ? found[0] : undefined;
+}
+
+/**
  * La etiqueta (ya resuelta si es un alias) que nombra un segmento de URL, o `undefined` si no
  * existe en el árbol. Prueba, en orden: tal cual (etiquetas con guiones propios, como
- * «Risk-Aware…»), con los guiones como espacios, y por último comparando las formas slug sin
- * mayúsculas.
+ * «Risk-Aware…»), con los guiones como espacios, comparando las formas slug sin mayúsculas y, si
+ * nada coincide, sin tildes (un `[[dominacion]]` escrito sin tilde llega a «dominación»).
  *
  * @param {TagManager} tagManager
  * @param {string | undefined | null} segment ya decodificado (como `params` de SvelteKit)
@@ -54,7 +79,12 @@ export function resolveTagSlug(tagManager, segment) {
 		const t = tagManager.get(id);
 		return t && !t.orphan ? t : undefined;
 	};
-	return known(raw) ?? known(raw.replaceAll('-', ' ')) ?? known(findFolded(tagManager, fold(raw)));
+	return (
+		known(raw) ??
+		known(raw.replaceAll('-', ' ')) ??
+		known(findFolded(tagManager, fold(raw))) ??
+		known(findUnaccented(tagManager, fold(raw)))
+	);
 }
 
 /**

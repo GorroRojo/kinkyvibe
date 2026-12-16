@@ -75,7 +75,7 @@ describe('doorReviewFailure', () => {
 });
 
 describe('textos de los avisos nuevos', () => {
-	it.each(['cupo_pasado', 'cobro_doble', 'puerta_cupo'])(
+	it.each(['cupo_pasado', 'cobro_doble', 'puerta_cupo', 'conciliacion'])(
 		'%s es un código conocido y el aviso no lleva datos de quien compra',
 		(code) => {
 			expect(isPurchaseFailure(code)).toBe(true);
