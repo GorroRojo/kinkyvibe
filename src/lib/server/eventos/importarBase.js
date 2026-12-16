@@ -27,7 +27,6 @@ import { allDbEventObjects, bodyHtmlFor, findDbPost } from '$lib/server/contenid
 import { EVENT_CATEGORY, EVENT_TYPE, eventToMeta } from '$lib/server/contenido/eventos.js';
 import { markdownToPost } from '$lib/server/contenido/markdown.js';
 import { dehydrateContent } from '$lib/server/contenido/relaciones.js';
-import { revisionStatement } from '$lib/server/contenido/revisions.js';
 import { COPY_DEFAULT, copyFromSource, linkEdges, sourceLinks } from './duplicar.js';
 import { ObjectError } from '$lib/server/objects/errors.js';
 import { saveObject } from '$lib/server/objects/save.js';
@@ -403,7 +402,7 @@ export async function createImportedDrafts(
 					edges: /** @type {any} */ (p.edges),
 					visibility: p.visibility
 				},
-				{ actor, now, also: (self) => [revisionStatement(db, self, 'panel')] }
+				{ actor, now, source: 'panel' }
 			);
 			// Lo de siempre de «También copiar» (preguntas y encuesta), como Duplicar y la agenda.
 			const copied = p.row.source
