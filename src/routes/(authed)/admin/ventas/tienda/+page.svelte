@@ -75,6 +75,11 @@
 		<p class="kv-flash bad">No hay base de datos disponible.</p>
 	{/if}
 
+	<p>
+		<a href="/admin/ventas/tienda/ventas">Ventas de la tienda</a>: lo vendido por mes y los
+		productos y las marcas que más se venden.
+	</p>
+
 	<Card title="Sincronización">
 		<p>
 			{#if data.lastSync}

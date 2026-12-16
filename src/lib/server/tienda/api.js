@@ -42,6 +42,7 @@ export const ORDER_FIELDS = [
 	'shipping_status',
 	'cancelled_at',
 	'paid_at',
+	'created_at',
 	'updated_at',
 	'total',
 	'currency',
@@ -49,6 +50,26 @@ export const ORDER_FIELDS = [
 	'contact_name',
 	'contact_email',
 	'shipping_option'
+].join(',');
+/**
+ * Los campos que guarda el espejo de órdenes (./pedidos.js) al traerlas por páginas: los mismos de
+ * {@link ORDER_FIELDS} sin la forma de envío. Lo que llega pasa por `orderToRow`, que copia solo lo
+ * permitido.
+ */
+export const ORDER_MIRROR_FIELDS = [
+	'id',
+	'number',
+	'status',
+	'payment_status',
+	'shipping_status',
+	'cancelled_at',
+	'paid_at',
+	'created_at',
+	'total',
+	'currency',
+	'products',
+	'contact_name',
+	'contact_email'
 ].join(',');
 /** Lo mínimo para contar órdenes en el resumen diario. */
 export const ORDER_COUNT_FIELDS = 'id,status,payment_status,shipping_status,paid_at,total,currency';
@@ -200,17 +221,19 @@ export function createTiendaApi({
 
 		/**
 		 * Una página de órdenes con filtros de la API (`status`, `payment_status`,
-		 * `updated_at_min`…), solo con {@link ORDER_COUNT_FIELDS}. Pasada la última, `[]`.
+		 * `updated_at_min`…), con {@link ORDER_COUNT_FIELDS} (o los campos que se pidan). Pasada la
+		 * última, `[]`.
 		 * @param {Record<string, string>} filters
 		 * @param {number} page desde 1
+		 * @param {string} [fields]
 		 * @returns {Promise<ApiOrder[]>}
 		 */
-		async listOrders(filters, page) {
+		async listOrders(filters, page, fields = ORDER_COUNT_FIELDS) {
 			const q = new URLSearchParams({
 				...filters,
 				page: String(page),
 				per_page: String(PER_PAGE),
-				fields: ORDER_COUNT_FIELDS
+				fields
 			});
 			const res = await request(`/orders?${q}`);
 			if (res.status === 404) return [];

@@ -494,6 +494,12 @@ perfil público. Todo en `src/lib/server/cuentas/invitarManejar.js` (las actions
   pueden tener perfiles, si están suspendidas y si están borradas; búsqueda por mail. La ficha
   (`/admin/comunidad/cuentas/[id]`) muestra sus perfiles, el botón del permiso y «Suspensión» (ver
   "Suspender una cuenta").
+- **Compras en la tienda** (interruptor `tienda_compradores`, apagado por defecto; decisión
+  [0069](decisiones/0069-pedidos-de-la-tienda.md)): en la ficha (la de Cuentas y la de Personas, que
+  es la misma), las órdenes de la tienda online (Tiendanube) hechas con el mail de la persona o de su
+  cuenta, comparado en minúsculas: fecha, número, productos, total y estado. Sale del espejo de
+  órdenes ([tienda.md](tienda.md), «Pedidos»), que de quien compró guarda solo el nombre y el mail.
+  Solo admins: nunca lo ve la persona (ni en Mi rincón), ni organizadores, ni el bot.
 - **Perfiles** (`/admin/comunidad/perfiles`, Comunidad › Perfiles; decisión de gorrite del 1/10: es la
   única lista de perfiles del panel, antes estaban "Amigues" y "Cuentas → Perfiles"): todos los
   perfiles, también ocultos y borrados (nombre, dirección, tipo, origen, visibilidad, creado,

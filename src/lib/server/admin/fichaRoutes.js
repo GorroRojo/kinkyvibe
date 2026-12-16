@@ -11,7 +11,9 @@
  */
 import { error, fail } from '@sveltejs/kit';
 import { requireAdmin } from '$lib/server/auth';
-import { getDB } from '$lib/server/db';
+import { getDB, logDBError } from '$lib/server/db';
+import { isFlagOn } from '$lib/server/flags.js';
+import { buyerStoreOrders } from '$lib/server/tienda/pedidos.js';
 import { logAdminAction } from '$lib/server/admin/audit.js';
 import { setProfilePermission } from '$lib/server/admin/cuentas.js';
 import { addNote, deleteNote, personId, validateNote } from '$lib/server/admin/people.js';
@@ -43,8 +45,28 @@ export function fichaLoad(resolve, notFound) {
 		const data = key ? await loadFicha(db, key) : null;
 		if (!data) error(404, notFound);
 		await logFichaView(db, locals, key);
-		return data;
+		return { ...data, tiendaOrders: await fichaStoreOrders(db, data) };
 	};
+}
+
+/**
+ * «Compras en la tienda» de la ficha (docs/tienda.md «Pedidos», decisión 0069): las órdenes de la
+ * tienda hechas con el mail de la persona (o el de su cuenta). `null` con el interruptor
+ * `tienda_compradores` apagado (la ficha no muestra el bloque). Solo admins: lo pide el `load` de
+ * la ficha, que ya llamó a `requireAdmin`. Si falla (por ejemplo, sin la migración 0095), `[]`.
+ *
+ * @param {D1Database} db
+ * @param {{ key: { email: string }, account?: { email?: string | null } | null }} ficha
+ * @returns {Promise<import('$lib/server/tienda/pedidos.js').BuyerStoreOrder[] | null>}
+ */
+async function fichaStoreOrders(db, ficha) {
+	if (!(await isFlagOn(db, 'tienda_compradores'))) return null;
+	try {
+		return await buyerStoreOrders(db, ficha.key.email || ficha.account?.email || '');
+	} catch (e) {
+		logDBError('ficha: compras en la tienda', e);
+		return [];
+	}
 }
 
 /**
