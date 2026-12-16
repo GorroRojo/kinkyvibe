@@ -250,15 +250,18 @@ export const FLAGS = Object.freeze({
 			'sitio y muestra un informe: las marcas parecidas (para ver las repetidas), cuáles tienen ' +
 			'perfil en Amigues y qué material enlaza a productos de la tienda, con su stock y su precio. ' +
 			'Con el bot de admins prendido, manda por Telegram los avisos de la tienda que cada admin ' +
-			'elija en «🔔 Mis avisos» (ventas, sin stock). También guarda una copia de las órdenes, con ' +
-			'el nombre y el mail de quien compró, para Ventas › Tienda › Ventas. Lo único que cambia en ' +
-			'la tienda es la marca de los productos, cuando une admin unifica o renombra una (con vista ' +
-			'previa y «Deshacer»). Apagado, no se sincroniza nada y los avisos de la tienda se ignoran.',
+			'elija en «🔔 Mis avisos» (ventas, sin stock). Con el bot de Telegram prendido, también ' +
+			'contesta /tienda con los productos de la copia. También guarda una copia de las órdenes, ' +
+			'con el nombre y el mail de quien compró, para Ventas › Tienda › Ventas. Lo único que cambia ' +
+			'en la tienda es la marca de los productos, cuando une admin unifica o renombra una (con ' +
+			'vista previa y «Deshacer»). Apagado, no se sincroniza nada y los avisos de la tienda se ' +
+			'ignoran.',
 		tech:
 			'docs/tienda.md. Migraciones 0092 (tienda_productos) y 0094 (tienda_marcas_cambios). Variables TIENDANUBE_TOKEN (secreto) y ' +
 			'TIENDANUBE_STORE_ID; TIENDANUBE_APP_SECRET opcional (firma de los avisos). ' +
 			'/api/tienda/webhook, /api/cron/tienda (desde el cron de las 06:00 UTC) y ' +
-			'src/lib/server/tienda/ (avisos a admins: avisos.js).',
+			'src/lib/server/tienda/ (avisos a admins: avisos.js); /tienda en el bot: ' +
+			'src/lib/server/telegram/tienda.js.',
 		envVar: 'TIENDA_ENABLED'
 	}
 });

@@ -11,6 +11,7 @@ import { BOT_TEXT_FIELDS } from '$lib/utils/botTexts.js';
 import {
 	ACCOUNT_COMMANDS,
 	PUBLIC_COMMANDS,
+	TIENDA_COMMANDS,
 	commandPayloads,
 	registerBotCommands
 } from './commands.js';
@@ -77,7 +78,9 @@ const BAJAS = ['cancelada', 'reembolsada', 'reembolso_parcial', 'anulada'];
 const built = new Set([
 	...BAJAS.map((b) => `admin.tienda_${b}`),
 	...LISTS.flatMap((l) => [`eventos.titulo_${l}`, `eventos.vacio_${l}`]),
-	...[...PUBLIC_COMMANDS, ...ACCOUNT_COMMANDS].map((c) => `comandos.${c.command}`)
+	...[...PUBLIC_COMMANDS, ...ACCOUNT_COMMANDS, ...TIENDA_COMMANDS].map(
+		(c) => `comandos.${c.command}`
+	)
 ]);
 
 describe('el registro y el código', () => {
@@ -109,7 +112,9 @@ describe('el registro y el código', () => {
 		const inRegistry = BOT_TEXT_FIELDS.filter((f) => f.section === 'comandos').map((f) =>
 			f.key.slice('comandos.'.length)
 		);
-		expect(inRegistry).toEqual([...PUBLIC_COMMANDS, ...ACCOUNT_COMMANDS].map((c) => c.command));
+		expect(inRegistry).toEqual(
+			[...PUBLIC_COMMANDS, ...ACCOUNT_COMMANDS, ...TIENDA_COMMANDS].map((c) => c.command)
+		);
 	});
 });
 

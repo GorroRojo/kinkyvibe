@@ -151,6 +151,15 @@ Decisión [0069](decisiones/0069-pedidos-de-la-tienda.md) (aprobada por gorrite 
   Telegram.
 - **Se puede borrar**: las dos tablas se pueden vaciar y «Traer pedidos» las vuelve a llenar.
 
+## `/tienda` en el bot
+
+El bot público de Telegram contesta `/tienda <texto>` con hasta 5 productos del espejo (nombre,
+marca, precio y un botón a la página del producto) y, si hay más, «Ver más en la tienda ↗» a la
+búsqueda de la tienda (`/search/?q=<texto>`). Solo lee el espejo (publicados con stock o sin
+límite), **nunca le pregunta a Tiendanube**. Solo con el bot (`telegram_bot`) y `tienda`
+prendidos; si no, ni aparece en el menú «/». Detalle en [telegram.md](telegram.md) («`/tienda`»);
+código en `src/lib/server/telegram/tienda.js`.
+
 ## Cómo se prende
 
 1. gorrite aplica las migraciones 0092, 0094 y 0095 (preview y producción) antes del merge
