@@ -31,6 +31,13 @@ export const EDIT_TYPES = Object.freeze([
 	'kinkipedia'
 ]);
 
+/**
+ * Los tipos que muestran `historial` y vuelven atrás con `deshacer`: los que se editan y, además,
+ * las imágenes de la biblioteca (su nombre y su texto alternativo, lo que cambia «Editar» de
+ * Contenido › Biblioteca; decisión 0063).
+ */
+export const HISTORY_TYPES = Object.freeze([...EDIT_TYPES, 'imagen']);
+
 /** Cómo se nombra cada tipo en los mensajes. */
 export const TYPE_TEXT = /** @type {Record<string, string>} */ ({
 	evento: 'el evento',
@@ -39,7 +46,8 @@ export const TYPE_TEXT = /** @type {Record<string, string>} */ ({
 	lugar: 'el lugar',
 	etiqueta: 'la etiqueta',
 	kinkipedia: 'la entrada de la Kinkipedia de',
-	formulario: 'el formulario'
+	formulario: 'el formulario',
+	imagen: 'la imagen'
 });
 
 /** El `targetType` de Actividad de cada tipo. */
@@ -50,7 +58,8 @@ export const LOG_TYPE = /** @type {Record<string, string>} */ ({
 	lugar: 'profile',
 	etiqueta: 'tag',
 	kinkipedia: 'tag',
-	formulario: 'form'
+	formulario: 'form',
+	imagen: 'library'
 });
 
 /** El tipo de objeto de la base de cada tipo del conector. */
@@ -60,7 +69,8 @@ export const OBJECT_TYPE_OF = /** @type {Record<string, string>} */ ({
 	perfil: 'perfil',
 	lugar: 'perfil',
 	etiqueta: 'etiqueta',
-	kinkipedia: 'etiqueta'
+	kinkipedia: 'etiqueta',
+	imagen: 'imagen'
 });
 
 /** El viewer de les admins (ven lo oculto). @param {ToolContext} ctx */
@@ -82,11 +92,14 @@ export function oneLine(v, max) {
 		: '';
 }
 
-/** El `tipo` de un pedido, o un error claro. @param {unknown} raw */
-export function editType(raw) {
+/**
+ * El `tipo` de un pedido, o un error claro.
+ * @param {unknown} raw
+ * @param {readonly string[]} [types] los que valen (por defecto, los que se editan)
+ */
+export function editType(raw, types = EDIT_TYPES) {
 	const t = typeof raw === 'string' ? raw.trim() : '';
-	if (!EDIT_TYPES.includes(t))
-		throw new ToolInputError(`\`tipo\` es uno de: ${EDIT_TYPES.join(', ')}.`);
+	if (!types.includes(t)) throw new ToolInputError(`\`tipo\` es uno de: ${types.join(', ')}.`);
 	return t;
 }
 
@@ -146,7 +159,8 @@ const NONE_TEXT = /** @type {Record<string, string>} */ ({
 	perfil: 'ningún perfil',
 	lugar: 'ningún lugar',
 	etiqueta: 'ninguna etiqueta',
-	kinkipedia: 'ninguna etiqueta'
+	kinkipedia: 'ninguna etiqueta',
+	imagen: 'ninguna imagen'
 });
 
 /** @param {string} s */

@@ -23,7 +23,7 @@ import perfilType, {
 } from '$lib/server/objects/types/perfil.js';
 import { parseCoordinate } from '$lib/utils/venues.js';
 import { approveNewStatement, approvalOf } from './approvals.js';
-import { panelRevisionStatement } from '$lib/server/contenido/author.js';
+import { panelSource } from '$lib/server/contenido/author.js';
 import { resolveProfileSlug } from './profiles.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -399,7 +399,7 @@ export async function saveProfileFromPanel(
 				visibility: /** @type {any} */ (values.visibility || current.visibility),
 				...(avatar !== undefined ? { edges: { avatar: avatar ? [avatar] : [] } } : {})
 			},
-			{ actor, now, also: (self) => [panelRevisionStatement(db, self, 'panel')] }
+			{ actor, now, ...panelSource('panel') }
 		);
 		return { ok: true, profile };
 	} catch (e) {
@@ -449,10 +449,8 @@ export async function createProfileFromPanel(db, values, { actor, now = Date.now
 				{
 					actor,
 					now,
-					also: (self) => [
-						approveNewStatement(db, self, actor, now),
-						panelRevisionStatement(db, self, 'panel')
-					]
+					...panelSource('panel'),
+					also: (self) => [approveNewStatement(db, self, actor, now)]
 				}
 			);
 			return { ok: true, profile };
