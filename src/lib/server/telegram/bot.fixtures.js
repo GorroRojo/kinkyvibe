@@ -597,6 +597,9 @@ export function botCases() {
 	);
 	add('ayuda', () => helpScreen(ctx('private')));
 	add('ayuda con cuentas', () => helpScreen(ctx('private'), { accounts: true }));
+	add('ayuda con tienda', () =>
+		helpScreen({ ...ctx('private'), tienda: true }, { accounts: true })
+	);
 	add('cómo buscar', () => searchHelpScreen());
 	add('aviso', () => noticeScreen(UNAVAILABLE_TEXT));
 	add('solo privado con link', () => privateOnlyScreen('https://t.me/BotDePrueba?start=sigo'));
@@ -773,6 +776,7 @@ export function routerCases() {
 	add('/tienda varios', msg('/tienda cuerdas'), tienda());
 	add('/tienda nada', msg('/tienda <inexistente>'), tienda());
 	add('/tienda apagado', msg('/tienda cuerdas'));
+	add('/ayuda con tienda', msg('/ayuda'), tienda());
 	add('respuesta a buscar', {
 		update_id: 1,
 		message: {

@@ -98,10 +98,11 @@ export const PREVIEW_SCREENS = Object.freeze([
 	},
 	{
 		id: 'ayuda',
-		label: 'Ayuda (con los comandos de la cuenta)',
-		keys: ['inicio.ayuda', 'inicio.ayuda_cuenta', 'inicio.boton_inicio'],
+		label: 'Ayuda (con /tienda y los comandos de la cuenta)',
+		keys: ['inicio.ayuda', 'inicio.ayuda_tienda', 'inicio.ayuda_cuenta', 'inicio.boton_inicio'],
 		build: (t) => ({
 			html: t('inicio.ayuda', {
+				tienda: `${t('inicio.ayuda_tienda')}\n`,
 				cuenta: `\n${t('inicio.ayuda_cuenta')}\n`,
 				sitio: 'https://kinkyvibe.ar'
 			}),

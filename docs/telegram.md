@@ -147,7 +147,9 @@ Decisiones [0029](decisiones/0029-bot-de-telegram.md) y [0034](decisiones/0034-b
   verificada el 16/12). `/tienda` solo: cómo se usa y «🛍 Ir a la tienda ↗»; sin resultados, lo
   mismo con un texto amable. Solo con el bot y el interruptor `tienda` prendidos: apagado, no va
   en el menú «/» y contesta como un comando que no existe. Anda igual en grupos (es público). Los
-  textos, en «Textos del bot» (sección «Tienda», `tienda.*` y `comandos.tienda`). Las
+  textos, en «Textos del bot» (sección «Tienda», `tienda.*` y `comandos.tienda`). Con la tienda
+  prendida, `/ayuda` (y «❓ Ayuda») suma la línea `inicio.ayuda_tienda` después de `/fondo` (la
+  variable `{tienda}` de `inicio.ayuda`); apagada, la ayuda queda igual. Las
   estadísticas (0045) cuentan el comando como los demás; lo buscado en la tienda no se guarda.
 - Nada de estado en la base: el botón lleva todo. Un botón viejo (también los `ev:`/`ls` de antes)
   sigue andando; si el evento ya no está entre los próximos públicos, contesta «Ese evento ya no

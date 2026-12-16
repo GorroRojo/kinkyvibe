@@ -190,11 +190,19 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 				// fuente; acá va aparte porque se edita desde el panel (lo chequea searchGuide.test.js).
 				'/buscar <texto>: buscá en todo el sitio (materiales, perfiles, eventos y la Kinkipedia)\n' +
 				'/fondo: cuánto juntó el Fondo Kinky Vibe este mes\n' +
+				'{tienda}' +
 				'/inicio: volver al inicio, con botones para todo\n' +
 				'{cuenta}\n' +
 				'Para comprar entradas y ver todo lo demás, entrá a {sitio}',
 			{
 				vars: [
+					{
+						name: 'tienda',
+						label:
+							'la línea de /tienda (el texto de abajo, con su salto de línea), solo con la tienda prendida',
+						sample: '',
+						html: true
+					},
 					{
 						name: 'cuenta',
 						label: 'los comandos de la cuenta (el texto de abajo), solo con «Lo que sigo» prendido',
@@ -204,6 +212,14 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 					V.sitio
 				]
 			}
+		),
+		f(
+			'inicio.ayuda_tienda',
+			'inicio',
+			'line',
+			'La ayuda: la línea de /tienda (va en {tienda})',
+			'/tienda <texto>: buscá productos en la tienda de Kinky Vibe',
+			{ help: 'Solo con el bot y «Tienda: espejo de productos» prendidos.' }
 		),
 		f(
 			'inicio.ayuda_cuenta',

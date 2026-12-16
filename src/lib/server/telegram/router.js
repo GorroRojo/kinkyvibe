@@ -369,7 +369,9 @@ function screenCtx(deps, group, accounts = null) {
 		entradas: Boolean(accounts?.tickets),
 		// Mensajes enriquecidos (`telegram_enriquecido`): solo con el token, para poder volver a la
 		// tarjeta de siempre si Telegram los rechaza (deliver.js).
-		rich: Boolean(deps.inline?.rich && deps.media)
+		rich: Boolean(deps.inline?.rich && deps.media),
+		// `/tienda` anda (el interruptor `tienda`): la ayuda lo nombra.
+		...(deps.tienda ? { tienda: true } : {})
 	};
 }
 
