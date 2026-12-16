@@ -1,7 +1,7 @@
 /**
  * Cliente mínimo de la API de Tiendanube (docs/tienda.md). Solo lo que usan el espejo y los avisos
- * a admins: leer productos y órdenes y listar o registrar los avisos (webhooks). Nunca escribe
- * productos ni órdenes.
+ * a admins (leer productos y órdenes, listar o registrar los avisos) y el cambio de marcas: lo
+ * único que escribe en un producto es su marca (`updateProductBrand`). Nunca toca órdenes.
  *
  * Según la documentación oficial (https://tiendanube.github.io/api-documentation/intro, revisada
  * el 16/12/2026):
@@ -217,6 +217,20 @@ export function createTiendaApi({
 			if (!res.ok) throw await fail(res, `la página ${page} de órdenes`);
 			const list = await res.json();
 			return Array.isArray(list) ? list : [];
+		},
+
+		/**
+		 * Cambia solo la marca de un producto: `PUT /products/{id}` con `{ brand }` (lo que no se
+		 * manda queda como estaba; nuvemshop.dev, «Product», revisada el 16/12/2026). Contesta el
+		 * producto entero.
+		 * @param {number} id
+		 * @param {string} brand
+		 * @returns {Promise<ApiProduct>}
+		 */
+		async updateProductBrand(id, brand) {
+			const res = await request(`/products/${id}`, { method: 'PUT', body: { brand } });
+			if (!res.ok) throw await fail(res, `cambiar la marca del producto ${id}`);
+			return res.json();
 		},
 
 		/** @returns {Promise<ApiWebhook[]>} */

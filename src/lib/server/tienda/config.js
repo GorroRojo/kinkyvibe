@@ -63,3 +63,15 @@ export function productionWebhookUrl(origin, branch = __DEPLOY_BRANCH__) {
 	if (branch !== PRODUCTION_BRANCH || origin !== SITE_URL) return null;
 	return `${SITE_URL}/api/tienda/webhook`;
 }
+
+/**
+ * Si desde acá se puede escribir en la tienda (cambiar marcas): solo desde producción, con la
+ * misma condición que {@link productionWebhookUrl}. Un preview o el local usan la tienda real:
+ * ahí solo se mira la vista previa.
+ *
+ * @param {string} origin
+ * @param {string} [branch]
+ */
+export function canWriteStore(origin, branch = __DEPLOY_BRANCH__) {
+	return productionWebhookUrl(origin, branch) !== null;
+}
