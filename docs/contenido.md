@@ -246,7 +246,8 @@ son el cuerpo de las etiquetas, [etiquetas.md](etiquetas.md)) también.
     de los textos viejos van en el CSS del contenido (`style.scss`, `.content`), no en los
     datos: el `<object type="application/pdf" width="50rem">` toma el ancho del texto (el
     atributo solo acepta píxeles) y las notas `<small class="footnote">` van una por línea
-    (`src/tests/textos-viejos.test.js`);
+    (`src/tests/textos-viejos.test.js`). Las tablas (la guía de canes) se desplazan de costado
+    adentro de su caja en el celu, en vez de quedar cortadas (`tests/material-tabla-celu.spec.js`);
   - lista corta: `amigues/sanitize.js`, como los perfiles (imágenes solo de la biblioteca propia,
     `/media/…`; ver [amigues.md](amigues.md)). Es también lo que se usa sin valor guardado: el
     HTML libre tiene que estar escrito (`body_html: 'libre'`; en la wiki, `wiki_body_html`).

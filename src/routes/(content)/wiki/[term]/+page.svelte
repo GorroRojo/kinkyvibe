@@ -162,7 +162,11 @@
 {/if}
 <article class="h-entry wiki" id="title" bind:this={articleEl}>
 	<div class="content">
-		<GlosarioItem item={data?.tag?.id ?? data?.meta?.wiki} single title />
+		<!-- GlosarioItem es un grupo `dt`/`dd`: suelto tiene que ir dentro de un <dl> (como en el
+		     árbol de la Kinkipedia), si no el título y la descripción no quedan unidos (WCAG 1.3.1). -->
+		<dl class="term">
+			<GlosarioItem item={data?.tag?.id ?? data?.meta?.wiki} single title />
+		</dl>
 		{#if readingTime}
 			<p class="reading-time">
 				<ReadingTime minutes={data.readingMinutes} words={data.readingWords} />
@@ -302,5 +306,18 @@
 	.descendance div {
 		display: flex;
 		gap: 0.5em;
+	}
+	/* El <dl> que envuelve al término no cambia cómo se ve: sin margen arriba y abajo, y sin la
+	   rayita y la sangría de los hijos del árbol (style.scss, `dl div dd`), que acá no van. */
+	.term {
+		margin-block: 0;
+	}
+	.term :global(dd) {
+		border-left: 0;
+		padding-left: 0;
+		translate: none;
+	}
+	.term :global(dd)::before {
+		content: none;
 	}
 </style>

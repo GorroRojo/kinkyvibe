@@ -23,7 +23,6 @@ import {
 	ListPlus,
 	MapPin,
 	Repeat,
-	ShoppingBag,
 	Tags,
 	TicketPercent,
 	Video
@@ -138,14 +137,6 @@ export const CREATE_ITEMS = Object.freeze([
 		keywords: 'nueva crear entrada kinkipedia wiki etiqueta texto'
 	},
 	// Próximamente (sin `href`): salen de la sección que todavía no existe.
-	{
-		id: 'producto',
-		label: 'Producto de la tienda',
-		hint: 'Ventas › Tienda',
-		section: 'tienda',
-		icon: ShoppingBag,
-		keywords: 'nuevo crear producto tienda merch'
-	},
 	{
 		id: 'coleccion',
 		label: 'Colección',

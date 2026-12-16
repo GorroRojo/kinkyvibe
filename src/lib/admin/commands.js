@@ -127,7 +127,7 @@ const NAV_KEYWORDS = /** @type {Record<string, string>} */ ({
 	'etiquetas-falta':
 		'enlaces que faltan links rotos rojos kinkipedia wiki paginas por escribir crear menciones',
 	material: 'material guias articulos nota notas kinkipedia contenido publicaciones',
-	tienda: 'tienda productos merch vender',
+	tienda: 'tienda tiendanube productos marcas stock espejo sincronizar',
 	'lo-que-sigo':
 		'lo que sigo seguimientos avisos seguir seguidores mas seguido ranking avisame telegram',
 	bandeja: 'bandeja mails recibidos respuestas inbox',

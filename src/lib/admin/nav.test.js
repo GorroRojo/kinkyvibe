@@ -433,7 +433,12 @@ describe('sectionTabs (pestañas de sección)', () => {
 			for (const i of s.items) expect(i.desc, i.id).toBeTruthy();
 	});
 	it('los grupos con varias áreas suman sus secciones (sin lo que viene)', () => {
-		expect(labels('/admin/ventas')).toEqual(['Todas las ventas', 'Transferencias', 'Códigos']);
+		expect(labels('/admin/ventas')).toEqual([
+			'Todas las ventas',
+			'Transferencias',
+			'Códigos',
+			'Tienda'
+		]);
 		// Estadísticas va sola en el menú, pero desde el 11/10 tiene varias secciones (gorrite; la
 		// del bot, 12/10): lleva pestañas. /admin/estadisticas ya no es una página (redirige a
 		// Ventas): sin pestañas.
@@ -541,19 +546,13 @@ describe('sectionTabs (pestañas de sección)', () => {
 		expect(contenido.find((t) => t.label === 'No listadas')).not.toHaveProperty('count');
 	});
 	it('lo que viene: al final, gris y sin contador, salvo con «Ocultar lo que viene»', () => {
-		const shown = sectionTabs('/admin/ventas', { hideSoon: false })?.tabs ?? [];
-		expect(shown.map((t) => t.label)).toEqual([
-			'Todas las ventas',
-			'Transferencias',
-			'Códigos',
-			'Tienda'
-		]);
-		expect(shown.at(-1)).toMatchObject({ href: '/admin/ventas/tienda', soon: true });
+		const shown = sectionTabs('/admin/comunidad/personas', { hideSoon: false })?.tabs ?? [];
+		expect(shown.at(-1)).toMatchObject({ href: '/admin/mensajes', soon: true });
 		expect(shown.slice(0, -1).every((t) => !t.soon)).toBe(true);
-		const hidden = sectionTabs('/admin/ventas', { hideSoon: true })?.tabs ?? [];
+		const hidden = sectionTabs('/admin/comunidad/personas', { hideSoon: true })?.tabs ?? [];
 		expect(hidden.some((t) => t.soon)).toBe(false);
 		// Sin decir nada, como antes: sin lo que viene.
-		expect(sectionTabs('/admin/ventas')?.tabs.some((t) => t.soon)).toBe(false);
+		expect(sectionTabs('/admin/comunidad/personas')?.tabs.some((t) => t.soon)).toBe(false);
 	});
 	it('no van en Inicio, en la Puerta (una sola página), en subpáginas ni en lo que viene', () => {
 		expect(sectionTabs('/admin')).toBe(null);
@@ -561,7 +560,7 @@ describe('sectionTabs (pestañas de sección)', () => {
 		expect(sectionTabs('/admin/eventos/nuevo')).toBe(null);
 		expect(sectionTabs('/admin/eventos/alguno/ventas')).toBe(null);
 		expect(sectionTabs('/admin/comunidad/personas/123')).toBe(null);
-		expect(sectionTabs('/admin/ventas/tienda')).toBe(null);
+		expect(sectionTabs('/admin/contenido/videos')).toBe(null);
 		expect(sectionTabs('/admin/eventos/importar')).toBe(null);
 	});
 });
@@ -636,8 +635,8 @@ describe('navLink y navState', () => {
 		}
 	});
 	it('navFlagKeys: los interruptores que usa el menú, sin repetir', () => {
-		// Ninguno desde que Formularios dejó de tener interruptor (gorrite, 29/11).
-		expect(navFlagKeys().sort()).toEqual([]);
+		// Formularios dejó de tener interruptor (gorrite, 29/11); Tienda tiene el suyo (16/12).
+		expect(navFlagKeys().sort()).toEqual(['tienda']);
 	});
 	it('areaCount suma los contadores de las secciones del área', () => {
 		expect(areaCount('ventas', { transfers: 3 })).toBe(3);

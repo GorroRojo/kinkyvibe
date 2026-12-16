@@ -7,7 +7,6 @@
  * con `soon: true`. Al sumar, construir o sacar una sección «Próximamente», cambiá las dos.
  */
 export const SOON_HREFS = Object.freeze([
-	'/admin/ventas/tienda',
 	'/admin/mensajes',
 	'/admin/contenido/colecciones',
 	'/admin/contenido/videos'
