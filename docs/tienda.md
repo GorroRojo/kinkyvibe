@@ -2,7 +2,8 @@
 
 La tienda online es Tiendanube ([tienda.kinkyvibe.ar](https://tienda.kinkyvibe.ar)). El sitio
 guarda una **copia de solo lectura de sus productos** en D1 para mostrar un informe en el panel
-(Ventas › Tienda). Decisión [0066](decisiones/0066-espejo-de-la-tienda.md).
+(Ventas › Tienda). Decisión [0066](decisiones/0066-espejo-de-la-tienda.md). Lo único que el sitio
+cambia en la tienda es la **marca** de los productos («Unificar» y «Renombrar», abajo).
 
 Todo va detrás del interruptor `tienda` (apagado por defecto; [interruptores.md](interruptores.md)).
 
@@ -25,8 +26,41 @@ Todo va detrás del interruptor `tienda` (apagado por defecto; [interruptores.md
   - cada marca contra los perfiles de Amigues («tiene perfil» / «sin perfil»);
   - el material que enlaza a productos de la tienda, con stock y precio, y los links que no llevan
     a ningún producto.
-- **Nunca escribe en la tienda.** Renombrar marcas viene después, con vista previa y aplicar
-  (ítem `tienda-marcas` del [plan](plan.md)).
+- **En la tienda solo cambia marcas**, a mano y con vista previa (abajo). Nada más del producto.
+
+## Marcas: unificar, renombrar y deshacer
+
+En la tabla «Marcas» de Ventas › Tienda (ítem `tienda-marcas` del [plan](plan.md)):
+
+- **«Unificar»** (las marcas escritas de más de una forma): le admin elige la escritura que queda
+  (o escribe otra) y cuáles se cambian (todas, por defecto).
+- **«Renombrar»** (una marca escrita de una sola forma): le admin escribe el nombre nuevo.
+- **Vista previa**: cada producto que cambia, con su marca de ahora y la nueva. No cambia nada.
+- **«Aplicar»**: para cada producto, `PUT /products/{id}` con solo `{ brand }`, de a uno. El panel
+  manda de a 20 productos por pedido y muestra el avance («Cambiando en la tienda… 20 de 45»); al
+  final, cuántos cambiaron, los que fallaron con el motivo y **«Reintentar los que fallaron»**.
+  Antes de cada uno se vuelve a mirar el espejo: un producto cuya marca cambió desde la vista
+  previa no se toca. Después, la marca nueva va al espejo (`setMirrorBrand`).
+- **«Deshacer»**, en la tarjeta «Cambios de marca» (los últimos 20 cambios): vuelve cada producto
+  de esa tanda a la marca que tenía, con la misma vista previa y el mismo avance. Si alguien le
+  cambió la marca después (en la tienda o con otro cambio), ese no se toca. Un «Deshacer» también
+  se puede deshacer.
+- **Solo admins y solo desde producción** (kinkyvibe.ar, rama `main`: `canWriteStore`, la misma
+  condición que «Conectar avisos de la tienda»). Desde un preview o en local la vista previa anda
+  (lee el espejo) pero «Aplicar» no: los previews leen la tienda real.
+- **Registro**: cada producto cambiado queda en `tienda_marcas_cambios` (migración 0094: tanda,
+  producto, marca de antes y nueva, admin y hora; «Deshacer» es otra tanda con `undo_of`) y cada
+  pedido que cambió algo, en el registro de actividad (`tienda.marcas`). Los que fallan no se
+  anotan: vuelven al panel para reintentarlos.
+- **Ritmo**: la tienda acepta ráfagas de 40 pedidos y después 2 por segundo; pasado eso contesta
+  429 y el cliente espera y reintenta (hasta 3 veces, `x-rate-limit-reset`). Unificar unos cientos
+  de productos tarda un par de minutos.
+- **Sin vueltas con los avisos**: cada cambio hace que la tienda mande `product/updated`. Como la
+  fila del espejo quedó recién sincronizada, un aviso que llega en menos de 5 segundos no se pide;
+  uno más tarde vuelve a pedir el producto y trae la misma marca. Los avisos nunca escriben en la
+  tienda, así que no hay vuelta posible.
+- **Vaciar una marca** (un producto con marca «?») no se puede todavía: la documentación no dice
+  cómo se borra la marca con la API.
 
 ## Avisos a admins
 
@@ -68,7 +102,7 @@ tienda»). Código: `src/lib/server/tienda/avisos.js`.
 
 ## Cómo se prende
 
-1. gorrite aplica la migración 0092 (preview y producción) antes del merge
+1. gorrite aplica las migraciones 0092 y 0094 (preview y producción) antes del merge
    ([0028](decisiones/0028-migraciones-antes-del-merge.md)).
 2. En Cloudflare (Workers & Pages → kinkyvibe → Settings → Variables and Secrets):
    - `TIENDANUBE_TOKEN` (**Secret**): el token de acceso de la app de la tienda;
@@ -126,13 +160,22 @@ Contra la documentación oficial ([intro](https://tiendanube.github.io/api-docum
   `paid`, `partially_paid`, `abandoned`, `refunded`, `partially_refunded` o `voided`; la tienda
   reintenta hasta 48 horas y los avisos pueden repetirse o llegar desordenados.
 
+- Cambiar un producto (16/12, en [nuvemshop.dev](https://nuvemshop.dev/api/resources/2025-03/product),
+  donde se mudó la documentación): `PUT /products/{id}` cambia solo lo que se manda (lo que no va,
+  queda) y contesta el producto entero; `variants` e `images` no se pueden mandar ahí (422).
+  `brand` es un texto (no va por idioma). No dice cómo se vacía.
+
 **Sin verificar todavía** (se ve en la primera sincronización real): si la firma de los avisos
 viene en hexadecimal (la documentación la compara con `hash_hmac` de PHP; se aceptan hexadecimal y
 base64) y la forma exacta de `categories` con `fields`.
 
 ## Código
 
-- `src/lib/server/tienda/api.js`: el cliente (solo lee productos y lista o registra avisos).
+- `src/lib/server/tienda/api.js`: el cliente (lee productos y órdenes, lista o registra avisos y
+  cambia la marca de un producto).
+- `src/lib/server/tienda/cambios.js`: aplicar y deshacer cambios de marca, y la lista de tandas.
+  La vista previa está en `marcas.js` (`brandChanges`); la página, en
+  `src/routes/(authed)/admin/ventas/tienda/` (`CambioMarcas.svelte`).
 - `src/lib/server/tienda/config.js`: las variables y `productionWebhookUrl`.
 - `src/lib/server/tienda/sync.js`: el único que escribe `tienda_productos` (cada página, una sola
   sentencia con `json_each`).

@@ -509,7 +509,8 @@ CI) va en la fase 0.
 
 - `tienda` · fase 8 · en curso · tienda · Espejo de los productos de Tiendanube en D1 (cron de la noche, «Sincronizar ahora» y avisos de la tienda) e informe en Ventas › Tienda: marcas repetidas, perfiles y material que enlaza a productos; solo lectura, interruptor `tienda` apagado; falta que gorrite cargue las variables y aplique la migración 0092 · [tienda.md](tienda.md) · [0066](decisiones/0066-espejo-de-la-tienda.md)
 - `tienda-avisos` · fase 8 · en curso · tienda · Avisos de la tienda a admins por Telegram: «Ventas de la tienda» (cada orden pagada con productos y total, y nombre, mail y envío en un bloque que se despliega; las cancelaciones y los reembolsos), «Sin stock en la tienda» y la tienda en el resumen diario; los avisos de órdenes se registran con «Conectar avisos de la tienda»; sin guardar órdenes (depende de: tienda) · [tienda.md](tienda.md) · [telegram.md](telegram.md)
-- `tienda-marcas` · fase 8 · algún día · tienda · Unificar las marcas repetidas en la tienda desde el panel, con vista previa y aplicar (depende de: tienda) · [tienda.md](tienda.md)
+- `tienda-marcas` · fase 8 · hecho · tienda · Unificar y renombrar marcas en la tienda desde Ventas › Tienda: vista previa, aplicar de a partes (`PUT /products/{id}` solo con la marca, solo admins y solo desde producción), reintentar los que fallaron y «Deshacer» por tanda (migración 0094, se aplica antes del merge; gorrite, 16/12) (depende de: tienda) · [tienda.md](tienda.md#marcas-unificar-renombrar-y-deshacer)
+- `tienda-marcas-vaciar` · fase 8 · algún día · tienda · Vaciar la marca de un producto que no tiene una de verdad (como «?»): falta ver cómo se borra la marca con la API (depende de: tienda-marcas) · [tienda.md](tienda.md#marcas-unificar-renombrar-y-deshacer)
 
 ## Descartado
 
