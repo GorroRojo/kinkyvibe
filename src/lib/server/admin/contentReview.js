@@ -23,7 +23,7 @@
 import { rowsOf } from '$lib/server/db/batch.js';
 import { getObject, saveObject } from '$lib/server/objects/index.js';
 import { VersionConflictError } from '$lib/server/objects/errors.js';
-import { panelRevisionStatement } from '$lib/server/contenido/author.js';
+import { panelSource } from '$lib/server/contenido/author.js';
 import { mediaImportNames } from '$lib/server/amigues/render.js';
 import { editEventHref } from '$lib/admin/links.js';
 import { contentAdminHref } from '$lib/admin/nav.js';
@@ -454,7 +454,7 @@ export async function saveProfileImageAlt(db, { profileId, index, src, alt }, { 
 				version: profile.version,
 				data: { ...profile.data, body: next }
 			},
-			{ actor, now, also: (self) => [panelRevisionStatement(db, self, 'panel')] }
+			{ actor, now, ...panelSource('panel') }
 		);
 	} catch (e) {
 		if (e instanceof VersionConflictError) return changed;
@@ -536,7 +536,7 @@ export async function swapCover(db, { ownerId, oldImageId, newImageId }, { actor
 				...(hadFeatured ? { data } : {}),
 				edges: { portada: [newImageId] }
 			},
-			{ actor, now, also: (self) => [panelRevisionStatement(db, self, 'panel')] }
+			{ actor, now, ...panelSource('panel') }
 		);
 	} catch (e) {
 		if (e instanceof VersionConflictError) return changed;
@@ -575,7 +575,7 @@ export async function setHeavyOk(db, { imageId, ok }, { actor, now = Date.now() 
 		await saveObject(
 			db,
 			{ id: image.id, type: 'imagen', version: image.version, data },
-			{ actor, now, also: (self) => [panelRevisionStatement(db, self, 'panel')] }
+			{ actor, now, ...panelSource('panel') }
 		);
 	} catch (e) {
 		if (e instanceof VersionConflictError) {

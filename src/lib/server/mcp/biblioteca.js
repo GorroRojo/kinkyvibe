@@ -334,7 +334,7 @@ async function storeUpload(ctx, up) {
 				ctx.db,
 				bucket,
 				{ bytes: up.bytes, title: up.nombre, alt: up.alt, copies: up.copies ?? [] },
-				{ actor, now: ctx.now }
+				{ actor, now: ctx.now, source: 'claude', confirmedBy: up.confirmedBy }
 			);
 			const o = await findLibraryObject(ctx.db, r.image.id);
 			if (!o) throw new Error('la imagen recién guardada no está');
@@ -345,7 +345,7 @@ async function storeUpload(ctx, up) {
 				ctx.db,
 				bucket,
 				{ bytes: up.bytes, title: up.nombre },
-				{ actor, now: ctx.now }
+				{ actor, now: ctx.now, source: 'claude', confirmedBy: up.confirmedBy }
 			);
 			item = r.file;
 			created = r.created;

@@ -13,6 +13,7 @@
  *
  * Solo admins; cada guardado del estilo queda en el registro de actividad.
  */
+import { panelSource } from '$lib/server/contenido/author.js';
 import { fail } from '@sveltejs/kit';
 import { requireAdmin } from '$lib/server/auth';
 import { logAdminAction } from '$lib/server/admin/audit.js';
@@ -164,7 +165,10 @@ export const actions = {
 		if (!Array.isArray(items) || items.length > COLORS_PER_POST) {
 			return fail(400, { error: 'No llegaron los colores. Probá de nuevo.' });
 		}
-		const result = await saveImageColors(db, items, { actor: admin.login });
+		const result = await saveImageColors(db, items, {
+			actor: admin.login,
+			...panelSource('panel')
+		});
 		return { ok: true, ...result };
 	}
 };

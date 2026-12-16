@@ -396,6 +396,74 @@ describe('editar todo lo que edita el panel', () => {
 		expect(await rawOf(s.repo, 'calendario', EVENT)).toBe(original);
 	});
 
+	it('imagen: historial y deshacer de su nombre y texto alternativo (no se edita desde acá)', async () => {
+		const s = await setup();
+		const { saveObject } = await import('$lib/server/objects/save.js');
+		const { editLibraryItem } = await import('$lib/server/media/library.js');
+		const hash = 'd'.repeat(64);
+		const image = await saveObject(
+			t.db,
+			{
+				type: 'imagen',
+				slug: hash,
+				title: 'Foto Inventada',
+				data: { key: `img/${hash}.webp`, mime: 'image/webp', size: 10, alt: 'Una soga roja' }
+			},
+			{ actor: 'test' }
+		);
+		const edited = await editLibraryItem(
+			t.db,
+			{ id: image.id, version: 1, title: 'Foto Renombrada', alt: 'Otra cosa' },
+			{ actor: 'otre-admin' }
+		);
+		expect(edited.ok).toBe(true);
+
+		const h = await s.call('historial', { tipo: 'imagen', objeto: hash });
+		expect(h.isError, h.content[0].text).toBe(false);
+		expect(
+			h.structuredContent.versiones.map((/** @type {any} */ v) => [v.version, v.origen])
+		).toEqual([
+			[2, 'panel'],
+			[1, 'panel']
+		]);
+
+		const undo = await s.change({ operacion: 'deshacer', tipo: 'imagen', objeto: hash });
+		expect(undo.preview.structuredContent.resumen).toMatch(
+			/Volver la imagen «Foto Renombrada» a la versión 1/
+		);
+		expect(undo.preview.structuredContent.resumen).toMatch(
+			/nombre: Foto Renombrada → Foto Inventada/
+		);
+		expect(undo.preview.structuredContent.resumen).toMatch(
+			/texto alternativo: Otra cosa → Una soga roja/
+		);
+		expect(undo.applied.isError, undo.applied.content[0].text).toBe(false);
+		const now = /** @type {any} */ (
+			await t.db.prepare('SELECT title, data FROM objects WHERE id = ?1').bind(image.id).first()
+		);
+		expect(now.title).toBe('Foto Inventada');
+		expect(JSON.parse(now.data)).toMatchObject({ alt: 'Una soga roja', key: `img/${hash}.webp` });
+		await expectClaudeRevision(image.id);
+
+		// Lo mismo otra vez: no hay nada que deshacer. Y editar una imagen desde acá no se puede.
+		const again = await s.call('vista_previa', {
+			operacion: 'deshacer',
+			tipo: 'imagen',
+			objeto: hash,
+			a_version: 3
+		});
+		expect(again.isError).toBe(true);
+		expect(again.content[0].text).toMatch(/es la actual: no hay nada que deshacer/);
+		const edit = await s.call('vista_previa', {
+			operacion: 'editar_objeto',
+			tipo: 'imagen',
+			objeto: hash,
+			cambios: { titulo: 'X' }
+		});
+		expect(edit.isError).toBe(true);
+		expect(edit.content[0].text).toMatch(/`tipo` es uno de: evento, .*kinkipedia\.$/);
+	});
+
 	it('material: título, etiquetas y personas', async () => {
 		const s = await setup();
 		const { applied } = await s.change({
