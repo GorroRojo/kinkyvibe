@@ -7,6 +7,7 @@
  * - {@link syncOne}: vuelve a pedir un producto a la API (o lo borra del espejo si ya no existe).
  *   La usan los avisos de la tienda: nunca se guarda lo que trae el aviso.
  * - {@link registerWebhooks}: registra los avisos de productos y de órdenes que falten.
+ * - {@link setMirrorBrand}: la marca nueva después de cambiarla en la tienda (./cambios.js).
  *
  * Las dos sincronizaciones miran también qué productos **se quedaron sin stock** (de más de 0 a 0,
  * {@link stockOuts}) y se los pasan a `onStockOut` (el aviso «Sin stock en la tienda»,
@@ -264,6 +265,25 @@ export async function syncOne(db, api, id, { now = Date.now(), onStockOut } = {}
 	const outs = stockOuts([row], before);
 	if (outs.length && onStockOut) await onStockOut(outs);
 	return 'guardado';
+}
+
+/**
+ * Después de cambiar la marca de un producto en la tienda (./cambios.js): la marca nueva en el
+ * espejo, sin volver a pedir el producto. Marca la fila como recién sincronizada, así el aviso
+ * `product/updated` que manda la tienda por ese cambio no lo vuelve a pedir enseguida (y si llega
+ * más tarde, lo relee y trae la misma marca: nunca escribe en la tienda, así que no hay vuelta).
+ *
+ * @param {D1Database} db
+ * @param {number} id
+ * @param {string | null} brand
+ * @param {number} [now]
+ */
+export async function setMirrorBrand(db, id, brand, now = Date.now()) {
+	const clean = typeof brand === 'string' && brand.trim() ? brand.trim().slice(0, 200) : null;
+	await db
+		.prepare('UPDATE tienda_productos SET brand = ?1, brand_key = ?2, synced_at = ?3 WHERE id = ?4')
+		.bind(clean, brandKey(clean), now, id)
+		.run();
 }
 
 /**

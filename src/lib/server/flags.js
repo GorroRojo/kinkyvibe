@@ -251,10 +251,11 @@ export const FLAGS = Object.freeze({
 			'perfil en Amigues y qué material enlaza a productos de la tienda, con su stock y su precio. ' +
 			'Con el bot de admins prendido, manda por Telegram los avisos de la tienda que cada admin ' +
 			'elija en «🔔 Mis avisos» (ventas, sin stock). También guarda una copia de las órdenes, con ' +
-			'el nombre y el mail de quien compró, para Ventas › Tienda › Ventas. Solo lee la tienda: no ' +
-			'cambia nada allá. Apagado, no se sincroniza nada y los avisos de la tienda se ignoran.',
+			'el nombre y el mail de quien compró, para Ventas › Tienda › Ventas. Lo único que cambia en ' +
+			'la tienda es la marca de los productos, cuando une admin unifica o renombra una (con vista ' +
+			'previa y «Deshacer»). Apagado, no se sincroniza nada y los avisos de la tienda se ignoran.',
 		tech:
-			'docs/tienda.md. Migración 0092 (tienda_productos). Variables TIENDANUBE_TOKEN (secreto) y ' +
+			'docs/tienda.md. Migraciones 0092 (tienda_productos) y 0094 (tienda_marcas_cambios). Variables TIENDANUBE_TOKEN (secreto) y ' +
 			'TIENDANUBE_STORE_ID; TIENDANUBE_APP_SECRET opcional (firma de los avisos). ' +
 			'/api/tienda/webhook, /api/cron/tienda (desde el cron de las 06:00 UTC) y ' +
 			'src/lib/server/tienda/ (avisos a admins: avisos.js).',

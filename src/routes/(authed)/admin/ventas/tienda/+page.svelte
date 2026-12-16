@@ -1,10 +1,13 @@
 <script>
 	/**
-	 * Ventas › Tienda: el informe del espejo de la tienda (docs/tienda.md). Solo lectura.
+	 * Ventas › Tienda: el informe del espejo de la tienda (docs/tienda.md). Lo único que cambia la
+	 * tienda son las marcas: «Unificar», «Renombrar» y «Deshacer» (./CambioMarcas.svelte).
 	 */
 	import '$lib/admin/panel-forms.scss';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { RefreshCw, Webhook } from '@lucide/svelte';
+	import CambioMarcas from './CambioMarcas.svelte';
 	import { fmtDateTime } from '$lib/admin/format.js';
 	import { formatARS } from '$lib/utils/money.js';
 	import { plural } from '$lib/utils/plural.js';
@@ -24,6 +27,20 @@
 	};
 
 	$: canRun = data.enabled && data.configured && data.dbAvailable && !data.missingTable;
+	$: canChange = canRun && !data.missingChangesTable;
+
+	/** Lo que se está cambiando: las escrituras de una marca, o la tanda que se deshace. */
+	/** @type {{ key: string, spellings?: { brand: string, count: number }[], undoBatch?: string } | null} */
+	let editing = null;
+
+	/** @param {CustomEvent<{ changed: boolean }>} e */
+	async function closeEditing(e) {
+		editing = null;
+		if (e.detail?.changed) await invalidateAll();
+	}
+
+	/** @param {string[]} list */
+	const quoted = (list) => list.map((b) => `«${b}»`).join(', ');
 	$: report = data.report;
 
 	/** @param {number | null} stock */
@@ -35,7 +52,7 @@
 
 <PageHeader
 	title="Tienda"
-	subtitle="Los productos de la tienda online (Tiendanube), copiados al sitio para mirarlos acá. Solo lectura: nada de esto cambia la tienda."
+	subtitle="Los productos de la tienda online (Tiendanube), copiados al sitio para mirarlos acá. Lo único que cambia la tienda es unificar o renombrar marcas, con vista previa."
 />
 
 <div class="kv-stack">
@@ -110,6 +127,17 @@
 			{report.totals.withoutBrand} sin marca
 		</p>
 
+		{#if editing}
+			{#key editing.key}
+				<CambioMarcas
+					spellings={editing.spellings ?? []}
+					undoBatch={editing.undoBatch ?? null}
+					canWrite={data.canWrite}
+					on:close={closeEditing}
+				/>
+			{/key}
+		{/if}
+
 		<Card title="Marcas">
 			<p>
 				{plural(report.totals.brands, 'marca', 'marcas')}:
@@ -118,8 +146,14 @@
 					'escrita de más de una forma',
 					'escritas de más de una forma'
 				)} y {report.totals.withoutProfile} sin perfil en Amigues. Se juntan las que se escriben casi
-				igual (sin mirar mayúsculas, tildes, espacios ni signos).
+				igual (sin mirar mayúsculas, tildes, espacios ni signos). «Unificar» deja una sola forma de escribirla
+				en la tienda, y «Renombrar» le cambia el nombre; las dos muestran antes cada producto que cambia.
 			</p>
+			{#if data.missingChangesTable}
+				<p class="kv-flash warn">
+					Para unificar o renombrar marcas falta aplicar la migración 0094 (tienda_marcas_cambios).
+				</p>
+			{/if}
 			<div class="kv-table-wrap">
 				<table class="kv-table">
 					<thead>
@@ -128,6 +162,7 @@
 							<th class="num">Productos</th>
 							<th class="num">Con stock</th>
 							<th>Perfil</th>
+							<th><span class="sr-only">Cambiar</span></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -158,12 +193,78 @@
 										<Badge>sin perfil</Badge>
 									{/if}
 								</td>
+								<td>
+									<button
+										class="kv-btn ghost small"
+										type="button"
+										disabled={!canChange}
+										on:click={() =>
+											(editing = {
+												key: 'marca:' + b.keys.join(' '),
+												spellings: b.spellings.map((s) => ({ brand: s.brand, count: s.count }))
+											})}
+									>
+										{b.spellings.length > 1 ? 'Unificar' : 'Renombrar'}
+									</button>
+								</td>
 							</tr>
 						{/each}
 					</tbody>
 				</table>
 			</div>
 		</Card>
+
+		{#if data.batches.length}
+			<Card title="Cambios de marca">
+				<p>
+					Los últimos cambios de marca hechos desde acá. «Deshacer» vuelve cada producto a la marca
+					que tenía, si nadie la cambió después.
+				</p>
+				<div class="kv-table-wrap">
+					<table class="kv-table">
+						<thead>
+							<tr>
+								<th>Cuándo</th>
+								<th>Quién</th>
+								<th>Cambio</th>
+								<th class="num">Productos</th>
+								<th><span class="sr-only">Deshacer</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each data.batches as t (t.batch)}
+								<tr>
+									<td>{fmtDateTime(t.at)}</td>
+									<td>{t.actor}</td>
+									<td>
+										{#if t.undoOf}<Badge>deshace otro</Badge>{/if}
+										{quoted(t.from)} → {quoted(t.to)}
+									</td>
+									<td class="num">
+										{t.count}{#if t.undone}<span class="small">
+												({t.undone} {t.undone === 1 ? 'deshecho' : 'deshechos'})</span
+											>{/if}
+									</td>
+									<td>
+										{#if t.undone < t.count}
+											<button
+												class="kv-btn ghost small"
+												type="button"
+												disabled={!canChange}
+												on:click={() =>
+													(editing = { key: 'deshacer:' + t.batch, undoBatch: t.batch })}
+											>
+												Deshacer
+											</button>
+										{/if}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</Card>
+		{/if}
 
 		<Card title="Material que enlaza a la tienda">
 			{#if report.links.length}
