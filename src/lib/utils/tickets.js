@@ -523,6 +523,15 @@ export function adultsOnlyText(online = false) {
 }
 
 /**
+ * Pauta del documento en la puerta (plan `puerta-pauta-edad`): se pide solo para confirmar la edad,
+ * el nombre no tiene que coincidir con el de la entrada y no se lee en voz alta. La muestra la
+ * tarjeta de una entrada válida en la puerta (`DoorResult.svelte`); las condiciones de compra
+ * llevan la misma aclaración (`purchaseConditions`).
+ */
+export const DOOR_ID_GUIDELINE =
+	'Documento solo si dudás de la edad: el nombre no tiene que coincidir con el de la entrada y no se lee en voz alta.';
+
+/**
  * Todas las condiciones de compra, en una sola lista con el mismo formato (el formulario las
  * muestra en "Condiciones de compra y devoluciones").
  *
@@ -540,7 +549,9 @@ export function purchaseConditions({
 }) {
 	const list = [
 		'Actividad solo para personas mayores de 18 años.' +
-			(online ? '' : ' Puede pedirse documento en la puerta.'),
+			(online
+				? ''
+				: ' Puede pedirse documento en la puerta, solo para confirmar la edad: el nombre de la entrada no tiene que coincidir con el del documento y no se lee en voz alta.'),
 		online
 			? 'Cada entrada es para una persona.'
 			: 'Cada entrada tiene un QR y un código que sirven para una sola persona y un solo ingreso.',

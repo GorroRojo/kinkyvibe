@@ -76,7 +76,7 @@ async function share(more = {}, answer = () => ({ ok: true, status: 200, result:
 
 describe('prepareShare', () => {
 	it('guarda la tarjeta del evento para ese usuario y devuelve el id', async () => {
-		const { r, call } = await share({ rich: true, botUsername: 'BotInventadoBot' });
+		const { r, call } = await share({ botUsername: 'BotInventadoBot' });
 		expect(r).toEqual({ status: 200, body: { id: 'p-1' } });
 		expect(call).toHaveBeenCalledTimes(1);
 		const [method, body] = call.mock.calls[0];
@@ -88,7 +88,9 @@ describe('prepareShare', () => {
 			allow_channel_chats: true,
 			result: { type: 'article', id: 'compartir', title: 'Fiesta inventada' }
 		});
-		expect(body.result.input_message_content.rich_message.html).toContain('Fiesta inventada');
+		// La tarjeta compacta del modo inline, nunca un mensaje enriquecido con el texto.
+		expect(body.result.input_message_content.message_text).toMatch(/^<b>Fiesta inventada<\/b>/);
+		expect(body.result.input_message_content).not.toHaveProperty('rich_message');
 		expect(JSON.stringify(body.result.reply_markup)).toContain(
 			'https://t.me/BotInventadoBot?startapp=ev-fiesta-inventada'
 		);
@@ -96,18 +98,7 @@ describe('prepareShare', () => {
 		expect(JSON.stringify(body)).not.toContain('Persona Inventada');
 	});
 
-	it('si Telegram rechaza la enriquecida, prueba con la de siempre', async () => {
-		const { r, call } = await share({ rich: true }, (_m, body) =>
-			body.result.input_message_content.rich_message
-				? { ok: false, status: 400 }
-				: { ok: true, status: 200, result: { id: 'p-2' } }
-		);
-		expect(r).toEqual({ status: 200, body: { id: 'p-2' } });
-		expect(call).toHaveBeenCalledTimes(2);
-		expect(call.mock.calls[1][1].result.input_message_content).toHaveProperty('message_text');
-	});
-
-	it('sin rich, una sola vez y la de siempre; si falla, 502', async () => {
+	it('una sola vez; si falla, 502', async () => {
 		const { r, call } = await share({}, () => ({ ok: false, status: 400 }));
 		expect(r.status).toBe(502);
 		expect(call).toHaveBeenCalledTimes(1);

@@ -12,6 +12,7 @@ import { CARD_IMAGE_OPTIONS, inlineDescription, inlineThumbUrl, titleOf } from '
 import { CAPTION_MAX, isHttps, pagerRow, paginate, tgTime } from './screens.js';
 import { botText } from './texts.js';
 import { richDocMessage } from './rich.js';
+import { TYPE_EMOJI, compactParts, compactText } from './compact.js';
 
 /** @typedef {import('$lib/utils/search').SearchDoc} SearchDoc */
 /** @typedef {import('./inline.js').InlineExtra} InlineExtra */
@@ -19,14 +20,8 @@ import { richDocMessage } from './rich.js';
 /** @typedef {import('./screens.js').ScreenCtx} ScreenCtx */
 /** @typedef {import('./screens.js').Button} Button */
 
-/** El ícono de cada tipo, en la lista y en la tarjeta. @type {Readonly<Record<SearchDoc['c'], string>>} */
-export const TYPE_EMOJI = Object.freeze({
-	calendario: '📅',
-	material: '📚',
-	wiki: '📖',
-	serie: '📖',
-	amigues: '👥'
-});
+/** El ícono de cada tipo, en la lista y en la tarjeta (compact.js). */
+export { TYPE_EMOJI };
 
 /** El hash de la dirección de una cosa, para su botón (nav.js). @param {SearchDoc} doc */
 export const docHash = (doc) => shortHash(doc.h);
@@ -120,29 +115,26 @@ export const backToResults = (query, page) => ({
 
 /**
  * La tarjeta compacta de algo que no es un evento próximo (material, Kinkipedia, series, amigues,
- * un evento que ya pasó): título, una o dos líneas, la foto (achicada, solo si se puede) y los
+ * un evento que ya pasó): la misma del modo inline (compact.js, como un ítem de las listas del
+ * sitio: título, qué es, el resumen y las etiquetas), la foto (achicada, solo si se puede) y los
  * botones «Ver en el sitio», «‹ Volver» y «🏠 Inicio». Con `ctx.rich` (por chat privado), además
- * la misma tarjeta como mensaje enriquecido, con el texto entero del índice (rich.js).
+ * la misma tarjeta como mensaje enriquecido, con la foto arriba (rich.js). Nunca el texto de la
+ * página.
  *
  * @param {SearchDoc} doc
  * @param {InlineExtra | undefined} extra
  * @param {ScreenCtx} ctx
- * @param {{ back?: Button | null }} [opts]
+ * @param {{ back?: Button | null, tagNames?: Readonly<Record<string, readonly string[]>> }} [opts]
+ *   `tagNames`: los nombres visibles de las etiquetas (`prepared.tags` del índice)
  * @returns {Screen}
  */
-export function docScreen(doc, extra, ctx, { back = null } = {}) {
+export function docScreen(doc, extra, ctx, { back = null, tagNames } = {}) {
 	const now = ctx.now ?? Date.now();
 	const url = `${ctx.origin}${doc.h}`;
 	const https = isHttps(ctx.origin);
-	const icon = TYPE_EMOJI[doc.c];
-	const lines = [`<b>${icon ? `${icon} ` : ''}${escapeHtml(titleOf(doc))}</b>`];
-	if (doc.c === 'calendario') {
-		const when = doc.d ? tgTime(doc.d, now) : '';
-		if (when) lines.push(`📅 ${when}`);
-	} else {
-		const description = inlineDescription(doc, extra, undefined, now, 300);
-		if (description) lines.push(escapeHtml(description));
-	}
+	// El ícono del tipo va en el renglón de qué es (compact.js), como en el modo inline.
+	const parts = compactParts(doc, extra, undefined, { now, title: titleOf(doc), tagNames });
+	const lines = [compactText(parts)];
 	if (!https)
 		lines.push('', `<a href="${escapeHtml(url)}">${escapeHtml(botText('sitio.boton_ver'))}</a>`);
 	const text = lines.join('\n');
@@ -152,13 +144,7 @@ export function docScreen(doc, extra, ctx, { back = null } = {}) {
 	rows.push(back ? [back, homeButton()] : [homeButton()]);
 	const photo = inlineThumbUrl(extra?.image, ctx.origin, CARD_IMAGE_OPTIONS);
 	const rich =
-		ctx.rich && https && ctx.chat === 'private'
-			? richDocMessage(doc, {
-					title: `${icon ? `${icon} ` : ''}${titleOf(doc)}`,
-					now,
-					photo
-				})
-			: null;
+		ctx.rich && https && ctx.chat === 'private' ? richDocMessage(doc, parts, { photo }) : null;
 	return {
 		text,
 		keyboard: rows,
