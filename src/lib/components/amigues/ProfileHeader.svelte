@@ -51,7 +51,9 @@
 	}
 	.profile-header {
 		display: grid;
-		grid-template-columns: 4em 1fr;
+		/* minmax(0, …): sin eso la columna no baja del ancho de la palabra más larga del nombre y,
+		   a 320 px, el nombre se salía de la pantalla (WCAG 1.4.10) */
+		grid-template-columns: 4em minmax(0, 1fr);
 		gap: 1em;
 		align-items: center;
 		font-size: var(--step-3);
@@ -86,6 +88,8 @@
 		justify-self: left;
 		text-align: left;
 		max-width: 100%;
+		/* un nombre de una sola palabra larga se corta solo si no entra */
+		overflow-wrap: anywhere;
 	}
 
 	@media (max-width: 630px) {

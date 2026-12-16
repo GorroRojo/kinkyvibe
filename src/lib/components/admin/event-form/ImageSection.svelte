@@ -147,7 +147,7 @@
 		border: 2px solid var(--accent, var(--1));
 		border-radius: 2em;
 		background: var(--surface, white);
-		color: var(--accent-dark, var(--1-dark));
+		color: var(--accent-text, var(--1-ink));
 		font-weight: 700;
 		white-space: nowrap;
 	}

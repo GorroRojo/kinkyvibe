@@ -12,6 +12,7 @@ import { authorLinksFrom } from '$lib/utils/jsonLd.js';
 import { wikiLinkedTags } from '$lib/server/wiki/site.js';
 import { linksHere } from '$lib/server/contenido/loQueEnlaza.js';
 import { materialCard } from '$lib/server/ogObjeto.js';
+import { redirectPath } from '$lib/server/objects/slugChange.js';
 
 /** @type {import("./$types").PageServerLoad} */
 export async function load({ params, platform, locals, setHeaders }) {
@@ -34,7 +35,12 @@ export async function load({ params, platform, locals, setHeaders }) {
 		viewer: viewerFor(locals),
 		followRedirect: true
 	});
-	if (!found) error(404, 'Not found');
+	if (!found) {
+		// Una dirección que se cambió desde el panel lleva a la de hoy (url-cambiar).
+		const moved = await redirectPath(getDB(platform), 'material', params.post);
+		if (moved) redirect(301, moved);
+		error(404, 'Not found');
+	}
 	if (found.meta.force_unpublished) setHeaders({ 'cache-control': 'private, no-store' });
 	const { html, css, parts, ...post } = found;
 	if (post.meta?.redirect) {

@@ -1715,7 +1715,7 @@
 		]
 	},
 	"sitio: tarjeta 0 calendario": {
-		"text": "<b>📅 Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>",
+		"text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n\n🏷 cuerdas · noche-de-cuerdas",
 		"keyboard": [
 			[
 				{
@@ -1736,7 +1736,7 @@
 		]
 	},
 	"sitio: tarjeta 0 sin https": {
-		"text": "<b>📅 Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n\n<a href=\"http://localhost/calendario/taller-de-cuerdas\">Ver en el sitio</a>",
+		"text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n\n🏷 cuerdas · noche-de-cuerdas\n\n<a href=\"http://localhost/calendario/taller-de-cuerdas\">Ver en el sitio</a>",
 		"keyboard": [
 			[
 				{
@@ -1753,7 +1753,7 @@
 		"title": "Taller de cuerdas",
 		"description": "vie 10 ene · 21:00",
 		"input_message_content": {
-			"message_text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>",
+			"message_text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n\n🏷 cuerdas · noche-de-cuerdas",
 			"parse_mode": "HTML",
 			"link_preview_options": {
 				"url": "https://kinkyvibe.ar/calendario/taller-de-cuerdas",
@@ -1773,7 +1773,7 @@
 		}
 	},
 	"sitio: tarjeta 1 calendario": {
-		"text": "<b>📅 Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>",
+		"text": "<b>Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>\n\n🏷 cuerdas",
 		"keyboard": [
 			[
 				{
@@ -1794,7 +1794,7 @@
 		]
 	},
 	"sitio: tarjeta 1 sin https": {
-		"text": "<b>📅 Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>\n\n<a href=\"http://localhost/calendario/cuerdas-pasadas\">Ver en el sitio</a>",
+		"text": "<b>Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>\n\n🏷 cuerdas\n\n<a href=\"http://localhost/calendario/cuerdas-pasadas\">Ver en el sitio</a>",
 		"keyboard": [
 			[
 				{
@@ -1811,7 +1811,7 @@
 		"title": "Cuerdas pasadas",
 		"description": "jue 10 ene 2030 · 21:00",
 		"input_message_content": {
-			"message_text": "<b>Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>",
+			"message_text": "<b>Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>\n\n🏷 cuerdas",
 			"parse_mode": "HTML",
 			"link_preview_options": {
 				"url": "https://kinkyvibe.ar/calendario/cuerdas-pasadas",
@@ -1831,7 +1831,7 @@
 		}
 	},
 	"sitio: tarjeta 2 material": {
-		"text": "<b>📚 Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;",
+		"text": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 cuerdas · cuidados",
 		"keyboard": [
 			[
 				{
@@ -1853,7 +1853,7 @@
 		"photo": "https://kinkyvibe.ar/cdn-cgi/image/width=480,format=jpeg,quality=80/media/img/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.webp"
 	},
 	"sitio: tarjeta 2 sin https": {
-		"text": "<b>📚 Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n\n<a href=\"http://localhost/material/guia-de-cuerdas\">Ver en el sitio</a>",
+		"text": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 cuerdas · cuidados\n\n<a href=\"http://localhost/material/guia-de-cuerdas\">Ver en el sitio</a>",
 		"keyboard": [
 			[
 				{
@@ -1871,7 +1871,7 @@
 		"title": "Guía de cuerdas",
 		"description": "Cómo atar <sin apuro> & con \"cuidado\"",
 		"input_message_content": {
-			"message_text": "<b>Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;",
+			"message_text": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 cuerdas · cuidados",
 			"parse_mode": "HTML",
 			"link_preview_options": {
 				"url": "https://kinkyvibe.ar/material/guia-de-cuerdas",
@@ -1894,7 +1894,7 @@
 		"thumbnail_height": 160
 	},
 	"sitio: tarjeta 3 material": {
-		"text": "<b>📚 Cuerdas sin resumen</b>\nMaterial",
+		"text": "<b>Cuerdas sin resumen</b>\n📚 Material\n\n🏷 cuerdas",
 		"keyboard": [
 			[
 				{
@@ -1915,7 +1915,7 @@
 		]
 	},
 	"sitio: tarjeta 3 sin https": {
-		"text": "<b>📚 Cuerdas sin resumen</b>\nMaterial\n\n<a href=\"http://localhost/material/cuerdas-sin-resumen\">Ver en el sitio</a>",
+		"text": "<b>Cuerdas sin resumen</b>\n📚 Material\n\n🏷 cuerdas\n\n<a href=\"http://localhost/material/cuerdas-sin-resumen\">Ver en el sitio</a>",
 		"keyboard": [
 			[
 				{
@@ -1932,7 +1932,7 @@
 		"title": "Cuerdas sin resumen",
 		"description": "Material",
 		"input_message_content": {
-			"message_text": "<b>Cuerdas sin resumen</b>\nMaterial",
+			"message_text": "<b>Cuerdas sin resumen</b>\n📚 Material\n\n🏷 cuerdas",
 			"parse_mode": "HTML",
 			"link_preview_options": {
 				"url": "https://kinkyvibe.ar/material/cuerdas-sin-resumen",
@@ -1952,7 +1952,7 @@
 		}
 	},
 	"sitio: tarjeta 4 wiki": {
-		"text": "<b>📖 🪢 Cuerdas</b>\nAtar con cuerdas",
+		"text": "<b>🪢 Cuerdas</b>\n📖 Kinkipedia\n\nAtar con cuerdas",
 		"keyboard": [
 			[
 				{
@@ -1973,7 +1973,7 @@
 		]
 	},
 	"sitio: tarjeta 4 sin https": {
-		"text": "<b>📖 🪢 Cuerdas</b>\nAtar con cuerdas\n\n<a href=\"http://localhost/wiki/cuerdas\">Ver en el sitio</a>",
+		"text": "<b>🪢 Cuerdas</b>\n📖 Kinkipedia\n\nAtar con cuerdas\n\n<a href=\"http://localhost/wiki/cuerdas\">Ver en el sitio</a>",
 		"keyboard": [
 			[
 				{
@@ -1990,7 +1990,7 @@
 		"title": "🪢 Cuerdas",
 		"description": "Atar con cuerdas",
 		"input_message_content": {
-			"message_text": "<b>🪢 Cuerdas</b>\nAtar con cuerdas",
+			"message_text": "<b>🪢 Cuerdas</b>\n📖 Kinkipedia\n\nAtar con cuerdas",
 			"parse_mode": "HTML",
 			"link_preview_options": {
 				"url": "https://kinkyvibe.ar/wiki/cuerdas",
@@ -2010,7 +2010,7 @@
 		}
 	},
 	"sitio: tarjeta 5 wiki": {
-		"text": "<b>📖 Nudos de cuerdas</b>\nKinkipedia",
+		"text": "<b>Nudos de cuerdas</b>\n📖 Kinkipedia\n\n🏷 cuerdas",
 		"keyboard": [
 			[
 				{
@@ -2031,7 +2031,7 @@
 		]
 	},
 	"sitio: tarjeta 5 sin https": {
-		"text": "<b>📖 Nudos de cuerdas</b>\nKinkipedia\n\n<a href=\"http://localhost/wiki/cuerdas-sin-resumen\">Ver en el sitio</a>",
+		"text": "<b>Nudos de cuerdas</b>\n📖 Kinkipedia\n\n🏷 cuerdas\n\n<a href=\"http://localhost/wiki/cuerdas-sin-resumen\">Ver en el sitio</a>",
 		"keyboard": [
 			[
 				{
@@ -2048,7 +2048,7 @@
 		"title": "Nudos de cuerdas",
 		"description": "Kinkipedia",
 		"input_message_content": {
-			"message_text": "<b>Nudos de cuerdas</b>\nKinkipedia",
+			"message_text": "<b>Nudos de cuerdas</b>\n📖 Kinkipedia\n\n🏷 cuerdas",
 			"parse_mode": "HTML",
 			"link_preview_options": {
 				"url": "https://kinkyvibe.ar/wiki/cuerdas-sin-resumen",
@@ -2068,7 +2068,7 @@
 		}
 	},
 	"sitio: tarjeta 6 amigues": {
-		"text": "<b>👥 Persona de cuerdas</b>\nProyecto · Da talleres",
+		"text": "<b>Persona de cuerdas</b>\n👥 Proyecto\n\nDa talleres\n🏷 cuerdas",
 		"keyboard": [
 			[
 				{
@@ -2089,7 +2089,7 @@
 		]
 	},
 	"sitio: tarjeta 6 sin https": {
-		"text": "<b>👥 Persona de cuerdas</b>\nProyecto · Da talleres\n\n<a href=\"http://localhost/amigues/persona-de-cuerdas\">Ver en el sitio</a>",
+		"text": "<b>Persona de cuerdas</b>\n👥 Proyecto\n\nDa talleres\n🏷 cuerdas\n\n<a href=\"http://localhost/amigues/persona-de-cuerdas\">Ver en el sitio</a>",
 		"keyboard": [
 			[
 				{
@@ -2106,7 +2106,7 @@
 		"title": "Persona de cuerdas",
 		"description": "Proyecto · Da talleres",
 		"input_message_content": {
-			"message_text": "<b>Persona de cuerdas</b>\nProyecto · Da talleres",
+			"message_text": "<b>Persona de cuerdas</b>\n👥 Proyecto\n\nDa talleres\n🏷 cuerdas",
 			"parse_mode": "HTML",
 			"link_preview_options": {
 				"url": "https://kinkyvibe.ar/amigues/persona-de-cuerdas",
@@ -2126,7 +2126,7 @@
 		}
 	},
 	"sitio: tarjeta 7 serie": {
-		"text": "<b>📖 🌙 Noche de cuerdas</b>\nSerie de eventos",
+		"text": "<b>🌙 Noche de cuerdas</b>\n📖 Serie de eventos\n\n🏷 noche-de-cuerdas",
 		"keyboard": [
 			[
 				{
@@ -2147,7 +2147,7 @@
 		]
 	},
 	"sitio: tarjeta 7 sin https": {
-		"text": "<b>📖 🌙 Noche de cuerdas</b>\nSerie de eventos\n\n<a href=\"http://localhost/wiki/noche-de-cuerdas\">Ver en el sitio</a>",
+		"text": "<b>🌙 Noche de cuerdas</b>\n📖 Serie de eventos\n\n🏷 noche-de-cuerdas\n\n<a href=\"http://localhost/wiki/noche-de-cuerdas\">Ver en el sitio</a>",
 		"keyboard": [
 			[
 				{
@@ -2164,7 +2164,7 @@
 		"title": "🌙 Noche de cuerdas",
 		"description": "Serie de eventos",
 		"input_message_content": {
-			"message_text": "<b>🌙 Noche de cuerdas</b>\nSerie de eventos",
+			"message_text": "<b>🌙 Noche de cuerdas</b>\n📖 Serie de eventos\n\n🏷 noche-de-cuerdas",
 			"parse_mode": "HTML",
 			"link_preview_options": {
 				"url": "https://kinkyvibe.ar/wiki/noche-de-cuerdas",
@@ -2184,7 +2184,7 @@
 		}
 	},
 	"inline: tarjeta evento con venta": {
-		"text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n📍 Lugar",
+		"text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n📍 Lugar\n\n🏷 cuerdas · noche-de-cuerdas",
 		"keyboard": [
 			[
 				{
@@ -2195,7 +2195,7 @@
 		]
 	},
 	"inline: tarjeta evento agotado": {
-		"text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n🎟 Agotadas",
+		"text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n🎟 Agotadas\n\n🏷 cuerdas · noche-de-cuerdas",
 		"keyboard": [
 			[
 				{
@@ -2206,7 +2206,7 @@
 		]
 	},
 	"inline: tarjeta sin https": {
-		"text": "<b>Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n<a href=\"http://localhost/material/guia-de-cuerdas\">Ver en el sitio</a>",
+		"text": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 cuerdas · cuidados\n\n<a href=\"http://localhost/material/guia-de-cuerdas\">Ver en el sitio</a>",
 		"keyboard": []
 	},
 	"entrega grupo botón": {
@@ -5783,7 +5783,7 @@
 				"method": "editMessageText",
 				"chat_id": 42,
 				"message_id": 9,
-				"text": "<b>📅 Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>",
+				"text": "<b>Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>\n\n🏷 Cuerdas",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -5814,7 +5814,7 @@
 			{
 				"method": "sendMessage",
 				"chat_id": 42,
-				"text": "<b>📅 Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>",
+				"text": "<b>Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>\n\n🏷 Cuerdas",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -5854,7 +5854,7 @@
 				"media": {
 					"type": "photo",
 					"media": "https://kinkyvibe.ar/cdn-cgi/image/width=480,format=jpeg,quality=80/media/img/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.webp",
-					"caption": "<b>📚 Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;",
+					"caption": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 Cuerdas · Cuidados",
 					"parse_mode": "HTML"
 				},
 				"reply_markup": {
@@ -5884,7 +5884,7 @@
 				"method": "editMessageText",
 				"chat_id": 42,
 				"message_id": 9,
-				"text": "<b>📚 Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;",
+				"text": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 Cuerdas · Cuidados",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -5921,7 +5921,7 @@
 				"method": "editMessageText",
 				"chat_id": 42,
 				"message_id": 9,
-				"text": "<b>📚 Cuerdas sin resumen</b>\nMaterial",
+				"text": "<b>Cuerdas sin resumen</b>\n📚 Material\n\n🏷 Cuerdas",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -5952,7 +5952,7 @@
 			{
 				"method": "sendMessage",
 				"chat_id": 42,
-				"text": "<b>📚 Cuerdas sin resumen</b>\nMaterial",
+				"text": "<b>Cuerdas sin resumen</b>\n📚 Material\n\n🏷 Cuerdas",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -5989,7 +5989,7 @@
 				"method": "editMessageText",
 				"chat_id": 42,
 				"message_id": 9,
-				"text": "<b>📖 🪢 Cuerdas</b>\nAtar con cuerdas",
+				"text": "<b>🪢 Cuerdas</b>\n📖 Kinkipedia\n\nAtar con cuerdas",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -6020,7 +6020,7 @@
 			{
 				"method": "sendMessage",
 				"chat_id": 42,
-				"text": "<b>📖 🪢 Cuerdas</b>\nAtar con cuerdas",
+				"text": "<b>🪢 Cuerdas</b>\n📖 Kinkipedia\n\nAtar con cuerdas",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -6057,7 +6057,7 @@
 				"method": "editMessageText",
 				"chat_id": 42,
 				"message_id": 9,
-				"text": "<b>📖 Nudos de cuerdas</b>\nKinkipedia",
+				"text": "<b>Nudos de cuerdas</b>\n📖 Kinkipedia\n\n🏷 Cuerdas",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -6088,7 +6088,7 @@
 			{
 				"method": "sendMessage",
 				"chat_id": 42,
-				"text": "<b>📖 Nudos de cuerdas</b>\nKinkipedia",
+				"text": "<b>Nudos de cuerdas</b>\n📖 Kinkipedia\n\n🏷 Cuerdas",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -6125,7 +6125,7 @@
 				"method": "editMessageText",
 				"chat_id": 42,
 				"message_id": 9,
-				"text": "<b>👥 Persona de cuerdas</b>\nProyecto · Da talleres",
+				"text": "<b>Persona de cuerdas</b>\n👥 Proyecto\n\nDa talleres\n🏷 Cuerdas",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -6156,7 +6156,7 @@
 			{
 				"method": "sendMessage",
 				"chat_id": 42,
-				"text": "<b>👥 Persona de cuerdas</b>\nProyecto · Da talleres",
+				"text": "<b>Persona de cuerdas</b>\n👥 Proyecto\n\nDa talleres\n🏷 Cuerdas",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -6193,7 +6193,7 @@
 				"method": "editMessageText",
 				"chat_id": 42,
 				"message_id": 9,
-				"text": "<b>📖 🌙 Noche de cuerdas</b>\nSerie de eventos",
+				"text": "<b>🌙 Noche de cuerdas</b>\n📖 Serie de eventos",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -6224,7 +6224,7 @@
 			{
 				"method": "sendMessage",
 				"chat_id": 42,
-				"text": "<b>📖 🌙 Noche de cuerdas</b>\nSerie de eventos",
+				"text": "<b>🌙 Noche de cuerdas</b>\n📖 Serie de eventos",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -7062,7 +7062,7 @@
 				"media": {
 					"type": "photo",
 					"media": "https://kinkyvibe.ar/cdn-cgi/image/width=480,format=jpeg,quality=80/media/img/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.webp",
-					"caption": "<b>📚 Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;",
+					"caption": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 Cuerdas · Cuidados",
 					"parse_mode": "HTML"
 				},
 				"reply_markup": {
@@ -7092,7 +7092,7 @@
 				"method": "editMessageText",
 				"chat_id": 42,
 				"message_id": 9,
-				"text": "<b>📚 Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;",
+				"text": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 Cuerdas · Cuidados",
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
@@ -7149,7 +7149,7 @@
 						"title": "Taller de cuerdas",
 						"description": "vie 10 ene · 21:00",
 						"input_message_content": {
-							"message_text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>",
+							"message_text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n\n🏷 Cuerdas · Noche de cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/calendario/taller-de-cuerdas",
@@ -7174,7 +7174,7 @@
 						"title": "Guía de cuerdas",
 						"description": "Cómo atar <sin apuro> & con \"cuidado\"",
 						"input_message_content": {
-							"message_text": "<b>Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;",
+							"message_text": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 Cuerdas · Cuidados",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/material/guia-de-cuerdas",
@@ -7202,7 +7202,7 @@
 						"title": "Cuerdas sin resumen",
 						"description": "Material",
 						"input_message_content": {
-							"message_text": "<b>Cuerdas sin resumen</b>\nMaterial",
+							"message_text": "<b>Cuerdas sin resumen</b>\n📚 Material\n\n🏷 Cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/material/cuerdas-sin-resumen",
@@ -7240,7 +7240,7 @@
 						"title": "Taller de cuerdas",
 						"description": "vie 10 ene · 21:00",
 						"input_message_content": {
-							"message_text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>",
+							"message_text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n\n🏷 Cuerdas · Noche de cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/calendario/taller-de-cuerdas",
@@ -7265,7 +7265,7 @@
 						"title": "🌙 Noche de cuerdas",
 						"description": "Serie de eventos",
 						"input_message_content": {
-							"message_text": "<b>🌙 Noche de cuerdas</b>\nSerie de eventos",
+							"message_text": "<b>🌙 Noche de cuerdas</b>\n📖 Serie de eventos",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/wiki/noche-de-cuerdas",
@@ -7290,7 +7290,7 @@
 						"title": "Cuerdas sin resumen",
 						"description": "Material",
 						"input_message_content": {
-							"message_text": "<b>Cuerdas sin resumen</b>\nMaterial",
+							"message_text": "<b>Cuerdas sin resumen</b>\n📚 Material\n\n🏷 Cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/material/cuerdas-sin-resumen",
@@ -7315,7 +7315,7 @@
 						"title": "Guía de cuerdas",
 						"description": "Cómo atar <sin apuro> & con \"cuidado\"",
 						"input_message_content": {
-							"message_text": "<b>Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;",
+							"message_text": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 Cuerdas · Cuidados",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/material/guia-de-cuerdas",
@@ -7343,7 +7343,7 @@
 						"title": "Persona de cuerdas",
 						"description": "Proyecto · Da talleres",
 						"input_message_content": {
-							"message_text": "<b>Persona de cuerdas</b>\nProyecto · Da talleres",
+							"message_text": "<b>Persona de cuerdas</b>\n👥 Proyecto\n\nDa talleres\n🏷 Cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/amigues/persona-de-cuerdas",
@@ -7368,7 +7368,7 @@
 						"title": "🪢 Cuerdas",
 						"description": "Atar con cuerdas",
 						"input_message_content": {
-							"message_text": "<b>🪢 Cuerdas</b>\nAtar con cuerdas",
+							"message_text": "<b>🪢 Cuerdas</b>\n📖 Kinkipedia\n\nAtar con cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/wiki/cuerdas",
@@ -7393,7 +7393,7 @@
 						"title": "Nudos de cuerdas",
 						"description": "Kinkipedia",
 						"input_message_content": {
-							"message_text": "<b>Nudos de cuerdas</b>\nKinkipedia",
+							"message_text": "<b>Nudos de cuerdas</b>\n📖 Kinkipedia\n\n🏷 Cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/wiki/cuerdas-sin-resumen",
@@ -7418,7 +7418,7 @@
 						"title": "Cuerdas pasadas",
 						"description": "jue 10 ene 2030 · 21:00",
 						"input_message_content": {
-							"message_text": "<b>Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>",
+							"message_text": "<b>Cuerdas pasadas</b>\n📅 <tg-time unix=\"1894320000\" format=\"wdt\">jue 10 ene 2030 · 21:00</tg-time>\n\n🏷 Cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/calendario/cuerdas-pasadas",
@@ -7456,7 +7456,7 @@
 						"title": "🪢 Cuerdas",
 						"description": "Atar con cuerdas",
 						"input_message_content": {
-							"message_text": "<b>🪢 Cuerdas</b>\nAtar con cuerdas",
+							"message_text": "<b>🪢 Cuerdas</b>\n📖 Kinkipedia\n\nAtar con cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/wiki/cuerdas",
@@ -7481,7 +7481,7 @@
 						"title": "🌙 Noche de cuerdas",
 						"description": "Serie de eventos",
 						"input_message_content": {
-							"message_text": "<b>🌙 Noche de cuerdas</b>\nSerie de eventos",
+							"message_text": "<b>🌙 Noche de cuerdas</b>\n📖 Serie de eventos",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/wiki/noche-de-cuerdas",
@@ -7506,7 +7506,7 @@
 						"title": "Nudos de cuerdas",
 						"description": "Kinkipedia",
 						"input_message_content": {
-							"message_text": "<b>Nudos de cuerdas</b>\nKinkipedia",
+							"message_text": "<b>Nudos de cuerdas</b>\n📖 Kinkipedia\n\n🏷 Cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/wiki/cuerdas-sin-resumen",
@@ -7544,7 +7544,7 @@
 						"title": "Guía de cuerdas",
 						"description": "Cómo atar <sin apuro> & con \"cuidado\"",
 						"input_message_content": {
-							"message_text": "<b>Guía de cuerdas</b>\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;",
+							"message_text": "<b>Guía de cuerdas</b>\n📚 Material\n\nCómo atar &lt;sin apuro&gt; &amp; con &quot;cuidado&quot;\n🏷 Cuerdas · Cuidados",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/material/guia-de-cuerdas",
@@ -7572,7 +7572,7 @@
 						"title": "Cuerdas sin resumen",
 						"description": "Material",
 						"input_message_content": {
-							"message_text": "<b>Cuerdas sin resumen</b>\nMaterial",
+							"message_text": "<b>Cuerdas sin resumen</b>\n📚 Material\n\n🏷 Cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/material/cuerdas-sin-resumen",
@@ -7610,7 +7610,7 @@
 						"title": "Taller de cuerdas",
 						"description": "vie 10 ene · 21:00",
 						"input_message_content": {
-							"message_text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>",
+							"message_text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n\n🏷 Cuerdas · Noche de cuerdas",
 							"parse_mode": "HTML",
 							"link_preview_options": {
 								"url": "https://ejemplo.test/calendario/taller-de-cuerdas",
@@ -9465,7 +9465,7 @@
 		"preview": "https://ejemplo.test/calendario/fiesta-inventada"
 	},
 	"inline: tarjeta evento agotado con lista de espera": {
-		"text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n🎟 Agotadas",
+		"text": "<b>Taller de cuerdas</b>\n📅 <tg-time unix=\"1925856000\" format=\"wdt\">vie 10 ene · 21:00</tg-time>\n🎟 Agotadas\n\n🏷 cuerdas · noche-de-cuerdas",
 		"keyboard": [
 			[
 				{

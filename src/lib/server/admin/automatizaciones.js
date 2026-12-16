@@ -12,13 +12,12 @@
 import { BACKUP_CRON, REMINDERS_CRON } from '../scheduled.js';
 import { describeReminder, parseReminders } from '../tickets/reminders.js';
 import { BACKUP_PREFIX } from '../backup/retention.js';
+import { AR_UTC_OFFSET_MS } from '$lib/utils/dates.js';
 import { MIN_WEBHOOK_SECRET_LENGTH } from '../telegram/webhook.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('@cloudflare/workers-types').R2Bucket} R2Bucket */
 
-/** Argentina: UTC−3 todo el año (sin horario de verano desde 2009), como en reminders.js. */
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -81,7 +80,7 @@ export function describeCron(expr) {
 	const c = parseCron(expr);
 	if (!c) return expr;
 	if (c.kind === 'every') return c.minutes === 1 ? 'cada minuto' : `cada ${c.minutes} minutos`;
-	const local = (c.hour * 60 + c.minute) * MINUTE - AR_OFFSET_MS;
+	const local = (c.hour * 60 + c.minute) * MINUTE + AR_UTC_OFFSET_MS;
 	const minutes = (((local / MINUTE) % (24 * 60)) + 24 * 60) % (24 * 60);
 	return `todos los días a las ${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)} (hora de Argentina)`;
 }
