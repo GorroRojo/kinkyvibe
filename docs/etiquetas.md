@@ -74,6 +74,9 @@ Archivo: `src/lib/server/objects/types/etiqueta.js`.
 | `wiki_tags`      | `list`     | `tags` del `.md` de la wiki (otras etiquetas que nombra la página)                |
 | `wiki_body_html` | `option`   | cómo se muestra el texto: `libre` o `corta` (sin valor: la lista corta)           |
 
+Además, `tienda_categorias` (`list`): los ids de las categorías de la tienda vinculadas al
+término, para «En la tienda» en la Kinkipedia ([tienda.md](tienda.md#en-el-sitio)).
+
 | Relación          | Hacia    | Qué es hoy                                                                     |
 | ----------------- | -------- | ------------------------------------------------------------------------------ |
 | `hijo_de`         | etiqueta | estar en los `children` de otra; `data.orden` es su lugar en esa lista         |

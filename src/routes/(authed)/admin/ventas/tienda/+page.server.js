@@ -18,6 +18,7 @@ import {
 import { stockOutNotifier } from '$lib/server/tienda/avisos.js';
 import { buildReport, loadReportInput } from '$lib/server/tienda/reporte.js';
 import { fullSync, registerWebhooks } from '$lib/server/tienda/sync.js';
+import { linkProfileBrand } from '$lib/server/tienda/vincular.js';
 import { plural } from '$lib/utils/plural.js';
 
 /** @type {import('./$types').PageServerLoad} */
@@ -68,6 +69,34 @@ async function ready(platform) {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
+	// «Vincular»: suma la marca a «Marcas en la tienda» del perfil (su página muestra «En la tienda»).
+	vincular: async ({ locals, url, platform, request }) => {
+		const admin = requireAdmin(locals, url);
+		const db = getDB(platform);
+		if (!db) return fail(503, { link: { ok: false, message: 'No hay base de datos disponible.' } });
+		const form = await request.formData();
+		const brand = String(form.get('marca') ?? '');
+		const result = await linkProfileBrand(db, {
+			slug: String(form.get('perfil') ?? ''),
+			brand,
+			actor: admin.login
+		});
+		if (!result.ok) return fail(result.status, { link: { ok: false, message: result.message } });
+		if (result.changed) {
+			await logAdminAction(db, locals, {
+				action: 'profile.update',
+				targetType: 'profile',
+				targetId: result.id,
+				summary: `Vinculó la marca «${brand.trim()}» de la tienda al perfil «${result.title}»`
+			});
+		}
+		return {
+			link: {
+				ok: true,
+				message: `Listo: «${result.title}» muestra los productos de «${brand.trim()}».`
+			}
+		};
+	},
 	sincronizar: async ({ locals, url, platform, fetch }) => {
 		requireAdmin(locals, url);
 		const r = await ready(platform);

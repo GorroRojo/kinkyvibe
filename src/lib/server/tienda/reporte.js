@@ -5,7 +5,8 @@
  * - Las marcas agrupadas por parecido (./marcas.js), con productos y productos con stock.
  * - Cada marca contra los perfiles de Amigues: por el nombre (la misma clave o casi) o porque un
  *   link del perfil apunta a la tienda (a un producto de esa marca, o a una dirección con su
- *   nombre).
+ *   nombre). El perfil que ya nombra la marca en «Marcas en la tienda» (`tienda_marcas`) está
+ *   vinculado (`linked`); a los demás, el panel les ofrece «Vincular».
  * - El material que enlaza a productos de la tienda: qué producto es, su stock y su precio, y los
  *   links que no llevan a ningún producto del espejo.
  */
@@ -29,7 +30,7 @@ const STORE_LINK = /https?:\/\/tienda\.kinkyvibe\.ar[^\s)"'<>\]]*/gi;
  *   stock: number | null,
  *   published: number
  * }} ProductRow
- * @typedef {{ slug: string, title: string, links: string[] }} ProfileRow
+ * @typedef {{ slug: string, title: string, links: string[], brands?: string[] }} ProfileRow
  * @typedef {{ slug: string, title: string, texts: string[] }} MaterialRow
  */
 
@@ -75,12 +76,26 @@ export function buildReport({ products, profiles, materials }) {
 	const groups = groupBrands(products);
 
 	const brands = groups.map((g) => {
-		/** @type {Map<string, { slug: string, title: string, via: 'nombre' | 'link' }>} */
+		/** @type {Map<string, { slug: string, title: string, via: 'marca' | 'nombre' | 'link', linked: boolean }>} */
 		const matched = new Map();
 		for (const profile of profiles) {
+			if ((profile.brands ?? []).some((b) => g.keys.includes(brandKey(b)))) {
+				matched.set(profile.slug, {
+					slug: profile.slug,
+					title: profile.title,
+					via: 'marca',
+					linked: true
+				});
+				continue;
+			}
 			const key = brandKey(profile.title);
 			if (g.keys.some((k) => similarKeys(k, key))) {
-				matched.set(profile.slug, { slug: profile.slug, title: profile.title, via: 'nombre' });
+				matched.set(profile.slug, {
+					slug: profile.slug,
+					title: profile.title,
+					via: 'nombre',
+					linked: false
+				});
 				continue;
 			}
 			const viaLink = profile.links.some((href) => {
@@ -90,7 +105,12 @@ export function buildReport({ products, profiles, materials }) {
 				return storeLinkKeys(href).some((k) => g.keys.some((gk) => similarKeys(gk, k)));
 			});
 			if (viaLink) {
-				matched.set(profile.slug, { slug: profile.slug, title: profile.title, via: 'link' });
+				matched.set(profile.slug, {
+					slug: profile.slug,
+					title: profile.title,
+					via: 'link',
+					linked: false
+				});
 			}
 		}
 		return { ...g, profiles: [...matched.values()] };
@@ -157,7 +177,8 @@ export async function loadReportInput(db) {
 			.all(),
 		db
 			.prepare(
-				`SELECT slug, title, json_extract(data, '$.links') AS links
+				`SELECT slug, title, json_extract(data, '$.links') AS links,
+					json_extract(data, '$.tienda_marcas') AS brands
 				FROM objects WHERE type = 'perfil' AND deleted_at IS NULL`
 			)
 			.all(),
@@ -184,7 +205,8 @@ export async function loadReportInput(db) {
 		profiles: profiles.results.map((r) => ({
 			slug: String(r.slug),
 			title: String(r.title),
-			links: list(r.links)
+			links: list(r.links),
+			brands: list(r.brands)
 		})),
 		materials: materials.results.map((r) => ({
 			slug: String(r.slug),

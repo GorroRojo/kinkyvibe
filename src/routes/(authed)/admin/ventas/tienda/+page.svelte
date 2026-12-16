@@ -106,6 +106,9 @@
 		</p>
 
 		<Card title="Marcas">
+			{#if form?.link}
+				<p class="kv-flash" class:bad={!form.link.ok} role="status">{form.link.message}</p>
+			{/if}
 			<p>
 				{plural(report.totals.brands, 'marca', 'marcas')}:
 				{plural(
@@ -148,6 +151,20 @@
 											{i ? ', ' : ' '}<a
 												href="/admin/comunidad/perfiles/{encodeURIComponent(p.slug)}">{p.title}</a
 											>{#if p.via === 'link'}<span class="small"> (por un link)</span>{/if}
+											{#if p.linked}
+												<Badge tone="ok">vinculado</Badge>
+											{:else}
+												<form method="POST" action="?/vincular" class="vincular" use:enhance>
+													<input type="hidden" name="perfil" value={p.slug} />
+													<input type="hidden" name="marca" value={b.label} />
+													<button
+														class="kv-btn ghost small"
+														type="submit"
+														title="Su página muestra «En la tienda» con los productos de «{b.label}»"
+														>Vincular</button
+													>
+												</form>
+											{/if}
 										{/each}
 									{:else}
 										<Badge>sin perfil</Badge>
@@ -228,6 +245,9 @@
 	.num {
 		text-align: right;
 		white-space: nowrap;
+	}
+	.vincular {
+		display: inline;
 	}
 	.enlace {
 		display: block;

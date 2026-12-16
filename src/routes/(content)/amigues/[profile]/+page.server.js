@@ -19,6 +19,8 @@ import { askVenuePlacesEarly } from '$lib/server/amigues/venues.js';
 import { linksHere } from '$lib/server/contenido/loQueEnlaza.js';
 import { profileCard } from '$lib/server/ogObjeto.js';
 import { redirectPath } from '$lib/server/objects/slugChange.js';
+import { tiendaEnabled } from '$lib/server/flags.js';
+import { brandShowcase, showcaseOrNull, textList } from '$lib/server/tienda/vidriera.js';
 
 /**
  * La página de un perfil, solo desde la base («solo base»), con la misma dirección que tenía la
@@ -63,7 +65,13 @@ export async function load({ params, platform, locals, setHeaders }) {
 		await postsP;
 		error(404, 'Not found');
 	}
-	const [page, pronouns, participa, follow, linksHereList] = await Promise.all([
+	// «En la tienda» (interruptor `tienda`): los productos con stock de sus marcas, del espejo (una
+	// consulta, en la misma ida que lo de abajo). Sin marcas, nada.
+	const brands = textList(found.object.data.tienda_marcas);
+	const tiendaP = brands.length
+		? showcaseOrNull(tiendaEnabled(platform), () => brandShowcase(db, brands))
+		: null;
+	const [page, pronouns, participa, follow, linksHereList, tienda] = await Promise.all([
 		profilePageFrom(db, found, locals, { posts: postsP }),
 		// Los pronombres de las @menciones del texto.
 		postsP.then((posts) => mentionPronouns(platform, posts)),
@@ -75,7 +83,8 @@ export async function load({ params, platform, locals, setHeaders }) {
 			console.error('[amigues] sigo:', e);
 			return undefined;
 		}),
-		linksHereP
+		linksHereP,
+		tiendaP
 	]);
 	if (page.private) setHeaders({ 'cache-control': 'private, no-store' });
 	// No listado o «No aparecer en buscadores»: además del meta `robots`, la cabecera (la leen
@@ -93,7 +102,16 @@ export async function load({ params, platform, locals, setHeaders }) {
 		console.error('[og] tarjeta del perfil:', e);
 		return null;
 	});
-	return { ...page, pronouns, participa, follow, wikiTags, ogCard, linksHere: linksHereList };
+	return {
+		...page,
+		pronouns,
+		participa,
+		follow,
+		wikiTags,
+		ogCard,
+		linksHere: linksHereList,
+		tienda
+	};
 }
 
 /** @type {import("./$types").Actions} */

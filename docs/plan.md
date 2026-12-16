@@ -511,6 +511,7 @@ CI) va en la fase 0.
 - `tienda` · fase 8 · en curso · tienda · Espejo de los productos de Tiendanube en D1 (cron de la noche, «Sincronizar ahora» y avisos de la tienda) e informe en Ventas › Tienda: marcas repetidas, perfiles y material que enlaza a productos; solo lectura, interruptor `tienda` apagado; falta que gorrite cargue las variables y aplique la migración 0092 · [tienda.md](tienda.md) · [0066](decisiones/0066-espejo-de-la-tienda.md)
 - `tienda-avisos` · fase 8 · en curso · tienda · Avisos de la tienda a admins por Telegram: «Ventas de la tienda» (cada orden pagada con productos y total, y nombre, mail y envío en un bloque que se despliega; las cancelaciones y los reembolsos), «Sin stock en la tienda» y la tienda en el resumen diario; los avisos de órdenes se registran con «Conectar avisos de la tienda»; sin guardar órdenes (depende de: tienda) · [tienda.md](tienda.md) · [telegram.md](telegram.md)
 - `tienda-marcas` · fase 8 · algún día · tienda · Unificar las marcas repetidas en la tienda desde el panel, con vista previa y aplicar (depende de: tienda) · [tienda.md](tienda.md)
+- `tienda-perfiles` · fase 8 · en curso · tienda · «En la tienda» en el sitio: los perfiles nombran sus marcas de la tienda (editor del panel y «Vincular» en Ventas › Tienda) y la Kinkipedia sus categorías; sus páginas muestran hasta 8 productos con stock, del espejo; interruptor `tienda`; falta aplicar la migración 0095 (un índice) (depende de: tienda) · [tienda.md](tienda.md)
 
 ## Descartado
 

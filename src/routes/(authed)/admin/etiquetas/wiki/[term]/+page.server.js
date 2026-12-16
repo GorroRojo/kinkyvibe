@@ -5,6 +5,8 @@ import { logAdminAction } from '$lib/server/admin/audit.js';
 import { panelAuthor } from '$lib/server/contenido/author.js';
 import { loadWikiEditor, readWikiForm, saveWikiPage } from '$lib/server/etiquetas/wikiEditor.js';
 import { objectPageVisits } from '$lib/server/admin/pageVisits.js';
+import { tiendaEnabled } from '$lib/server/flags.js';
+import { saveTagStoreCategories, tagStoreCategories } from '$lib/server/etiquetas/tienda.js';
 
 /**
  * Etiquetas › «Entrada de la Kinkipedia»: el texto de la wiki de una etiqueta, en la base (se
@@ -25,6 +27,8 @@ export async function load({ locals, url, params, platform, setHeaders }) {
 		tag: found.tag,
 		exists: found.exists,
 		values: found.values,
+		// «En la tienda» (interruptor `tienda`): las categorías de la tienda para vincular.
+		tienda: (await tiendaEnabled(platform)) ? await tagStoreCategories(db, found.object) : null,
 		// La dirección canónica y la que lleva el nombre de la etiqueta (las dos responden).
 		visits: objectPageVisits(platform, {
 			kind: 'wiki',
@@ -73,8 +77,36 @@ async function save({ locals, url, params, platform, request }, remove) {
 	};
 }
 
+/**
+ * «En la tienda»: las categorías de la tienda vinculadas a la etiqueta (docs/tienda.md).
+ *
+ * @type {import('./$types').Action}
+ */
+async function tienda({ locals, url, params, platform, request }) {
+	const admin = requireAdmin(locals, url);
+	const db = getDB(platform);
+	if (!db) return fail(503, { tienda: { ok: false, message: 'Sin base de datos.' } });
+	const found = await loadWikiEditor(db, params.term);
+	if (!found) return fail(404, { tienda: { ok: false, message: 'Esa etiqueta ya no existe.' } });
+	const form = await request.formData();
+	const ids = form.getAll('categoria').map(String);
+	const result = await saveTagStoreCategories(db, found.object, ids, {
+		version: Number(form.get('version')),
+		actor: admin.login
+	});
+	if (!result.ok) return fail(result.status, { tienda: { ok: false, message: result.message } });
+	await logAdminAction(db, locals, {
+		action: 'wiki.tienda',
+		targetType: 'tag',
+		targetId: found.tag.id,
+		summary: `Vinculó ${result.count} ${result.count === 1 ? 'categoría' : 'categorías'} de la tienda a «${found.tag.key}»`
+	});
+	return { tienda: { ok: true, message: 'Listo: guardado.' } };
+}
+
 /** @type {import('./$types').Actions} */
 export const actions = {
 	guardar: (event) => save(event, false),
-	sacar: (event) => save(event, true)
+	sacar: (event) => save(event, true),
+	tienda
 };
