@@ -151,8 +151,8 @@
 						</select>
 						<small
 							>La página muestra «En la tienda» con hasta 8 productos con stock de estas categorías.
-							Para elegir más de una, tocalas con Ctrl (⌘ en Mac); para sacarlas todas, ninguna
-							elegida.</small
+							Para elegir más de una, tocalas con Ctrl (⌘ en Mac); para sacarlas todas, guardá sin
+							ninguna elegida.</small
 						>
 					</label>
 					<div class="kv-row">
