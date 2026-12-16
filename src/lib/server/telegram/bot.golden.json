@@ -333,6 +333,183 @@
 			}
 		}
 	],
+	"comandos con tienda": [
+		{
+			"commands": [
+				{
+					"command": "inicio",
+					"description": "Volver al inicio del bot"
+				},
+				{
+					"command": "proximos",
+					"description": "Los próximos eventos públicos"
+				},
+				{
+					"command": "hoy",
+					"description": "Los eventos de hoy"
+				},
+				{
+					"command": "semana",
+					"description": "Lo que hay en los próximos 7 días"
+				},
+				{
+					"command": "finde",
+					"description": "Lo que hay este fin de semana"
+				},
+				{
+					"command": "evento",
+					"description": "Buscá un evento por nombre, fecha o lugar"
+				},
+				{
+					"command": "buscar",
+					"description": "Buscá en todo el sitio: materiales, perfiles, eventos y la Kinkipedia"
+				},
+				{
+					"command": "fondo",
+					"description": "Cuánto juntó el Fondo Kinky Vibe este mes"
+				},
+				{
+					"command": "tienda",
+					"description": "Buscá productos en la tienda de Kinky Vibe"
+				},
+				{
+					"command": "ayuda",
+					"description": "Qué podés pedirme"
+				}
+			],
+			"scope": {
+				"type": "default"
+			}
+		},
+		{
+			"commands": [
+				{
+					"command": "inicio",
+					"description": "Volver al inicio del bot",
+					"is_ephemeral": true
+				},
+				{
+					"command": "proximos",
+					"description": "Los próximos eventos públicos",
+					"is_ephemeral": true
+				},
+				{
+					"command": "hoy",
+					"description": "Los eventos de hoy",
+					"is_ephemeral": true
+				},
+				{
+					"command": "semana",
+					"description": "Lo que hay en los próximos 7 días",
+					"is_ephemeral": true
+				},
+				{
+					"command": "finde",
+					"description": "Lo que hay este fin de semana",
+					"is_ephemeral": true
+				},
+				{
+					"command": "evento",
+					"description": "Buscá un evento por nombre, fecha o lugar",
+					"is_ephemeral": true
+				},
+				{
+					"command": "buscar",
+					"description": "Buscá en todo el sitio: materiales, perfiles, eventos y la Kinkipedia",
+					"is_ephemeral": true
+				},
+				{
+					"command": "fondo",
+					"description": "Cuánto juntó el Fondo Kinky Vibe este mes",
+					"is_ephemeral": true
+				},
+				{
+					"command": "tienda",
+					"description": "Buscá productos en la tienda de Kinky Vibe",
+					"is_ephemeral": true
+				},
+				{
+					"command": "ayuda",
+					"description": "Qué podés pedirme",
+					"is_ephemeral": true
+				}
+			],
+			"scope": {
+				"type": "all_group_chats"
+			}
+		},
+		{
+			"commands": [
+				{
+					"command": "inicio",
+					"description": "Volver al inicio del bot"
+				},
+				{
+					"command": "proximos",
+					"description": "Los próximos eventos públicos"
+				},
+				{
+					"command": "hoy",
+					"description": "Los eventos de hoy"
+				},
+				{
+					"command": "semana",
+					"description": "Lo que hay en los próximos 7 días"
+				},
+				{
+					"command": "finde",
+					"description": "Lo que hay este fin de semana"
+				},
+				{
+					"command": "evento",
+					"description": "Buscá un evento por nombre, fecha o lugar"
+				},
+				{
+					"command": "buscar",
+					"description": "Buscá en todo el sitio: materiales, perfiles, eventos y la Kinkipedia"
+				},
+				{
+					"command": "fondo",
+					"description": "Cuánto juntó el Fondo Kinky Vibe este mes"
+				},
+				{
+					"command": "tienda",
+					"description": "Buscá productos en la tienda de Kinky Vibe"
+				},
+				{
+					"command": "ayuda",
+					"description": "Qué podés pedirme"
+				},
+				{
+					"command": "vincular",
+					"description": "Conectá tu cuenta (código de Mi rincón)"
+				},
+				{
+					"command": "sigo",
+					"description": "Lo que seguís en Lo que sigo"
+				},
+				{
+					"command": "entradas",
+					"description": "Tus entradas, con el QR para la puerta"
+				},
+				{
+					"command": "silenciar",
+					"description": "Pausá tus avisos por Telegram"
+				},
+				{
+					"command": "reanudar",
+					"description": "Volvé a recibir tus avisos"
+				},
+				{
+					"command": "desvincular",
+					"description": "Desconectá este chat de tu cuenta"
+				}
+			],
+			"scope": {
+				"type": "all_private_chats"
+			}
+		}
+	],
 	"inicio privado": {
 		"text": "<b>Hola, soy el bot de Kinky Vibe</b> 🖤\n\nPodés pedirme lo que hay hoy, esta semana o el finde: tocá un botón o escribí un comando (/semana, /proximos, /evento &lt;nombre&gt;). Para todo lo demás, /ayuda.",
 		"keyboard": [
@@ -1210,6 +1387,23 @@
 	},
 	"ayuda con cuentas": {
 		"text": "Hola, soy el bot de Kinky Vibe. Podés pedirme:\n\n/proximos: los próximos eventos (tocá uno para ver el detalle)\n/hoy, /semana, /finde: lo que hay hoy, en los próximos 7 días o este fin de semana\n/evento: elegí un evento de la lista\n/evento &lt;nombre&gt;: buscá un evento por nombre o por fecha (por ejemplo «sábado» o «15/10»)\n/buscar &lt;texto&gt;: buscá en todo el sitio (materiales, perfiles, eventos y la Kinkipedia)\n/fondo: cuánto juntó el Fondo Kinky Vibe este mes\n/inicio: volver al inicio, con botones para todo\n\nCon tu cuenta del sitio (por chat privado):\n/vincular &lt;código&gt;: conectá este chat (el código está en Mi rincón → Lo que sigo)\n/entradas: tus entradas, con el QR para la puerta\n/silenciar: pausá todos los avisos · /reanudar: volvé a recibirlos\n/desvincular: desconectá este chat\n\nPara comprar entradas y ver todo lo demás, entrá a https://ejemplo.test",
+		"keyboard": [
+			[
+				{
+					"text": "🔎 Cómo buscar",
+					"callback_data": "sa"
+				}
+			],
+			[
+				{
+					"text": "🏠 Inicio",
+					"callback_data": "h"
+				}
+			]
+		]
+	},
+	"ayuda con tienda": {
+		"text": "Hola, soy el bot de Kinky Vibe. Podés pedirme:\n\n/proximos: los próximos eventos (tocá uno para ver el detalle)\n/hoy, /semana, /finde: lo que hay hoy, en los próximos 7 días o este fin de semana\n/evento: elegí un evento de la lista\n/evento &lt;nombre&gt;: buscá un evento por nombre o por fecha (por ejemplo «sábado» o «15/10»)\n/buscar &lt;texto&gt;: buscá en todo el sitio (materiales, perfiles, eventos y la Kinkipedia)\n/fondo: cuánto juntó el Fondo Kinky Vibe este mes\n/tienda &lt;texto&gt;: buscá productos en la tienda de Kinky Vibe\n/inicio: volver al inicio, con botones para todo\n\nCon tu cuenta del sitio (por chat privado):\n/vincular &lt;código&gt;: conectá este chat (el código está en Mi rincón → Lo que sigo)\n/entradas: tus entradas, con el QR para la puerta\n/silenciar: pausá todos los avisos · /reanudar: volvé a recibirlos\n/desvincular: desconectá este chat\n\nPara comprar entradas y ver todo lo demás, entrá a https://ejemplo.test",
 		"keyboard": [
 			[
 				{
@@ -3305,6 +3499,200 @@
 				"parse_mode": "HTML",
 				"link_preview_options": {
 					"is_disabled": true
+				}
+			}
+		]
+	},
+	"router: /tienda": {
+		"steps": [
+			{
+				"method": "sendMessage",
+				"chat_id": 42,
+				"text": "<b>🛍 La tienda de Kinky Vibe</b>\n\nEscribí /tienda y lo que buscás, por ejemplo «/tienda cuerda» o «/tienda pinzas». Busco por nombre, marca y categoría entre los productos que hay en stock.",
+				"parse_mode": "HTML",
+				"link_preview_options": {
+					"is_disabled": true
+				},
+				"reply_markup": {
+					"inline_keyboard": [
+						[
+							{
+								"text": "🛍 Ir a la tienda ↗",
+								"url": "https://tienda.kinkyvibe.ar"
+							}
+						],
+						[
+							{
+								"text": "🏠 Inicio",
+								"callback_data": "h"
+							}
+						]
+					]
+				}
+			}
+		]
+	},
+	"router: /tienda uno": {
+		"steps": [
+			{
+				"method": "sendMessage",
+				"chat_id": 42,
+				"text": "<b>Encontré esto en la tienda para «látigo»</b>\n\n🛍 <b>Látigo de prueba</b>",
+				"parse_mode": "HTML",
+				"link_preview_options": {
+					"is_disabled": true
+				},
+				"reply_markup": {
+					"inline_keyboard": [
+						[
+							{
+								"text": "Látigo de prueba ↗",
+								"url": "https://tienda.kinkyvibe.ar/productos/latigo-de-prueba/"
+							}
+						],
+						[
+							{
+								"text": "🛍 Ir a la tienda ↗",
+								"url": "https://tienda.kinkyvibe.ar"
+							}
+						],
+						[
+							{
+								"text": "🏠 Inicio",
+								"callback_data": "h"
+							}
+						]
+					]
+				}
+			}
+		]
+	},
+	"router: /tienda varios": {
+		"steps": [
+			{
+				"method": "sendMessage",
+				"chat_id": 42,
+				"text": "<b>Encontré 6 en la tienda para «cuerdas»</b>\n\n🛍 <b>Cuerda inventada 1</b>\nMarca &lt;inventada&gt; · $ 1.001\n\n🛍 <b>Cuerda inventada 2</b>\nMarca &lt;inventada&gt; · $ 2.001\n\n🛍 <b>Cuerda inventada 3</b>\nMarca &lt;inventada&gt; · $ 3.001\n\n🛍 <b>Cuerda inventada 4</b>\nMarca &lt;inventada&gt; · $ 4.001\n\n🛍 <b>Cuerda inventada 5</b>\nMarca &lt;inventada&gt; · $ 5.001\n\nTe muestro 5 de 6: el resto está en la tienda.",
+				"parse_mode": "HTML",
+				"link_preview_options": {
+					"is_disabled": true
+				},
+				"reply_markup": {
+					"inline_keyboard": [
+						[
+							{
+								"text": "Cuerda inventada 1 ↗",
+								"url": "https://tienda.kinkyvibe.ar/productos/cuerda-inventada-1/"
+							}
+						],
+						[
+							{
+								"text": "Cuerda inventada 2 ↗",
+								"url": "https://tienda.kinkyvibe.ar/productos/cuerda-inventada-2/"
+							}
+						],
+						[
+							{
+								"text": "Cuerda inventada 3 ↗",
+								"url": "https://tienda.kinkyvibe.ar/productos/cuerda-inventada-3/"
+							}
+						],
+						[
+							{
+								"text": "Cuerda inventada 4 ↗",
+								"url": "https://tienda.kinkyvibe.ar/productos/cuerda-inventada-4/"
+							}
+						],
+						[
+							{
+								"text": "Cuerda inventada 5 ↗",
+								"url": "https://tienda.kinkyvibe.ar/productos/cuerda-inventada-5/"
+							}
+						],
+						[
+							{
+								"text": "Ver más en la tienda ↗",
+								"url": "https://tienda.kinkyvibe.ar/search/?q=cuerdas"
+							}
+						],
+						[
+							{
+								"text": "🏠 Inicio",
+								"callback_data": "h"
+							}
+						]
+					]
+				}
+			}
+		]
+	},
+	"router: /tienda nada": {
+		"steps": [
+			{
+				"method": "sendMessage",
+				"chat_id": 42,
+				"text": "No encontré nada en la tienda para «&lt;inexistente&gt;». Probá con otra palabra o mirá todo lo que hay en la tienda.",
+				"parse_mode": "HTML",
+				"link_preview_options": {
+					"is_disabled": true
+				},
+				"reply_markup": {
+					"inline_keyboard": [
+						[
+							{
+								"text": "🛍 Ir a la tienda ↗",
+								"url": "https://tienda.kinkyvibe.ar"
+							}
+						],
+						[
+							{
+								"text": "🏠 Inicio",
+								"callback_data": "h"
+							}
+						]
+					]
+				}
+			}
+		]
+	},
+	"router: /tienda apagado": {
+		"steps": [
+			{
+				"method": "sendMessage",
+				"chat_id": 42,
+				"text": "No entendí ese comando. Probá con /ayuda.",
+				"parse_mode": "HTML",
+				"link_preview_options": {
+					"is_disabled": true
+				}
+			}
+		]
+	},
+	"router: /ayuda con tienda": {
+		"steps": [
+			{
+				"method": "sendMessage",
+				"chat_id": 42,
+				"text": "Hola, soy el bot de Kinky Vibe. Podés pedirme:\n\n/proximos: los próximos eventos (tocá uno para ver el detalle)\n/hoy, /semana, /finde: lo que hay hoy, en los próximos 7 días o este fin de semana\n/evento: elegí un evento de la lista\n/evento &lt;nombre&gt;: buscá un evento por nombre o por fecha (por ejemplo «sábado» o «15/10»)\n/buscar &lt;texto&gt;: buscá en todo el sitio (materiales, perfiles, eventos y la Kinkipedia)\n/fondo: cuánto juntó el Fondo Kinky Vibe este mes\n/tienda &lt;texto&gt;: buscá productos en la tienda de Kinky Vibe\n/inicio: volver al inicio, con botones para todo\n\nPara comprar entradas y ver todo lo demás, entrá a https://ejemplo.test",
+				"parse_mode": "HTML",
+				"link_preview_options": {
+					"is_disabled": true
+				},
+				"reply_markup": {
+					"inline_keyboard": [
+						[
+							{
+								"text": "🔎 Cómo buscar",
+								"callback_data": "sa"
+							}
+						],
+						[
+							{
+								"text": "🏠 Inicio",
+								"callback_data": "h"
+							}
+						]
+					]
 				}
 			}
 		]

@@ -58,6 +58,21 @@ export const HIDDEN_COMMANDS = Object.freeze(['start', 'help']);
 export const ADMIN_COMMAND_NAMES = new Set(['estado', 'avisos']);
 
 /**
+ * `/tienda <texto>` (ítem `tienda-bot`, tienda.js): uno de todes, pero solo con el bot y el
+ * interruptor `tienda` prendidos. **No** está en `HANDLED_COMMANDS`: el router lo contesta antes,
+ * con `deps.tienda`, y sin eso contesta lo mismo que a un comando que no existe. En el menú «/»
+ * va solo con `tienda: true` (commandPayloads), antes de `/ayuda`.
+ *
+ * @type {readonly BotCommand[]}
+ */
+export const TIENDA_COMMANDS = Object.freeze(
+	['tienda'].map((command) => ({ command, description: original(command) }))
+);
+
+/** Los nombres de {@link TIENDA_COMMANDS}. */
+export const TIENDA_COMMAND_NAMES = new Set(TIENDA_COMMANDS.map((c) => c.command));
+
+/**
  * Los nombres de los comandos que cambian la vinculación del chat (`/sigo` y `/entradas` son
  * pantallas: los contesta el router aparte).
  */
@@ -87,26 +102,33 @@ export const HANDLED_COMMANDS = new Set([
  *   (apagado, contestan «todavía no se puede», así que no se ofrecen).
  *
  * Se mandan siempre los tres, también sin los de la cuenta, para que pisar lo registrado antes sea
- * idempotente. Sin `language_code`: valen para cualquier idioma.
+ * idempotente. Sin `language_code`: valen para cualquier idioma. Con `tienda` (el bot y el
+ * interruptor `tienda` prendidos), `/tienda` va en los tres, antes de `/ayuda`; apagado, la lista
+ * es la misma de antes (y su hash también, commandsSync.js).
  *
- * @param {{ accounts: boolean, texts?: import('$lib/utils/botTexts.js').BotTexts | null }} opts
+ * @param {{ accounts: boolean, tienda?: boolean,
+ *   texts?: import('$lib/utils/botTexts.js').BotTexts | null }} opts
  *   `texts`: los textos cambiados en el panel (las descripciones `comandos.<comando>`)
  * @returns {SetMyCommandsPayload[]}
  */
-export function commandPayloads({ accounts, texts = null }) {
+export function commandPayloads({ accounts, tienda = false, texts = null }) {
 	const copy = (/** @type {readonly BotCommand[]} */ list) =>
 		list.map((c) => ({
 			...c,
 			description: renderBotText(`comandos.${c.command}`, {}, texts)
 		}));
+	const help = PUBLIC_COMMANDS.findIndex((c) => c.command === 'ayuda');
+	const publics = tienda
+		? [...PUBLIC_COMMANDS.slice(0, help), ...TIENDA_COMMANDS, ...PUBLIC_COMMANDS.slice(help)]
+		: PUBLIC_COMMANDS;
 	return [
-		{ commands: copy(PUBLIC_COMMANDS), scope: { type: 'default' } },
+		{ commands: copy(publics), scope: { type: 'default' } },
 		{
-			commands: copy(PUBLIC_COMMANDS).map((c) => ({ ...c, is_ephemeral: true })),
+			commands: copy(publics).map((c) => ({ ...c, is_ephemeral: true })),
 			scope: { type: 'all_group_chats' }
 		},
 		{
-			commands: copy(accounts ? [...PUBLIC_COMMANDS, ...ACCOUNT_COMMANDS] : PUBLIC_COMMANDS),
+			commands: copy(accounts ? [...publics, ...ACCOUNT_COMMANDS] : publics),
 			scope: { type: 'all_private_chats' }
 		}
 	];
@@ -135,17 +157,23 @@ export const SCOPE_LABELS = Object.freeze({
  * llamada reemplaza la lista de ese alcance. Sin token no hace nada. Los errores nunca traen el
  * token (ver `callTelegramApi`).
  *
- * @param {{ token: string | undefined, accounts: boolean, fetch?: typeof fetch,
+ * @param {{ token: string | undefined, accounts: boolean, tienda?: boolean, fetch?: typeof fetch,
  *   texts?: import('$lib/utils/botTexts.js').BotTexts | null }} input `texts`: los textos
  *   cambiados en el panel (las descripciones)
  * @returns {Promise<SetCommandsResult>}
  */
-export async function registerBotCommands({ token, accounts, fetch: fetchFn, texts = null }) {
+export async function registerBotCommands({
+	token,
+	accounts,
+	tienda = false,
+	fetch: fetchFn,
+	texts = null
+}) {
 	const clean = String(token ?? '').trim();
 	if (!clean) return { ok: false, reason: 'no_token' };
 	/** @type {ScopeResult[]} */
 	const results = [];
-	for (const payload of commandPayloads({ accounts, texts })) {
+	for (const payload of commandPayloads({ accounts, tienda, texts })) {
 		const r = await callTelegramApi({
 			token: clean,
 			method: 'setMyCommands',

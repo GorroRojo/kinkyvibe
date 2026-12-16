@@ -27,6 +27,16 @@ const SAMPLE_DOCS = [
 	{ title: '📚 Otra guía de ejemplo', line: 'Material' }
 ];
 
+/** Productos de ejemplo de la tienda (inventados). */
+const SAMPLE_PRODUCTS = [
+	{ name: 'Cuerda de ejemplo', brand: 'Marca de ejemplo', price: '$ 9.500' },
+	{ name: 'Otra cuerda de ejemplo', brand: 'Otra marca', price: '$ 12.000' }
+];
+
+/** @param {{ name: string, brand: string, price: string }} p */
+const productLine = (p) =>
+	`🛍 <b>${escapeTelegramHtml(p.name)}</b>\n${escapeTelegramHtml(p.brand)} · ${escapeTelegramHtml(p.price)}`;
+
 /** @param {{ title: string, line: string }} d */
 const docLine = (d) =>
 	`<a href="https://kinkyvibe.ar">${escapeTelegramHtml(d.title)}</a>\n${escapeTelegramHtml(d.line)}`;
@@ -88,10 +98,11 @@ export const PREVIEW_SCREENS = Object.freeze([
 	},
 	{
 		id: 'ayuda',
-		label: 'Ayuda (con los comandos de la cuenta)',
-		keys: ['inicio.ayuda', 'inicio.ayuda_cuenta', 'inicio.boton_inicio'],
+		label: 'Ayuda (con /tienda y los comandos de la cuenta)',
+		keys: ['inicio.ayuda', 'inicio.ayuda_tienda', 'inicio.ayuda_cuenta', 'inicio.boton_inicio'],
 		build: (t) => ({
 			html: t('inicio.ayuda', {
+				tienda: `${t('inicio.ayuda_tienda')}\n`,
 				cuenta: `\n${t('inicio.ayuda_cuenta')}\n`,
 				sitio: 'https://kinkyvibe.ar'
 			}),
@@ -112,6 +123,7 @@ export const PREVIEW_SCREENS = Object.freeze([
 				'evento',
 				'buscar',
 				'fondo',
+				'tienda',
 				'ayuda',
 				'vincular',
 				'sigo',
@@ -429,6 +441,47 @@ export const PREVIEW_SCREENS = Object.freeze([
 				'',
 				escapeTelegramHtml(t('miniapp.vacio'))
 			].join('\n')
+		})
+	},
+	{
+		id: 'tienda',
+		label: 'Tienda: resultados de /tienda (con más de 5)',
+		keys: ['tienda.encontre', 'tienda.encontre_uno', 'tienda.hay_mas', 'tienda.boton_ver_mas'],
+		build: (t) => ({
+			html: [
+				t('tienda.encontre', { busqueda: 'cuerda', cantidad: 7 }),
+				...SAMPLE_PRODUCTS.map(productLine),
+				t('tienda.hay_mas', { mostrados: 5, cantidad: 7 })
+			].join('\n\n'),
+			buttons: [
+				...SAMPLE_PRODUCTS.map((p) => [{ text: `${p.name} ↗`, link: true }]),
+				[{ text: t('tienda.boton_ver_mas'), link: true }],
+				[{ text: t('inicio.boton_inicio') }]
+			]
+		})
+	},
+	{
+		id: 'tienda_ayuda',
+		label: 'Tienda: /tienda sin nada',
+		keys: ['tienda.ayuda', 'tienda.boton_tienda'],
+		build: (t) => ({
+			html: t('tienda.ayuda'),
+			buttons: [
+				[{ text: t('tienda.boton_tienda'), link: true }],
+				[{ text: t('inicio.boton_inicio') }]
+			]
+		})
+	},
+	{
+		id: 'tienda_sin_resultados',
+		label: 'Tienda: /tienda sin resultados',
+		keys: ['tienda.sin_resultados'],
+		build: (t) => ({
+			html: t('tienda.sin_resultados', { busqueda: 'cuerda' }),
+			buttons: [
+				[{ text: t('tienda.boton_tienda'), link: true }],
+				[{ text: t('inicio.boton_inicio') }]
+			]
 		})
 	},
 	{

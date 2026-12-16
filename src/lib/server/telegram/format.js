@@ -51,12 +51,14 @@ export function eventUrl(origin, slug) {
 
 /**
  * @param {string} origin
- * @param {{ accounts?: boolean }} [opts] `accounts`: con la fase 2 prendida, suma los comandos de
- *   la cuenta
+ * @param {{ accounts?: boolean, tienda?: boolean }} [opts] `accounts`: con la fase 2 prendida, suma
+ *   los comandos de la cuenta. `tienda`: con la tienda prendida, suma la línea de `/tienda`.
  */
-export function formatHelp(origin, { accounts = false } = {}) {
+export function formatHelp(origin, { accounts = false, tienda = false } = {}) {
 	const cuenta = accounts ? `\n${botText('inicio.ayuda_cuenta')}\n` : '';
-	return botText('inicio.ayuda', { cuenta, sitio: origin });
+	// `/tienda`, solo con la tienda prendida (si no, la ayuda queda igual que antes).
+	const line = tienda ? `${botText('inicio.ayuda_tienda')}\n` : '';
+	return botText('inicio.ayuda', { tienda: line, cuenta, sitio: origin });
 }
 
 /**
