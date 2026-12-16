@@ -29,7 +29,7 @@
 	$: fee = summary.lines.find((l) => l.id === 'recargo') ?? null;
 </script>
 
-<aside class="summary" class:expanded aria-labelledby="resumen-titulo">
+<section class="summary" class:expanded aria-labelledby="resumen-titulo">
 	<h3 id="resumen-titulo">Tu compra</h3>
 	<!-- Celu: la barra de una línea, que despliega el detalle. -->
 	<button
@@ -93,7 +93,7 @@
 				>{summary.usd} con PayPal</small
 			>{/if}
 	</p>
-</aside>
+</section>
 
 <style>
 	.summary {

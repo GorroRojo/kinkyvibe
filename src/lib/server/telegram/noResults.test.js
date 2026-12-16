@@ -122,9 +122,26 @@ describe('noResultsScreen', () => {
 		expect(JSON.stringify(screen)).not.toContain('"sf:');
 	});
 
-	it('en un grupo o con «Lo que sigo» apagado: sin «Seguir» ni su línea', () => {
+	it('en un grupo: «⭐ Seguir ↗» es un link al chat privado que busca la etiqueta ahí', () => {
+		const help = noResultsHelp(source, 'kinbaku', NOW, manager());
+		const ctx = ctxOf('group');
+		expect(offersFollow(help, ctx)).toBe(false);
+		const screen = noResultsScreen('kinbaku', help, ctx);
+		expect(JSON.stringify(screen)).not.toContain('"sf:');
+		expect(screen.text).toContain(renderBotText('sitio.seguir_etiqueta', { nombre: '🪢 shibari' }));
+		expect(buttons(screen)).toContainEqual({
+			text: `${renderBotText('sitio.boton_seguir', { nombre: '🪢 shibari' })} ↗`,
+			url: 'https://t.me/BotDePrueba?start=et-shibari'
+		});
+		// Sin el usuario del bot no hay link: ni el botón ni su línea.
+		const sinBot = noResultsScreen('kinbaku', help, { ...ctx, botUsername: null });
+		expect(sinBot.text).not.toContain('Seguila');
+		expect(buttons(sinBot).some((b) => b.url)).toBe(false);
+	});
+
+	it('con «Lo que sigo» apagado (en privado o en un grupo): sin «Seguir» ni su línea', () => {
 		const help = noResultsHelp(source, 'shibari', NOW, manager());
-		for (const ctx of [ctxOf('group'), ctxOf('private', false)]) {
+		for (const ctx of [ctxOf('group', false), ctxOf('private', false)]) {
 			expect(offersFollow(help, ctx)).toBe(false);
 			const screen = noResultsScreen('shibari', help, ctx);
 			expect(JSON.stringify(screen)).not.toContain('"sf:');

@@ -30,7 +30,6 @@ import { saveObject } from '../objects/save.js';
 import { coreTypes, validateData } from '../objects/types/index.js';
 import { markdownToEvent } from '../contenido/markdown.js';
 import { dehydrateContent } from '../contenido/relaciones.js';
-import { revisionStatement } from '../contenido/revisions.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 
@@ -80,20 +79,17 @@ export async function saveDemoEvents(db, { events, actor, now, tables }) {
 	if (foreign)
 		throw new Error(`Evento de prueba con una dirección que no es demo-*: ${foreign.slug}`);
 	const hasSources = tables.has('content_sources');
-	const hasRevisions = tables.has('object_revisions');
 	const def = /** @type {import('../objects/types/index.js').CoreType} */ (coreTypes.get('evento'));
 
 	/**
 	 * Lo que va en la misma tanda de cada guardado: sacar la fila de `content_sources` (la dirección
-	 * del evento es la del objeto) y la revisión.
+	 * del evento es la del objeto). La revisión (fuente `demo`) la escribe saveObject().
 	 * @param {number | null} id
 	 */
-	const also = (id) => (/** @type {import('../objects/save.js').SavedRef} */ self) => [
-		...(hasSources && id !== null
+	const also = (id) => () =>
+		hasSources && id !== null
 			? [db.prepare('DELETE FROM content_sources WHERE object_id = ?1').bind(id)]
-			: []),
-		...(hasRevisions ? [revisionStatement(db, self, 'demo')] : [])
-	];
+			: [];
 
 	// 1. Los objetos de prueba que ya hay, por su lugar.
 	const { results: marked } = await db
@@ -168,7 +164,7 @@ export async function saveDemoEvents(db, { events, actor, now, tables }) {
 			await saveObject(
 				db,
 				{ id: row.id, type: def.type, version: row.version, deleted: true },
-				{ actor, now, also: also(null) }
+				{ actor, now, source: 'demo', also: also(null) }
 			);
 		}
 	}
@@ -199,7 +195,7 @@ export async function saveDemoEvents(db, { events, actor, now, tables }) {
 			const saved = await saveObject(
 				db,
 				{ id: row.id, type: def.type, version: row.version, slug: `demo-provisorio-${row.id}` },
-				{ actor, now, also: also(null) }
+				{ actor, now, source: 'demo', also: also(null) }
 			);
 			holderOf.delete(row.slug);
 			row.slug = saved.slug;
@@ -217,7 +213,7 @@ export async function saveDemoEvents(db, { events, actor, now, tables }) {
 		const saved = await saveObject(
 			db,
 			{ id: row.id, type: def.type, version: row.version, edges: { parte } },
-			{ actor, now, also: also(row.id) }
+			{ actor, now, source: 'demo', also: also(row.id) }
 		);
 		row.version = saved.version;
 	}
@@ -249,7 +245,7 @@ export async function saveDemoEvents(db, { events, actor, now, tables }) {
 					slug: `${row.slug.slice(0, 80).replace(/-+$/, '')}-baja-${row.id}`,
 					deleted: true
 				},
-				{ actor, now, also: also(row.id) }
+				{ actor, now, source: 'demo', also: also(row.id) }
 			);
 			return true;
 		} catch (error) {
@@ -290,7 +286,7 @@ export async function saveDemoEvents(db, { events, actor, now, tables }) {
 				edges,
 				visibility: mapped.visibility
 			},
-			{ actor, now, also: also(row?.id ?? null) }
+			{ actor, now, source: 'demo', also: also(row?.id ?? null) }
 		);
 		if (row) holderOf.delete(row.slug);
 		else out.created++;

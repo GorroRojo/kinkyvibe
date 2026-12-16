@@ -154,6 +154,10 @@ Lo que no se ve pero se oye. Nada de esto cambia cómo se ve la página.
 - **Foco**: cuando lo que se tocó desaparece (un paso nuevo, un formulario que se abre), el foco
   va al primer campo nuevo (/ingresar, «¿Es tu perfil?»). Los diálogos (modal de edad, hoja «Más»
   del panel) reciben el foco, no dejan salir con Tab y lo devuelven al cerrarse.
+- **Tablas que se desplazan**: en el panel, una `.kv-table-wrap` que no entra a lo ancho se vuelve
+  sola una región con nombre que recibe el foco (`use:scrollableTables` en el layout del panel,
+  `$lib/admin/scrollableTables.js`): con el teclado se llega y se mueve con ← y →. El nombre sale
+  del `<caption>` o del título de su tarjeta; no hace falta poner nada a mano.
 - **Una sola forma de decir un estado**: un botón que cambia su texto («Seguir» / «Dejar de
   seguir») no lleva además `aria-pressed`; uno con texto fijo que se prende y se apaga, sí.
 - **Estructura**: un solo `<main>` (el del layout); cada `<nav>` con nombre; `<dl>` solo con `dt`
@@ -334,8 +338,10 @@ elección de gorrite sobre el prototipo «Filtros en el celu» (#283):
 - **Sin etiquetas que no cambian nada** (#17): ni la barra ni el árbol ofrecen una etiqueta que
   tienen todas las publicaciones a la vista, contando sus hijas como filtra `filterPosts` («BDSM»
   después de «seguridad», si todo lo de seguridad es de BDSM; `tagCoverage` de
-  `$lib/utils/postSearch.js`). Salvo las elegidas y, en el árbol, las hijas de una elegida y las
-  madres con hijas a la vista (abren su grupo, aunque sumarlas no cambie nada). Con un solo
+  `$lib/utils/postSearch.js`). Salvo las elegidas y, en el árbol, las hijas de una elegida. Una
+  madre que no cambiaría nada tampoco muestra su chip en el árbol: sus hijas a la vista van
+  sueltas, en la fila de su grupo (`tagsWithoutEffect`, que PostList deja en `$redundantTags` y
+  lee TagGroup; «idioma» en material, donde todo es en español o en inglés). Con un solo
   resultado, la barra sigue mostrando sus etiquetas.
 
 Lo controlan `src/lib/components/PostList.test.js`, `TagSearch.test.js`,

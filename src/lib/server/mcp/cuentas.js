@@ -12,13 +12,12 @@ import { getAccountDetail, isAccountId, listAccounts } from '$lib/server/admin/c
 import { normalizeEmail } from '$lib/server/cuentas/accounts.js';
 import { ordersForAccount } from '$lib/server/cuentas/orders.js';
 import { orderReference } from '$lib/utils/tickets.js';
+import { arClock } from '$lib/utils/dates.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
 /** @typedef {import('./tools.js').ToolOutput} ToolOutput */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Argentina: UTC−3 todo el año. */
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 
 /** @param {unknown} t */
 const iso = (t) =>
@@ -251,7 +250,7 @@ async function accountDetail(ctx, query) {
  * @param {number} t
  */
 export function weekOf(t) {
-	const local = new Date(t - AR_OFFSET_MS);
+	const local = arClock(t);
 	const back = (local.getUTCDay() + 6) % 7;
 	return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - back))
 		.toISOString()
