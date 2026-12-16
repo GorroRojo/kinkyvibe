@@ -20,7 +20,8 @@
  *   {@link tiendaOrderSummary} (número, total, productos y cantidades) y {@link tiendaBuyerDetail}
  *   (nombre, mail y forma de envío). Nunca el teléfono, el documento, la dirección, los ids o
  *   tokens del pago. Además la orden se pide a la API solo con esos campos (`ORDER_FIELDS`).
- * - **Nada se guarda de la orden**: solo la marca de lo ya enviado en `telegram_admin_sent`
+ * - **Los avisos no guardan nada de la orden** (el espejo de órdenes, ./pedidos.js, guarda aparte
+ *   lo de su propia lista cerrada): solo la marca de lo ya enviado en `telegram_admin_sent`
  *   (`tienda-venta:<id>`, `tienda-baja:<id>`, `tienda-reembolso-parcial:<id>`,
  *   `tienda-sin-stock:<día>:<id del producto>`, `resumen:<día>:tienda`), que se borra a los 30
  *   días. Los avisos de la tienda se repiten y llegan desordenados: cada uno vuelve a pedir la
@@ -45,6 +46,7 @@ import { botText, botTextOverrides } from '$lib/server/telegram/texts.js';
 import { arDayKey } from '$lib/utils/dates.js';
 import { formatARS } from '$lib/utils/money.js';
 import { PER_PAGE } from './api.js';
+import { mirrorOrder } from './pedidos.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('./api.js').ApiOrder} ApiOrder */
@@ -579,8 +581,10 @@ export const stockOutNotifier = (platform, db, origin) => (products) =>
 	});
 
 /**
- * El `onOrder` del webhook (./webhook.js): vuelve a pedir la orden y avisa lo que toque, en
- * segundo plano (la tienda espera la respuesta 3 segundos).
+ * El `onOrder` del webhook (./webhook.js): vuelve a pedir la orden, la guarda en el espejo de
+ * órdenes (./pedidos.js) y avisa lo que toque, en segundo plano (la tienda espera la respuesta 3
+ * segundos). La orden se pide una sola vez: los avisos usan la misma. Si guardarla falla (por
+ * ejemplo, sin la migración 0095), los avisos salen igual.
  *
  * @param {App.Platform | undefined} platform
  * @param {D1Database} db
@@ -589,6 +593,13 @@ export const stockOutNotifier = (platform, db, origin) => (products) =>
  */
 export const orderEventHandler = (platform, db, api) => (id, event) => {
 	void inBackground(platform, `aviso ${event} de una orden`, async () => {
-		await handleTiendaOrderEvent({ api, id, event, ctx: await tiendaCtx(db) });
+		const ctx = await tiendaCtx(db);
+		const order = await api.getOrder(id);
+		try {
+			await mirrorOrder(db, id, order, ctx.now);
+		} catch (error) {
+			console.error('[tienda] no se pudo guardar la orden', /** @type {Error} */ (error)?.name);
+		}
+		await handleTiendaOrderEvent({ api: { ...api, getOrder: async () => order }, id, event, ctx });
 	});
 };

@@ -201,3 +201,5 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
   avisos de la tienda solo dicen «cambió» y se vuelve a pedir el producto (16/12)
 - [0067](0067-avisos-de-la-tienda.md): Avisos de la tienda a admins por Telegram (ventas con nombre,
   mail y envío; bajas; sin stock; resumen diario), sin guardar órdenes (16/12)
+- [0069](0069-pedidos-de-la-tienda.md): Las órdenes de la tienda se guardan en D1 (solo nombre y mail
+  de quien compró), Ventas › Tienda › Ventas y «Compras en la tienda» en la ficha, solo admins (16/12)

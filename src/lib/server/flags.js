@@ -230,6 +230,19 @@ export const FLAGS = Object.freeze({
 			'`npm run dev`. Sin migración.',
 		envVar: 'CARRUSEL_PORTADA_ENABLED'
 	},
+	tienda_compradores: {
+		label: 'Tienda: compras en la ficha',
+		description:
+			'En la ficha de una persona (Comunidad › Personas y Comunidad › Cuentas), «Compras en la ' +
+			'tienda» lista las órdenes de la tienda online hechas con su mail: fecha, número, productos, ' +
+			'total y estado. Solo lo ven les admins: nunca la persona, ni organizadores, ni el bot. ' +
+			'Apagado, la ficha no muestra nada de la tienda.',
+		tech:
+			'docs/tienda.md («Pedidos») y docs/cuentas.md, decisión 0069. Lee el espejo de órdenes ' +
+			'(tienda_pedidos, migración 0095), por el mail en minúsculas. También suma ' +
+			'`compras_en_la_tienda` a la lectura `persona` del conector de Claude.',
+		envVar: 'TIENDA_COMPRADORES_ENABLED'
+	},
 	tienda: {
 		label: 'Tienda: espejo de productos',
 		description:
@@ -237,8 +250,9 @@ export const FLAGS = Object.freeze({
 			'sitio y muestra un informe: las marcas parecidas (para ver las repetidas), cuáles tienen ' +
 			'perfil en Amigues y qué material enlaza a productos de la tienda, con su stock y su precio. ' +
 			'Con el bot de admins prendido, manda por Telegram los avisos de la tienda que cada admin ' +
-			'elija en «🔔 Mis avisos» (ventas, sin stock). Solo lee la tienda: no cambia nada allá. ' +
-			'Apagado, no se sincroniza nada y los avisos de la tienda se ignoran.',
+			'elija en «🔔 Mis avisos» (ventas, sin stock). También guarda una copia de las órdenes, con ' +
+			'el nombre y el mail de quien compró, para Ventas › Tienda › Ventas. Solo lee la tienda: no ' +
+			'cambia nada allá. Apagado, no se sincroniza nada y los avisos de la tienda se ignoran.',
 		tech:
 			'docs/tienda.md. Migración 0092 (tienda_productos). Variables TIENDANUBE_TOKEN (secreto) y ' +
 			'TIENDANUBE_STORE_ID; TIENDANUBE_APP_SECRET opcional (firma de los avisos). ' +
