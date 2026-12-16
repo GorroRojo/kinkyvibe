@@ -57,19 +57,26 @@ async function mpFetch(client, path, init = {}) {
 }
 
 /**
- * Reembolso TOTAL de un pago (`POST /v1/payments/{id}/refunds` con el body vacío, según la doc de
- * Checkout Pro). Con `X-Idempotency-Key`, así un doble click no reembolsa dos veces.
+ * Reembolso de un pago (`POST /v1/payments/{id}/refunds`): TOTAL con el body vacío, según la doc
+ * de Checkout Pro, o PARCIAL con `amount` (`{ "amount": 2000 }`, en pesos; la diferencia al pasar
+ * una compra a un evento más barato, orderMove.js). Con `X-Idempotency-Key`, así un doble click no
+ * reembolsa dos veces.
  *
  * @param {MPClient} client
  * @param {string} paymentId
  * @param {string} idempotencyKey
+ * @param {number} [amount] solo para un reembolso parcial: entero > 0
  * @returns {Promise<{ id: number | string, status?: string, amount?: number }>}
  */
-export async function refundPayment(client, paymentId, idempotencyKey) {
+export async function refundPayment(client, paymentId, idempotencyKey, amount) {
 	if (!/^\d{1,30}$/.test(paymentId)) throw new Error('id de pago inválido');
+	if (amount !== undefined && !(Number.isSafeInteger(amount) && amount > 0)) {
+		throw new Error('monto de reembolso inválido');
+	}
 	return mpFetch(client, `/v1/payments/${paymentId}/refunds`, {
 		method: 'POST',
-		headers: { 'X-Idempotency-Key': idempotencyKey }
+		headers: { 'X-Idempotency-Key': idempotencyKey },
+		...(amount === undefined ? {} : { body: JSON.stringify({ amount }) })
 	});
 }
 

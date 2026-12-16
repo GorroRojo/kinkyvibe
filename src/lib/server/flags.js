@@ -76,8 +76,9 @@ export const FLAGS = Object.freeze({
 	telegram_enriquecido: {
 		label: 'Telegram: mensajes enriquecidos y compartir',
 		description:
-			'Cuando el bot manda algo del sitio (una entrada de la Kinkipedia, un material, un evento), ' +
-			'el contenido se lee adentro del chat, con «Ver en el sitio» abajo. En la Mini App del ' +
+			'En el chat del bot, la tarjeta de algo del sitio (una entrada de la Kinkipedia, un ' +
+			'material, un evento que ya pasó) llega como mensaje enriquecido: la foto arriba, el resumen ' +
+			'y las etiquetas, con «Ver en el sitio» abajo. En la Mini App del ' +
 			'calendario, cada evento tiene «Mandar a un chat», y el evento mandado trae un botón que ' +
 			'abre el calendario justo en ese evento. Solo lo público, lo mismo que el sitio sin cuenta. ' +
 			'Necesita el bot prendido. Apagado, el bot manda las tarjetas de siempre.',

@@ -20,7 +20,8 @@ import { stripMarks } from './text.js';
  * @prop {string[]} [a] - autores
  * @prop {string} [d] - fecha de inicio (eventos) o publicación
  * @prop {string} [e] - fecha de fin (eventos)
- * @prop {string} [b] - cuerpo en texto plano (truncado)
+ * @prop {string} [b] - cuerpo en texto plano (recortado en el índice, con «…»; entero después de
+ *   sumarle la segunda parte, {@link extendIndex})
  * @prop {string[]} [k] - otros nombres (aka) para entradas de la Kinkipedia
  * @prop {string} [i] - ícono (emoji) de la etiqueta, para entradas de la Kinkipedia y series
  * @prop {string} [l] - lugar de un evento: nombre, barrio y ciudad, lo que muestra su página
@@ -34,6 +35,14 @@ import { stripMarks } from './text.js';
  * @prop {Record<string, string[]>} tags - tag id -> [nombre visible, ...alias]
  * @prop {Record<string, string[]>} [p] - tag id -> sus madres (sin `root`), para buscar una
  *   etiqueta con su árbol (`#cuerdas` trae lo de sus hijas)
+ */
+
+/**
+ * La segunda parte del índice (/api/search-index-rest.json, docs/buscar.md): el resto del cuerpo
+ * de cada doc que el índice recortó.
+ * @typedef {Object} RawSearchRest
+ * @prop {number} v - versión del formato
+ * @prop {Record<string, [number, string]>} b - href -> [largo de su `b` en el índice, el resto]
  */
 
 /* ------------------------------------------------------------------ */
@@ -212,6 +221,7 @@ function fieldsWeight(mask) {
  * @prop {Record<string, string[]>} tags
  * @prop {Record<string, string[]>} parents - tag id -> sus madres
  * @prop {string[]} [texts] - el texto entero de cada doc, armado al usarlo (frases y exclusiones)
+ * @prop {boolean} [full] - ya tiene la segunda parte (los cuerpos enteros)
  */
 
 /**
@@ -246,6 +256,40 @@ export function prepareIndex(raw) {
 		add(i, d.b ?? '', BODY);
 	});
 	return { docs: raw.docs, postings, vocab: [...postings.keys()], tags, parents: raw.p ?? {} };
+}
+
+/**
+ * Le suma al índice la segunda parte (el resto de los cuerpos recortados): devuelve otro índice,
+ * con esos docs con el cuerpo entero y sus palabras nuevas como cuerpo. El que recibe no cambia.
+ * Un resto cuyo doc no está, o cambió entre una descarga y la otra (otro largo), no se suma.
+ * @param {PreparedIndex} index
+ * @param {RawSearchRest} rest
+ * @returns {PreparedIndex}
+ */
+export function extendIndex(index, rest) {
+	const tails = rest?.b ?? {};
+	const postings = new Map(index.postings);
+	/** Las listas ya copiadas (las demás siguen siendo las del índice que llegó). */
+	const copied = new Set();
+	let changed = false;
+	const docs = index.docs.map((d, i) => {
+		const entry = Object.hasOwn(tails, d.h) ? tails[d.h] : undefined;
+		const b = d.b ?? '';
+		if (!entry || entry[0] !== b.length || !b.endsWith('…') || typeof entry[1] !== 'string') {
+			return d;
+		}
+		changed = true;
+		for (const w of tokenize(entry[1])) {
+			let p = postings.get(w);
+			if (!p) postings.set(w, (p = new Map()));
+			else if (!copied.has(w)) postings.set(w, (p = new Map(p)));
+			copied.add(w);
+			p.set(i, (p.get(i) ?? 0) | BODY);
+		}
+		return { ...d, b: b.slice(0, -1) + entry[1] };
+	});
+	if (!changed) return { ...index, full: true };
+	return { ...index, docs, postings, vocab: [...postings.keys()], texts: undefined, full: true };
 }
 
 /**

@@ -530,9 +530,10 @@ export function sectionTagsScreen(section, view) {
  * @param {{ hash: string, page: number }} at
  * @param {ScreenCtx} ctx
  * @param {InlineSource['extras']} extras
+ * @param {InlineSource['prepared']['tags']} [tagNames] los nombres visibles de las etiquetas
  * @returns {Screen | null}
  */
-export function sectionDocScreen(section, view, { hash, page }, ctx, extras) {
+export function sectionDocScreen(section, view, { hash, page }, ctx, extras, tagNames) {
 	const doc = view.all.find((d) => docHash(d) === hash);
 	if (!doc) return null;
 	const tag = view.tag?.hash;
@@ -540,5 +541,5 @@ export function sectionDocScreen(section, view, { hash, page }, ctx, extras) {
 		text: botText('inicio.boton_volver'),
 		callback_data: encodeNav({ screen: 'section', section, page, ...(tag ? { tag } : {}) })
 	};
-	return docScreen(doc, extras.get(doc.h), ctx, { back });
+	return docScreen(doc, extras.get(doc.h), ctx, { back, tagNames });
 }

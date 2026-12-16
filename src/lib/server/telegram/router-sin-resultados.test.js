@@ -93,10 +93,27 @@ describe('la respuesta sin resultados', () => {
 		);
 	});
 
-	it('en un grupo: sin «Seguir», con lo demás', async () => {
-		const p = await planUpdate(msg('/buscar shibari', GROUP), deps());
+	it('en un grupo: «⭐ Seguir ↗» es un link al privado (sin `sf:`), con lo demás', async () => {
+		const p = await planUpdate(msg('/buscar kinbaku', GROUP), deps());
 		expect(JSON.stringify(p)).not.toContain('sf:');
 		expect(buttons(p).map((/** @type {any} */ b) => b.callback_data)).toContain('q:0:nudos');
+		expect(buttons(p).map((/** @type {any} */ b) => b.url)).toContain(
+			'https://t.me/BotDePrueba?start=et-shibari'
+		);
+	});
+
+	it('ese link (`/start et-shibari`) busca la etiqueta en privado, con «⭐ Seguir»', async () => {
+		const usage = { add: vi.fn() };
+		const p = await planUpdate(msg('/start et-shibari'), deps(fakeFollows(), { usage }));
+		expect(step(p).text).toContain(renderBotText('sitio.sin_resultados', { busqueda: 'shibari' }));
+		expect(buttons(p).map((/** @type {any} */ b) => b.callback_data)).toContain(FOLLOW);
+		// No cuenta como otra búsqueda sin resultados (ya se contó en el grupo).
+		expect(usage.add).not.toHaveBeenCalledWith('sin_resultados', expect.anything());
+	});
+
+	it('un `et-` que no es una etiqueta: «no disponible»', async () => {
+		const p = await planUpdate(msg('/start et-no-existe'), deps());
+		expect(step(p).text).toContain(renderBotText('errores.no_disponible'));
 	});
 
 	it('sin el árbol de etiquetas (o si falla): sugiere igual, sin «Seguir»', async () => {

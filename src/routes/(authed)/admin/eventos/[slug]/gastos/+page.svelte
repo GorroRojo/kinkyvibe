@@ -385,6 +385,13 @@
 					<span>Ingresos por entradas</span>
 					<strong class="num">{formatARS(result.ticketIncome)}</strong>
 				</p>
+				{#if income.partial?.orders}
+					<p class="muted small">
+						Ya se restaron {formatARS(income.partial.amount)} devueltos de {income.partial.orders}
+						{income.partial.orders === 1 ? 'compra que sigue' : 'compras que siguen'} en pie (reembolsos
+						parciales o la diferencia de un pase a otro evento).
+					</p>
+				{/if}
 				{#if income.refunded.orders || income.awaiting.orders}
 					<p class="muted small">
 						{#if income.refunded.orders}No cuentan {income.refunded.orders}
