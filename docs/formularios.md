@@ -466,6 +466,9 @@ En las preguntas de inscripción, `?/saveFields`
 (`saveFieldsAction`) guarda la lista en `signup_fields` como siempre: las que traen su id se
 editan si cambiaron, las nuevas se crean, las que se sacaron se borran (suave, se recuperan desde
 Actividad) y el orden va a `position` (las que ya había quedan en el orden que tenían).
+`tests/tickets/preguntas.spec.js` (Playwright, `playwright.tickets.config.js`) lo recorre en la
+pestaña Preguntas de un evento: agregar dos, la vista previa, guardar, «Bajar», la vista
+«Respuestas» de Órdenes y sacar una (con la confirmación).
 
 ## Dónde está el código
 

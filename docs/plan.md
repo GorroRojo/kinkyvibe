@@ -206,6 +206,7 @@ CI) va en la fase 0.
 - `hora-con-zona` · fase 0 · algún día · sitio · Mostrar la zona horaria (ART / UTC−3) al lado de las horas, en todo el sitio y no solo en las vistas previas (gorrite, 3/11: «quizás es algo más general»)
 - `calendario-carrusel` · fase 0 · hecho · sitio · Vuelve la fila de próximos eventos del calendario · #227
 - `evento-queda-grabado` · fase 0 · hecho · sitio · «¿Queda grabado?» en los eventos online (`grabado:`, en `extra`): select en «Lugar» del formulario de eventos (crear, duplicar y editar, solo si el evento es online), la línea abajo de «Online» en la página del evento y, en los posts de Instagram, «Actividad online sincrónica» con «Queda grabado» o «No queda grabado» abajo, como los escribe quien arma los posts; los mails, el .ics y los volantes no lo dicen · [amigues.md](amigues.md), [panel.md](panel.md#instagram)
+- `sin-js` · fase 0 · en curso · sitio · El sitio público sin JavaScript («KinkyVibe.ar 2.0»: «sin javascript no anda o se rompen los estilos»): la auditoría del 14/12 dio que las páginas, los estilos y el menú de abajo andan igual sin JS (todo sale del servidor); lo que no andaba eran los botones que solo funcionan con JS. Hecho: esos botones no se muestran sin JS (`.js-only`) y «Ver más» de las listas lleva a la lista entera (`?ver=todo`). Queda (decide gorrite, ver Mesa): buscador sin JS, filtros por `?tags=` desde el servidor, «N más...» de la Kinkipedia, «Ver N pasados» de un evento, el aviso de +18 sin JS · [estilo.md](estilo.md#sin-javascript)
 
 ### Estándares web y SEO
 
@@ -506,7 +507,8 @@ CI) va en la fase 0.
 
 ## Fase 8
 
-- `tienda` · fase 8 · algún día · tienda · La tienda: sin decidir qué se vende ni con qué · nav: tienda
+- `tienda` · fase 8 · en curso · tienda · Espejo de los productos de Tiendanube en D1 (cron de la noche, «Sincronizar ahora» y avisos de la tienda) e informe en Ventas › Tienda: marcas repetidas, perfiles y material que enlaza a productos; solo lectura, interruptor `tienda` apagado; falta que gorrite cargue las variables y aplique la migración 0092 · [tienda.md](tienda.md) · [0066](decisiones/0066-espejo-de-la-tienda.md)
+- `tienda-marcas` · fase 8 · algún día · tienda · Unificar las marcas repetidas en la tienda desde el panel, con vista previa y aplicar (depende de: tienda) · [tienda.md](tienda.md)
 
 ## Descartado
 

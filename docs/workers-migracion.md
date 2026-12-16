@@ -52,6 +52,8 @@ archivos; lo único nuevo es `POST /api/cron/backup`, que en Pages responde 503)
     visitas, la limpieza de las sesiones de cuentas que ya no tienen cookie
     ([cuentas.md](cuentas.md)) y la copia de la biblioteca al bucket `kinkyvibe-media-copia`
     (binding `MEDIA_COPIA`; [imagenes.md](imagenes.md#copia-de-la-biblioteca-y-bloqueo-contra-borrados)).
+    Al final, la sincronización del espejo de la tienda (`POST /api/cron/tienda`, solo con el
+    interruptor `tienda` prendido; [tienda.md](tienda.md)).
   - `15 21 * * *` (18:15 en Argentina) → cotización del dólar MEP para PayPal ([propinas.md](propinas.md)).
   - `41 * * * *` → vigilancia: le pasa `POST /api/cron/vigilancia` al fetch de SvelteKit, que mira
     que los otros crons anden y borra los conteos de errores viejos

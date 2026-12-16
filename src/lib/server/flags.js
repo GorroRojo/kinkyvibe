@@ -244,6 +244,21 @@ export const FLAGS = Object.freeze({
 			'lista de rutas y acciones permitidas se controla en hooks.server.js, antes de cada pedido ' +
 			'al panel. Sin migración.',
 		envVar: 'ROL_ORGANIZADORE_ENABLED'
+	},
+	tienda: {
+		label: 'Tienda: espejo de productos',
+		description:
+			'Ventas › Tienda trae los productos de la tienda online (Tiendanube) a una copia en el ' +
+			'sitio y muestra un informe: las marcas parecidas (para ver las repetidas), cuáles tienen ' +
+			'perfil en Amigues y qué material enlaza a productos de la tienda, con su stock y su precio. ' +
+			'Solo lee la tienda: no cambia nada allá. Apagado, no se sincroniza nada y los avisos de la ' +
+			'tienda se ignoran.',
+		tech:
+			'docs/tienda.md. Migración 0092 (tienda_productos). Variables TIENDANUBE_TOKEN (secreto) y ' +
+			'TIENDANUBE_STORE_ID; TIENDANUBE_APP_SECRET opcional (firma de los avisos). ' +
+			'/api/tienda/webhook, /api/cron/tienda (desde el cron de las 06:00 UTC) y ' +
+			'src/lib/server/tienda/.',
+		envVar: 'TIENDA_ENABLED'
 	}
 });
 
@@ -463,6 +478,15 @@ export function carruselPortadaEnabled(platform) {
  */
 export function rolOrganizadoreEnabled(platform) {
 	return isFlagOn(getDB(platform), 'rol_organizadore');
+}
+
+/**
+ * Atajo para las rutas: ¿está prendido el espejo de la tienda? (docs/tienda.md).
+ *
+ * @param {App.Platform | undefined} platform
+ */
+export function tiendaEnabled(platform) {
+	return isFlagOn(getDB(platform), 'tienda');
 }
 
 /**
