@@ -33,7 +33,8 @@ import { ENLAZA_EDGE_DEF, deriveEnlaza } from '../enlaces.js';
  *   wiki_summary?: string,
  *   wiki_authors?: string[],
  *   wiki_tags?: string[],
- *   wiki_body_html?: 'libre' | 'corta'
+ *   wiki_body_html?: 'libre' | 'corta',
+ *   tienda_categorias?: string[]
  * }} EtiquetaData
  */
 
@@ -85,7 +86,11 @@ const etiqueta = {
 			kind: 'option',
 			label: 'HTML del texto de la wiki',
 			options: ['libre', 'corta']
-		}
+		},
+		// Las categorías de la tienda vinculadas al término (sus ids en Tiendanube, como texto): la
+		// página de la Kinkipedia muestra «En la tienda» con sus productos con stock (interruptor
+		// `tienda`, docs/tienda.md).
+		tienda_categorias: { kind: 'list', label: 'Categorías de la tienda', max: 10 }
 	},
 	edges: {
 		hijo_de: { label: 'Etiqueta madre', to: [TAG_TYPE] },
@@ -111,6 +116,14 @@ const etiqueta = {
 				path: 'color',
 				message: 'Color: un nombre (darkblue), un código (#ff4444) o una variable (var(--1))'
 			});
+		}
+		for (const id of /** @type {string[]} */ (data.tienda_categorias ?? [])) {
+			if (!/^\d{1,20}$/.test(id)) {
+				errors.push({
+					path: 'tienda_categorias',
+					message: `Categorías de la tienda: «${id}» no es un id`
+				});
+			}
 		}
 		if (data.image !== undefined && !IMAGE_KEY.test(String(data.image))) {
 			errors.push({

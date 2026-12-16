@@ -51,6 +51,11 @@ anda; la variable `PERFILES_PUBLICOS_ENABLED` ya no hace nada.
   la base (publica al guardar, con aviso de conflicto), con su imagen elegida en el selector de la
   biblioteca (R2, edge `avatar`, [imagenes.md](imagenes.md)); también **Perfiles → Clasificar**
   (la clasificación «a confirmar») y **Eventos → Lugares**. La dirección vieja `/edit/amigues/<ficha>` lleva al editor.
+- **«En la tienda»** (interruptor `tienda`): un perfil puede nombrar sus marcas de la tienda en
+  «Marcas en la tienda» (`tienda_marcas`, en el editor del panel o con «Vincular» en Ventas ›
+  Tienda); su página muestra hasta 8 productos publicados y con stock de esas marcas, del espejo de
+  la tienda. Las cuentas que lo gestionan no lo editan desde Mi rincón. Ver
+  [tienda.md](tienda.md#en-el-sitio).
 
 ## Solo la base
 

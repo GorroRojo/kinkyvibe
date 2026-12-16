@@ -57,7 +57,8 @@ import { ENLAZA_EDGE_DEF, deriveEnlaza } from '../enlaces.js';
  *   lng?: number,
  *   accessibility?: string,
  *   how_to_get_there?: string,
- *   venue_privacy?: 'public' | 'name' | 'address' | 'area' | 'hidden'
+ *   venue_privacy?: 'public' | 'name' | 'address' | 'area' | 'hidden',
+ *   tienda_marcas?: string[]
  * }} PerfilData
  */
 
@@ -204,6 +205,9 @@ const perfil = {
 		// para quien entra, pero con `noindex`, fuera del sitemap y de IndexNow (docs/amigues.md).
 		noindex: { kind: 'boolean', label: 'No aparecer en buscadores' },
 		show_members: { kind: 'boolean', label: 'Mostrar integrantes' },
+		// Las marcas del perfil en la tienda, como están escritas allá: la página muestra «En la
+		// tienda» con sus productos con stock (interruptor `tienda`, docs/tienda.md).
+		tienda_marcas: { kind: 'list', label: 'Marcas en la tienda', max: 10 },
 		// Solo lugares.
 		address: { kind: 'text', label: 'Dirección', max: 300 },
 		area: { kind: 'text', label: 'Barrio', max: 100 },

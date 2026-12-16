@@ -124,6 +124,51 @@
 		</Card>
 	{/if}
 
+	<!-- «En la tienda» (interruptor `tienda`, docs/tienda.md): con el interruptor apagado, `null`. -->
+	{#if data.tienda}
+		<Card title="En la tienda">
+			{#if form?.tienda}
+				<p class="kv-flash" class:bad={!form.tienda.ok} role="status">{form.tienda.message}</p>
+			{/if}
+			{#if data.tienda.categories.length}
+				<form
+					method="POST"
+					action="?/tienda"
+					class="kv-form"
+					use:enhance={() =>
+						async ({ update }) =>
+							update({ reset: false })}
+				>
+					<input type="hidden" name="version" value={data.tienda.version} />
+					<label class="kv-field">
+						<span>Categorías de la tienda</span>
+						<select name="categoria" multiple size="8">
+							{#each data.tienda.categories as c (c.id)}
+								<option value={c.id} selected={data.tienda.linked.includes(c.id)}
+									>{c.name} ({c.visible} con stock)</option
+								>
+							{/each}
+						</select>
+						<small
+							>La página muestra «En la tienda» con hasta 8 productos con stock de estas categorías.
+							Para elegir más de una, tocalas con Ctrl (⌘ en Mac); para sacarlas todas, guardá sin
+							ninguna elegida.</small
+						>
+					</label>
+					<div class="kv-row">
+						<button class="kv-btn" type="submit">Guardar categorías</button>
+					</div>
+				</form>
+			{:else}
+				<p class="kv-note">
+					Todavía no hay productos de la tienda en el sitio: se sincronizan en <a
+						href="/admin/ventas/tienda">Ventas › Tienda</a
+					>.
+				</p>
+			{/if}
+		</Card>
+	{/if}
+
 	<!-- Visitas de la página de la Kinkipedia (docs/analiticas.md, «Visitas de una página»). -->
 	<PageVisitsCard visits={data.visits} />
 </div>

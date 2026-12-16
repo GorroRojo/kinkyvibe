@@ -15,6 +15,7 @@
 	import ClaimProfile from './ClaimProfile.svelte';
 	import { KIND_LABELS, contactItems } from '$lib/utils/perfiles.js';
 	import { absoluteUrl } from '$lib/utils/jsonLd.js';
+	import EnLaTienda from '$lib/components/tienda/EnLaTienda.svelte';
 
 	/** @type {any} */
 	export let data;
@@ -151,6 +152,9 @@
 		</section>
 	{/if}
 </article>
+
+<!-- «En la tienda» (interruptor `tienda`): los productos con stock de sus marcas; sin nada, no se ve. -->
+<EnLaTienda showcase={data.tienda} />
 
 {#if data.claim}
 	<ClaimProfile state={data.claim.state} result={claimResult} />

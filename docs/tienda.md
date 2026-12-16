@@ -25,8 +25,38 @@ Todo va detrás del interruptor `tienda` (apagado por defecto; [interruptores.md
   - cada marca contra los perfiles de Amigues («tiene perfil» / «sin perfil»);
   - el material que enlaza a productos de la tienda, con stock y precio, y los links que no llevan
     a ningún producto.
+- **«En la tienda»** en el sitio: los perfiles y la Kinkipedia muestran productos con stock (abajo,
+  «En el sitio»).
 - **Nunca escribe en la tienda.** Renombrar marcas viene después, con vista previa y aplicar
   (ítem `tienda-marcas` del [plan](plan.md)).
+
+## En el sitio
+
+Ítem `tienda-perfiles` del [plan](plan.md). Código: `src/lib/server/tienda/vidriera.js` y
+`src/lib/components/tienda/EnLaTienda.svelte`.
+
+- **Perfiles**: en el editor del perfil (Comunidad › Perfiles), **«Marcas en la tienda»** (una por
+  línea, como están escritas en la tienda; `data.tienda_marcas`, sin migración, hasta 10). En el
+  informe, cada marca con un perfil parecido (por el nombre o por un link) tiene **«Vincular»**, que
+  la suma a ese campo (con historial, como guardar en el editor); la que ya está dice «vinculado».
+  Solo admins: Mi rincón no lo edita.
+- **Kinkipedia**: en Etiquetas › «Entrada de la Kinkipedia», la tarjeta **«En la tienda»** (solo
+  con el interruptor prendido) elige categorías de la tienda de las que tiene el espejo
+  (`data.tienda_categorias` de la etiqueta: sus ids de Tiendanube, hasta 10).
+- La página del perfil (`/amigues/<…>`) y la del término (`/wiki/<…>`) muestran **«En la tienda»**:
+  hasta 8 productos **publicados y con stock** (sin límite o más de 0), los últimos que cambiaron,
+  con foto (la de 480 px del CDN de la tienda), nombre, precio y link al producto, y **«Ver todo en
+  la tienda»**: la búsqueda de la tienda (`/search/?q=`) con la primera marca o el nombre de la
+  primera categoría (la búsqueda de Tiendanube encuentra por marca; el espejo no guarda la dirección
+  de las categorías). Sin productos con stock, o con el interruptor apagado, no se ve nada.
+- **Solo lee el espejo**, nunca la tienda, y en **una consulta** por página, en la misma ida a la
+  base que el resto de la página (las tandas automáticas): la del perfil, por `brand_key` (índice
+  de la migración 0096; sin aplicarla anda igual, recorriendo la tabla); la del término, con las
+  categorías de la etiqueta (por el índice de `key`) y los productos (recorre el espejo, unas 1.200
+  filas). Si la consulta falla, la página sale sin la sección. Sin JavaScript anda igual (son
+  links).
+- **Material**: los links a productos quedan como están aunque el producto se quede sin stock o ya
+  no exista (la página del material no lee el espejo); el informe los marca.
 
 ## Avisos a admins
 
@@ -143,5 +173,8 @@ base64) y la forma exacta de `categories` con `fields`.
   mayúsculas, tildes, espacios ni signos, o con 1 letra de diferencia, 2 en las de 12 letras o
   más; las de menos de 5, solo iguales).
 - `src/lib/server/tienda/reporte.js` y `src/routes/(authed)/admin/ventas/tienda/`: el informe.
+- `src/lib/server/tienda/vidriera.js`: «En la tienda» (perfiles y Kinkipedia);
+  `src/lib/server/tienda/vincular.js`: «Vincular»; `src/lib/server/etiquetas/tienda.js`: las
+  categorías de una etiqueta.
 - `src/routes/api/cron/tienda/+server.js`: la sincronización del cron (`runTiendaSync` en
   `src/lib/server/scheduled.js`).

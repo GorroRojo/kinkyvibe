@@ -221,6 +221,16 @@
 	</div>
 
 	<label class="kv-field">
+		<span>Marcas en la tienda (una por línea)</span>
+		<textarea name="tienda_marcas" rows="2" bind:value={values.lists.tienda_marcas}></textarea>
+		<small
+			>Como están escritas en la tienda. Con la tienda prendida, la página muestra «En la tienda»
+			con sus productos con stock.</small
+		>
+		{#if err('tienda_marcas')}<small class="kv-error">{err('tienda_marcas')}</small>{/if}
+	</label>
+
+	<label class="kv-field">
 		<span>Texto de la página</span>
 		<textarea name="body" rows="12" class="mono" bind:value={values.text.body}></textarea>
 		<small

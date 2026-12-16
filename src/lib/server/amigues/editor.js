@@ -48,8 +48,14 @@ export const EDITOR_TEXT_FIELDS = Object.freeze([
 	'how_to_get_there'
 ]);
 
-/** Listas: una por línea (las etiquetas y autores también separadas por comas). */
-export const EDITOR_LIST_FIELDS = Object.freeze(['links', 'tags', 'authors']);
+/**
+ * Listas: una por línea (las etiquetas y autores también separadas por comas). `tienda_marcas`:
+ * las marcas del perfil en la tienda (docs/tienda.md), una por línea.
+ */
+export const EDITOR_LIST_FIELDS = Object.freeze(['links', 'tags', 'authors', 'tienda_marcas']);
+
+/** Las listas que van solo una por línea (una coma puede ser parte del valor). */
+const LINE_LISTS = Object.freeze(['links', 'tienda_marcas']);
 
 /** Lo que el editor no toca y queda como estaba (imágenes y fechas de la ficha vieja, avatar). */
 const KEEP_FIELDS = Object.freeze([
@@ -168,7 +174,7 @@ export function emptyFormValues(kind = 'persona') {
  * @returns {string[]}
  */
 export function parseList(key, raw) {
-	const parts = key === 'links' ? raw.split(/\r?\n/) : raw.split(/[\r\n,]+/);
+	const parts = LINE_LISTS.includes(key) ? raw.split(/\r?\n/) : raw.split(/[\r\n,]+/);
 	return parts.map((p) => p.trim()).filter(Boolean);
 }
 

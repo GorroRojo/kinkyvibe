@@ -12,6 +12,8 @@ import { seriesTagInfo } from '$lib/server/series/web.js';
 import { followButtonState } from '$lib/server/sigo/button.js';
 import { linksHere } from '$lib/server/contenido/loQueEnlaza.js';
 import { wikiCard } from '$lib/server/ogObjeto.js';
+import { tiendaEnabled } from '$lib/server/flags.js';
+import { categoryShowcase, showcaseOrNull } from '$lib/server/tienda/vidriera.js';
 
 /**
  * /wiki/<término>: la página de la wiki de esa etiqueta, desde la base (el texto de la wiki es el
@@ -48,6 +50,12 @@ export async function load({ params, platform, locals, url, request }) {
 		redirect(301, canonicalPath + url.search);
 	// «Lo que enlaza acá» (interruptor `lo_que_enlaza`), a la par de la lista. Nunca tira.
 	const linksHereP = linksHere(platform, locals, { tag: key });
+	// «En la tienda» (interruptor `tienda`): los productos con stock de las categorías de la tienda
+	// vinculadas a la etiqueta, del espejo (una consulta, a la par de la lista). Nunca tira.
+	const db = getDB(platform);
+	const tiendaP = db
+		? showcaseOrNull(tiendaEnabled(platform), () => categoryShowcase(db, key))
+		: null;
 	const children = tags.get(key)?.getAllChildren() ?? [];
 	/** @param {ProcessedPost[]} list */
 	const relatedOf = (list) =>
@@ -95,17 +103,19 @@ export async function load({ params, platform, locals, url, request }) {
 			updatedAt: entry.updatedAt ?? null
 		};
 	}
-	const [ticketStates, seriesInfo, follow, wiki, details, linksHereList] = await Promise.all([
-		// «Comprar entradas» / «Agotadas» en las tarjetas.
-		ticketStatesP,
-		seriesTagInfo(platform, locals, key, { tags, posts }).catch(logged('series')),
-		followButtonState({ platform, locals }, 'etiqueta', key, { tags }).catch(logged('sigo')),
-		// El glosario de la página: las páginas de la wiki y las descripciones y relacionadas de las
-		// etiquetas (el layout raíz manda el árbol liviano: $lib/utils/tagDetails.js).
-		siteWikiPosts(platform),
-		siteTagDetails(platform),
-		linksHereP
-	]);
+	const [ticketStates, seriesInfo, follow, wiki, details, linksHereList, tienda] =
+		await Promise.all([
+			// «Comprar entradas» / «Agotadas» en las tarjetas.
+			ticketStatesP,
+			seriesTagInfo(platform, locals, key, { tags, posts }).catch(logged('series')),
+			followButtonState({ platform, locals }, 'etiqueta', key, { tags }).catch(logged('sigo')),
+			// El glosario de la página: las páginas de la wiki y las descripciones y relacionadas de las
+			// etiquetas (el layout raíz manda el árbol liviano: $lib/utils/tagDetails.js).
+			siteWikiPosts(platform),
+			siteTagDetails(platform),
+			linksHereP,
+			tiendaP
+		]);
 	return {
 		...page,
 		...related,
@@ -116,7 +126,8 @@ export async function load({ params, platform, locals, url, request }) {
 		follow,
 		wiki,
 		siteTagDetails: details,
-		linksHere: linksHereList
+		linksHere: linksHereList,
+		tienda
 	};
 }
 
