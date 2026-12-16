@@ -65,7 +65,7 @@
 
 <svelte:window on:click={onWindowClick} on:keydown={onKey} />
 
-<div class="share" bind:this={root}>
+<div class="share js-only" bind:this={root}>
 	<button
 		type="button"
 		class="trigger"

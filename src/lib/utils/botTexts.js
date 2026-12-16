@@ -1008,6 +1008,22 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 			max: 56,
 			help: 'El bot le suma ✅ o ⬜ adelante.'
 		}),
+		f(
+			'admin.aviso_tienda_ventas',
+			'admin',
+			'button',
+			'Mis avisos: ventas de la tienda',
+			'Ventas de la tienda',
+			{ max: 56, help: 'El bot le suma ✅ o ⬜ adelante.' }
+		),
+		f(
+			'admin.aviso_tienda_stock',
+			'admin',
+			'button',
+			'Mis avisos: sin stock en la tienda',
+			'Sin stock en la tienda',
+			{ max: 56, help: 'El bot le suma ✅ o ⬜ adelante.' }
+		),
 		f('admin.prendido', 'admin', 'toast', 'Mis avisos: al prender uno', 'Prendido: {aviso}', {
 			vars: [{ name: 'aviso', label: 'el aviso', sample: 'Resumen diario' }]
 		}),
@@ -1381,6 +1397,192 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 				],
 				required: ['pendientes'],
 				help: 'Les llega a quienes prendieron «Cada venta», como mucho uno por hora. Nunca dice quién compró.'
+			}
+		),
+		// Los avisos de la tienda (docs/tienda.md, src/lib/server/tienda/avisos.js).
+		f(
+			'admin.tienda_venta',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: la orden pagada',
+			'🛍 **Venta en la tienda**: orden #{orden} · {total}',
+			{
+				vars: [
+					{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' },
+					{ name: 'total', label: 'el total de la orden', sample: '$ 23.000' }
+				],
+				required: ['orden'],
+				help: 'Abajo va una línea por producto y, en un bloque que se despliega, el nombre, el mail y el envío de quien compró.'
+			}
+		),
+		f(
+			'admin.tienda_producto',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: cada producto',
+			'• {cantidad} × {producto}',
+			{
+				vars: [
+					{ name: 'cantidad', label: 'cuántos', sample: '2' },
+					{ name: 'producto', label: 'el nombre del producto', sample: 'Libro de ejemplo' }
+				],
+				required: ['producto']
+			}
+		),
+		f(
+			'admin.tienda_productos_mas',
+			'admin',
+			'line',
+			'Avisos de la tienda: más productos de los que entran',
+			'…y {cantidad} más',
+			{
+				vars: [{ name: 'cantidad', label: 'cuántos productos más', sample: '3' }],
+				required: ['cantidad'],
+				help: 'Se muestran hasta 20 productos; el resto, en esta línea.'
+			}
+		),
+		f(
+			'admin.tienda_comprador',
+			'admin',
+			'line',
+			'Detalle de «Ventas de la tienda»: quién compró',
+			'👤 {nombre}',
+			{
+				vars: [{ name: 'nombre', label: 'el nombre de quien compró', sample: 'Persona Inventada' }],
+				required: ['nombre'],
+				help: 'En el bloque que se despliega. Solo les llega a admins que prendieron «Ventas de la tienda».'
+			}
+		),
+		f(
+			'admin.tienda_mail',
+			'admin',
+			'line',
+			'Detalle de «Ventas de la tienda»: el mail',
+			'✉️ {mail}',
+			{
+				vars: [{ name: 'mail', label: 'el mail de quien compró', sample: 'persona@example.com' }],
+				required: ['mail']
+			}
+		),
+		f(
+			'admin.tienda_envio',
+			'admin',
+			'line',
+			'Detalle de «Ventas de la tienda»: la forma de envío',
+			'🚚 {envio}',
+			{
+				vars: [
+					{ name: 'envio', label: 'la forma de envío que eligió', sample: 'Retiro en persona' }
+				],
+				required: ['envio']
+			}
+		),
+		f(
+			'admin.tienda_cancelada',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: una orden pagada que se canceló',
+			'❌ Se canceló la orden #{orden} de la tienda ({total}).',
+			{
+				vars: [
+					{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' },
+					{ name: 'total', label: 'el total de la orden', sample: '$ 23.000' }
+				],
+				required: ['orden'],
+				help: 'Solo si la orden se había pagado. Nunca dice quién compró.'
+			}
+		),
+		f(
+			'admin.tienda_reembolsada',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: una orden reembolsada',
+			'↩️ Se reembolsó la orden #{orden} de la tienda ({total}).',
+			{
+				vars: [
+					{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' },
+					{ name: 'total', label: 'el total de la orden', sample: '$ 23.000' }
+				],
+				required: ['orden'],
+				help: 'Solo si la orden se había pagado. Nunca dice quién compró.'
+			}
+		),
+		f(
+			'admin.tienda_reembolso_parcial',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: un reembolso parcial',
+			'↩️ Reembolso parcial de la orden #{orden} de la tienda ({total}).',
+			{
+				vars: [
+					{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' },
+					{ name: 'total', label: 'el total de la orden', sample: '$ 23.000' }
+				],
+				required: ['orden'],
+				help: 'Solo si la orden se había pagado. Nunca dice quién compró.'
+			}
+		),
+		f(
+			'admin.tienda_anulada',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: un pago anulado',
+			'❌ Se anuló el pago de la orden #{orden} de la tienda ({total}).',
+			{
+				vars: [
+					{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' },
+					{ name: 'total', label: 'el total de la orden', sample: '$ 23.000' }
+				],
+				required: ['orden'],
+				help: 'Solo si la orden se había pagado. Nunca dice quién compró.'
+			}
+		),
+		f(
+			'admin.tienda_sin_stock',
+			'admin',
+			'line',
+			'Aviso «Sin stock en la tienda»: el título',
+			'📦 **Se quedó sin stock en la tienda**:',
+			{ help: 'Abajo va una línea por producto (los que pasaron de tener stock a 0).' }
+		),
+		f(
+			'admin.tienda_sin_stock_producto',
+			'admin',
+			'line',
+			'Aviso «Sin stock en la tienda»: cada producto',
+			'• {producto}',
+			{
+				vars: [{ name: 'producto', label: 'el nombre del producto', sample: 'Libro de ejemplo' }],
+				required: ['producto']
+			}
+		),
+		f(
+			'admin.tienda_resumen',
+			'admin',
+			'line',
+			'Resumen diario: la tienda',
+			'🛍 **Tienda**, desde ayer a las {hora}: órdenes pagadas: {ventas} · {total}',
+			{
+				vars: [
+					{ name: 'hora', label: 'la hora del resumen', sample: '9:00' },
+					{ name: 'ventas', label: 'cuántas órdenes se pagaron', sample: '4' },
+					{ name: 'total', label: 'lo que suman', sample: '$ 92.000' }
+				],
+				required: ['ventas'],
+				help: 'Un mensaje aparte del resumen diario, a quienes lo prendieron. Solo cantidades.'
+			}
+		),
+		f(
+			'admin.tienda_sin_enviar',
+			'admin',
+			'line',
+			'Resumen diario: órdenes de la tienda pagadas sin enviar',
+			'📦 Pagadas sin enviar: {cantidad}',
+			{
+				vars: [
+					{ name: 'cantidad', label: 'cuántas órdenes pagadas todavía no salieron', sample: '2' }
+				],
+				required: ['cantidad']
 			}
 		),
 		f(
