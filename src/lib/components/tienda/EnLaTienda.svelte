@@ -51,9 +51,10 @@
 		align-items: center;
 		gap: var(--space-3xs);
 	}
+	/* Solo el margen de arriba y abajo: el de los costados lo pone `.content` (centrado). */
 	ul {
 		list-style: none;
-		margin: 0;
+		margin-block: 0;
 		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr));
@@ -117,7 +118,7 @@
 		color: var(--muted);
 	}
 	.mas {
-		margin: var(--space-xs) 0 0;
+		margin-block: var(--space-xs) 0;
 	}
 	.mas a {
 		display: inline-flex;
