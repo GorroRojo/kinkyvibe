@@ -9,7 +9,12 @@ import { requireAdmin } from '$lib/server/auth';
 import { logAdminAction } from '$lib/server/admin/audit.js';
 import { getDB, isMissingTableError, logDBError } from '$lib/server/db';
 import { tiendaEnabled } from '$lib/server/flags.js';
-import { productionWebhookUrl, tiendaApi, tiendaConfig } from '$lib/server/tienda/config.js';
+import {
+	missingTiendaVars,
+	productionWebhookUrl,
+	tiendaApi,
+	tiendaConfig
+} from '$lib/server/tienda/config.js';
 import { buildReport, loadReportInput } from '$lib/server/tienda/reporte.js';
 import { fullSync, registerWebhooks } from '$lib/server/tienda/sync.js';
 import { plural } from '$lib/utils/plural.js';
@@ -23,6 +28,7 @@ export async function load({ locals, url, platform, setHeaders }) {
 	const base = {
 		enabled: await tiendaEnabled(platform),
 		configured: Boolean(config),
+		missingVars: missingTiendaVars(),
 		signed: Boolean(config?.appSecret),
 		canConnect: productionWebhookUrl(url.origin) !== null,
 		dbAvailable: Boolean(db),

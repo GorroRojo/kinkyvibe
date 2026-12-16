@@ -48,8 +48,8 @@
 	{/if}
 	{#if !data.configured}
 		<p class="kv-flash warn">
-			Faltan las variables <code>TIENDANUBE_TOKEN</code> y <code>TIENDANUBE_STORE_ID</code> en Cloudflare:
-			sin ellas no se puede leer la tienda.
+			Falta {#each data.missingVars as name, i (name)}{i ? ' y ' : ''}<code>{name}</code>{/each} en las
+			variables del Worker en Cloudflare: sin eso no se puede leer la tienda.
 		</p>
 	{/if}
 	{#if data.missingTable}

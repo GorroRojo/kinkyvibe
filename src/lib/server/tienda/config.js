@@ -23,6 +23,21 @@ export function tiendaConfigFrom(vars) {
 	return { token, storeId, appSecret };
 }
 
+/**
+ * Qué falta para tener configuración (para el aviso del panel; nunca los valores).
+ *
+ * @param {Record<string, string | undefined>} vars
+ * @returns {string[]}
+ */
+export function missingTiendaVars(vars = env) {
+	const out = [];
+	if (!(vars.TIENDANUBE_TOKEN ?? '').trim()) out.push('TIENDANUBE_TOKEN');
+	const storeId = (vars.TIENDANUBE_STORE_ID ?? '').trim();
+	if (!storeId) out.push('TIENDANUBE_STORE_ID');
+	else if (!/^\d{1,20}$/.test(storeId)) out.push('TIENDANUBE_STORE_ID (tiene que ser un número)');
+	return out;
+}
+
 /** La configuración de este Worker, o `null`. */
 export function tiendaConfig() {
 	return tiendaConfigFrom(env);
