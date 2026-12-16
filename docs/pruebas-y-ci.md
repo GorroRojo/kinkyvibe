@@ -547,6 +547,14 @@ con `curl "http://localhost:8880/__scheduled?cron=*/15+*+*+*+*"` y `cron=0+6+*+*
 respondieron en el PR
 (auditoría de confiabilidad, O41).
 
+### Cobertura
+
+`npm run test:coverage` corre la suite entera con cobertura (`@vitest/coverage-v8`, configurada en
+`vite.config.js`, `test.coverage`): mide solo `src/**/*.js` (sin las pruebas ni la semilla),
+imprime el resumen y deja `coverage/coverage-summary.json` y `coverage/coverage-final.json` (la
+carpeta está en `.gitignore`). La CI no la mide: sirve para buscar dónde faltan pruebas (tarda
+unos 6 minutos en una máquina de 4 núcleos).
+
 ## Cuando algo está en rojo
 
 1. Abrí el chequeo en rojo en el PR ("Details") y buscá el primer error del log.
