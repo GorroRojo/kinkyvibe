@@ -137,6 +137,18 @@ Decisiones [0029](decisiones/0029-bot-de-telegram.md) y [0034](decisiones/0034-b
   entradas. Solo lectura, con la memoria de `tickets/fondoMonth.js` (10 minutos, último valor
   guardado) y solo los campos de `/api/porcentaje` (issue #265); nada de quiénes aportan ni de
   propinas.
+- **`/tienda <texto>`** (ítem `tienda-bot`, `tienda.js`): busca en el **espejo** de la tienda
+  online (`tienda_productos`, [tienda.md](tienda.md)), nunca en Tiendanube. Solo los productos
+  publicados con stock (o sin límite); por nombre, marca y categoría, sin tildes ni mayúsculas,
+  con todas las palabras (también en singular: «cuerdas» encuentra «Cuerda»), primero los que las
+  tienen en el nombre. Contesta hasta 5 como tarjetas compactas (0061): el nombre, la marca y el
+  precio en pesos, y un botón por producto a su página en la tienda. Si hay más, «Ver más en la
+  tienda ↗» a la búsqueda de la tienda (`https://tienda.kinkyvibe.ar/search/?q=<texto>`,
+  verificada el 16/12). `/tienda` solo: cómo se usa y «🛍 Ir a la tienda ↗»; sin resultados, lo
+  mismo con un texto amable. Solo con el bot y el interruptor `tienda` prendidos: apagado, no va
+  en el menú «/» y contesta como un comando que no existe. Anda igual en grupos (es público). Los
+  textos, en «Textos del bot» (sección «Tienda», `tienda.*` y `comandos.tienda`). Las
+  estadísticas (0045) cuentan el comando como los demás; lo buscado en la tienda no se guarda.
 - Nada de estado en la base: el botón lleva todo. Un botón viejo (también los `ev:`/`ls` de antes)
   sigue andando; si el evento ya no está entre los próximos públicos, contesta «Ese evento ya no
   está disponible.» y no cambia el mensaje.
@@ -541,7 +553,9 @@ coincidan).
 
 - **Para todes** (alcance `default`): `/inicio` (primero), `/proximos`, `/hoy`, `/semana`,
   `/finde`, `/evento`, `/buscar` («Buscá en todo el sitio: materiales, perfiles, eventos y
-  la Kinkipedia», copia de `SEARCH_SCOPE` de `searchScope.js`), `/fondo`, `/ayuda`.
+  la Kinkipedia», copia de `SEARCH_SCOPE` de `searchScope.js`), `/fondo`, `/ayuda`. Con el bot y
+  la tienda (`tienda`) prendidos, también `/tienda`, antes de `/ayuda` (en los tres alcances;
+  `TIENDA_COMMANDS` y `tiendaCommandOn`).
 - **En grupos** (alcance `all_group_chats`): los mismos, **efímeros** (`is_ephemeral`).
 - **En chats privados** (alcance `all_private_chats`): esos y, solo con «Lo que sigo» prendido,
   `/vincular`, `/sigo`, `/entradas`, `/silenciar`, `/reanudar`, `/desvincular`.
@@ -551,7 +565,7 @@ coincidan).
 **Se registran solos**: el cron de cada 15 minutos (`/api/cron/recordatorios`,
 `commandsSync.js`) arma las listas, les saca un hash y lo compara con el último registrado
 (`ticket_settings`, clave `telegram_commands_sync`). Si cambió (otra lista en el código, o se
-prendió o apagó «Lo que sigo») y está el token, manda los tres `setMyCommands`, guarda el hash y
+prendió o apagó «Lo que sigo» o la tienda) y está el token, manda los tres `setMyCommands`, guarda el hash y
 lo anota en el registro de actividad (`telegram.commands`, «automático»). Si Telegram falla, lo
 loguea sin el token y no guarda el hash: se reintenta en la próxima corrida. Sin token, no hace
 nada. **Ya no hace falta tocar el botón después de cada deploy.**
@@ -684,6 +698,7 @@ minutos), con estas reglas:
 | `src/lib/server/telegram/usoPanel.js`         | Estadísticas de uso: lo que lee el panel (con el umbral)            |
 | `src/lib/server/telegram/commandsSync.js`     | El registro automático del menú «/» (cron)                          |
 | `src/lib/server/telegram/commands.js`         | La lista de comandos y el `setMyCommands` del menú «/»              |
+| `src/lib/server/telegram/tienda.js`           | `/tienda`: busca en el espejo de la tienda, pantalla pura           |
 | `src/lib/server/telegram/keyboards.js`        | Los botones de antes (`ev:`/`ls`), que siguen andando               |
 | `src/lib/server/telegram/format.js`           | Los textos (HTML de Telegram), funciones puras                      |
 | `src/lib/server/telegram/texts.js`            | «Textos del bot»: lo cambiado en el panel, `botText`, una lectura   |

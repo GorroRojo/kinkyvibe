@@ -66,6 +66,15 @@ tienda»). Código: `src/lib/server/tienda/avisos.js`.
 - Como el trabajo va en segundo plano, si la API falla en ese momento el aviso se pierde (no hay
   reintento): el próximo `order/updated` de esa orden lo vuelve a intentar.
 
+## `/tienda` en el bot
+
+El bot público de Telegram contesta `/tienda <texto>` con hasta 5 productos del espejo (nombre,
+marca, precio y un botón a la página del producto) y, si hay más, «Ver más en la tienda ↗» a la
+búsqueda de la tienda (`/search/?q=<texto>`). Solo lee el espejo (publicados con stock o sin
+límite), **nunca le pregunta a Tiendanube**. Solo con el bot (`telegram_bot`) y `tienda`
+prendidos; si no, ni aparece en el menú «/». Detalle en [telegram.md](telegram.md) («`/tienda`»);
+código en `src/lib/server/telegram/tienda.js`.
+
 ## Cómo se prende
 
 1. gorrite aplica la migración 0092 (preview y producción) antes del merge

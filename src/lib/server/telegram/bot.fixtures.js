@@ -353,6 +353,24 @@ const siteDeps = (o = {}, source = SITE_SOURCE) => ({
 	}
 });
 
+/** Productos inventados del espejo de la tienda (`/tienda`). */
+const PRODUCTS = [
+	...Array.from({ length: 6 }, (_, i) => ({
+		name: `Cuerda inventada ${i + 1}`,
+		brand: 'Marca <inventada>',
+		categories: ['Bondage'],
+		price: 1000 * (i + 1) + 0.5,
+		url: `https://tienda.kinkyvibe.ar/productos/cuerda-inventada-${i + 1}/`
+	})),
+	{
+		name: 'Látigo de prueba',
+		brand: null,
+		categories: [],
+		price: null,
+		url: 'https://tienda.kinkyvibe.ar/productos/latigo-de-prueba/'
+	}
+];
+
 const PRIVATE = { id: 42, type: 'private' };
 const GROUP = { id: -100, type: 'supergroup' };
 /** @param {string} text @param {any} [chat] */
@@ -479,6 +497,7 @@ export function botCases() {
 	);
 	add('comandos sin cuentas', () => commandPayloads({ accounts: false }));
 	add('comandos con cuentas', () => commandPayloads({ accounts: true }));
+	add('comandos con tienda', () => commandPayloads({ accounts: true, tienda: true }));
 
 	// Pantallas.
 	add('inicio privado', () => homeScreen(ctx('private')));
@@ -744,6 +763,16 @@ export function routerCases() {
 	add('/buscar', msg('/buscar'));
 	add('/fondo', msg('/fondo'));
 	add('/xyz', msg('/xyz'));
+	// `/tienda` (tienda.js): productos inventados; apagado, como un comando que no existe.
+	const tienda = (/** @type {any} */ o = {}) => ({
+		...deps(o),
+		tienda: { products: async () => PRODUCTS }
+	});
+	add('/tienda', msg('/tienda'), tienda());
+	add('/tienda uno', msg('/tienda látigo'), tienda());
+	add('/tienda varios', msg('/tienda cuerdas'), tienda());
+	add('/tienda nada', msg('/tienda <inexistente>'), tienda());
+	add('/tienda apagado', msg('/tienda cuerdas'));
 	add('respuesta a buscar', {
 		update_id: 1,
 		message: {

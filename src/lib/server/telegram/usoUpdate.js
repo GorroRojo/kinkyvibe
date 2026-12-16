@@ -8,7 +8,7 @@
  * id o el hash de un botón: solo el nombre del comando o de la pantalla.
  */
 import { parseCommand } from './router.js';
-import { ADMIN_COMMAND_NAMES, HANDLED_COMMANDS } from './commands.js';
+import { ADMIN_COMMAND_NAMES, HANDLED_COMMANDS, TIENDA_COMMAND_NAMES } from './commands.js';
 import { decodeNav } from './nav.js';
 import { decodeAdminNav } from './adminNav.js';
 import { normalizeSearch, personFrom } from './uso.js';
@@ -60,7 +60,10 @@ export function classifyUpdate(update) {
 	if (message) {
 		const command = parseCommand(message.text);
 		if (command) {
-			const known = HANDLED_COMMANDS.has(command.name) || ADMIN_COMMAND_NAMES.has(command.name);
+			const known =
+				HANDLED_COMMANDS.has(command.name) ||
+				ADMIN_COMMAND_NAMES.has(command.name) ||
+				TIENDA_COMMAND_NAMES.has(command.name);
 			counts.push({ tipo: 'comando', clave: known ? command.name : OTHER_COMMAND });
 		}
 		return { person: personFrom(message.from), counts };

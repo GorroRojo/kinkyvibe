@@ -16,7 +16,12 @@
  * `deps.accounts` (link.js). En los grupos, solo lo público (deliver.js: efímeros).
  */
 import { escapeHtml, formatAdminLinked, formatLinked, followedText } from './format.js';
-import { ACCOUNT_COMMAND_NAMES, ADMIN_COMMAND_NAMES, HANDLED_COMMANDS } from './commands.js';
+import {
+	ACCOUNT_COMMAND_NAMES,
+	ADMIN_COMMAND_NAMES,
+	HANDLED_COMMANDS,
+	TIENDA_COMMAND_NAMES
+} from './commands.js';
 import { answerOnly, deliverScreen, singleMethod } from './deliver.js';
 import {
 	ADMIN_START_PREFIX,
@@ -60,6 +65,7 @@ import { foldText as fold } from '$lib/utils/text.js';
 import { decodeAdminNav } from './adminNav.js';
 import { adminResult } from './adminBot.js';
 import { normalizeSearch, objectKey, trackUso } from './uso.js';
+import { queryWords, tiendaScreen } from './tienda.js';
 
 /**
  * Un texto de «Textos del bot» que también es aviso de un botón (texto solo), para un mensaje:
@@ -112,13 +118,15 @@ const htmlOf = (key) => escapeHtml(botText(key));
  *   inline?: import('./inline.js').InlineDeps | null,
  *   door?: BotDoor | null,
  *   admin?: import('./adminData.js').BotAdmin | null,
+ *   tienda?: import('./tienda.js').BotTienda | null,
  *   media?: boolean
  * }} Deps `media`: hay token, así que se pueden usar fotos y varios métodos (run.js).
  *   `inline`: el modo inline (inline.js); sin él, un `inline_query` no se contesta.
  *   `adminLink`: sin base o con `telegram_puerta` apagado, `null` (el bot contesta que no se
  *   puede). `door`: lo mismo; se llama solo al mostrar el inicio por chat privado.
  *   `admin`: «📊 Estado» y «🔔 Mis avisos» (decisión 0041, adminData.js); `null` sin base o con
- *   `telegram_admin` apagado.
+ *   `telegram_admin` apagado. `tienda`: `/tienda` (tienda.js), con el espejo de la tienda;
+ *   `null` sin base o con el interruptor `tienda` apagado (contesta como un comando que no existe).
  */
 
 /** Lo que trae "/start" cuando viene del link con el código (8 letras y números). */
@@ -1061,6 +1069,13 @@ export async function planUpdate(update, deps) {
 				deps.admin
 			);
 			return send('screen' in r ? r.screen : noticeScreen(escapeHtml(r.toast)));
+		}
+		// `/tienda`: solo con el espejo de la tienda (el interruptor `tienda`). Si no, lo mismo que
+		// un comando que no existe. Lee solo el espejo, nunca Tiendanube.
+		if (TIENDA_COMMAND_NAMES.has(command.name)) {
+			if (!deps.tienda) return send(textScreen(htmlOf('errores.no_entendi')));
+			const products = queryWords(command.args).length ? await deps.tienda.products() : [];
+			return send(tiendaScreen(command.args, products));
 		}
 		// La lista de comandos vive en commands.js (también la que se registra en Telegram).
 		if (!HANDLED_COMMANDS.has(command.name)) return send(textScreen(htmlOf('errores.no_entendi')));

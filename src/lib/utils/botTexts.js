@@ -48,6 +48,7 @@ export const BOT_TEXT_SECTIONS = Object.freeze([
 	{ id: 'sitio', label: 'Buscar en todo el sitio y modo inline' },
 	{ id: 'secciones', label: 'Secciones del sitio (Material, Kinkipedia, Amigues, Series)' },
 	{ id: 'entradas', label: 'Mis entradas (con el QR para la puerta)' },
+	{ id: 'tienda', label: 'Tienda (/tienda)' },
 	{ id: 'miniapp', label: 'Mini App del calendario (la página /telegram/app)' },
 	{ id: 'compartir', label: 'Mensajes enriquecidos y compartir desde la Mini App' },
 	{ id: 'errores', label: 'Errores' }
@@ -307,6 +308,14 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 			f(`comandos.${command}`, 'comandos', 'command', `/${command}`, value, {
 				help: 'Solo en chats privados y con «Lo que sigo» prendido.'
 			})
+		),
+		f(
+			'comandos.tienda',
+			'comandos',
+			'command',
+			'/tienda',
+			'Buscá productos en la tienda de Kinky Vibe',
+			{ help: 'Solo con el bot y «Tienda: espejo de productos» prendidos.' }
 		),
 
 		// -----------------------------------------------------------------------------------------
@@ -2459,6 +2468,71 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 			'Mini App del calendario: arriba del evento cuando se abre desde «Abrir en el calendario»',
 			'📌 Te pasaron este evento',
 			{ help: MINIAPP, max: 60 }
+		),
+
+		// -----------------------------------------------------------------------------------------
+		// Tienda (/tienda): solo con el bot y el interruptor `tienda` prendidos
+		// -----------------------------------------------------------------------------------------
+		f(
+			'tienda.ayuda',
+			'tienda',
+			'message',
+			'/tienda sin nada: cómo se usa',
+			'**🛍 La tienda de Kinky Vibe**\n\n' +
+				'Escribí /tienda y lo que buscás, por ejemplo «/tienda cuerda» o «/tienda pinzas». ' +
+				'Busco por nombre, marca y categoría entre los productos que hay en stock.'
+		),
+		f(
+			'tienda.encontre_uno',
+			'tienda',
+			'line',
+			'/tienda: un resultado (el encabezado)',
+			'**Encontré esto en la tienda para «{busqueda}»**',
+			{ vars: [V.busqueda] }
+		),
+		f(
+			'tienda.encontre',
+			'tienda',
+			'line',
+			'/tienda: varios resultados (el encabezado)',
+			'**Encontré {cantidad} en la tienda para «{busqueda}»**',
+			{ vars: [V.cantidad, V.busqueda] }
+		),
+		f(
+			'tienda.hay_mas',
+			'tienda',
+			'line',
+			'/tienda: abajo de los resultados, cuando hay más de 5',
+			'Te muestro {mostrados} de {cantidad}: el resto está en la tienda.',
+			{
+				vars: [
+					{ name: 'mostrados', label: 'cuántos se muestran', sample: '5' },
+					{ name: 'cantidad', label: 'cuántos se encontraron', sample: '12' }
+				]
+			}
+		),
+		f(
+			'tienda.sin_resultados',
+			'tienda',
+			'message',
+			'/tienda: sin resultados',
+			'No encontré nada en la tienda para «{busqueda}». ' +
+				'Probá con otra palabra o mirá todo lo que hay en la tienda.',
+			{ vars: [V.busqueda] }
+		),
+		f(
+			'tienda.boton_tienda',
+			'tienda',
+			'button',
+			'/tienda: el botón a la tienda',
+			'🛍 Ir a la tienda ↗'
+		),
+		f(
+			'tienda.boton_ver_mas',
+			'tienda',
+			'button',
+			'/tienda: el botón a la búsqueda en la tienda (cuando hay más de 5)',
+			'Ver más en la tienda ↗'
 		),
 
 		// -----------------------------------------------------------------------------------------
