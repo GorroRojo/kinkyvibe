@@ -67,7 +67,7 @@ queda marcado con el tag de git `posts-md-final`. Ningún guardado del panel pas
 | Editor de material                                                     | `src/routes/(authed)/admin/contenido/material/`, `src/lib/server/admin/contentRoutes.js`, `posts.js`                                            |
 | Editor de perfiles (amigues)                                           | `src/routes/(authed)/admin/comunidad/perfiles/`, `src/lib/server/admin/amiguesRoutes.js` ([amigues.md](amigues.md))                             |
 | Editor de la wiki                                                      | `src/routes/(authed)/admin/etiquetas/wiki/[term]/`, `src/lib/server/etiquetas/wikiEditor.js`                                                    |
-| Editor genérico (material; amigues y wiki llevan a sus editores)       | `src/routes/(authed)/edit/[category]/[postID]/`                                                                                                 |
+| Editor genérico (material; amigues y wiki llevan a sus editores)       | `src/routes/(authed)/edit/[category=category]/[postID]/`                                                                                        |
 | Cliente de contenido del panel                                         | `getRepoClient()` en `src/lib/server/eventos/index.js`: `withContentDb` sobre `contenido/cliente.js`                                            |
 
 ## Cómo probar
@@ -248,7 +248,9 @@ son el cuerpo de las etiquetas, [etiquetas.md](etiquetas.md)) también.
     atributo solo acepta píxeles) y las notas `<small class="footnote">` van una por línea
     (`src/tests/textos-viejos.test.js`). Que las notas al pie conserven sus `id` y `href="#…"` (la
     llamada lleva a la nota y la nota vuelve) y las tablas sus celdas lo prueba
-    `freeHtml.test.js` («notas al pie y tablas escritas a mano»);
+    `freeHtml.test.js` («notas al pie y tablas escritas a mano»). Las tablas (la guía de canes) se
+    desplazan de costado adentro de su caja en el celu, en vez de quedar cortadas
+    (`tests/material-tabla-celu.spec.js`);
   - lista corta: `amigues/sanitize.js`, como los perfiles (imágenes solo de la biblioteca propia,
     `/media/…`; ver [amigues.md](amigues.md)). Es también lo que se usa sin valor guardado: el
     HTML libre tiene que estar escrito (`body_html: 'libre'`; en la wiki, `wiki_body_html`).

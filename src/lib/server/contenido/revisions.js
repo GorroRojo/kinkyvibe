@@ -1,73 +1,15 @@
 /**
- * Historial del contenido (decisión 0004: «historial: todo, para siempre»; «guardar escribe
- * siempre una versión nueva, nunca pisa»).
+ * Historial de los objetos (decisión 0004: «historial: todo, para siempre»; «guardar escribe
+ * siempre una versión nueva, nunca pisa»): leerlo y mostrarlo.
  *
- * Cada guardado de contenido (importar un .md, editar en el panel, borrar, deshacer) va con
- * {@link revisionStatement} en la opción `also` de saveObject(): en la MISMA tanda, después de
- * escribir el objeto, copia la fila tal como quedó a `object_revisions` (migración 0031). Si algo
- * falla, no se guarda nada.
+ * Lo escribe saveObject() en CADA guardado, de cualquier tipo y quien sea que llame, en la misma
+ * tanda (../objects/revisions.js, con las fuentes `REVISION_SOURCES`): quien llama solo dice de
+ * dónde viene (`source`).
  *
  * Solo imports relativos.
  */
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
-/** @typedef {import('../objects/save.js').SavedRef} SavedRef */
-
-/** De dónde vino un guardado. */
-export const REVISION_SOURCES = /** @type {const} */ ([
-	'import',
-	'panel',
-	'agenda',
-	'deshacer',
-	'lugar',
-	'partes',
-	'migracion',
-	// Los eventos de prueba del modo demo (src/lib/server/demo/seedEvents.js), solo en un preview.
-	'demo',
-	// Un cambio del conector de Claude (docs/conector-claude.md): `saved_by` es le admin que lo
-	// autorizó y `confirmed_by`, si vino, quién del equipo lo confirmó (migración 0072).
-	'claude',
-	// Lo que guarda una cuenta desde Mi rincón (sus perfiles: src/lib/server/cuentas/perfiles.js).
-	'cuenta'
-]);
-
-/**
- * Las relaciones del objeto `alias` como quedan en el historial (columna `edges`, migración 0073):
- * una lista JSON de `{ kind, to, position, data, slug, key }`, con la dirección (y el nombre, si es
- * una etiqueta) del objeto al que apunta cada una. Así volver a una versión (deshacer, ver
- * docs/conector-claude.md) puede devolver las etiquetas, las personas, la imagen y el lugar.
- *
- * @param {string} alias el alias de `objects` en la consulta de afuera
- */
-export function edgesSnapshotSql(alias) {
-	return `(SELECT json_group_array(json_object('kind', e.kind, 'to', e.to_id, 'position', e.position,
-			'data', json(e.data), 'slug', t.slug, 'key', json_extract(t.data, '$.key')))
-		FROM (SELECT * FROM edges WHERE from_id = ${alias}.id ORDER BY kind, position, id) e
-		JOIN objects t ON t.id = e.to_id)`;
-}
-
-/**
- * La sentencia que copia el objeto recién guardado al historial, con sus relaciones. Va al final
- * de `also` (después del INSERT/UPDATE del objeto y de sus edges en la tanda, así lee la fila ya
- * escrita).
- *
- * @param {D1Database} db
- * @param {SavedRef} self lo que recibe `also`
- * @param {(typeof REVISION_SOURCES)[number]} source
- * @param {string | null} [confirmedBy] solo con `source` = 'claude': quién confirmó el cambio
- */
-export function revisionStatement(db, self, source, confirmedBy = null) {
-	return db
-		.prepare(
-			`INSERT INTO object_revisions (object_id, version, slug, title, data, visibility, deleted_at,
-				saved_at, saved_by, source, confirmed_by, edges)
-			SELECT o.id, o.version, o.slug, o.title, o.data, o.visibility, o.deleted_at, o.updated_at,
-				o.updated_by, ?4, ?5, ${edgesSnapshotSql('o')}
-			FROM objects o
-			WHERE (?1 IS NOT NULL AND o.id = ?1) OR (?1 IS NULL AND o.type = ?2 AND o.slug = ?3)`
-		)
-		.bind(self.id, self.type, self.slug, source, source === 'claude' ? confirmedBy || null : null);
-}
 
 /**
  * Quién hizo un guardado, para mostrar: «Claude, confirmado por Mel» o «Claude» en un cambio del

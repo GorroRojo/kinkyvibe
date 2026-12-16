@@ -53,8 +53,10 @@
 <div class="profile-header h-card p-contact hidden">
 	<a rel="me" href="https://web.brid.gy/r/https://kinkyvibe.ar/">fed bridgy</a>
 	<a class="u-url u-uid" href="https://kinkyvibe.ar/">https://kinkyvibe.ar/</a>
-	<!-- Una dirección que no cambia con cada deploy: Bridgy Fed la toma como avatar (docs/seo.md). -->
-	<img class="profile-pic u-photo" src="/android-chrome-512x512.png" alt="" />
+	<!-- Una dirección que no cambia con cada deploy: Bridgy Fed la toma como avatar (docs/seo.md).
+	     `loading="lazy"`: la h-card no se ve (display: none) y así el navegador no baja los 100 KB
+	     del PNG; Bridgy Fed y los lectores de microformats leen el `src` igual. -->
+	<img class="profile-pic u-photo" src="/android-chrome-512x512.png" alt="" loading="lazy" />
 	<p class="profile-name p-name">Kinky Vibe</p>
 	<a
 		target="_blank"

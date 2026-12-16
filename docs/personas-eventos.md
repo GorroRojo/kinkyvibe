@@ -79,9 +79,7 @@ personas:
   subir, bajar o sacar. Sin base, la sección es el «Organizan» de siempre (sin roles).
   Guardar valida forma, perfil o nombre y rol («Personas, fila 1: elegí un perfil o escribí un
   nombre»); lo que el archivo ya tenía mal no bloquea guardar otros cambios.
-- **Dónde se guarda.** En los `.md` no cambia nada: los nombres con el rol de autores (Organiza en
-  eventos, Autore en material y wiki) van a `authors:` y el resto a `personas:`, así que un `.md`
-  sin cambios en las personas queda igual, byte a byte. En la base (`contenido_db`) es **una sola
+- **Dónde se guarda.** Solo en la base (ya no hay `.md` en el repo: decisión 0032): **una sola
   lista**, `[{ profile?, name?, role }]` (`profile` es la dirección del perfil, como `perfil:`;
   `name`, un nombre): en los eventos y el material, los perfiles van como edges (abajo) y el resto
   en `data.personas`. Las páginas, las tarjetas, el `.ics`,
@@ -236,20 +234,20 @@ en el `personas:` de ese evento. Solo las de sus eventos.
 
 ## Dónde está el código
 
-| Qué                              | Dónde                                                                                                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reglas puras de roles            | `src/lib/utils/personas.js`                                                                                                                                |
-| Quién se muestra, editor, perfil | `src/lib/server/personas/index.js`                                                                                                                         |
-| Lista de roles                   | `src/lib/server/personas/roles.js`                                                                                                                         |
-| Respuestas para organizadores    | `src/lib/server/personas/organiza.js`, `src/routes/(content)/mi-rincon/perfiles/[slug]/respuestas/`                                                        |
-| Entrada y acciones del panel     | `src/lib/server/personas/admin.js`                                                                                                                         |
-| Reglas puras de preguntas        | `src/lib/utils/signupFields.js`, `src/lib/utils/questions.js` (en común con los formularios)                                                               |
-| Preguntas y respuestas en D1     | `src/lib/server/tickets/signupFields.js`                                                                                                                   |
-| Componentes públicos             | `PersonasConRol.svelte`, `ParticipacionesPorRol.svelte`, `SignupFieldInputs.svelte`                                                                        |
-| Lista única (md ⇄ base)          | `src/lib/utils/personasList.js` (y `personasPicker.js`, el formulario)                                                                                     |
-| Componentes del panel            | `admin/event-form/PersonasSection.svelte`, `PersonasField.svelte`, `forms/SignupQuestionsEditor.svelte`, `OrderAnswers.svelte`, `GeneralFieldScope.svelte` |
-| Migración                        | `migrations/0018_personas_eventos.sql`, `0026_preguntas_alcance.sql`, `0083_preguntas_etiqueta_corta.sql`, `0084_preguntas_todos_los_tipos.sql`            |
-| Datos de demo (solo preview)     | `scripts/demo/n3-personas.sql`                                                                                                                             |
+| Qué                              | Dónde                                                                                                                                                             |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reglas puras de roles            | `src/lib/utils/personas.js`                                                                                                                                       |
+| Quién se muestra, editor, perfil | `src/lib/server/personas/index.js`                                                                                                                                |
+| Lista de roles                   | `src/lib/server/personas/roles.js`                                                                                                                                |
+| Respuestas para organizadores    | `src/lib/server/personas/organiza.js`, `src/routes/(content)/mi-rincon/perfiles/[slug]/respuestas/`                                                               |
+| Entrada y acciones del panel     | `src/lib/server/personas/admin.js`                                                                                                                                |
+| Reglas puras de preguntas        | `src/lib/utils/signupFields.js`, `src/lib/utils/questions.js` (en común con los formularios)                                                                      |
+| Preguntas y respuestas en D1     | `src/lib/server/tickets/signupFields.js`                                                                                                                          |
+| Componentes públicos             | `PersonasConRol.svelte`, `ParticipacionesPorRol.svelte`, `SignupFieldInputs.svelte`                                                                               |
+| Lista única (md ⇄ base)          | `src/lib/utils/personasList.js` (y `personasPicker.js`, el formulario)                                                                                            |
+| Componentes del panel            | `admin/event-form/PersonasSection.svelte`, `PersonasField.svelte`, `forms/SignupQuestionsEditor.svelte`, `ordenes/AnswersView.svelte`, `GeneralFieldScope.svelte` |
+| Migración                        | `migrations/0018_personas_eventos.sql`, `0026_preguntas_alcance.sql`, `0083_preguntas_etiqueta_corta.sql`, `0084_preguntas_todos_los_tipos.sql`                   |
+| Datos de demo (solo preview)     | `scripts/demo/n3-personas.sql`                                                                                                                                    |
 
 ## Cómo probarlo
 

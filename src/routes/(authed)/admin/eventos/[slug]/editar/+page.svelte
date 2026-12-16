@@ -1,5 +1,6 @@
 <script>
 	import PostEditor from '$lib/components/admin/PostEditor.svelte';
+	import SlugChange from '$lib/components/admin/panel/SlugChange.svelte';
 	import PartesEditor from '$lib/components/admin/PartesEditor.svelte';
 	import '$lib/admin/panel-editor.scss';
 	import { fmtDateTime } from '$lib/admin/format.js';
@@ -26,6 +27,8 @@
 		</svelte:fragment>
 	</PostEditor>
 {/key}
+<!-- Cambiar la dirección (url-cambiar): con su propio formulario, fuera del editor. -->
+{#await data.direccion then state}<SlugChange {state} {form} />{/await}
 
 <style>
 	.last-edit {
