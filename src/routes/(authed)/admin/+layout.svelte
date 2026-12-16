@@ -487,6 +487,27 @@
 	<ConfirmDialog />
 	{#if bare}
 		<slot />
+	{:else if data.organizer}
+		<!-- Une organizadore (interruptor `rol_organizadore`): solo sus eventos, sin el menú, el
+		buscador ni los contadores del panel (src/lib/server/admin/organizadore.js). -->
+		<div class="org">
+			<header class="org-top">
+				<a class="brand" href="/admin/organizo">
+					<img src={logo} alt="Kinky Vibe" width="40" height="40" />
+					<span class="pill">Tus eventos</span>
+				</a>
+				<nav class="org-links" aria-label="Panel de organizadores">
+					<button type="button" class="org-theme" on:click={toggleTheme}
+						><svelte:component this={THEME_ICONS[theme]} size={18} aria-hidden="true" /><span
+							class="visually-hidden">{THEME_LABELS[theme].label}</span
+						></button
+					>
+					<a href="/mi-rincon">Mi rincón</a>
+					<a href="/" target="_blank" rel="noopener">Ver el sitio</a>
+				</nav>
+			</header>
+			<main class="org-main"><slot /></main>
+		</div>
 	{:else}
 		<div class="app" inert={sheetOpen || undefined}>
 			<aside
@@ -1529,5 +1550,45 @@
 		flex-wrap: wrap;
 		gap: var(--space-2xs);
 		margin-top: 1rem;
+	}
+	/* Marco de une organizadore (ver arriba). */
+	.org {
+		min-height: 100dvh;
+	}
+	.org-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2xs);
+		padding: var(--space-3xs) var(--space-xs);
+		border-bottom: 1px solid var(--line);
+	}
+	.org-top .brand {
+		flex-direction: row;
+		gap: var(--space-3xs);
+		padding: 0;
+		img {
+			width: 2.5rem;
+			height: 2.5rem;
+		}
+	}
+	.org-links {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2xs);
+		font-size: var(--text-sm);
+	}
+	.org-theme {
+		display: inline-flex;
+		background: none;
+		border: 0;
+		padding: var(--space-3xs);
+		color: inherit;
+		cursor: pointer;
+	}
+	.org-main {
+		max-width: 72rem;
+		margin-inline: auto;
+		padding: var(--space-s) var(--space-xs) var(--space-xl);
 	}
 </style>
