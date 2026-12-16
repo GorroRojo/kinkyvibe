@@ -16,6 +16,7 @@ src\lib\posts\material\media\donde-y-como-golpear-un-cuerpo\ensamblado.kra~
 .wrangler
 /test-results
 /playwright-report
+/coverage
 
 # Informe de impacto visual (npm run ui:impacto, docs/ui-impacto.md)
 /ui-impacto
