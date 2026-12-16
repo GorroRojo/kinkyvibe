@@ -1586,6 +1586,18 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 			}
 		),
 		f(
+			'admin.tienda_archivos_error',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: no salió el mail con los archivos digitales',
+			'⚠️ No salió el mail con los archivos de la orden #{orden} de la tienda. En el panel está el error y el botón «Reenviar».',
+			{
+				vars: [{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' }],
+				required: ['orden'],
+				help: 'Una vez por orden, a quienes prendieron «Ventas de la tienda». Nunca dice quién compró.'
+			}
+		),
+		f(
 			'admin.falla_compra',
 			'admin',
 			'line',

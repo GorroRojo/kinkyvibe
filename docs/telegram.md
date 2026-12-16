@@ -1195,6 +1195,10 @@ Los de la tienda online (Tiendanube): `src/lib/server/tienda/avisos.js`, detalle
 - **Resumen diario**: a quien prendió «Resumen diario», un mensaje aparte de la tienda con las
   órdenes pagadas desde ayer a las 9 y su total, y cuántas pagadas falta enviar. Sin nada que
   contar, no sale.
+- **No salió el mail con los archivos** (con «Ventas de la tienda»): si el mail con los archivos
+  digitales de una orden no sale, «⚠️ No salió el mail con los archivos de la orden #N…», una vez
+  por orden y sin datos de quien compró, con el link a Ventas › Tienda › Envíos digitales
+  ([tienda.md](tienda.md), «Archivos digitales»).
 - Los textos están en «Textos del bot» (`admin.tienda_*`, `admin.aviso_tienda_*`), con su
   pantalla en la vista previa.
 

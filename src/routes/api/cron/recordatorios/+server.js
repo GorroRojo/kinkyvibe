@@ -13,7 +13,8 @@
  * de cada evento y los links de formularios (ver $lib/server/formularios/send.js), una vez por hora la salud
  * del webhook del bot (ver $lib/server/telegram/webhookHealth.js), el resumen diario de
  * ventas para admins por Telegram (ver $lib/server/telegram/adminNotify.js; la parte de la tienda,
- * $lib/server/tienda/avisos.js) y el registro automático
+ * $lib/server/tienda/avisos.js), los archivos digitales de la tienda que no salieron (ver
+ * $lib/server/tienda/archivos.js) y el registro automático
  * de los comandos del bot de Telegram (ver $lib/server/telegram/commandsSync.js) y borra las filas
  * por persona de las estadísticas de uso del bot de más de 180 días (ver
  * $lib/server/telegram/uso.js) y avisa por IndexNow las páginas públicas que cambiaron (ver
@@ -35,7 +36,7 @@
  * responde 503 (nunca queda abierto).
  */
 import { json } from '@sveltejs/kit';
-import { runTiendaDailySummary } from '$lib/server/tienda/avisos.js';
+import { runTiendaArchivosSweep, runTiendaDailySummary } from '$lib/server/tienda/avisos.js';
 import { tiendaApi, tiendaConfig } from '$lib/server/tienda/config.js';
 import { env } from '$env/dynamic/private';
 import { getDB, logDBError } from '$lib/server/db';
@@ -226,6 +227,17 @@ export async function POST({ request, platform, url, fetch }) {
 				logDBError('cron resumen de la tienda', error);
 			}
 		}
+		// Los archivos digitales de la tienda cuyo aviso se perdió (docs/tienda.md, «Archivos
+		// digitales»): las órdenes pagadas en las últimas 72 horas con archivos y sin mail. Con los
+		// interruptores `tienda` y `tienda_archivos`. Aparte: si falla, lo demás ya salió.
+		let tiendaArchivos = null;
+		if (tienda) {
+			try {
+				tiendaArchivos = await runTiendaArchivosSweep({ db, api: tiendaApi(tienda, fetch), fetch });
+			} catch (error) {
+				logDBError('cron archivos de la tienda', error);
+			}
+		}
 		// El día del evento y los recordatorios (el evento de mañana, falta el lugar o el link), a
 		// la misma hora y solo a quien los prendió. Aparte del resumen diario.
 		let telegramAdminDia = null;
@@ -313,6 +325,7 @@ export async function POST({ request, platform, url, fetch }) {
 				...(telegramAdmin ? { telegramAdmin } : {}),
 				...(telegramAdminDia ? { telegramAdminDia } : {}),
 				...(telegramTienda ? { telegramTienda } : {}),
+				...(tiendaArchivos && !('skipped' in tiendaArchivos) ? { tiendaArchivos } : {}),
 				...(telegramUsoBorradas ? { telegramUsoBorradas } : {}),
 				...('skipped' in indexNow ? {} : { indexNow }),
 				...(doorNotices && (doorNotices.expired || doorNotices.reminded) ? { doorNotices } : {}),

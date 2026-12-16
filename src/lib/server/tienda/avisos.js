@@ -45,6 +45,8 @@ import { botText, botTextOverrides } from '$lib/server/telegram/texts.js';
 import { arDayKey } from '$lib/utils/dates.js';
 import { formatARS } from '$lib/utils/money.js';
 import { PER_PAGE } from './api.js';
+import { cancelDelivery, deliverOrderFiles, sweepMissedDeliveries } from './archivos.js';
+import { archivosDeps } from './archivosWeb.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('./api.js').ApiOrder} ApiOrder */
@@ -52,6 +54,7 @@ import { PER_PAGE } from './api.js';
 /** @typedef {import('./sync.js').StockOut} StockOut */
 /** @typedef {import('$lib/server/telegram/adminNotify.js').AdminSend} AdminSend */
 /** @typedef {import('$lib/utils/botTexts.js').BotTexts} BotTexts */
+/** @typedef {import('./archivosWeb.js').ArchivosDeps} ArchivosDeps */
 
 /** Los tipos de aviso de «🔔 Mis avisos». */
 export const SALES_KIND = 'tienda_ventas';
@@ -283,10 +286,12 @@ const bajaKey = (/** @type {BajaReason} */ reason, /** @type {number} */ id) =>
 
 /**
  * Lo que necesitan los pasos de una orden pagada. `send: null`: el bot de admins está apagado (o
- * falta el token): los avisos no salen, pero los demás pasos sí.
+ * falta el token): los avisos no salen, pero los demás pasos sí. `archivos: null` (o sin poner):
+ * el interruptor `tienda_archivos` está apagado. `api`: la de la tienda (para marcar entregado).
  *
  * @typedef {{ db: D1Database, send: AdminSend | null, now: number,
- *   overrides: BotTexts | null }} TiendaCtx
+ *   overrides: BotTexts | null, archivos?: ArchivosDeps | null,
+ *   api?: import('./archivos.js').SendDeps['api'] }} TiendaCtx
  */
 
 /**
@@ -311,9 +316,56 @@ export async function notifyTiendaSale(order, { db, send, now, overrides }) {
 }
 
 /**
- * Lo que pasa cuando se paga una orden de la tienda. Hoy, el aviso a admins; la entrega de los
- * archivos digitales se suma acá como otro paso. Cada paso va por su cuenta: si uno falla, los
- * demás siguen (y queda en el log). Lo llaman los avisos de la tienda ya con la orden pedida a la
+ * «No salió el mail con los archivos»: a les admins de «Ventas de la tienda», una vez por orden
+ * (`tienda-archivos-error:<id>`). Sin datos de quien compró: solo el número de la orden y el link
+ * al panel, donde está el error.
+ *
+ * @param {{ orderId: number, number: string }} order
+ * @param {TiendaCtx} ctx
+ */
+export async function notifyArchivosFailed(
+	{ orderId, number },
+	{ db, send, now, overrides, archivos }
+) {
+	if (!send) return null;
+	const recipients = await noticeRecipients(db, SALES_KIND);
+	if (!recipients.length) return null;
+	const origin = archivos?.origin ?? '';
+	return deliverOnce({
+		db,
+		send,
+		key: `tienda-archivos-error:${orderId}`,
+		message: {
+			text: botText('admin.tienda_archivos_error', { orden: number || String(orderId) }, overrides),
+			panelUrl: isHttps(origin) ? `${origin}/admin/ventas/tienda/envios` : null,
+			silent: isQuietHour(now)
+		},
+		now,
+		recipients
+	});
+}
+
+/**
+ * El paso de los archivos digitales (./archivos.js): con el interruptor `tienda_archivos`, manda
+ * los links de Drive de lo que se compró, una vez por orden.
+ *
+ * @param {ApiOrder} order
+ * @param {TiendaCtx} ctx
+ */
+export async function deliverTiendaFiles(order, ctx) {
+	if (!ctx.archivos) return null;
+	return deliverOrderFiles(order, {
+		...ctx.archivos,
+		db: ctx.db,
+		now: ctx.now,
+		api: ctx.api ?? null,
+		onFailure: (o) => notifyArchivosFailed(o, ctx)
+	});
+}
+
+/**
+ * Lo que pasa cuando se paga una orden de la tienda: el aviso a admins y los archivos digitales.
+ * Cada paso va por su cuenta: si uno falla, los demás siguen (y queda en el log). Lo llaman los avisos de la tienda ya con la orden pedida a la
  * API y solo para una orden pagada hace poco ({@link orderNoticeOf}); puede llegar más de una vez
  * por la misma orden, así que cada paso tiene que ser idempotente.
  *
@@ -324,7 +376,8 @@ export async function onTiendaOrderPaid(order, ctx) {
 	/** @type {Record<string, 'ok' | 'error'>} */
 	const out = {};
 	const steps = /** @type {[string, (o: ApiOrder, c: TiendaCtx) => Promise<unknown>][]} */ ([
-		['aviso', notifyTiendaSale]
+		['aviso', notifyTiendaSale],
+		['archivos', deliverTiendaFiles]
 	]);
 	for (const [name, step] of steps) {
 		try {
@@ -341,20 +394,35 @@ export async function onTiendaOrderPaid(order, ctx) {
 /**
  * Un aviso de orden: vuelve a pedir la orden a la API y hace lo que toque según cómo está.
  *
- * @param {{ api: Pick<TiendaApi, 'getOrder'>, id: number, event: string, ctx: TiendaCtx }} input
+ * @param {{ api: Pick<TiendaApi, 'getOrder'> & Partial<TiendaApi>, id: number, event: string,
+ *   ctx: TiendaCtx }} input
  * @returns {Promise<'apagado' | 'no-existe' | 'nada' | 'venta' | 'baja'>}
  */
 export async function handleTiendaOrderEvent({ api, id, event, ctx }) {
-	// Hoy todos los pasos son avisos: sin bot de admins no hace falta ni pedir la orden.
-	if (!ctx.send) return 'apagado';
+	// Sin bot de admins y sin archivos digitales no hace falta ni pedir la orden.
+	if (!ctx.send && !ctx.archivos) return 'apagado';
 	const order = await api.getOrder(id);
 	if (!order || Number(order.id) !== id) return 'no-existe';
 	const notice = orderNoticeOf(order, event, ctx.now);
 	if (!notice) return 'nada';
 	if (notice.kind === 'venta') {
-		await onTiendaOrderPaid(order, ctx);
+		const full = /** @type {TiendaApi} */ (api);
+		await onTiendaOrderPaid(order, { ...ctx, api: ctx.api ?? full });
 		return 'venta';
 	}
+	// Cancelada, reembolsada o anulada: el mail de los archivos no sale más (un reembolso parcial
+	// no cambia nada).
+	if (ctx.archivos && notice.reason !== 'reembolso_parcial') {
+		try {
+			await cancelDelivery(ctx.db, id, ctx.now);
+		} catch (error) {
+			console.error(
+				'[tienda] archivos: no se pudo anotar la baja',
+				/** @type {Error} */ (error)?.name
+			);
+		}
+	}
+	if (!ctx.send) return 'baja';
 	const recipients = await noticeRecipients(ctx.db, SALES_KIND);
 	if (recipients.length) {
 		await deliverOnce({
@@ -530,8 +598,30 @@ export async function tiendaCtx(db, fetchFn = fetch) {
 		db,
 		now: Date.now(),
 		overrides,
-		send: on ? adminSender(/** @type {string} */ (token), fetchFn, overrides) : null
+		send: on ? adminSender(/** @type {string} */ (token), fetchFn, overrides) : null,
+		archivos: await archivosDeps(db, fetchFn)
 	};
+}
+
+/**
+ * Lo del cron (cada 15 minutos) para los archivos digitales: las órdenes pagadas en las últimas 72
+ * horas con archivos y sin mail (el aviso de la tienda se perdió o falló). Con los interruptores
+ * `tienda` y `tienda_archivos`.
+ *
+ * @param {{ db: D1Database, api: TiendaApi, fetch?: typeof fetch }} input
+ */
+export async function runTiendaArchivosSweep({ db, api, fetch: fetchFn = fetch }) {
+	if (!(await isFlagOn(db, 'tienda'))) return { skipped: 'tienda' };
+	const ctx = await tiendaCtx(db, fetchFn);
+	if (!ctx.archivos) return { skipped: 'archivos' };
+	return sweepMissedDeliveries({
+		...ctx.archivos,
+		db,
+		now: ctx.now,
+		api,
+		isPaidNow: (o) => orderNoticeOf(o, 'cron', ctx.now)?.kind === 'venta',
+		onFailure: (o) => notifyArchivosFailed(o, ctx)
+	});
 }
 
 /**

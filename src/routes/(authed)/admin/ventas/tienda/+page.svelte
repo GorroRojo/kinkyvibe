@@ -98,6 +98,17 @@
 		{/if}
 	</Card>
 
+	<Card title="Archivos digitales">
+		<p>
+			Los links de Google Drive de cada producto digital, que le llegan por mail a quien compró
+			cuando se paga la orden.
+		</p>
+		<p>
+			<a href="/admin/ventas/tienda/archivos">Archivos</a> ·
+			<a href="/admin/ventas/tienda/envios">Envíos digitales</a>
+		</p>
+	</Card>
+
 	{#if report && report.totals.products}
 		<p>
 			{plural(report.totals.products, 'producto', 'productos')} · {report.totals.inStock} con stock ·

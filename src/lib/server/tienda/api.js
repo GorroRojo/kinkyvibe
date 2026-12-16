@@ -1,7 +1,9 @@
 /**
- * Cliente mínimo de la API de Tiendanube (docs/tienda.md). Solo lo que usan el espejo y los avisos
- * a admins: leer productos y órdenes y listar o registrar los avisos (webhooks). Nunca escribe
- * productos ni órdenes.
+ * Cliente mínimo de la API de Tiendanube (docs/tienda.md). Solo lo que usan el espejo, los avisos
+ * a admins y los archivos digitales: leer productos y órdenes, listar o registrar los avisos
+ * (webhooks) y, para marcar entregada una orden toda digital, leer sus envíos («fulfillment
+ * orders») y pasarlos a despachado y entregado (./archivos.js). Nunca cambia productos ni el resto
+ * de una orden.
  *
  * Según la documentación oficial (https://tiendanube.github.io/api-documentation/intro, revisada
  * el 16/12/2026):
@@ -28,7 +30,7 @@ export const PER_PAGE = 200;
 export const MAX_PAGES = 50;
 /** Los campos que usa el espejo (sin descripciones, que son lo más pesado). */
 export const PRODUCT_FIELDS =
-	'id,name,handle,brand,published,categories,images,variants,updated_at';
+	'id,name,handle,brand,published,categories,images,variants,updated_at,requires_shipping';
 /**
  * Los campos de una orden que piden los avisos a admins (./avisos.js): sin el objeto `customer`,
  * sin teléfono, documento, direcciones ni datos del pago. Lo que llega igual pasa por una lista
@@ -75,12 +77,15 @@ export class TiendaApiError extends Error {
  *   categories?: ({ id: number, name?: string | Record<string, string> } | number)[],
  *   images?: { src?: string, position?: number }[],
  *   variants?: {
+ *     id?: number,
+ *     values?: (string | Record<string, string>)[],
  *     price?: string | number | null,
  *     promotional_price?: string | number | null,
  *     stock?: number | null,
  *     stock_management?: boolean
  *   }[],
- *   updated_at?: string
+ *   updated_at?: string,
+ *   requires_shipping?: boolean
  * }} ApiProduct
  */
 
@@ -98,7 +103,8 @@ export class TiendaApiError extends Error {
  *   updated_at?: string | null,
  *   total?: string | number,
  *   currency?: string,
- *   products?: { name?: string | Record<string, string>, quantity?: number | string }[],
+ *   products?: { name?: string | Record<string, string>, quantity?: number | string,
+ *     product_id?: number | string, variant_id?: number | string | null }[],
  *   contact_name?: string | null,
  *   contact_email?: string | null,
  *   shipping_option?: string | { name?: string } | null
@@ -106,6 +112,21 @@ export class TiendaApiError extends Error {
  */
 
 /** @typedef {{ id: number, event: string, url: string }} ApiWebhook */
+
+/**
+ * Un envío de una orden («fulfillment order», API 2025-03), con lo que se usa.
+ *
+ * @typedef {{
+ *   id: string,
+ *   status?: string,
+ *   shipping?: { type?: string } | null,
+ *   line_items?: { quantity?: number, product?: { product_id?: number | string } | null,
+ *     variant?: { variant_id?: number | string } | null }[]
+ * } & Record<string, unknown>} ApiFulfillmentOrder
+ */
+
+/** Los ids de los envíos son ULID: solo letras y números. */
+const FULFILLMENT_ID = /^[0-9A-Za-z]{10,40}$/;
 
 /**
  * @param {{
@@ -200,23 +221,83 @@ export function createTiendaApi({
 
 		/**
 		 * Una página de órdenes con filtros de la API (`status`, `payment_status`,
-		 * `updated_at_min`…), solo con {@link ORDER_COUNT_FIELDS}. Pasada la última, `[]`.
+		 * `updated_at_min`…), con {@link ORDER_COUNT_FIELDS} (o los campos que se pidan). Pasada la
+		 * última, `[]`.
 		 * @param {Record<string, string>} filters
 		 * @param {number} page desde 1
+		 * @param {string} [fields]
 		 * @returns {Promise<ApiOrder[]>}
 		 */
-		async listOrders(filters, page) {
+		async listOrders(filters, page, fields = ORDER_COUNT_FIELDS) {
 			const q = new URLSearchParams({
 				...filters,
 				page: String(page),
 				per_page: String(PER_PAGE),
-				fields: ORDER_COUNT_FIELDS
+				fields
 			});
 			const res = await request(`/orders?${q}`);
 			if (res.status === 404) return [];
 			if (!res.ok) throw await fail(res, `la página ${page} de órdenes`);
 			const list = await res.json();
 			return Array.isArray(list) ? list : [];
+		},
+
+		/**
+		 * Los envíos de una orden.
+		 * @param {number} orderId
+		 * @returns {Promise<ApiFulfillmentOrder[]>}
+		 */
+		async listFulfillmentOrders(orderId) {
+			const res = await request(`/orders/${Number(orderId)}/fulfillment-orders`);
+			if (!res.ok) throw await fail(res, `los envíos de la orden ${orderId}`);
+			const list = await res.json();
+			return Array.isArray(list) ? list : [];
+		},
+
+		/**
+		 * Pasa un envío a otro estado (acá, solo a `DISPATCHED`: el paso previo que pide la API para
+		 * cargar el evento «entregado»).
+		 * @param {number} orderId
+		 * @param {string} fulfillmentId
+		 * @param {'DISPATCHED'} status
+		 */
+		async setFulfillmentStatus(orderId, fulfillmentId, status) {
+			if (!FULFILLMENT_ID.test(fulfillmentId)) throw new TypeError('id de envío inválido');
+			const res = await request(`/orders/${Number(orderId)}/fulfillment-orders/${fulfillmentId}`, {
+				method: 'PATCH',
+				body: { status }
+			});
+			if (!res.ok) throw await fail(res, `pasar el envío a ${status}`);
+		},
+
+		/**
+		 * Carga un evento de seguimiento en un envío. Con `status: 'delivered'`, la tienda pasa el
+		 * envío a `DELIVERED` (la forma que recomienda la documentación). Un evento igual a uno que
+		 * ya está da 400 («must not be identical»): ya estaba cargado, no es un error.
+		 * @param {number} orderId
+		 * @param {string} fulfillmentId
+		 * @param {{ status: 'delivered', description: string }} event
+		 * @returns {Promise<'created' | 'duplicate'>}
+		 */
+		async addTrackingEvent(orderId, fulfillmentId, event) {
+			if (!FULFILLMENT_ID.test(fulfillmentId)) throw new TypeError('id de envío inválido');
+			const res = await request(
+				`/orders/${Number(orderId)}/fulfillment-orders/${fulfillmentId}/tracking-events`,
+				{
+					method: 'POST',
+					body: {
+						...event,
+						address: null,
+						geolocation: null,
+						happened_at: null,
+						estimated_delivery_at: null
+					}
+				}
+			);
+			if (res.ok) return 'created';
+			const error = await fail(res, 'cargar el evento de entrega');
+			if (res.status === 400 && /identical/i.test(error.message)) return 'duplicate';
+			throw error;
 		},
 
 		/** @returns {Promise<ApiWebhook[]>} */

@@ -355,7 +355,8 @@ vence antes: un recordatorio de un evento que ya empezó, el «día antes» de �
 que no sale deja una línea `[pausa] MAILS_PAUSED: …` en los logs.
 
 **No** frena los mails de cada compra: entradas (y su reintento del cron), datos para transferir,
-reembolso, códigos para ingresar, confirmaciones, «Tu link» del Fondo ni «Mandarme una prueba».
+reembolso, códigos para ingresar, confirmaciones, «Tu link» del Fondo, «Mandarme una prueba» ni
+los archivos digitales de la tienda.
 La pausa no está en `deliver()` a propósito (lo controla `src/lib/server/emergencia.test.js`).
 Cómo prenderla, apagarla y qué pasa con lo pendiente:
 [interruptores.md](interruptores.md#pausas-de-emergencia).
@@ -507,7 +508,7 @@ Resend avisa por un webhook firmado: `POST /api/resend/webhook`
   Resend → Emails (Resend lo guarda 30 días) y el webhook encuentra la orden.
 - **El tipo de mail:** cada envío lleva el tag de Resend `tipo` (`entradas`, `transmision`,
   `cambio-fecha`, `transferencia`, `reembolso`, `recordatorio`, `mail-compradores`, `prueba`,
-  `codigo`, `perfil-invitacion`, `serie`, `sigo`, `lista-espera`, `fondo`; el `kind` de
+  `codigo`, `perfil-invitacion`, `serie`, `sigo`, `lista-espera`, `fondo`, `tienda-archivos`; el `kind` de
   `deliver()` en `src/lib/server/tickets/index.js`). En Resend → Emails se filtra por tag, así un
   rebote de «Tus entradas» no se confunde con uno de «Lo que sigo», y el tag viene en los avisos
   del webhook. No cambia nada del mail que recibe la persona.
@@ -785,8 +786,9 @@ Dos direcciones, las dos con el nombre «KinkyVibe» (decisión de gorrite, 3/11
 
 - **`entradas@kinkyvibe.ar`** (el de Mensajes → Configuración): todo lo transaccional. Tus
   entradas, la transferencia, el link de la transmisión, los recordatorios, el reembolso, el cambio
-  de fecha, «Mail a compradores», el código para ingresar, las invitaciones a perfiles y «Mandarme
-  una prueba».
+  de fecha, «Mail a compradores», el código para ingresar, las invitaciones a perfiles, «Mandarme
+  una prueba» y los archivos digitales de la tienda ([tienda.md](tienda.md), «Archivos
+  digitales»).
 - **`avisos@kinkyvibe.ar`** (`AVISOS_FROM_EMAIL` en `tickets/settings.js`, fijo): los avisos a
   los que la gente se anota. Series («Avisame si se repite»: la confirmación y «Hay nueva edición
   de…»), «Lo que sigo» (avisos y resumen) y todos los de la lista de espera (confirmar el mail,

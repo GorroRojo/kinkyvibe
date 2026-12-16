@@ -55,7 +55,8 @@ export const WEBHOOK_EVENTS = Object.freeze([
  *   published: 0 | 1,
  *   image_url: string | null,
  *   updated_at: number | null,
- *   synced_at: number
+ *   synced_at: number,
+ *   requires_shipping: 0 | 1 | null
  * }} MirrorRow
  */
 
@@ -129,7 +130,10 @@ export function productToRow(p, now) {
 		published: p.published ? 1 : 0,
 		image_url: images[0]?.src ?? null,
 		updated_at: parseDate(p.updated_at),
-		synced_at: now
+		synced_at: now,
+		// Físico (1) o digital (0); sin el dato, NULL (los archivos digitales, ./archivos.js).
+		requires_shipping:
+			typeof p.requires_shipping === 'boolean' ? (p.requires_shipping ? 1 : 0) : null
 	};
 }
 
@@ -146,7 +150,8 @@ const COLUMNS = /** @type {const} */ ([
 	'published',
 	'image_url',
 	'updated_at',
-	'synced_at'
+	'synced_at',
+	'requires_shipping'
 ]);
 
 /** Guarda varias filas en una sola sentencia. El `WHERE true` lo pide SQLite para el upsert. */

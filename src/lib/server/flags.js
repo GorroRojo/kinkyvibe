@@ -245,6 +245,22 @@ export const FLAGS = Object.freeze({
 			'/api/tienda/webhook, /api/cron/tienda (desde el cron de las 06:00 UTC) y ' +
 			'src/lib/server/tienda/ (avisos a admins: avisos.js).',
 		envVar: 'TIENDA_ENABLED'
+	},
+	tienda_archivos: {
+		label: 'Tienda: archivos digitales',
+		description:
+			'Cuando se paga una orden de la tienda con productos que tienen links de Drive cargados en ' +
+			'Ventas › Tienda › Archivos, le llega a quien compró un mail con esos links, una sola vez. ' +
+			'Si todo lo de la orden es digital, la orden queda entregada en la tienda (una preventa con ' +
+			'algo impreso, no). Lo enviado se ve en Envíos digitales, con «Reenviar». Necesita «Tienda: ' +
+			'espejo de productos» prendido. Apagado, no se manda nada.',
+		tech:
+			'docs/tienda.md («Archivos digitales»), decisión 0068. Migración 0093 (tienda_archivos, ' +
+			'tienda_archivos_productos, tienda_entregas y tienda_productos.requires_shipping). La app de ' +
+			'Tiendanube necesita los permisos read_fulfillment_orders y write_fulfillment_orders. ' +
+			'src/lib/server/tienda/archivos.js; el cron de cada 15 minutos busca las órdenes de las ' +
+			'últimas 72 horas que no recibieron el mail.',
+		envVar: 'TIENDA_ARCHIVOS_ENABLED'
 	}
 });
 
