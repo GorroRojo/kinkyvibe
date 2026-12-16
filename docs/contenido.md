@@ -76,7 +76,13 @@ queda marcado con el tag de git `posts-md-final`. Ningún guardado del panel pas
 npm run dev:admin     # admin falso (.env.admin); guarda en la base local (con la semilla)
 npx vitest run src/lib/server/eventos src/lib/server/admin src/lib/server/contenido
 npx playwright test -c playwright.tickets.config.js tests/tickets/editor.spec.js
+npx playwright test -c playwright.tickets.config.js tests/tickets/panel-borrador-perfil.spec.js
 ```
+
+`panel-borrador-perfil.spec.js`: un evento nuevo sin título no pasa a «Revisar»; «Crear como no
+listado» no aparece en el calendario y, al destildar «No listado» en Editar, sí. Y un perfil de la
+semilla: sin nombre no se guarda, y la presentación editada se ve en `/amigues/…` (al final vuelve
+a su texto).
 
 `dev:admin` entra como GorroRojo por defecto (`ADMIN_DEV_MOCK_LOGIN` para otro). En un preview de
 PR, entrá como admin de prueba ([demo.md](demo.md)).
