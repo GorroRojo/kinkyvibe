@@ -203,7 +203,7 @@ describe('el monto para facturar es lo de las entradas, sin los extras', () => {
 		expect(row).toMatchObject({ id: 'con-extras', total: 9000 });
 	});
 
-	it('lo devuelto se resta primero de las entradas (A CONFIRMAR): si pasa de ellas, no queda nada', async () => {
+	it('lo devuelto se resta primero de las entradas: si pasa de ellas, no queda nada', async () => {
 		await order('devuelto-de-mas', { total: 3000, refunded: 3000 });
 		await t.db.prepare(`UPDATE orders SET extras_amount = 4000 WHERE id = 'devuelto-de-mas'`).run();
 		expect(await listUninvoicedOrders(t.db)).toEqual([]);

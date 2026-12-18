@@ -28,7 +28,7 @@ import { logAdminAction } from '$lib/server/admin/audit.js';
  * Lo que hay que facturar de una orden, en SQL: lo que se pagó por las entradas (`total`, con el
  * recargo de MP) menos lo devuelto (`refunded_amount`), sin los extras. Lo devuelto se resta
  * primero de las entradas y solo lo que pase de `total` sería de los extras: es la regla que hoy
- * usa «Recaudado» (`REVENUE_SQL`) y la recomendada a gorrite (A CONFIRMAR, Mesa 9/12,
+ * usa «Recaudado» (`REVENUE_SQL`), y la que eligió gorrite (Mesa 18/12,
  * `plata-reembolso-parcial-extras`).
  */
 export const INVOICE_AMOUNT_SQL = REVENUE_SQL;

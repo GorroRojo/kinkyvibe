@@ -1408,8 +1408,7 @@ faltan. Solo admins: ni les organizadores ni la página pública la ven. Código
   facturan** (gorrite, Mesa 9/12: «los extras van a la barra directamente comúnmente, así que no
   haría falta facturarlos»): una compra con las entradas en $ 0 (código 100 %) y solo extras
   pagados no aparece. Lo devuelto en un reembolso parcial se resta primero de las entradas (la
-  regla de «Recaudado»); **A CONFIRMAR** con gorrite cómo se reparte un reembolso parcial entre
-  entradas y extras (`plata-reembolso-parcial-extras`): si cambia, cambia este monto. Antes la
+  regla de «Recaudado»; gorrite, Mesa 18/12, `plata-reembolso-parcial-extras`). Antes la
   lista mostraba `total` entero, sin restar el reembolso parcial (auditoría de plata 2026-12, R2).
   Cualquier canal y medio: online, puerta
   y cargada a mano cobrada. No entran las cortesías ni lo que salió $ 0 a la gorra (el canal
