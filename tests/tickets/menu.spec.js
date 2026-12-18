@@ -560,7 +560,7 @@ test('mientras carga la página siguiente: barrita arriba y el link «cargando»
 	await expect(page.locator('[data-pending]')).toHaveCount(0);
 });
 
-test('ficha del evento en el celu: la pestaña ▾ arriba y las acciones, más chicas, debajo', async ({
+test('ficha del evento en el celu: las acciones, más chicas, en el encabezado y la pestaña ▾ debajo', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
@@ -571,13 +571,14 @@ test('ficha del evento en el celu: la pestaña ▾ arriba y las acciones, más c
 		name: /Pestaña: Ventas/
 	});
 	await expect(toggle).toBeVisible();
-	// Las acciones del encabezado no se ven; debajo de la pestaña: Editar y «⋯ Acciones».
+	// Las acciones de la compu no se ven; en el encabezado, arriba de la pestaña: Editar y
+	// «⋯ Acciones» (no entre las pestañas y lo que se ve; auditoría del panel, H6).
 	await expect(page.locator('.event-head .actions')).toBeHidden();
-	const more = page.locator('.mactions');
+	const more = page.locator('.event-head .mactions');
 	await expect(more.getByRole('link', { name: 'Editar' })).toBeVisible();
 	const toggleBox = await toggle.boundingBox();
 	const moreBox = await more.boundingBox();
-	expect(moreBox?.y ?? 0).toBeGreaterThan(toggleBox?.y ?? 0);
+	expect((moreBox?.y ?? 0) + (moreBox?.height ?? 0)).toBeLessThanOrEqual(toggleBox?.y ?? 0);
 	// El botón de la pestaña es más alto que los botones de acción.
 	expect(toggleBox?.height ?? 0).toBeGreaterThan(
 		(await more.getByRole('link', { name: 'Editar' }).boundingBox())?.height ?? 99
