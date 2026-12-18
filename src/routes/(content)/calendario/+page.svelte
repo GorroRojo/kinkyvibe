@@ -181,7 +181,7 @@
 		/>
 		<button
 			type="button"
-			class="pill-btn ghost small grid-toggle tap-target"
+			class="pill-btn ghost small grid-toggle tap-target js-only"
 			aria-expanded={showGrid}
 			aria-controls="month-grid"
 			on:click={() => (showGrid = !showGrid)}

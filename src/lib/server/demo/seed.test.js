@@ -660,6 +660,8 @@ describe('demo events as objects (D1): reused from one day to the next', () => {
 	});
 
 	const day1 = Date.parse('2026-10-01T15:00:00Z');
+	const DEMO_EVENT_REVISIONS =
+		"object_revisions WHERE source = 'demo' AND object_id IN (SELECT id FROM objects WHERE type = 'evento')";
 	/** @param {string} q */
 	const count = async (q) =>
 		Number(/** @type {any} */ (await t.db.prepare(`SELECT COUNT(*) AS n FROM ${q}`).first()).n);
@@ -745,7 +747,9 @@ describe('demo events as objects (D1): reused from one day to the next', () => {
 		expect(first["edges WHERE kind = 'persona'"]).toBeGreaterThan(0);
 		const ids = await slotIds();
 		expect(Object.keys(ids)).toHaveLength(20);
-		const revisions1 = await count("object_revisions WHERE source = 'demo'");
+		// Una versión por guardado de cada evento de prueba (los perfiles de prueba también dejan
+		// la suya, fuente `demo`, desde que saveObject() escribe el historial).
+		const revisions1 = await count(DEMO_EVENT_REVISIONS);
 		expect(revisions1).toBe(20);
 
 		// The public list reader shows them (the draft, unlisted).
@@ -781,7 +785,7 @@ describe('demo events as objects (D1): reused from one day to the next', () => {
 			});
 		}
 		// One revision per event and reload (the history is never pruned).
-		expect(await count("object_revisions WHERE source = 'demo'")).toBe(20 * 4);
+		expect(await count(DEMO_EVENT_REVISIONS)).toBe(20 * 4);
 		// Venues: one `lugar` edge per demo venue, on the next date of its series.
 		expect(
 			await count(`edges WHERE kind = 'lugar'

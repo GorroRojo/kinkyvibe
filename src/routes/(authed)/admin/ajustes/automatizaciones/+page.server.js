@@ -17,7 +17,8 @@ import { botTextOverrides } from '$lib/server/telegram/texts.js';
 import {
 	commandsHash,
 	getCommandsSync,
-	storeCommandsSync
+	storeCommandsSync,
+	tiendaCommandOn
 } from '$lib/server/telegram/commandsSync.js';
 import { getDB, logDBError } from '$lib/server/db';
 import { isFlagOn } from '$lib/server/flags.js';
@@ -78,9 +79,11 @@ export const actions = {
 		const db = getDB(platform);
 		// Los de la cuenta solo con «Lo que sigo» (apagado, contestan «todavía no se puede»).
 		const accounts = await isFlagOn(db, 'lo_que_sigo');
+		// `/tienda`, solo con el bot y la tienda prendidos.
+		const tienda = await tiendaCommandOn(db);
 		// Las descripciones, con lo cambiado en Ajustes → Textos del bot.
 		const texts = await botTextOverrides(db);
-		const r = await registerBotCommands({ token, accounts, texts });
+		const r = await registerBotCommands({ token, accounts, tienda, texts });
 		const results = 'results' in r ? r.results : [];
 		await logAdminAction(db, locals, {
 			action: 'telegram.commands',
@@ -100,7 +103,7 @@ export const actions = {
 				const now = Date.now();
 				await storeCommandsSync(
 					db,
-					{ hash: await commandsHash({ accounts, texts }), at: now, by: 'manual' },
+					{ hash: await commandsHash({ accounts, tienda, texts }), at: now, by: 'manual' },
 					locals.user?.login ?? 'manual'
 				);
 			} catch (error) {

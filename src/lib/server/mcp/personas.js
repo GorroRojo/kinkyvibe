@@ -14,6 +14,8 @@
  *   compraron (como el buscador de Personas); si coinciden varias, van las opciones.
  * - Solo lee: anotar, borrar una nota, suspender o «Mostrar» un DNI siguen siendo del panel.
  * - Actividad anota el id corto de la persona (el de la dirección de la ficha), nunca el mail.
+ * - Con el interruptor `tienda_compradores`, `compras_en_la_tienda`: sus órdenes de la tienda
+ *   online por el mail (src/lib/server/tienda/pedidos.js), lo mismo que muestra la ficha.
  */
 import { loadFicha } from '$lib/server/admin/ficha.js';
 import {
@@ -24,6 +26,8 @@ import {
 	normalizeEmail,
 	personId
 } from '$lib/server/admin/people.js';
+import { isFlagOn } from '$lib/server/flags.js';
+import { buyerStoreOrders } from '$lib/server/tienda/pedidos.js';
 import { ToolInputError } from './tools.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
@@ -54,7 +58,9 @@ export const PERSON_TOOL = {
 			'resumen (nombres, pronombres, compras, gastado, a cuántos fue y faltó, primera y última ' +
 			'vez), las notas de les admins, su cuenta (si tiene), sus compras, sus perfiles, sus pedidos ' +
 			'«Es mi perfil», las invitaciones a manejar un perfil y lo que se hizo sobre ella en ' +
-			'Actividad. Del DNI, nunca el número. Se pide por el mail exacto o por parte del nombre o ' +
+			'Actividad. Con el interruptor «Tienda: compras en la ficha», también sus compras en la ' +
+			'tienda online (por el mail). Del DNI, nunca el número. Se pide por el mail exacto o por ' +
+			'parte del nombre o ' +
 			'del mail. Son datos privados: usalos solo para lo que pidió le admin.',
 		inputSchema: {
 			type: 'object',
@@ -107,6 +113,10 @@ export const PERSON_TOOL = {
 			};
 		}
 		const s = f.summary;
+		// Lo mismo que «Compras en la tienda» de la ficha (decisión 0069), con el mismo interruptor.
+		const tienda = (await isFlagOn(ctx.db, 'tienda_compradores'))
+			? await buyerStoreOrders(ctx.db, email).catch(() => [])
+			: null;
 		return {
 			result: {
 				encontrada: true,
@@ -152,6 +162,18 @@ export const PERSON_TOOL = {
 					...(o.hasDni ? { con_dni: true } : {}),
 					...(o.adminNote ? { nota_de_la_orden: o.adminNote } : {})
 				})),
+				...(tienda
+					? {
+							compras_en_la_tienda: tienda.map((t) => ({
+								orden: t.number,
+								cuando: iso(t.at),
+								estado: t.status,
+								total: t.total,
+								...(t.currency !== 'ARS' ? { moneda: t.currency } : {}),
+								productos: t.products.map((p) => ({ nombre: p.name, cantidad: p.quantity }))
+							}))
+						}
+					: {}),
 				perfiles: f.profiles.map((/** @type {any} */ p) => ({
 					slug: p.slug,
 					titulo: p.title,
