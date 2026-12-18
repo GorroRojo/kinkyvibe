@@ -950,8 +950,8 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
   pase cuenta 25 / (25 + 15) = 62,5 %); se puede cambiar. La parte se aplica a lo que pagó cada
   pase, así que los tramos de preventa no importan. **Las ventas que cuentan** de cada tipo
   (`income.sales`, por `ticket_type`): lo que pagó la gente (online, a mano y en la puerta, con el
-  descuento de su código) más lo que cubrió el Fondo, sin el aporte de las solidarias, el recargo
-  de MP o PayPal ni lo devuelto (entero o parcial); sin los extras; antes de lo del lugar. Con
+  descuento de su código) más lo que cubrió el Fondo, sin el aporte de las solidarias, la comisión
+  que cobró Mercado Pago (o el recargo si MP no la informó) ni lo devuelto (entero o parcial); sin los extras; antes de lo del lugar. Con
   «Todas», lo mismo que la base del % del lugar sin extras. La página muestra el monto y cómo salió
   («Ventas que cuentan: $ 76.875 · 35 % de $ 76.875 = $ 26.906; cobra el mínimo») y se actualiza
   con cada venta; cuenta en la cuenta, el cierre, la ganancia estimada y el conector. Al cerrar, lo
