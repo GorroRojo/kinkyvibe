@@ -1087,7 +1087,7 @@ export async function sendRefundEmail({ db, order: plainOrder, fetch: fetchFn })
 }
 
 /**
- * Avisa por mail que la compra se donó al Fondo («Donar al Fondo», decisión 0070). Idempotente del
+ * Avisa por mail que la compra se donó al Fondo («Donar al Fondo», decisión 0071). Idempotente del
  * lado de Resend por orden (`donation-<orden>`).
  *
  * @param {{ db: import('@cloudflare/workers-types').D1Database, order: import('./orders.js').Order,

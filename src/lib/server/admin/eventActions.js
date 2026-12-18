@@ -763,7 +763,7 @@ export const eventTicketActions = {
 		});
 	},
 
-	// «Donar al Fondo…» (decisión 0070): como un reembolso (las entradas quedan anuladas y se libera
+	// «Donar al Fondo…» (decisión 0071): como un reembolso (las entradas quedan anuladas y se libera
 	// el cupo), sin devolver nada: lo pagado, sin la comisión de MP, queda como aporte al Fondo.
 	// Solo admins; queda en Actividad (`order.donate`) y le sale un mail a quien compró.
 	donate: async ({ locals, url, params, platform, request, fetch }) => {

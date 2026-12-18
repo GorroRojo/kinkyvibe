@@ -635,7 +635,7 @@ export async function loadFicha(db, key, opts = {}) {
 			confirmedBy: str(o.confirmed_by),
 			refundedAt: num(o.refunded_at),
 			refundedBy: str(o.refunded_by),
-			// Donada al Fondo (decisión 0070): en el resumen cuenta como gastado, no como reembolsada.
+			// Donada al Fondo (decisión 0071): en el resumen cuenta como gastado, no como reembolsada.
 			donatedAt: num(o.donated_at),
 			donatedAmount: num(o.donated_amount),
 			emailSentAt: num(o.email_sent_at),

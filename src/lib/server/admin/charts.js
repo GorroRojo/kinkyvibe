@@ -147,7 +147,7 @@ export function attendanceReturn(orders, perEvent, events = new Map(), seriesInd
 
 /**
  * Fondo y finanzas por mes (el mes del evento, ./saleMonth.js; aprobadas): lo que cubrió el Fondo (descuentos
- * `fondo`), lo que se aportó (opciones solidarias y compras donadas al Fondo, decisión 0070), el neto (aportado − usado), el recargo de
+ * `fondo`), lo que se aportó (opciones solidarias y compras donadas al Fondo, decisión 0071), el neto (aportado − usado), el recargo de
  * Mercado Pago que pagaron les compradores y la comisión de MP (`mpFee`: la que cobró MP o, si no
  * la informó, la estimada; `mpFeeEstimated`: la parte estimada, así un mes mezclado dice cuánto es
  * estimado).

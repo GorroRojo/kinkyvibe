@@ -1,4 +1,4 @@
-# 0070. Donar una entrada al Fondo
+# 0071. Donar una entrada al Fondo
 
 - Fecha: 2026-12-18
 - Estado: Aceptada. Pedido por gorrite en la Mesa («Botón en el panel y en «Tu entrada»»). El
@@ -22,6 +22,7 @@ como ingreso del evento ni se cuente dos veces la comisión de Mercado Pago.
 - **Estado:** la orden pasa a `refunded`, el estado final de siempre (anula, libera el cupo y un
   aviso repetido de MP no la vuelve a aprobar), con tres columnas nuevas: `donated_at`,
   `donated_by` y `donated_amount` (migración 0098). Una reembolsada con `donated_at` es una donada.
+  Una diferencia sin pagar de «Cobrar la diferencia» se anula en la misma tanda, como al reembolsar.
 - **Cuánto:** lo pagado (entradas y extras, menos un reembolso parcial, más una diferencia cobrada aparte) menos la comisión de MP o
   PayPal: la plata que de verdad quedó. Se guarda al donar y no cambia.
 - **Dónde cuenta:** fuera de los ingresos, de «Recaudado», de lo neto y de la ganancia del evento

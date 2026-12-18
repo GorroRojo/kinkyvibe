@@ -85,7 +85,7 @@ const STATUS_LABEL = /** @type {Record<string, string>} */ ({
 	expired: 'vencida'
 });
 
-/** Una orden donada al Fondo (decisión 0070): `refunded` con `donatedAt`. */
+/** Una orden donada al Fondo (decisión 0071): `refunded` con `donatedAt`. */
 const DONATED_LABEL = 'donada al Fondo';
 
 /** @param {{ status: string, donatedAt?: number | null }} o */
@@ -203,7 +203,7 @@ export function orderForClaude(o) {
 			o.status === 'refunded' && !o.donatedAt
 				? { cuando: iso(o.refundedAt), por: o.refundedBy || 'desde Mercado Pago' }
 				: undefined,
-		// Donada al Fondo (decisión 0070): no se devolvió nada; `monto` es lo que fue al Fondo (lo
+		// Donada al Fondo (decisión 0071): no se devolvió nada; `monto` es lo que fue al Fondo (lo
 		// pagado menos la comisión de MP).
 		donada_al_fondo: o.donatedAt
 			? {
@@ -623,7 +623,7 @@ export const TOOLS = {
 						recaudado: s.revenue,
 						neto_sin_comision_mp: s.net,
 						fondo_usado: s.fondoUsed,
-						// Con lo donado al Fondo (decisión 0070), como en el panel.
+						// Con lo donado al Fondo (decisión 0071), como en el panel.
 						aportes_al_fondo: s.contribution,
 						...(donated.length
 							? {

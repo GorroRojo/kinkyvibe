@@ -142,7 +142,7 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
   el evento nuevo los tiene; cambia 0060 (8/12)
 - [0065](0065-comision-real-en-gastos.md): Gastos y reparto y la ganancia restan la comisión que
   cobró Mercado Pago de verdad, no el recargo; las cuentas cerradas no cambian (9/12)
-- [0070](0070-donar-una-entrada-al-fondo.md): «Donar al Fondo»: quien pagó y no puede ir dona su
+- [0071](0071-donar-una-entrada-al-fondo.md): «Donar al Fondo»: quien pagó y no puede ir dona su
   compra al Fondo (panel y «Tu entrada»); la orden queda `refunded` sin devolver nada y lo pagado
   sin la comisión cuenta como aporte al Fondo, fuera de los ingresos del evento (18/12)
 

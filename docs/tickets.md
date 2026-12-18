@@ -1442,7 +1442,7 @@ En la pestaña **Órdenes** de la ficha (`/admin/eventos/<slug>/ordenes`), cada 
 
 ### Donar una entrada al Fondo
 
-Decisión [0070](decisiones/0070-donar-una-entrada-al-fondo.md). Quien pagó y no puede ir dona su
+Decisión [0071](decisiones/0071-donar-una-entrada-al-fondo.md). Quien pagó y no puede ir dona su
 compra al Fondo Kinky Vibe en vez de pedir la devolución:
 
 - **Panel:** Ventas › Órdenes, en «Más» de una orden aprobada con algo pagado, **Donar al
@@ -1458,7 +1458,7 @@ compra al Fondo Kinky Vibe en vez de pedir la devolución:
 - **Lo que hace** (`donateOrder` en `orders.js`, un único `UPDATE … WHERE status = 'approved'`):
   la orden pasa a `refunded` (las entradas quedan anuladas, el cupo y el uso del código se
   liberan, un aviso repetido de MP no la vuelve a aprobar) **sin devolver nada**, y guarda
-  `donated_at`, `donated_by` (vacío si la donó quien compró) y `donated_amount` (migración 0098).
+  `donated_at`, `donated_by` (vacío si la donó quien compró) y `donated_amount` (migración 0098). En la misma tanda se anula una diferencia sin pagar de «Cobrar la diferencia» (como al reembolsar): si el link se paga tarde, sigue el camino de un cobro de una orden reembolsada.
   Después (`afterDonation`): Actividad, un mail corto a quien compró («Gracias por donar tu
   compra», `buildDonationEmail`, con Resend como los otros) y la lista de espera sigue.
 - **La plata** ($lib/utils/donation.js): `donated_amount` es lo pagado (entradas y extras, menos

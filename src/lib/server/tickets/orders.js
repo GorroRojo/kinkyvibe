@@ -706,7 +706,7 @@ function expireStatement(db, eventSlug, now) {
  * Por tipo de entrada: vendidas, reservadas, lo cobrado (con descuentos y recargo de MP), lo
  * que cubrió el Fondo Kinky Vibe, lo que se aportó al fondo (entradas solidarias) y el recargo de
  * MP (que se va en la comisión). Solo cuentan las órdenes aprobadas (salvo `held`); los aportes
- * suman también lo donado al Fondo (`FONDO_CONTRIBUTION_SQL`, decisión 0070).
+ * suman también lo donado al Fondo (`FONDO_CONTRIBUTION_SQL`, decisión 0071).
  *
  * @param {D1Database} db
  * @param {string} eventSlug
@@ -1917,11 +1917,11 @@ export async function refundOrder(db, { orderId, eventSlug, by, now = Date.now()
 }
 
 /**
- * Dona una compra aprobada al Fondo Kinky Vibe («Donar al Fondo», decisión 0070): como un
+ * Dona una compra aprobada al Fondo Kinky Vibe («Donar al Fondo», decisión 0071): como un
  * reembolso (`refunded`: las entradas quedan anuladas y el cupo y el uso del código se liberan),
  * pero sin devolver nada; lo pagado, sin la comisión del medio de pago, queda como aporte al Fondo
- * (`donated_amount`, `DONATION_AMOUNT_SQL`). Una sola sentencia condicional: si dos pedidos llegan
- * a la vez, uno solo gana. `by`: le admin, o `null` si la donó quien compró.
+ * (`donated_amount`, `DONATION_AMOUNT_SQL`). Una sentencia condicional (si dos pedidos llegan a la
+ * vez, uno solo gana) y, en la misma tanda, se anulan las diferencias sin pagar. `by`: le admin, o `null` si la donó quien compró.
  *
  * @param {D1Database} db
  * @param {{ orderId: string, eventSlug: string, by: string | null, now?: number }} input
@@ -1930,14 +1930,26 @@ export async function refundOrder(db, { orderId, eventSlug, by, now = Date.now()
 export async function donateOrder(db, { orderId, eventSlug, by, now = Date.now() }) {
 	const order = isValidOrderId(orderId) ? await getOrder(db, orderId) : null;
 	if (!order || order.event_slug !== eventSlug) return { result: 'not-found', order: null };
-	const res = await db
-		.prepare(
-			`UPDATE orders SET status = 'refunded', donated_at = ?2, donated_by = ?3,
-				donated_amount = ${DONATION_AMOUNT_SQL}, updated_at = ?2
-			WHERE id = ?1 AND status = 'approved'`
-		)
-		.bind(orderId, now, by)
-		.run();
+	const [res] = await db.batch([
+		db
+			.prepare(
+				`UPDATE orders SET status = 'refunded', donated_at = ?2, donated_by = ?3,
+					donated_amount = ${DONATION_AMOUNT_SQL}, updated_at = ?2
+				WHERE id = ?1 AND status = 'approved'`
+			)
+			.bind(orderId, now, by),
+		// Una diferencia sin pagar de «Cobrar la diferencia» (decisión 0062) se anula en la misma
+		// tanda, como al reembolsar (`refundOrderCharges` en charges.js): si el link se paga tarde,
+		// sigue el camino de un cobro de una orden reembolsada. Solo si esta tanda donó la orden. Las
+		// aprobadas no cambian, así que `charged_amount` (ya en `donated_amount`) queda igual.
+		db
+			.prepare(
+				`UPDATE order_charges SET status = 'cancelled', pay_url = NULL, updated_at = ?2
+				WHERE order_id = ?1 AND status IN ('pending', 'rejected')
+					AND EXISTS (SELECT 1 FROM orders WHERE id = ?1 AND donated_at = ?2)`
+			)
+			.bind(orderId, now)
+	]);
 	const fresh = await getOrder(db, orderId);
 	if (res.meta.changes === 1) return { result: 'donated', order: fresh };
 	return { result: fresh?.donated_at ? 'already' : 'not-approved', order: fresh };

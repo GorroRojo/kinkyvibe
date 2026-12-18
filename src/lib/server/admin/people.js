@@ -153,7 +153,7 @@ export function groupPeople(orders, events, { now = Date.now() } = {}) {
 		g.p.orders++;
 		g.p.firstPurchase = Math.min(g.p.firstPurchase, o.created_at);
 		g.p.lastPurchase = Math.max(g.p.lastPurchase, o.created_at);
-		// Donada al Fondo (decisión 0070): no fue, pero lo pagó (cuenta en «Gastado», no como
+		// Donada al Fondo (decisión 0071): no fue, pero lo pagó (cuenta en «Gastado», no como
 		// reembolsada).
 		if (o.status === 'refunded' && o.donated_at != null) {
 			g.p.spent += orderRevenue(o);

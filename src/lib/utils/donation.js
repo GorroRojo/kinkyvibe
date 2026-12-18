@@ -1,5 +1,5 @@
 /**
- * «Donar al Fondo» (decisión 0070, docs/tickets.md «Donar una entrada al Fondo»): una compra
+ * «Donar al Fondo» (decisión 0071, docs/tickets.md «Donar una entrada al Fondo»): una compra
  * pagada que se dona al Fondo Kinky Vibe en vez de reembolsarse. La orden queda `refunded` (las
  * entradas anuladas, el cupo libre), sin devolver nada, con `donated_at`, `donated_by` y
  * `donated_amount` (migración 0098).

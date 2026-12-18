@@ -1136,7 +1136,7 @@ export function buildDifferenceChargeEmail({
 }
 
 /**
- * Aviso de que la compra se donó al Fondo Kinky Vibe («Donar al Fondo», decisión 0070): las
+ * Aviso de que la compra se donó al Fondo Kinky Vibe («Donar al Fondo», decisión 0071): las
  * entradas ya no valen y no se devuelve nada. Corto y sin texto propio (no hay plantilla editable).
  *
  * @param {{

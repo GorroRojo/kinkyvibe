@@ -140,7 +140,7 @@ export async function load({ params, url, platform, fetch, cookies, depends }) {
 		order: {
 			id: current.id,
 			status: current.status,
-			// Donada al Fondo (decisión 0070): no se reembolsó, se donó.
+			// Donada al Fondo (decisión 0071): no se reembolsó, se donó.
 			donated: current.donated_at != null,
 			quantity: current.quantity,
 			list: current.unit_price * current.quantity,

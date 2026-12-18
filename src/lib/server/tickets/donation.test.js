@@ -1,5 +1,5 @@
 /**
- * «Donar al Fondo» (decisión 0070): la plata sale del evento y entra al Fondo una sola vez (sin la
+ * «Donar al Fondo» (decisión 0071): la plata sale del evento y entra al Fondo una sola vez (sin la
  * comisión de MP), las entradas quedan anuladas, y desde la página de la entrada solo puede quien
  * compró. Personas y eventos inventados; D1 de miniflare.
  */
@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { computeAccount, emptyAccount, eventIncome } from '$lib/admin/reparto.js';
 import { groupPeople, loadPeopleOrders } from '$lib/server/admin/people.js';
+import { chargeStatement, getCharge } from './charges.js';
 import { buyerDonation } from './donation.js';
 import {
 	applyPayment,
@@ -127,6 +128,30 @@ describe('donar una compra al Fondo', () => {
 		const again = await donateOrder(t.db, { orderId: order.id, eventSlug: EVENT, by: 'admin' });
 		expect(again.result).toBe('already');
 		expect(again.order).toMatchObject({ status: 'refunded', donated_amount: paid - fees });
+	});
+
+	it('anula en la misma tanda una diferencia sin pagar, como al reembolsar', async () => {
+		const { order } = await paidOrder(1);
+		const pending = '11111111-1111-4111-8111-111111111111';
+		await chargeStatement(t.db, {
+			id: pending,
+			orderId: order.id,
+			slug: EVENT,
+			amount: 2000,
+			by: 'admin',
+			now: 50,
+			when: '1 = 1'
+		}).run();
+		const r = await donateOrder(t.db, {
+			orderId: order.id,
+			eventSlug: EVENT,
+			by: 'admin',
+			now: 77
+		});
+		expect(r.result).toBe('donated');
+		expect(await getCharge(t.db, pending)).toMatchObject({ status: 'cancelled', pay_url: null });
+		// Lo pagado y donado no cambia: la diferencia sin pagar no suma.
+		expect(r.order).toMatchObject({ donated_amount: Number(order.total) - FEE });
 	});
 
 	it('desde la entrada: solo quien compró, con el evento sin empezar y nadie adentro', async () => {

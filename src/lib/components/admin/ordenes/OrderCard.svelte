@@ -77,7 +77,7 @@
 		extras_amount: o.extrasAmount,
 		refunded_amount: o.refundedAmount
 	});
-	// «Donar al Fondo…» (decisión 0070): lo pagado menos la comisión de MP o PayPal.
+	// «Donar al Fondo…» (decisión 0071): lo pagado menos la comisión de MP o PayPal.
 	$: toFondo = donationAmount({
 		total: o.total,
 		extras_amount: o.extrasAmount,
@@ -366,7 +366,7 @@
 						</div>
 					</details>
 					{#if left > 0}
-						<!-- «Donar al Fondo…» (decisión 0070): con su paso de confirmación, como reembolsar. -->
+						<!-- «Donar al Fondo…» (decisión 0071): con su paso de confirmación, como reembolsar. -->
 						<details class="refund donate">
 							<summary>Donar al Fondo…</summary>
 							<div class="refund-panel donate-panel">

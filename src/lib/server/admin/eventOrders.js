@@ -108,7 +108,7 @@ export async function eventOrderRows(db, slug, config, now = Date.now()) {
 		confirmedBy: o.confirmed_by,
 		refundedAt: o.refunded_at ?? null,
 		refundedBy: o.refunded_by ?? null,
-		// Donada al Fondo (decisión 0070): cuándo, quién (vacío: quien compró) y cuánto fue al Fondo.
+		// Donada al Fondo (decisión 0071): cuándo, quién (vacío: quien compró) y cuánto fue al Fondo.
 		donatedAt: o.donated_at ?? null,
 		donatedBy: o.donated_by ?? null,
 		donatedAmount: o.donated_amount ?? null,

@@ -155,7 +155,7 @@
 		</Notice>
 	{/if}
 	{#if data.donate}
-		<!-- Paso de confirmación: se abre, se lee y recién ahí se dona (decisión 0070). -->
+		<!-- Paso de confirmación: se abre, se lee y recién ahí se dona (decisión 0071). -->
 		<details class="donate">
 			<summary>No puedo ir: donala al Fondo</summary>
 			<div class="donate-panel">

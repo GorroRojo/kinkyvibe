@@ -161,7 +161,7 @@ export const PERSON_TOOL = {
 							: (ORDER_STATUS[o.status] ?? o.status),
 					entradas: o.quantity,
 					total: o.total,
-					// Donada al Fondo (decisión 0070): lo que fue al Fondo (cuenta en `gastado`).
+					// Donada al Fondo (decisión 0071): lo que fue al Fondo (cuenta en `gastado`).
 					...(o.donatedAt ? { donada_al_fondo: o.donatedAmount ?? 0 } : {}),
 					...(o.name ? { nombre: o.name } : {}),
 					...(o.hasDni ? { con_dni: true } : {}),

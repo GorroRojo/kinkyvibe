@@ -203,7 +203,7 @@ export const FONDO_OPTIONS = /** @type {const} */ ([
  */
 export function fondoOptionLabel(id) {
 	if (id === 'gorra') return 'A la gorra';
-	// La fila de las compras donadas al Fondo (decisión 0070) en Ventas › Fondo.
+	// La fila de las compras donadas al Fondo (decisión 0071) en Ventas › Fondo.
 	if (id === 'donada') return 'Donadas al Fondo';
 	const o = FONDO_OPTIONS.find((x) => x.id === id);
 	if (!o) return id;

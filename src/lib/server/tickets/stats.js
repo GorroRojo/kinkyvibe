@@ -99,7 +99,7 @@ export function paymentSplit(orders) {
 /**
  * Fondo Kinky Vibe por opción de precio ("con el descuento del fondo", "solidaria"…): entradas,
  * lo que cubrió el fondo y lo que se aportó. `net` = aportes − fondo usado. Las compras donadas
- * al Fondo (decisión 0070) van en su fila (`donada`): sus entradas y lo donado.
+ * al Fondo (decisión 0071) van en su fila (`donada`): sus entradas y lo donado.
  *
  * @param {StatsOrder[]} orders
  */

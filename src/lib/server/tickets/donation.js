@@ -1,5 +1,5 @@
 /**
- * «Donar al Fondo» (decisión 0070, docs/tickets.md «Donar una entrada al Fondo»): quien pagó y no
+ * «Donar al Fondo» (decisión 0071, docs/tickets.md «Donar una entrada al Fondo»): quien pagó y no
  * puede ir dona su compra al Fondo Kinky Vibe en vez de pedir la devolución. Desde el panel
  * (Ventas › Órdenes, «Donar al Fondo…», solo admins) o desde la página de la entrada («No puedo
  * ir: donala al Fondo», solo quien compró). El paso de la orden es `donateOrder` (orders.js); la

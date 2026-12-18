@@ -9,7 +9,7 @@
  * cualquier otra persona la respuesta es la misma de siempre: ni el campo ni la consulta. La página
  * no queda en cachés compartidas (`cache-control: private, no-store` en ../../+layout.server.js).
  *
- * «No puedo ir: donala al Fondo» (decisión 0070, $lib/server/tickets/donation.js): con la misma
+ * «No puedo ir: donala al Fondo» (decisión 0071, $lib/server/tickets/donation.js): con la misma
  * llave que muestra la entrada (este link), solo si la entrada sigue siendo de quien compró, la
  * compra está aprobada y pagada, el evento no empezó y nadie de la compra ingresó; una compra de
  * varias entradas pide además la cookie firmada de la compra (este navegador la hizo).

@@ -70,7 +70,7 @@ import { orderMpFeeEstimated, paymentMpFee } from '$lib/utils/salesGoal.js';
  *   (`refunded_amount`: reembolsos parciales de MP y la diferencia de «Pasar a otro evento»), ya
  *   restado de lo de arriba (las fotos de antes no lo tienen)
  * @prop {{ orders: number, amount: number }} awaiting transferencias sin confirmar: no cuentan
- * @prop {{ orders: number, amount: number }} [donated] compras donadas al Fondo (decisión 0070):
+ * @prop {{ orders: number, amount: number }} [donated] compras donadas al Fondo (decisión 0071):
  *   lo donado (lo pagado sin la comisión) está en `fondoContributed`, no en los ingresos; la plata
  *   sigue en `rows` (la tiene quien cobró) y la comisión en `mpFee`, así «quién le pasa a quién»
  *   le pasa lo donado al Fondo (las fotos de antes no lo tienen)
@@ -135,7 +135,7 @@ const int = (x) => {
  * Mercado Pago, sea cual sea el medio de la orden) y en lo de antes del evento (`presale`), menos
  * la comisión que cobró MP por esos pagos (`charged_fee_amount`, en `mpFee`: no tienen recargo).
  *
- * Una compra donada al Fondo (decisión 0070; `refunded` con `donated_at`) no es del evento: no
+ * Una compra donada al Fondo (decisión 0071; `refunded` con `donated_at`) no es del evento: no
  * suma entradas, preventa, puerta ni extras, y lo donado (`donated_amount`: lo pagado menos la
  * comisión) es un aporte al Fondo (`fondoContributed`). Lo cobrado y la comisión siguen en su
  * fuente (la plata está en esa cuenta): quien la tiene se la pasa al Fondo. La ganancia no cambia.

@@ -158,7 +158,7 @@ describe('ventas: lo mismo que la pestaña Órdenes del panel', () => {
 		expect(o.respuestas?.map((a) => a.respuesta)).toEqual(row.answers.map((a) => a.value));
 	});
 
-	it('una donada al Fondo dice cuánto fue al Fondo y suma en los aportes (decisión 0070)', async () => {
+	it('una donada al Fondo dice cuánto fue al Fondo y suma en los aportes (decisión 0071)', async () => {
 		const id = await seedOrder();
 		await t.db
 			.prepare(

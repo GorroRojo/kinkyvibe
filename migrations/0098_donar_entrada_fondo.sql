@@ -1,5 +1,5 @@
 -- Migration number: 0098 	 2026-12-18T00:00:00.000Z
--- «Donar al Fondo» (decisión 0070, docs/tickets.md «Donar una entrada al Fondo»): quien pagó una
+-- «Donar al Fondo» (decisión 0071, docs/tickets.md «Donar una entrada al Fondo»): quien pagó una
 -- entrada y no puede ir la dona al Fondo Kinky Vibe en vez de pedir la devolución.
 --
 -- La orden pasa a `refunded` (el estado final de siempre: las entradas quedan anuladas, el cupo se

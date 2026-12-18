@@ -24,7 +24,7 @@ export const ORDER_STATUS_TONE = /** @type {Record<string, 'ok' | 'warn' | 'bad'
 });
 
 /**
- * El estado de una orden para mostrar: una reembolsada que se donó al Fondo (decisión 0070) dice
+ * El estado de una orden para mostrar: una reembolsada que se donó al Fondo (decisión 0071) dice
  * «Donada al Fondo».
  * @param {{ status: string, donatedAt?: number | null }} o
  */

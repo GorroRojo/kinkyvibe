@@ -605,7 +605,7 @@ export function integrityRunQuery() {
  * Los aportes son los de las entradas solidarias (`fondo_contribution`) más las propinas
  * "Para el Fondo" aprobadas este mes (`fondoTips`, ya sumadas en `fondoNet`; una propina no tiene
  * evento: va por su fecha de aprobación; docs/propinas.md) y lo donado al Fondo de las compras de
- * los eventos de este mes (`FONDO_CONTRIBUTION_SQL`, decisión 0070; en el mismo `fondo_net`).
+ * los eventos de este mes (`FONDO_CONTRIBUTION_SQL`, decisión 0071; en el mismo `fondo_net`).
  *
  * @param {D1Database | null | undefined} db
  * @param {number} now
