@@ -440,6 +440,21 @@ describe('cada venta y cada transferencia', () => {
 		expect(sale?.sent).toBe(1);
 	});
 
+	it('un contracargo resuelto a favor tiene su propio aviso, aparte del contracargo', async () => {
+		const back = await order({ quantity: 2, status: 'approved', at: AFTERNOON });
+		const tg = telegram();
+		const args = { db: t.db, order: back, origin: ORIGIN, now: AFTERNOON, config };
+		await notifyOrder({ ...args, kind: 'contracargo', send: tg.send });
+		const won = await notifyOrder({ ...args, kind: 'contracargo_a_favor', send: tg.send });
+		expect(won?.sent).toBe(1);
+		expect(tg.sent[1].text).toMatch(
+			/^✅ Contracargo resuelto a favor: orden KV-\w{8} de <b>Fiesta inventada<\/b> .*para revisar/
+		);
+		expectNoSecrets(JSON.stringify(tg.sent));
+		const again = await notifyOrder({ ...args, kind: 'contracargo_a_favor', send: tg.send });
+		expect(again?.sent).toBe(0);
+	});
+
 	it('las ventas de la puerta y las cargadas a mano no avisan', async () => {
 		const tg = telegram();
 		for (const channel of ['puerta', 'manual']) {

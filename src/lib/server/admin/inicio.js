@@ -12,7 +12,7 @@
  * sin `Query` la corre sola.
  */
 import { combineQueries, mapQuery, rowsOf, runQuery } from '$lib/server/db/batch.js';
-import { orderReference } from '$lib/utils/tickets.js';
+import { orderReference, reviewReason } from '$lib/utils/tickets.js';
 import {
 	AR_UTC_OFFSET_MS,
 	argDateList,
@@ -449,7 +449,12 @@ export function reviewOrdersQuery() {
 				id: String(r.id),
 				ref: orderReference(String(r.id)),
 				slug: String(r.event_slug),
-				reason: String(r.needs_review),
+				reason: String(
+					reviewReason(
+						String(r.needs_review),
+						r.review_detail == null ? null : String(r.review_detail)
+					)
+				),
 				buyerName: String(r.buyer_name),
 				total: Number(r.total ?? 0),
 				detail:
@@ -1251,9 +1256,11 @@ export function reviewItems({ upcoming, transfers, unsent, review, titles, links
 			title:
 				o.reason === 'duplicate_payment'
 					? `Pago duplicado de ${o.buyerName}`
-					: o.reason === 'door_offline'
-						? `Venta sin conexión de ${o.buyerName} para revisar`
-						: `Pago tardío de ${o.buyerName} (la reserva había vencido)`,
+					: o.reason === 'chargeback_won'
+						? `Contracargo resuelto a favor: compra de ${o.buyerName}`
+						: o.reason === 'door_offline'
+							? `Venta sin conexión de ${o.buyerName} para revisar`
+							: `Pago tardío de ${o.buyerName} (la reserva había vencido)`,
 			// Un pago duplicado es del mismo monto que la orden: cuánto se cobró de más y con qué pago.
 			text:
 				o.reason === 'duplicate_payment' && o.total

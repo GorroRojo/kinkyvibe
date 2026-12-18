@@ -59,6 +59,7 @@
 	const REVIEW = {
 		late_payment: 'pago tardío',
 		duplicate_payment: 'pago duplicado',
+		chargeback_won: 'contracargo resuelto a favor',
 		door_offline: 'venta sin conexión para revisar'
 	};
 	/** @type {Record<string, string>} */
