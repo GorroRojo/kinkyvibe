@@ -76,7 +76,13 @@ queda marcado con el tag de git `posts-md-final`. Ningún guardado del panel pas
 npm run dev:admin     # admin falso (.env.admin); guarda en la base local (con la semilla)
 npx vitest run src/lib/server/eventos src/lib/server/admin src/lib/server/contenido
 npx playwright test -c playwright.tickets.config.js tests/tickets/editor.spec.js
+npx playwright test -c playwright.tickets.config.js tests/tickets/panel-borrador-perfil.spec.js
 ```
+
+`panel-borrador-perfil.spec.js`: un evento nuevo sin título no pasa a «Revisar»; «Crear como no
+listado» no aparece en el calendario y, al destildar «No listado» en Editar, sí. Y un perfil de la
+semilla: sin nombre no se guarda, y la presentación editada se ve en `/amigues/…` (al final vuelve
+a su texto).
 
 `dev:admin` entra como GorroRojo por defecto (`ADMIN_DEV_MOCK_LOGIN` para otro). En un preview de
 PR, entrá como admin de prueba ([demo.md](demo.md)).
@@ -246,7 +252,11 @@ son el cuerpo de las etiquetas, [etiquetas.md](etiquetas.md)) también.
     de los textos viejos van en el CSS del contenido (`style.scss`, `.content`), no en los
     datos: el `<object type="application/pdf" width="50rem">` toma el ancho del texto (el
     atributo solo acepta píxeles) y las notas `<small class="footnote">` van una por línea
-    (`src/tests/textos-viejos.test.js`);
+    (`src/tests/textos-viejos.test.js`). Que las notas al pie conserven sus `id` y `href="#…"` (la
+    llamada lleva a la nota y la nota vuelve) y las tablas sus celdas lo prueba
+    `freeHtml.test.js` («notas al pie y tablas escritas a mano»). Las tablas (la guía de canes) se
+    desplazan de costado adentro de su caja en el celu, en vez de quedar cortadas
+    (`tests/material-tabla-celu.spec.js`);
   - lista corta: `amigues/sanitize.js`, como los perfiles (imágenes solo de la biblioteca propia,
     `/media/…`; ver [amigues.md](amigues.md)). Es también lo que se usa sin valor guardado: el
     HTML libre tiene que estar escrito (`body_html: 'libre'`; en la wiki, `wiki_body_html`).

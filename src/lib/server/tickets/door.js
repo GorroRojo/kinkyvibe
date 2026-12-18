@@ -699,6 +699,7 @@ export function linkSaleRefusal(config, sale) {
  *   channel: 'puerta' | 'manual',
  *   note?: string | null,
  *   listPrice?: number | null,
+ *   accountId?: string | null,
  *   checkIn?: boolean,
  *   override?: boolean,
  *   offline?: OfflineSaleMark | null,
@@ -733,6 +734,8 @@ export async function insertApprovedOrder(db, input) {
 	if (input.listPrice !== undefined && input.listPrice !== null) {
 		extra.push(['door_list_price', input.listPrice]);
 	}
+	// La cuenta de la persona elegida en «¿Es esta persona?» (doorPerson.js).
+	if (input.accountId) extra.push(['account_id', input.accountId]);
 	const extraLines = (input.extras ?? []).filter((l) => l.quantity > 0);
 	if (extraLines.length) extra.push(['extras_amount', prices.extras ?? 0]);
 	const extraCols = extra.map(([col]) => `, ${col}`).join('');
@@ -876,6 +879,7 @@ export async function insertApprovedOrder(db, input) {
  *   unitPrice?: number,
  *   note?: string | null,
  *   fondoPercent?: number | null,
+ *   accountId?: string | null,
  *   override?: boolean,
  *   offline?: OfflineSaleMark | null,
  *   extras?: (import('$lib/utils/extras.js').ExtraLine & { capacity: number | null })[],
@@ -963,6 +967,7 @@ export async function sellAtDoor(db, input) {
 			.trim()
 			.slice(0, ORDER_NOTE_MAX),
 		listPrice: changed && atDoor ? atDoor.price : null,
+		accountId: input.accountId ?? null,
 		checkIn: true,
 		override: input.override,
 		offline: input.offline ?? null,

@@ -25,7 +25,9 @@ export const NOTICE_CODES = Object.freeze({
 	c: 'conector_claude',
 	f: 'fallas_compra',
 	s: 'fallas_sitio',
-	p: 'cada_deploy'
+	p: 'cada_deploy',
+	n: 'tienda_ventas',
+	k: 'tienda_sin_stock'
 });
 
 /** @typedef {keyof typeof NOTICE_CODES} NoticeCode */

@@ -70,8 +70,10 @@ tiene además, abajo de todo, "Entrar al panel" (`/login`) para el equipo.
   - sus **perfiles de persona** (también los que ya había borrado) **se vacían**: sin
     presentación, pronombres, links, imagen ni texto de búsqueda, con el nombre «Perfil borrado»,
     sin los proyectos de los que eran parte, sin su fila de gestión, sus bloqueos ni sus invitaciones
-    de proyectos pendientes, sin las versiones que guardó desde Mi rincón (`object_revisions` con
-    `source = 'cuenta'`, abajo), y con `created_by` y `updated_by` = `cuenta:borrada` (el mismo para
+    de proyectos pendientes, **sin ninguna de sus versiones viejas del historial** (todas las de
+    `object_revisions`: de Mi rincón, del panel, de una importación; queda solo la versión vacía de
+    ese momento; decisión [0063](decisiones/0063-historial-en-todo-guardado.md)), y con
+    `created_by` y `updated_by` = `cuenta:borrada` (el mismo para
     todas las cuentas borradas, así nada los vincula entre sí). La fila queda, borrada (borrado
     suave), solo para que la dirección no la use otra persona;
   - cada **proyecto** pasa a quien lo gestiona hace más tiempo, con sus datos (son del proyecto), o se
@@ -301,7 +303,9 @@ lo que la cuenta tiene guardado, y la persona elige qué se guarda.
   `src/lib/utils/ticketBuyer.js` y `normalizeDni`); lo guardado se vuelve a limpiar al leerlo.
 - **Privacidad del DNI:** solo lo ve la propia cuenta (la página de compra y Mi rincón, las dos con
   `cache-control: private, no-store`). Nunca se loguea (los errores se registran sin el detalle),
-  nunca va en mails, y el panel de cuentas no lee `preferences`. Les admins siguen viendo el DNI
+  nunca va en mails, y el panel de cuentas no lee `preferences`. La única otra lectura es
+  «¿Es esta persona?» de la Puerta ([tickets.md](tickets.md#es-esta-persona)): solo el nombre y
+  los pronombres guardados, para sugerir a la persona en una venta en la puerta (y completar sus pronombres); nunca el DNI (el DNI que la Puerta completa sale de sus compras, no de la cuenta). Les admins siguen viendo el DNI
   solo donde ya lo veían: en las órdenes.
 - Código: `src/lib/utils/savedBuyer.js` (reglas puras: qué completar, qué guardar o sacar, editar,
   tapar el DNI) y `src/lib/server/cuentas/savedBuyer.js` (leer, guardar, lo que necesita la página
@@ -490,6 +494,12 @@ perfil público. Todo en `src/lib/server/cuentas/invitarManejar.js` (las actions
   pueden tener perfiles, si están suspendidas y si están borradas; búsqueda por mail. La ficha
   (`/admin/comunidad/cuentas/[id]`) muestra sus perfiles, el botón del permiso y «Suspensión» (ver
   "Suspender una cuenta").
+- **Compras en la tienda** (interruptor `tienda_compradores`, apagado por defecto; decisión
+  [0069](decisiones/0069-pedidos-de-la-tienda.md)): en la ficha (la de Cuentas y la de Personas, que
+  es la misma), las órdenes de la tienda online (Tiendanube) hechas con el mail de la persona o de su
+  cuenta, comparado en minúsculas: fecha, número, productos, total y estado. Sale del espejo de
+  órdenes ([tienda.md](tienda.md), «Pedidos»), que de quien compró guarda solo el nombre y el mail.
+  Solo admins: nunca lo ve la persona (ni en Mi rincón), ni organizadores, ni el bot.
 - **Perfiles** (`/admin/comunidad/perfiles`, Comunidad › Perfiles; decisión de gorrite del 1/10: es la
   única lista de perfiles del panel, antes estaban "Amigues" y "Cuentas → Perfiles"): todos los
   perfiles, también ocultos y borrados (nombre, dirección, tipo, origen, visibilidad, creado,
@@ -568,11 +578,12 @@ aprobar").
   Un perfil de persona tiene una sola fila (su dueñe). La fila de le dueñe se crea en la misma
   tanda que el perfil (opción `also` de `saveObject()`): o entran los dos o ninguno.
 
-- **Historial**: crear o editar un perfil desde Mi rincón guarda, en la misma tanda, la versión
-  que quedó en `object_revisions` con `source = 'cuenta'` (`revisionStatement`,
-  `src/lib/server/contenido/revisions.js`). Si alguien escribe algo en un perfil y después lo
-  borra, les admins pueden ver qué decía. Por ahora no hay pantalla: se mira en la base. Al borrar
-  la cuenta, las versiones `'cuenta'` de sus perfiles de persona se borran (abajo).
+- **Historial**: todo guardado de un perfil deja su versión en `object_revisions` (la escribe
+  `saveObject()`, decisión [0063](decisiones/0063-historial-en-todo-guardado.md)); lo de Mi rincón
+  (también las imágenes que sube una cuenta) con `source = 'cuenta'`. Si alguien escribe algo en un
+  perfil y después lo borra, les admins pueden ver qué decía (`historial` del conector) y
+  deshacerlo. Al borrar la cuenta, **todas** las versiones viejas de sus perfiles de persona se
+  borran y les saca la imagen (arriba): queda solo la versión vacía.
 
 - **Invitaciones a gestionar** en `profile_invites`: solo el hash del mail (el mismo de
   `login_codes`), vencen a los 14 días. `invited_by` pasa a `NULL` si se borra de verdad la
@@ -706,6 +717,11 @@ aprobar").
   códigos (vencimiento, intentos, límites), contraseñas, sesiones, borrado y compras por mail.
 - `tests/cuentas.spec.js` (Playwright):
   `/ingresar` se ve y el encabezado (también a 320 px) y el pie de página llevan ahí.
+- `tests/tickets/cuentas.spec.js` (juego de entradas, `vite dev`): de punta a punta, desde
+  «Seguir» en `/wiki/BDSM` sin cuenta → `/ingresar` → código por mail (lo lee de la salida de
+  `vite dev`, que `playwright.tickets.config.js` guarda en un archivo: `tests/tickets/devLog.js`)
+  → un código equivocado no entra → el bueno vuelve a la etiqueta → «Seguir» → Mi rincón → Lo que
+  sigo la muestra.
 - A mano: `npm run dev`, pedir un código en `/ingresar` y copiarlo de la
   consola.
 

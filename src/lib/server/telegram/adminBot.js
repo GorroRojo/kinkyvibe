@@ -58,6 +58,10 @@ export function noticeLabel(kind) {
 			return botText('admin.aviso_fallas_sitio');
 		case 'cada_deploy':
 			return botText('admin.aviso_deploy');
+		case 'tienda_ventas':
+			return botText('admin.aviso_tienda_ventas');
+		case 'tienda_sin_stock':
+			return botText('admin.aviso_tienda_stock');
 		default:
 			return botText('admin.aviso_recordatorios');
 	}

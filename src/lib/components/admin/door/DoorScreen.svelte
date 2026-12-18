@@ -37,6 +37,7 @@
 	import DoorScanner from '$lib/components/admin/door/DoorScanner.svelte';
 	import DoorList from '$lib/components/admin/door/DoorList.svelte';
 	import DoorResult from '$lib/components/admin/door/DoorResult.svelte';
+	import { announce } from '$lib/admin/announce.js';
 	import DoorGuide from '$lib/components/admin/door/DoorGuide.svelte';
 	import Sheet from '$lib/components/admin/door/Sheet.svelte';
 	import OverrideDialog from '$lib/components/admin/panel/OverrideDialog.svelte';
@@ -64,6 +65,13 @@
 		resetDoorSaleForm
 	} from '$lib/admin/doorSale.js';
 	import { formatARS } from '$lib/utils/money.js';
+	import {
+		PERSON_DEBOUNCE_MS,
+		personDetail,
+		personDniHint,
+		personKey,
+		shouldSuggestPerson
+	} from '$lib/admin/doorPerson.js';
 	import { entradas } from '$lib/utils/plural.js';
 	import {
 		applySyncResults,
@@ -209,6 +217,8 @@
 
 	/** @param {string} text */
 	function say(text) {
+		// El cartelito nace con su texto: se lee aparte (announce.js), como el resultado.
+		announce(text, { force: true });
 		toast = text;
 		clearTimeout(toastTimer);
 		toastTimer = setTimeout(() => (toast = ''), 3500);
@@ -1055,6 +1065,104 @@
 	let saleError = '';
 	let saleEmail = '';
 	let noteOpen = false;
+
+	// --- «¿Es esta persona?» (solo une admin con conexión; ver $lib/admin/doorPerson.js) ---
+	/**
+	 * @typedef {{ ref: string, name: string, pronouns: string, lastEvent: string | null,
+	 *   hasAccount: boolean, dniTail: string }} PersonSuggestion
+	 */
+	let saleName = '';
+	let salePronouns = '';
+	let saleDni = '';
+	/** Los pronombres que completó la persona elegida (se sacan si no era ella). */
+	let autoPronouns = '';
+	/** @type {PersonSuggestion[]} */
+	let people = [];
+	let personActive = -1;
+	/** La persona elegida: su mail lo pone el servidor al vender. @type {PersonSuggestion | null} */
+	let person = null;
+	/** @type {AbortController | null} */
+	let personInflight = null;
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let personDebounce;
+
+	function closePeople() {
+		clearTimeout(personDebounce);
+		personInflight?.abort();
+		people = [];
+		personActive = -1;
+	}
+
+	function onSaleName() {
+		// Escribir otra cosa después de elegir: ya no es esa persona (vuelve a ser como siempre).
+		if (person && saleName !== person.name) {
+			person = null;
+			dropAutoPronouns();
+		}
+		closePeople();
+		if (person || !shouldSuggestPerson(saleName, { online, enabled: Boolean(data.personSuggest) }))
+			return;
+		const q = saleName.trim();
+		personDebounce = setTimeout(async () => {
+			const controller = new AbortController();
+			personInflight = controller;
+			try {
+				const res = await fetch(`${base}/persona?q=${encodeURIComponent(q)}`, {
+					signal: controller.signal,
+					headers: { accept: 'application/json' }
+				});
+				if (!res.ok) return;
+				const body = await res.json();
+				if (controller.signal.aborted || saleName.trim() !== q || person) return;
+				people = body.results ?? [];
+				personActive = -1;
+			} catch {
+				// abortada o sin conexión: sin sugerencias, todo sigue como siempre
+			}
+		}, PERSON_DEBOUNCE_MS);
+	}
+
+	/** @param {PersonSuggestion} s */
+	function pickPerson(s) {
+		person = s;
+		saleName = s.name;
+		if (!salePronouns.trim() && s.pronouns) salePronouns = autoPronouns = s.pronouns;
+		saleEmail = '';
+		closePeople();
+	}
+
+	/** @param {KeyboardEvent} e */
+	function onSaleNameKey(e) {
+		const k = personKey(e.key, personActive, people.length);
+		if (!k) return;
+		// Esc cierra la lista, no la hoja; Enter elige en vez de vender.
+		e.preventDefault();
+		e.stopPropagation();
+		if (k.kind === 'move') personActive = k.active;
+		else if (k.kind === 'pick') pickPerson(people[k.index]);
+		else closePeople();
+	}
+
+	/** Saca los pronombres que puso la persona elegida, si nadie los cambió. */
+	function dropAutoPronouns() {
+		if (autoPronouns && salePronouns === autoPronouns) salePronouns = '';
+		autoPronouns = '';
+	}
+
+	function notThisPerson() {
+		person = null;
+		dropAutoPronouns();
+		closePeople();
+	}
+
+	// Sin conexión no hay sugerencias y la venta queda como siempre (la cola no lleva la persona;
+	// los pronombres que ya se completaron quedan: siguen siendo los de quien está comprando).
+	$: if (!online && (person || people.length)) {
+		person = null;
+		autoPronouns = '';
+		closePeople();
+	}
+	$: dniHint = personDniHint(person, saleDni);
 	/** Extras de la venta (id → cantidad; decisión 0056). @type {Record<string, number>} */
 	let saleExtras = Object.fromEntries((data.extras ?? []).map((x) => [x.id, 0]));
 	$: saleExtrasAmount = (data.extras ?? []).reduce(
@@ -1233,6 +1341,10 @@
 		saleMethod = DOOR_SALE_DEFAULT_METHOD;
 		saleQty = 1;
 		saleEmail = '';
+		saleName = '';
+		salePronouns = '';
+		saleDni = '';
+		notThisPerson();
 		amountFor = '';
 		saleExtras = Object.fromEntries((data.extras ?? []).map((x) => [x.id, 0]));
 	}
@@ -1291,7 +1403,7 @@
 	<meta name="theme-color" content="#16121a" />
 </svelte:head>
 
-<div class="door-root">
+<main class="door-root">
 	<div class="door">
 		<header class="bar">
 			{#if !linkMode}
@@ -1599,7 +1711,7 @@
 			{/if}
 		</section>
 
-		{#if toast}<p class="toast" role="status">{toast}</p>{/if}
+		{#if toast}<p class="toast">{toast}</p>{/if}
 	</div>
 
 	{#if wide}
@@ -1836,17 +1948,74 @@
 			{/if}
 			<label class="field">
 				<span>Nombre de quien compra</span>
-				<input name="name" autocomplete="off" required />
+				<input
+					name="name"
+					autocomplete="off"
+					required
+					bind:value={saleName}
+					on:input={(e) => {
+						saleName = e.currentTarget.value;
+						onSaleName();
+					}}
+					on:keydown={onSaleNameKey}
+					on:blur={() => setTimeout(closePeople, 150)}
+					role={data.personSuggest ? 'combobox' : undefined}
+					aria-autocomplete={data.personSuggest ? 'list' : undefined}
+					aria-expanded={data.personSuggest ? people.length > 0 : undefined}
+					aria-controls={data.personSuggest ? 'personas' : undefined}
+					aria-activedescendant={personActive >= 0 ? `persona-${personActive}` : undefined}
+				/>
 			</label>
+			{#if people.length}
+				<div class="person-suggest">
+					<p class="muted small" id="personas-titulo">¿Es esta persona?</p>
+					<ul id="personas" role="listbox" aria-labelledby="personas-titulo" class="suggestions">
+						{#each people as s, i (s.ref)}
+							<!-- svelte-ignore a11y-click-events-have-key-events (el teclado va por el input: flechas + Enter, Esc cierra) -->
+							<li
+								id="persona-{i}"
+								role="option"
+								aria-selected={i === personActive}
+								class:active={i === personActive}
+								on:mousedown={(e) => e.preventDefault()}
+								on:click={() => pickPerson(s)}
+							>
+								<span class="s-main"
+									><strong>{s.name}</strong>{#if s.pronouns}&nbsp;({s.pronouns}){/if}</span
+								>
+								{#if personDetail(s)}<span class="s-match">{personDetail(s)}</span>{/if}
+							</li>
+						{/each}
+					</ul>
+					<p class="muted small">Flechas y Enter para elegir, Esc para seguir sin elegir.</p>
+				</div>
+			{/if}
+			{#if person}
+				<input type="hidden" name="person" value={person.ref} />
+				<p class="person-picked" role="status">
+					<span
+						>Es <strong>{person.name}</strong>: le llegan las entradas al mail que ya tenemos.</span
+					>
+					<button type="button" class="link-btn" on:click={notThisPerson}>No es esta persona</button
+					>
+				</p>
+			{/if}
 			<div class="row">
 				<label class="field">
 					<span>Pronombres (opcional)</span>
-					<input name="pronouns" autocomplete="off" />
+					<input name="pronouns" autocomplete="off" bind:value={salePronouns} />
 				</label>
 				{#if online}
 					<label class="field">
 						<span>DNI (opcional)</span>
-						<input name="dni" inputmode="numeric" autocomplete="off" />
+						<input
+							name="dni"
+							inputmode="numeric"
+							autocomplete="off"
+							bind:value={saleDni}
+							aria-describedby={dniHint ? 'dni-guardado' : undefined}
+						/>
+						{#if dniHint}<span class="muted small" id="dni-guardado">{dniHint}</span>{/if}
 					</label>
 				{:else}
 					<!-- Sin conexión el DNI no se guarda en el celu (como la lista, que solo tiene los
@@ -1854,14 +2023,20 @@
 					<p class="muted small dni-off">DNI: sin conexión no se guarda en el celu.</p>
 				{/if}
 			</div>
-			<label class="field">
-				<span>Email (opcional)</span>
-				<input name="email" type="email" autocomplete="off" bind:value={saleEmail} />
-			</label>
-			{#if saleEmail}
+			{#if person}
 				<label class="check"
-					><input type="checkbox" name="send_email" /> Mandarle las entradas por mail</label
+					><input type="checkbox" name="send_email" checked /> Mandarle las entradas por mail</label
 				>
+			{:else}
+				<label class="field">
+					<span>Email (opcional)</span>
+					<input name="email" type="email" autocomplete="off" bind:value={saleEmail} />
+				</label>
+				{#if saleEmail}
+					<label class="check"
+						><input type="checkbox" name="send_email" /> Mandarle las entradas por mail</label
+					>
+				{/if}
 			{/if}
 			{#if saleQty > 1}
 				<p class="muted small">
@@ -2123,7 +2298,7 @@
 	</Sheet>
 
 	<OverrideDialog bind:this={overrideDialog} confirmLabel="Sí, vender igual" />
-</div>
+</main>
 
 <style>
 	/* Oscuro siempre (en la puerta hay poca luz), con los colores del sitio. Los tokens van en
@@ -2665,6 +2840,24 @@
 		font-size: var(--text-xs);
 		color: var(--muted);
 	}
+	.person-suggest {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3xs);
+	}
+	.person-suggest p {
+		margin: 0;
+	}
+	.person-picked {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-3xs) var(--space-xs);
+		margin: 0;
+		padding: var(--space-2xs) var(--space-xs);
+		border-radius: var(--radius-m);
+		background: var(--surface-2);
+	}
 	.s-notice {
 		display: block;
 		font-size: var(--text-sm);
@@ -2744,6 +2937,19 @@
 		color: var(--text);
 		text-decoration: none;
 		font-weight: 700;
+	}
+	/* «Marcar a las N que faltan» es un <button> con el aspecto del link de abajo: sin esto salía
+	   gris, con la letra del navegador, y parecía apagado. */
+	button.link-btn {
+		width: 100%;
+		background: transparent;
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	button.link-btn:disabled {
+		opacity: 0.6;
+		cursor: default;
 	}
 	.danger-btn {
 		display: block;

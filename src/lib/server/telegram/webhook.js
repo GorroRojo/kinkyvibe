@@ -45,6 +45,7 @@ export async function isValidWebhookSecret(given, expected) {
  *   inline?: import('./router.js').Deps['inline'],
  *   door?: import('./router.js').Deps['door'],
  *   admin?: import('./router.js').Deps['admin'],
+ *   tienda?: import('./router.js').Deps['tienda'],
  *   card?: import('./router.js').Deps['card'],
  *   fondo?: import('./router.js').Deps['fondo'],
  *   botUsername?: string | null,
@@ -59,10 +60,11 @@ export async function isValidWebhookSecret(given, expected) {
  *   apagado. `inline`: el modo inline (inline.js), con lo público del índice de la búsqueda.
  *   `door`: ¿puede este usuario de Telegram abrir la puerta? (el botón «🚪 Puerta» del inicio,
  *   puerta.js); `null` con `telegram_puerta` apagado. `admin`: «📊 Estado» y «🔔 Mis avisos»
- *   (adminData.js); `null` con `telegram_admin` apagado. `token`: el del bot; con él, el webhook
- *   llama a la API. `texts`: lo cambiado en «Textos del bot» (se lee una vez, después del
- *   secreto; todo el pedido lo usa, ver texts.js). `uso`: guarda las estadísticas de uso de este
- *   update (uso.js, `usoWriter`); `null` con `telegram_estadisticas` apagado (no se cuenta nada).
+ *   (adminData.js); `null` con `telegram_admin` apagado. `tienda`: `/tienda` con el espejo de la
+ *   tienda (tienda.js); `null` con el interruptor `tienda` apagado. `token`: el del bot; con él,
+ *   el webhook llama a la API. `texts`: lo cambiado en «Textos del bot» (se lee una vez, después
+ *   del secreto; todo el pedido lo usa, ver texts.js). `uso`: guarda las estadísticas de uso de
+ *   este update (uso.js, `usoWriter`); `null` con `telegram_estadisticas` apagado (no se cuenta nada).
  */
 export async function handleWebhook({
 	request,
@@ -75,6 +77,7 @@ export async function handleWebhook({
 	inline,
 	door,
 	admin,
+	tienda,
 	card,
 	fondo,
 	botUsername,
@@ -115,6 +118,7 @@ export async function handleWebhook({
 		inline,
 		door,
 		admin,
+		tienda,
 		card,
 		fondo,
 		botUsername
