@@ -27,6 +27,12 @@
 			>Órdenes</a
 		> y en su CSV.
 	</p>
+	{#if !e.sellsTickets}
+		<p class="kv-note">
+			Este evento todavía no vende entradas: podés dejar las preguntas listas y se van a hacer
+			cuando abra la venta.
+		</p>
+	{/if}
 
 	<Card title="Preguntas generales">
 		<p class="kv-note">

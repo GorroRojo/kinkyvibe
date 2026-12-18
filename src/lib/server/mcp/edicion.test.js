@@ -491,4 +491,19 @@ describe('preguntas de compra (./preguntasCompra.js)', () => {
 		const own = await fields.listOwnFields(t.db, SLUG);
 		expect(own.map((f) => [f.label, f.ticketTypes])).toEqual([['¿Con quién venís?', []]]);
 	});
+
+	it('también en un evento que todavía no vende entradas', async () => {
+		const s = await setup();
+		const fields = await import('$lib/server/tickets/signupFields.js');
+		await previewAndApply(s, {
+			operacion: 'editar_evento',
+			evento: TALLER,
+			cambios: {
+				preguntas_de_compra: { propias: [{ pregunta: '¿Traés cuerdas?', tipo: 'casilla' }] }
+			}
+		});
+		expect((await fields.listOwnFields(t.db, TALLER)).map((f) => f.label)).toEqual([
+			'¿Traés cuerdas?'
+		]);
+	});
 });

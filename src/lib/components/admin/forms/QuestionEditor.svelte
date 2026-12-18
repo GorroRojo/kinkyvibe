@@ -12,7 +12,7 @@
 	 *
 	 * Props: `questions` (las guardadas), `kinds` (los tipos que se ofrecen; las de inscripción, todos
 	 * menos «Foto»), `signup` (preguntas de inscripción: etiqueta corta, «una vez por entrada» y a
-	 * qué entradas aplica), `types` (los tipos de entrada del evento), `errors` (por posición, lo que devolvió el
+	 * qué entradas aplica), `general` (las generales: «Usar en los eventos nuevos»), `types` (los tipos de entrada del evento), `errors` (por posición, lo que devolvió el
 	 * servidor), `name`, `max`, `dirty` (bind: hay cambios sin guardar), `removed` (bind: cuántas
 	 * preguntas guardadas se sacaron).
 	 */
@@ -47,6 +47,7 @@
 	/** @type {readonly string[]} */
 	export let kinds = QUESTION_KINDS;
 	export let signup = false;
+	export let general = false;
 	/** @type {{ id: string, name: string }[]} */
 	export let types = [];
 	/** @type {Record<number, Record<string, string>>} */
@@ -58,10 +59,10 @@
 	export let idPrefix = 'preguntas';
 
 	let items = toEditorItems(questions);
-	const initial = JSON.stringify(toPayload(items, { signup }));
+	const initial = JSON.stringify(toPayload(items, { signup, general }));
 	const savedIds = new Set(items.map((q) => q.id).filter((id) => id !== null));
 
-	$: payload = JSON.stringify(toPayload(items, { signup }));
+	$: payload = JSON.stringify(toPayload(items, { signup, general }));
 	$: dirty = payload !== initial;
 	$: removed = [...savedIds].filter((id) => !items.some((q) => q.id === id)).length;
 	/** @type {Record<string, string>} */
@@ -278,6 +279,9 @@
 								bind:checked={q.perTicket}
 								label="Una vez por entrada (si compran 3, responden 3 veces)"
 							/>
+						{/if}
+						{#if signup && general}
+							<Checkbox bind:checked={q.onNewEvents} label="Usar en los eventos nuevos" />
 						{/if}
 					</div>
 					{#if signup && types.length > 1}

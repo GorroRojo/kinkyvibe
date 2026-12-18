@@ -18,7 +18,7 @@
  * nunca se escribe un archivo.
  *
  * Lo del original que vive en la base (la imagen, el lugar, y las preguntas y la encuesta) va por
- * el mismo camino que Duplicar y la carga rápida de la agenda: `sourceLinks` y `copyFromSource`
+ * el mismo camino que Duplicar y la carga rápida de la agenda: `sourceLinks` y `setUpNewEvent`
  * de ./duplicar.js.
  */
 import { parseDocument } from 'yaml';
@@ -27,7 +27,7 @@ import { allDbEventObjects, bodyHtmlFor, findDbPost } from '$lib/server/contenid
 import { EVENT_CATEGORY, EVENT_TYPE, eventToMeta } from '$lib/server/contenido/eventos.js';
 import { markdownToPost } from '$lib/server/contenido/markdown.js';
 import { dehydrateContent } from '$lib/server/contenido/relaciones.js';
-import { COPY_DEFAULT, copyFromSource, linkEdges, sourceLinks } from './duplicar.js';
+import { COPY_DEFAULT, linkEdges, setUpNewEvent, sourceLinks } from './duplicar.js';
 import { ObjectError } from '$lib/server/objects/errors.js';
 import { saveObject } from '$lib/server/objects/save.js';
 import { coreTypes, validateData } from '$lib/server/objects/types/index.js';
@@ -404,15 +404,14 @@ export async function createImportedDrafts(
 				},
 				{ actor, now, source: 'panel' }
 			);
-			// Lo de siempre de «También copiar» (preguntas y encuesta), como Duplicar y la agenda.
-			const copied = p.row.source
-				? await copyFromSource(db, locals, {
-						source: p.row.source,
-						slug: saved.slug,
-						by: actor,
-						kinds: new Set(COPY_DEFAULT)
-					})
-				: { warnings: [] };
+			// Lo de siempre de «También copiar» (preguntas y encuesta) y las generales de los eventos
+			// nuevos, como Duplicar y la agenda.
+			const copied = await setUpNewEvent(db, locals, {
+				source: p.row.source || null,
+				slug: saved.slug,
+				by: actor,
+				kinds: new Set(COPY_DEFAULT)
+			});
 			created.push({
 				id: saved.id,
 				slug: saved.slug,

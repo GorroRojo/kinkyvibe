@@ -56,7 +56,7 @@ export async function eventTicketTypes(eventSlug) {
 /**
  * Valida la lista entera de preguntas como la manda el editor (cada una `{ id?, label,
  * shortLabel?, kind, required?, options?, help?, low?, high?, min?, max?, perTicket?, scope?,
- * ticketTypes? }`), con las reglas de siempre. La usan «Guardar preguntas» y el conector de Claude
+ * ticketTypes?, onNewEvents? }`), con las reglas de siempre. La usan «Guardar preguntas» y el conector de Claude
  * (src/lib/server/mcp/preguntasCompra.js). El tope de cuántas va aparte.
  *
  * @param {readonly unknown[]} list
@@ -99,7 +99,13 @@ export function validateFieldList(list, typeIds) {
 		const id = Number(item.id);
 		wanted.push({
 			id: Number.isSafeInteger(id) && id > 0 ? id : null,
-			field: { ...def.field, perTicket: scope.perTicket, ticketTypes: scope.ticketTypes }
+			field: {
+				...def.field,
+				perTicket: scope.perTicket,
+				ticketTypes: scope.ticketTypes,
+				// Solo cuenta en las generales: «Usar en los eventos nuevos» (migración 0097).
+				...(item.onNewEvents === true ? { onNewEvents: true } : {})
+			}
 		});
 	});
 	const n = Object.keys(errors).length;
@@ -177,6 +183,7 @@ export async function saveFieldsAction(event, eventSlug) {
 					JSON.stringify(before.options) === JSON.stringify(w.field.options) &&
 					JSON.stringify(questionSettings(before)) === JSON.stringify(questionSettings(w.field)) &&
 					Boolean(before.perTicket) === Boolean(w.field.perTicket) &&
+					(eventSlug !== null || Boolean(before.onNewEvents) === Boolean(w.field.onNewEvents)) &&
 					JSON.stringify(before.ticketTypes ?? []) ===
 						JSON.stringify(eventSlug === null ? [] : w.field.ticketTypes);
 				if (!same) {

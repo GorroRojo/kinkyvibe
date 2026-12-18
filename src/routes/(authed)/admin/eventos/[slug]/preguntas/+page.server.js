@@ -3,7 +3,8 @@
  * pregunta al comprar o inscribirse, además de los datos de siempre. Preguntas propias de este
  * evento y las generales que elige usar (se definen en Eventos › Roles y preguntas). Cada
  * pregunta propia se puede editar y acotar a algunos tipos de entrada; una general, acotar en
- * este evento. Las respuestas se ven en Órdenes y en su CSV.
+ * este evento. Las respuestas se ven en Órdenes y en su CSV. Anda también antes de que el evento
+ * venda entradas, para dejarlas listas (sin tipos de entrada todavía, aplican a todas).
  */
 import { error, fail } from '@sveltejs/kit';
 import { logAdminAction } from '$lib/server/admin/audit.js';
@@ -13,6 +14,7 @@ import {
 	requirePersonasAdmin,
 	saveFieldsAction
 } from '$lib/server/personas/admin.js';
+import { getPanelEvent } from '$lib/server/eventos/panel.js';
 import { getEventTickets } from '$lib/server/tickets/events.js';
 import {
 	chosenGeneral,
@@ -23,18 +25,18 @@ import {
 import { validateFieldScope } from '$lib/utils/signupFields.js';
 
 /**
- * Solo eventos que venden entradas (o se inscriben) por el sitio: las preguntas van en esa
- * compra.
+ * Un evento que existe (los form actions no pasan por el layout). No hace falta que ya venda
+ * entradas: las preguntas se preparan antes de abrir la venta.
  * @param {string} slug
  */
-async function requireTicketed(slug) {
-	if (!(await getEventTickets(slug))) error(404, 'Ese evento no vende entradas.');
+async function requireEvent(slug) {
+	if ((await getEventTickets(slug)) || (await getPanelEvent(slug))) return;
+	error(404, 'No encontramos ese evento.');
 }
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load(event) {
 	const { db } = await requirePersonasAdmin(event);
-	await requireTicketed(event.params.slug);
 	event.setHeaders({ 'cache-control': 'private, no-store' });
 	const [own, general, chosen, types] = await Promise.all([
 		listOwnFields(db, event.params.slug),
@@ -49,12 +51,13 @@ export async function load(event) {
 export const actions = {
 	// El editor de preguntas (el mismo de los formularios): la lista entera, con su orden.
 	saveFields: async (event) => {
-		await requireTicketed(event.params.slug);
+		await requirePersonasAdmin(event);
+		await requireEvent(event.params.slug);
 		return saveFieldsAction(event, event.params.slug);
 	},
 	setGeneral: async (event) => {
 		const { db } = await requirePersonasAdmin(event);
-		await requireTicketed(event.params.slug);
+		await requireEvent(event.params.slug);
 		const form = await event.request.formData();
 		const ids = form.getAll('general').map(Number);
 		// A qué tipos de entrada aplica cada general en este evento (`scope_<id>` = `some`).

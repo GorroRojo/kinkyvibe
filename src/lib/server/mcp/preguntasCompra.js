@@ -13,7 +13,8 @@
  *
  * La validación es la del panel (`validateFieldList` y `validateFieldScope`) y `aplicar` guarda
  * por las mismas acciones de la pestaña (`setGeneral` y `saveFields`), con su anotación en
- * Actividad. Las respuestas ya guardadas no cambian (cada compra tiene la pregunta como estaba): el
+ * Actividad. También en eventos que todavía no venden entradas, como la pestaña. Las respuestas ya
+ * guardadas no cambian (cada compra tiene la pregunta como estaba): el
  * panel no frena por eso y esto tampoco; la vista previa avisa si ya hay respuestas.
  *
  * Las preguntas no guardan versiones (no están en el historial del evento): no se deshacen con
@@ -21,7 +22,6 @@
  */
 import { eventHref } from '$lib/admin/nav.js';
 import { eventTicketTypes, validateFieldList } from '$lib/server/personas/admin.js';
-import { getEventTickets } from '$lib/server/tickets/events.js';
 import {
 	chosenGeneral,
 	listGeneralFields,
@@ -345,11 +345,7 @@ export async function planQuestions(ctx, slug, title, cambios) {
 		throw new ToolInputError(
 			`\`${QUESTIONS_KEY}\` lleva \`generales\`, \`propias\` o \`copiar_de\`.`
 		);
-	// Como la pestaña Preguntas: solo eventos que venden entradas (o se inscriben) por el sitio.
-	if (!(await getEventTickets(slug)))
-		throw new ToolInputError(
-			`«${title}» no vende entradas por el sitio: las preguntas de compra van en esa compra.`
-		);
+	// Como la pestaña Preguntas: también antes de que el evento venda entradas (se preparan antes).
 
 	const [own, general, chosen, types] = await Promise.all([
 		listOwnFields(ctx.db, slug),

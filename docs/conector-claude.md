@@ -244,7 +244,8 @@ una_por_entrada?, solo_para_tipos? }`; `tipo` como en los formularios, sin `foto
 `generales` y `propias` pueden ir juntas; `copiar_de` va solo. La validación es la del panel
 (`validateFieldList` en `src/lib/server/personas/admin.js`) y `aplicar` guarda por las mismas
 acciones de la pestaña (`setGeneral` y `saveFields`), con su anotación en Actividad. Como en el
-panel, solo en eventos que venden entradas por el sitio.
+panel, también en eventos que todavía no venden entradas (se preparan antes de abrir la venta; sin
+tipos de entrada, aplican a todas).
 
 - **El resumen** dice cada general que se suma, se deja de usar o cambia de entradas, cada propia
   nueva, cambiada o que se saca (con su tipo, si es obligatoria, sus opciones y a qué entradas
