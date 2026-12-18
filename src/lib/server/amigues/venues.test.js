@@ -683,7 +683,9 @@ describe('«sucede en» es el edge `lugar` del evento', () => {
 			(await listRevisions(t.db, Number(id))).map((r) => [r.version, r.source, r.savedBy])
 		).toEqual([
 			[3, 'lugar', 'b'],
-			[2, 'lugar', 'a']
+			[2, 'lugar', 'a'],
+			// La creación del evento (saveObject() deja versión en todo guardado).
+			[1, 'panel', 'admin-de-prueba']
 		]);
 		expect(await m.removeEventVenue(t.db, 'con-edge', { by: 'c' })).toBe(true);
 		expect(await lugarEdges(Number(id))).toEqual([]);

@@ -204,7 +204,9 @@ async function plantContent(type) {
 		const slug = slugOf(type, level);
 		await panelPost(category, slug, {
 			title: titleOf(type, level),
-			body: `Un texto con una palabra secreta: ${secretOf(type, level)}.`,
+			// Largo, con lo secreto al final: más de lo que el índice del buscador lleva de cada
+			// cuerpo (`BODY_MAX`), así lo secreto iría en su segunda parte (/api/search-index-rest.json).
+			body: `${'Un texto largo de relleno. '.repeat(120)}Una palabra secreta: ${secretOf(type, level)}.`,
 			extra
 		});
 		return slug;
@@ -840,6 +842,11 @@ const LIST_OUTPUTS = [
 		() => get(import('./(content)/sitemap.xml/+server.js'), anonEvent()),
 		['evento', 'material', 'perfil-persona', 'etiqueta']
 	],
+	[
+		'/api/search-index-rest.json',
+		() => get(import('./api/search-index-rest.json/+server.js'), anonEvent()),
+		['evento', 'material']
+	],
 	['/rss', () => get(import('./rss/+server.js'), anonEvent()), ['evento', 'material']],
 	.../** @type {const} */ (['atom', 'json']).flatMap((format) => [
 		/** @type {[string, () => Promise<string>, string[]]} */ ([
@@ -888,6 +895,11 @@ const LIST_OUTPUTS = [
 		'/api/search-index.json',
 		() => get(import('./api/search-index.json/+server.js'), anonEvent()),
 		['evento', 'material', 'perfil-persona', 'etiqueta']
+	],
+	[
+		'/api/search-index-rest.json',
+		() => get(import('./api/search-index-rest.json/+server.js'), anonEvent()),
+		['evento', 'material']
 	],
 	[
 		`/api/series/${PUBLIC_SERIES_SLUG}`,

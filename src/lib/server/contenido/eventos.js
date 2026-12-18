@@ -12,6 +12,7 @@
  *
  * Solo imports relativos.
  */
+import { arDayKey } from '../../utils/dates.js';
 import { asText, asTextList } from '../../utils/text.js';
 import {
 	hasPersonaItems,
@@ -81,10 +82,6 @@ export function nextDay(value) {
 	return `${d.toISOString().slice(0, 10)}${m[4]}`;
 }
 
-/** Día (AAAA-MM-DD) en hora de Argentina (UTC-3, sin horario de verano). */
-const argentinaDay = (/** @type {number} */ ms) =>
-	new Date(ms - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-
 /**
  * @typedef {{
  *   legacySlug: string,
@@ -153,7 +150,7 @@ export function mdToEvent(legacySlug, meta, body) {
 	const start = Date.parse(String(data.start ?? ''));
 	const end = Date.parse(String(data.end ?? ''));
 	if (!Number.isNaN(start) && !Number.isNaN(end) && end < start) {
-		if (argentinaDay(start) === argentinaDay(end)) {
+		if (arDayKey(start) === arDayKey(end)) {
 			data.end = nextDay(String(data.end));
 			warnings.push(
 				`termina antes de empezar el mismo día: se guarda que termina al día siguiente (${data.end})`

@@ -13,6 +13,7 @@
  * escribe GitHub ni el archivo de etiquetas (`dbRepoAccess`). Renombrar pide confirmar después de ver
  * cuántas publicaciones cambian.
  */
+import { panelSource } from '$lib/server/contenido/author.js';
 import { fail } from '@sveltejs/kit';
 import { requireAdmin } from '$lib/server/auth';
 import { getDB, logDBError } from '$lib/server/db';
@@ -294,7 +295,7 @@ async function saveSeriesImage(login, platform, name, data) {
 			if (!image) return 'La serie se guardó, pero la imagen elegida ya no está en la biblioteca.';
 			imageId = image.id;
 		}
-		await linkImage(db, id, 'imagen', imageId, { actor: login });
+		await linkImage(db, id, 'imagen', imageId, { actor: login, ...panelSource('panel') });
 		return null;
 	} catch (error) {
 		logDBError('series: imagen', error);

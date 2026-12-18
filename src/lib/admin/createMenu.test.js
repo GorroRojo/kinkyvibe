@@ -23,7 +23,7 @@ describe('«+ Crear ▾» (createMenu.js)', () => {
 			'material',
 			'kinkipedia'
 		]);
-		expect(soon.map((c) => c.id)).toEqual(['producto', 'coleccion', 'video']);
+		expect(soon.map((c) => c.id)).toEqual(['coleccion', 'video']);
 		expect(items.findIndex((c) => c.soon)).toBe(ready.length);
 		for (const c of ready) expect(c.href, c.id).toMatch(/^\/admin\//);
 		for (const c of soon) {
@@ -55,7 +55,7 @@ describe('«+ Crear ▾» (createMenu.js)', () => {
 		const text = textOf(body);
 		expect(text).toContain('Crear');
 		expect(text).toContain('Próximamente');
-		expect(body).not.toContain('href="/admin/ventas/tienda"');
+		expect(body).not.toContain('href="/admin/contenido/videos"');
 		expect(body).toMatch(/<ul[^>]*data-sveltekit-preload-data="hover"/);
 	});
 

@@ -699,6 +699,7 @@ export function linkSaleRefusal(config, sale) {
  *   channel: 'puerta' | 'manual',
  *   note?: string | null,
  *   listPrice?: number | null,
+ *   accountId?: string | null,
  *   checkIn?: boolean,
  *   override?: boolean,
  *   offline?: OfflineSaleMark | null,
@@ -733,6 +734,8 @@ export async function insertApprovedOrder(db, input) {
 	if (input.listPrice !== undefined && input.listPrice !== null) {
 		extra.push(['door_list_price', input.listPrice]);
 	}
+	// La cuenta de la persona elegida en «¿Es esta persona?» (doorPerson.js).
+	if (input.accountId) extra.push(['account_id', input.accountId]);
 	const extraLines = (input.extras ?? []).filter((l) => l.quantity > 0);
 	if (extraLines.length) extra.push(['extras_amount', prices.extras ?? 0]);
 	const extraCols = extra.map(([col]) => `, ${col}`).join('');
@@ -876,6 +879,7 @@ export async function insertApprovedOrder(db, input) {
  *   unitPrice?: number,
  *   note?: string | null,
  *   fondoPercent?: number | null,
+ *   accountId?: string | null,
  *   override?: boolean,
  *   offline?: OfflineSaleMark | null,
  *   extras?: (import('$lib/utils/extras.js').ExtraLine & { capacity: number | null })[],
@@ -963,6 +967,7 @@ export async function sellAtDoor(db, input) {
 			.trim()
 			.slice(0, ORDER_NOTE_MAX),
 		listPrice: changed && atDoor ? atDoor.price : null,
+		accountId: input.accountId ?? null,
 		checkIn: true,
 		override: input.override,
 		offline: input.offline ?? null,
@@ -1230,8 +1235,10 @@ export function offlineReviewSummary(json) {
  *   now?: number,
  *   doorLink?: string | null,
  *   refuse?: (sale: DoorSaleInput) => Promise<string | null> | string | null,
- *   onSold?: (r: { order: Order, tickets: Ticket[], sale: DoorSaleInput }) => Promise<void> | void
- * }} input `onSold`: después de cada venta nueva (para mandar el mail); `refuse`: el motivo para
+ *   onSold?: (r: { order: Order, tickets: Ticket[], sale: DoorSaleInput,
+ *     limits: import('./overrides.js').ExceededLimit[] }) => Promise<void> | void
+ * }} input `onSold`: después de cada venta nueva (para mandar el mail y avisar si pasó el cupo,
+ *   con los límites que pasó); `refuse`: el motivo para
  *   no registrar una venta (o `null`); `doorLink`: el id del link de puerta, si es con un link
  * @returns {Promise<SaleSyncResult[]>}
  */
@@ -1364,7 +1371,7 @@ export async function applyQueuedSales(db, locals, input) {
 			orderId: r.order.id,
 			limits
 		});
-		await input.onSold?.({ order: r.order, tickets: r.tickets, sale });
+		await input.onSold?.({ order: r.order, tickets: r.tickets, sale, limits });
 		out.push({
 			id: item.id,
 			result: 'ok',

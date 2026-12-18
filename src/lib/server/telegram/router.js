@@ -16,7 +16,12 @@
  * `deps.accounts` (link.js). En los grupos, solo lo público (deliver.js: efímeros).
  */
 import { escapeHtml, formatAdminLinked, formatLinked, followedText } from './format.js';
-import { ACCOUNT_COMMAND_NAMES, ADMIN_COMMAND_NAMES, HANDLED_COMMANDS } from './commands.js';
+import {
+	ACCOUNT_COMMAND_NAMES,
+	ADMIN_COMMAND_NAMES,
+	HANDLED_COMMANDS,
+	TIENDA_COMMAND_NAMES
+} from './commands.js';
 import { answerOnly, deliverScreen, singleMethod } from './deliver.js';
 import {
 	ADMIN_START_PREFIX,
@@ -27,6 +32,7 @@ import {
 	findByNavId,
 	navId,
 	parseStartParam,
+	findTagByDeepId,
 	startLink,
 	startParam
 } from './nav.js';
@@ -59,6 +65,7 @@ import { foldText as fold } from '$lib/utils/text.js';
 import { decodeAdminNav } from './adminNav.js';
 import { adminResult } from './adminBot.js';
 import { normalizeSearch, objectKey, trackUso } from './uso.js';
+import { queryWords, tiendaScreen } from './tienda.js';
 
 /**
  * Un texto de «Textos del bot» que también es aviso de un botón (texto solo), para un mensaje:
@@ -111,13 +118,15 @@ const htmlOf = (key) => escapeHtml(botText(key));
  *   inline?: import('./inline.js').InlineDeps | null,
  *   door?: BotDoor | null,
  *   admin?: import('./adminData.js').BotAdmin | null,
+ *   tienda?: import('./tienda.js').BotTienda | null,
  *   media?: boolean
  * }} Deps `media`: hay token, así que se pueden usar fotos y varios métodos (run.js).
  *   `inline`: el modo inline (inline.js); sin él, un `inline_query` no se contesta.
  *   `adminLink`: sin base o con `telegram_puerta` apagado, `null` (el bot contesta que no se
  *   puede). `door`: lo mismo; se llama solo al mostrar el inicio por chat privado.
  *   `admin`: «📊 Estado» y «🔔 Mis avisos» (decisión 0041, adminData.js); `null` sin base o con
- *   `telegram_admin` apagado.
+ *   `telegram_admin` apagado. `tienda`: `/tienda` (tienda.js), con el espejo de la tienda;
+ *   `null` sin base o con el interruptor `tienda` apagado (contesta como un comando que no existe).
  */
 
 /** Lo que trae "/start" cuando viene del link con el código (8 letras y números). */
@@ -360,7 +369,9 @@ function screenCtx(deps, group, accounts = null) {
 		entradas: Boolean(accounts?.tickets),
 		// Mensajes enriquecidos (`telegram_enriquecido`): solo con el token, para poder volver a la
 		// tarjeta de siempre si Telegram los rechaza (deliver.js).
-		rich: Boolean(deps.inline?.rich && deps.media)
+		rich: Boolean(deps.inline?.rich && deps.media),
+		// `/tienda` anda (el interruptor `tienda`): la ayuda lo nombra.
+		...(deps.tienda ? { tienda: true } : {})
 	};
 }
 
@@ -504,7 +515,12 @@ async function siteDocResult(state, ctx, deps) {
 	}
 	// Estadísticas: la cosa abierta, solo si es pública (uso.js), sin quién.
 	trackUso(deps.usage, 'objeto', objectKey(doc, found.source));
-	return { screen: docScreen(doc, found.source.extras.get(doc.h), ctx, { back }) };
+	return {
+		screen: docScreen(doc, found.source.extras.get(doc.h), ctx, {
+			back,
+			tagNames: found.source.prepared.tags
+		})
+	};
 }
 
 /**
@@ -529,7 +545,14 @@ async function sectionResult(state, ctx, deps) {
 	if (state.screen === 'section') {
 		return { screen: sectionScreen(state.section, view, state.page, ctx, source.extras) };
 	}
-	const screen = sectionDocScreen(state.section, view, state, ctx, source.extras);
+	const screen = sectionDocScreen(
+		state.section,
+		view,
+		state,
+		ctx,
+		source.extras,
+		source.prepared.tags
+	);
 	if (screen && deps.usage) {
 		const doc = view.all.find((d) => docHash(d) === state.hash);
 		trackUso(deps.usage, 'objeto', objectKey(doc, source));
@@ -837,6 +860,14 @@ async function startScreen(param, ctx, deps, message, accounts) {
 		const r = await personalScreen(target, chatId, ctx, deps, accounts);
 		return 'screen' in r ? r.screen : noticeScreen(escapeHtml(r.toast));
 	}
+	if (target.screen === 'follow_tag') {
+		// «⭐ Seguir ↗» de una búsqueda sin resultados en un grupo: la misma búsqueda (la etiqueta),
+		// acá en privado, donde sí aparece «⭐ Seguir». Sin contarla otra vez en las estadísticas.
+		const tm = await siteTags(deps);
+		const tag = tm ? findTagByDeepId(tm, target.deep) : null;
+		if (!tag || !ctx.site) return noticeScreen(htmlOf('errores.no_disponible'));
+		return siteSearchScreen(tag, 0, ctx, deps);
+	}
 	if (target.screen === 'tickets') {
 		const r = await ticketsResult(
 			{ screen: 'tickets', view: 'u', page: 0 },
@@ -1041,6 +1072,13 @@ export async function planUpdate(update, deps) {
 			);
 			return send('screen' in r ? r.screen : noticeScreen(escapeHtml(r.toast)));
 		}
+		// `/tienda`: solo con el espejo de la tienda (el interruptor `tienda`). Si no, lo mismo que
+		// un comando que no existe. Lee solo el espejo, nunca Tiendanube.
+		if (TIENDA_COMMAND_NAMES.has(command.name)) {
+			if (!deps.tienda) return send(textScreen(htmlOf('errores.no_entendi')));
+			const products = queryWords(command.args).length ? await deps.tienda.products() : [];
+			return send(tiendaScreen(command.args, products));
+		}
 		// La lista de comandos vive en commands.js (también la que se registra en Telegram).
 		if (!HANDLED_COMMANDS.has(command.name)) return send(textScreen(htmlOf('errores.no_entendi')));
 		const accounts = await accountsOf(deps);
@@ -1065,8 +1103,6 @@ async function planInline(inlineQuery, deps) {
 	try {
 		return await planInlineQuery(inlineQuery, {
 			...deps.inline,
-			// Enriquecidos solo con el token: sin él no hay vuelta atrás si Telegram los rechaza.
-			rich: Boolean(deps.inline.rich && deps.media),
 			origin: deps.origin,
 			now: deps.now,
 			...(deps.usage ? { onEmpty: () => trackUso(deps.usage, 'sin_resultados', 'inline') } : {})

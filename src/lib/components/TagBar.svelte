@@ -55,7 +55,7 @@
 </script>
 
 <div class="tagbar" role="region" aria-label="Filtrar por etiquetas">
-	<div class="row">
+	<div class="row js-only">
 		<button
 			type="button"
 			class="pill-btn ghost small tap-target control opens-sheet filters-toggle"
@@ -92,7 +92,11 @@
 	<div class="status">
 		<p class="post-amount" aria-live="polite">{amount}</p>
 		{#if active > 0}
-			<button type="button" class="pill-btn ghost small tap-target control clear" on:click={clear}>
+			<button
+				type="button"
+				class="pill-btn ghost small tap-target control clear js-only"
+				on:click={clear}
+			>
 				<X size={14} aria-hidden="true" />Limpiar ({active})
 			</button>
 		{/if}

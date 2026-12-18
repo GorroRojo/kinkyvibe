@@ -7,12 +7,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import tagsFactory from '$lib/utils/tags.js';
-import { prepareIndex, search } from '$lib/utils/search.js';
+import { extendIndex, find, prepareIndex, search } from '$lib/utils/search.js';
 import {
+	BODY_MAX,
 	buildSearchIndex,
+	buildSearchIndexParts,
 	indexableLinkedVenue,
 	indexableProfile,
 	plainBody,
+	splitBody,
 	tagAliases,
 	venueAreaText
 } from './siteIndex.js';
@@ -461,5 +464,130 @@ describe('plainBody', () => {
 		expect(plainBody('Contenido secreto', 'material')).toBe('');
 		expect(plainBody(undefined, 'material')).toBe('');
 		expect(plainBody('palabra '.repeat(200), 'calendario').length).toBeLessThanOrEqual(401);
+	});
+});
+
+describe('splitBody', () => {
+	it('lo que va en el índice (como plainBody) y el resto: juntos, el cuerpo entero', () => {
+		const text = 'palabra '.repeat(100) + 'colita';
+		const { head, tail } = splitBody(text, 'calendario');
+		expect(head).toBe(plainBody(text, 'calendario'));
+		expect(head.endsWith('…')).toBe(true);
+		expect(head.slice(0, -1) + tail).toBe(text);
+		expect(tail).toContain('colita');
+		expect(splitBody('Corto.', 'material')).toEqual({ head: 'Corto.', tail: '' });
+		expect(splitBody('Contenido secreto', 'material')).toEqual({ head: '', tail: '' });
+	});
+});
+
+describe('buildSearchIndexParts: la segunda parte (el resto de los cuerpos largos)', () => {
+	const LONG = 'relleno '.repeat(Math.ceil(BODY_MAX.material / 8)) + 'zanahoriazul al final.';
+	const LONG_EVENT = 'previa '.repeat(80) + 'palabrafinaldeevento.';
+	const LONG_PROFILE = 'presentación '.repeat(250) + 'cierredeficha.';
+	const parts = () =>
+		buildSearchIndexParts({
+			posts: POSTS,
+			wikiPosts: WIKI,
+			tags: fileTags(),
+			body: (p) =>
+				({
+					...BODIES,
+					'/material/nota-inventada': LONG,
+					'/calendario/fiesta-inventada-2031': LONG_EVENT,
+					// oculto: ni en el índice ni en la segunda parte
+					'/calendario/evento-oculto': LONG + ' secretodeoculto'
+				})[p.path],
+			profiles: {
+				list: PROFILES.map((p) =>
+					p.object.slug === 'persona-nueva' || p.object.slug === 'persona-oculta'
+						? { ...p, object: { ...p.object, data: { ...p.object.data, body: LONG_PROFILE } } }
+						: p
+				),
+				imported: new Set(['Ficha_Vieja']),
+				linkedVenues: LINKED_VENUES
+			}
+		});
+
+	it('solo lo que el índice cortó, por dirección, con el largo de su cuerpo en el índice', async () => {
+		const { index, rest } = await parts();
+		expect(Object.keys(rest.b).sort()).toEqual([
+			'/amigues/persona-nueva',
+			'/calendario/fiesta-inventada-2031',
+			'/material/nota-inventada'
+		]);
+		for (const [href, [length, tail]] of Object.entries(rest.b)) {
+			const doc = index.docs.find((d) => d.h === href);
+			expect(doc?.b?.length, href).toBe(length);
+			expect(doc?.b?.endsWith('…'), href).toBe(true);
+			expect(doc?.b, href).not.toContain(tail.trim());
+		}
+		expect(rest.b['/material/nota-inventada'][1]).toContain('zanahoriazul');
+		expect(JSON.stringify(rest)).not.toContain('secretodeoculto');
+	});
+
+	it('el índice es el mismo que sin la segunda parte (no crece)', async () => {
+		const { index } = await parts();
+		const only = await buildSearchIndex({
+			posts: POSTS,
+			wikiPosts: WIKI,
+			tags: fileTags(),
+			body: (p) =>
+				({
+					...BODIES,
+					'/material/nota-inventada': LONG,
+					'/calendario/fiesta-inventada-2031': LONG_EVENT
+				})[p.path],
+			profiles: {
+				list: PROFILES.map((p) =>
+					p.object.slug === 'persona-nueva'
+						? { ...p, object: { ...p.object, data: { ...p.object.data, body: LONG_PROFILE } } }
+						: p
+				),
+				imported: new Set(['Ficha_Vieja']),
+				linkedVenues: LINKED_VENUES
+			}
+		});
+		expect(index).toEqual(only);
+		for (const d of index.docs) {
+			expect((d.b ?? '').length, d.h).toBeLessThanOrEqual((BODY_MAX[d.c] ?? 1000) + 30);
+		}
+	});
+
+	it('una palabra que está solo al final de un cuerpo largo aparece con la segunda parte', async () => {
+		const { index, rest } = await parts();
+		const first = prepareIndex(structuredClone(index));
+		for (const q of ['zanahoriazul', 'palabrafinaldeevento', 'cierredeficha']) {
+			expect(find(first, q), q).toEqual([]);
+		}
+		const full = extendIndex(first, rest);
+		expect(find(full, 'zanahoriazul').map((h) => h.doc.h)).toEqual(['/material/nota-inventada']);
+		expect(find(full, 'palabrafinaldeevento').map((h) => h.doc.h)).toEqual([
+			'/calendario/fiesta-inventada-2031'
+		]);
+		expect(find(full, 'cierredeficha').map((h) => h.doc.h)).toEqual(['/amigues/persona-nueva']);
+		// Las frases y exclusiones leen el cuerpo entero.
+		expect(find(full, '"zanahoriazul al final"').map((h) => h.doc.h)).toEqual([
+			'/material/nota-inventada'
+		]);
+		expect(find(full, 'relleno -zanahoriazul')).toEqual([]);
+		// El cuerpo entero, sin el «…» del recorte.
+		const doc = full.docs.find((d) => d.h === '/material/nota-inventada');
+		expect(doc?.b).toBe(LONG.trim());
+		// El índice que llegó no cambia.
+		expect(find(first, 'zanahoriazul')).toEqual([]);
+		expect(first.full).toBeUndefined();
+		expect(full.full).toBe(true);
+	});
+
+	it('un resto que no coincide con su doc (cambió entre las dos descargas) no se suma', async () => {
+		const { index, rest } = await parts();
+		const first = prepareIndex(structuredClone(index));
+		const stale = structuredClone(rest);
+		stale.b['/material/nota-inventada'][0] += 1;
+		stale.b['/no/existe'] = [10, 'fantasmita'];
+		const full = extendIndex(first, stale);
+		expect(find(full, 'zanahoriazul')).toEqual([]);
+		expect(find(full, 'fantasmita')).toEqual([]);
+		expect(find(full, 'palabrafinaldeevento')).toHaveLength(1);
 	});
 });

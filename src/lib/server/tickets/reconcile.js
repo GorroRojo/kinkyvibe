@@ -149,3 +149,15 @@ export async function reconcilePendingPayments({
 	}
 	return counts;
 }
+
+/**
+ * Si la corrida de la conciliación merece el aviso «Fallas en compras» (`conciliacion`): cuando
+ * tiró (`outcome` es el error) o se cortó por {@link MAX_CONSECUTIVE_FAILURES} fallas seguidas
+ * con Mercado Pago. Una orden suelta que falló no avisa: se reintenta en la próxima corrida.
+ *
+ * @param {unknown} outcome lo que devolvió `reconcilePendingPayments`, o el error que tiró
+ */
+export function reconcileFailed(outcome) {
+	if (outcome instanceof Error) return true;
+	return Boolean(outcome && typeof outcome === 'object' && 'stopped' in outcome && outcome.stopped);
+}

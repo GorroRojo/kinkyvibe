@@ -394,6 +394,10 @@
 	// Tablas: <div class="kv-table-wrap"><table class="kv-table">…
 	.kv-table-wrap {
 		overflow-x: auto;
+		// Lo que va con `position: absolute` adentro (el `.sr-only` de una columna sin título
+		// visible) se mide desde acá y queda dentro del deslizamiento: si no, en el celu estiraba
+		// la página entera de costado (auditoría de usabilidad del panel, 2026-12).
+		position: relative;
 	}
 	.kv-table {
 		border-collapse: collapse;

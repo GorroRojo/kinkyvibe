@@ -349,7 +349,7 @@ describe('la tarjeta y volver', () => {
 		const item = buttons(list).find((b) => b.text === '📚 Material 00');
 		expect(item.callback_data).toBe(`cd:m:${docHash(MATERIAL[0].doc)}:1:${tag}`);
 		const card = await screen(item.callback_data);
-		expect(step(card).text).toContain('<b>📚 Material 00</b>\nResumen 0');
+		expect(step(card).text).toContain('<b>Material 00</b>\n📚 Material\n\nResumen 0');
 		expect(step(card).reply_markup.inline_keyboard).toEqual([
 			[{ text: T('sitio.boton_ver'), url: `${ORIGIN}/material/material-0` }],
 			[
@@ -364,9 +364,9 @@ describe('la tarjeta y volver', () => {
 
 	it('Kinkipedia, amigues y series también abren su tarjeta', async () => {
 		for (const [s, href, title] of [
-			['w', '/wiki/cuerdas', '<b>📖 🪢 Cuerdas</b>'],
-			['a', '/amigues/zoe', '<b>👥 Zoe Inventade</b>'],
-			['s', '/wiki/noche-b', '<b>📖 🌙 Noche B</b>']
+			['w', '/wiki/cuerdas', '<b>🪢 Cuerdas</b>\n📖 Kinkipedia'],
+			['a', '/amigues/zoe', '<b>Zoe Inventade</b>\n👥 '],
+			['s', '/wiki/noche-b', '<b>🌙 Noche B</b>\n📖 Serie de eventos']
 		]) {
 			const doc = /** @type {SearchDoc} */ (DOCS.find((d) => d.h === href));
 			const card = await screen(`cd:${s}:${docHash(doc)}:0`);

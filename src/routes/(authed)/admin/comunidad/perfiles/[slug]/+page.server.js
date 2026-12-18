@@ -7,6 +7,7 @@ import {
 	saveProfileAction
 } from '$lib/server/admin/amiguesRoutes.js';
 import { objectPageVisits } from '$lib/server/admin/pageVisits.js';
+import { slugChangeAction, slugChangeState } from '$lib/server/admin/slugChangeRoutes.js';
 
 /**
  * El editor de un perfil, solo en la base («solo base»: publica al toque, con control de versión):
@@ -25,12 +26,15 @@ export async function load(event) {
 		visits: objectPageVisits(event.platform, {
 			kind: 'perfil',
 			slugs: [data.profile.urlSlug, data.profile.slug, event.params.slug]
-		})
+		}),
+		// El formulario «Dirección de la página», sin esperar.
+		direccion: slugChangeState(event.platform, 'perfil', data.profile.urlSlug)
 	};
 }
 
 /** @type {import('./$types').Actions} */
 export const actions = {
 	guardarPerfil: saveProfileAction,
-	confirmarTipo: confirmKindAction
+	confirmarTipo: confirmKindAction,
+	direccion: slugChangeAction('perfil', (slug) => `/admin/comunidad/perfiles/${slug}`)
 };
