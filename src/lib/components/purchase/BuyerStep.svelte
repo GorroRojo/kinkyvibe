@@ -50,8 +50,10 @@
 <fieldset class="group">
 	<legend>Quién compra</legend>
 	<div class="row">
+		<!-- El label envuelve la ayuda y el error (así se ve); el nombre del campo es solo «Tu nombre»
+		     (aria-labelledby) y la ayuda y el error se leen como descripción (docs/estilo.md). -->
 		<label class="field">
-			<span>Tu nombre</span>
+			<span id="entradas-tu-nombre-label">Tu nombre</span>
 			<input
 				type="text"
 				name="name"
@@ -60,14 +62,19 @@
 				maxlength="80"
 				required
 				bind:value={buyerName}
-				aria-describedby="entradas-tu-nombre-ayuda"
+				aria-labelledby="entradas-tu-nombre-label"
+				aria-describedby={describedBy(
+					errors.name && 'entradas-tu-nombre-error',
+					'entradas-tu-nombre-ayuda'
+				)}
 				aria-invalid={errors.name ? 'true' : undefined}
 			/>
 			<!-- El nombre elegido vale: la puerta no lo compara con el documento (gorrite, 26/10). -->
 			<small class="hint" id="entradas-tu-nombre-ayuda"
 				>Como querés que te nombremos. No tiene que ser el del documento.</small
 			>
-			{#if errors.name}<span class="field-error">{errors.name}</span>{/if}
+			{#if errors.name}<span class="field-error" id="entradas-tu-nombre-error">{errors.name}</span
+				>{/if}
 		</label>
 		<div class="field">
 			<span class="label-row">

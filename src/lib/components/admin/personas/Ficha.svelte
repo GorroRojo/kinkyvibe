@@ -1,7 +1,7 @@
 <script>
 	/**
 	 * Ficha de una persona (src/lib/server/admin/ficha.js): Notas internas (arriba, después del
-	 * resumen), Cuenta, Compras, Perfiles, Lo que sigue y Actividad. La usan Comunidad › Personas › <persona> y Comunidad ›
+	 * resumen), Cuenta, Compras, Compras en la tienda (con `tienda_compradores`), Perfiles, Lo que sigue y Actividad. La usan Comunidad › Personas › <persona> y Comunidad ›
 	 * Cuentas › <cuenta>. El DNI no viene con la página: cada «Mostrar» lo pide aparte (y queda en
 	 * Actividad).
 	 * Props: `data` (lo del load), `form` (lo de las actions), `back` ({ href, label }).
@@ -17,6 +17,7 @@
 		IdCard,
 		ReceiptText,
 		Rss,
+		ShoppingBag,
 		StickyNote,
 		Trash2,
 		UserRound
@@ -587,6 +588,48 @@
 		{/if}
 	</Card>
 </div>
+
+<!-- Compras en la tienda (solo con el interruptor `tienda_compradores`; decisión 0069) -->
+{#if data.tiendaOrders}
+	<div class="block" id="tienda">
+		<Card title="Compras en la tienda" icon={ShoppingBag}>
+			{#if data.tiendaOrders.length === 0}
+				<EmptyState
+					icon={ShoppingBag}
+					title="Sin compras en la tienda"
+					text="No hay órdenes de la tienda online con este mail."
+				/>
+			{:else}
+				<p class="muted small">Las órdenes de la tienda online hechas con este mail.</p>
+				<ul class="orders">
+					{#each data.tiendaOrders as t, i (i)}
+						<li>
+							<div class="kv-row">
+								<b>Orden #{t.number}</b>
+								<Badge tone={t.status === 'Pagada' ? 'ok' : 'neutral'}>{t.status}</Badge>
+								<span class="muted">{t.at ? fmtDate(t.at) : ''}</span>
+								<span class="num"
+									>{t.total === null
+										? '—'
+										: t.currency === 'ARS'
+											? formatARS(t.total)
+											: `${t.currency} ${t.total}`}</span
+								>
+							</div>
+							{#if t.products.length}
+								<p class="small">
+									{#each t.products as p, j (j)}{j ? ' · ' : ''}{p.name}{p.quantity > 1
+											? ` × ${p.quantity}`
+											: ''}{/each}
+								</p>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</Card>
+	</div>
+{/if}
 
 <!-- Perfiles -->
 <div class="block" id="perfiles">

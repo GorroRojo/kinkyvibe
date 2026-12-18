@@ -87,8 +87,9 @@ cupo de transformaciones de Cloudflare (decidido por gorrite: nada de `/cdn-cgi/
   página de un evento (cuadrado, `object-fit: cover`, su LCP) lleva `srcset` con anchos
   (`posterSrcset`: `-360.webp 360w`, `-720.webp 720w` y el original con su lado corto si la portada
   tiene medidas; se anota el lado corto porque el cuadrado recorta al centro) y un `sizes` sacado
-  de su CSS (`(min-width: 900px) 24rem, calc(100vw - 1.75rem)`). El `src` sigue siendo el original
-  y el CSS no cambia. Solo para direcciones de la biblioteca del mismo sitio
+  de su CSS (`(min-width: 900px) 24rem, calc(100vw - 1.75rem)`). La grilla del mes de
+  `/calendario` pone de fondo de cada día la copia de 360 px (`copyUrl`; las celdas miden como mucho
+  ~100 × 135 px), no el original. El `src` sigue siendo el original y el CSS no cambia. Solo para direcciones de la biblioteca del mismo sitio
   (`/media/img/…`); una imagen de otro sitio, un GIF o la dirección entera al sitio público (las
   de local y los previews) quedan solo con `src`.
 - **Si una copia no existe** (una imagen de antes de la pasada, o una que el navegador no pudo
@@ -614,6 +615,11 @@ Con un bloqueo puesto, un bucket no se puede vaciar ni borrar hasta sacar las re
 npx vitest run src/lib/server/media src/lib/server/mcp/biblioteca.test.js src/routes/imagenes src/lib/utils/imageResize.test.js src/lib/utils/libraryFiles.test.js src/lib/utils/mediaCopies.test.js src/lib/components/CardRow.test.js src/lib/components/PostListItem.test.js
 npm run dev:admin   # el bucket MEDIA local lo simula miniflare (.wrangler/state)
 ```
+
+`tests/tickets/biblioteca.spec.js` (Playwright, `playwright.tickets.config.js`) recorre Contenido ›
+Biblioteca: subir una imagen inventada (de un color al azar: la biblioteca reconoce un archivo que
+ya tiene), buscarla, «Editar» el nombre y el texto alternativo y guardar, y «Sacar» con
+«Deshacer».
 
 ## Decisiones (confirmadas por gorrite, 5/10)
 

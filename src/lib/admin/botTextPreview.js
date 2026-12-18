@@ -27,6 +27,16 @@ const SAMPLE_DOCS = [
 	{ title: '📚 Otra guía de ejemplo', line: 'Material' }
 ];
 
+/** Productos de ejemplo de la tienda (inventados). */
+const SAMPLE_PRODUCTS = [
+	{ name: 'Cuerda de ejemplo', brand: 'Marca de ejemplo', price: '$ 9.500' },
+	{ name: 'Otra cuerda de ejemplo', brand: 'Otra marca', price: '$ 12.000' }
+];
+
+/** @param {{ name: string, brand: string, price: string }} p */
+const productLine = (p) =>
+	`🛍 <b>${escapeTelegramHtml(p.name)}</b>\n${escapeTelegramHtml(p.brand)} · ${escapeTelegramHtml(p.price)}`;
+
 /** @param {{ title: string, line: string }} d */
 const docLine = (d) =>
 	`<a href="https://kinkyvibe.ar">${escapeTelegramHtml(d.title)}</a>\n${escapeTelegramHtml(d.line)}`;
@@ -88,10 +98,11 @@ export const PREVIEW_SCREENS = Object.freeze([
 	},
 	{
 		id: 'ayuda',
-		label: 'Ayuda (con los comandos de la cuenta)',
-		keys: ['inicio.ayuda', 'inicio.ayuda_cuenta', 'inicio.boton_inicio'],
+		label: 'Ayuda (con /tienda y los comandos de la cuenta)',
+		keys: ['inicio.ayuda', 'inicio.ayuda_tienda', 'inicio.ayuda_cuenta', 'inicio.boton_inicio'],
 		build: (t) => ({
 			html: t('inicio.ayuda', {
+				tienda: `${t('inicio.ayuda_tienda')}\n`,
 				cuenta: `\n${t('inicio.ayuda_cuenta')}\n`,
 				sitio: 'https://kinkyvibe.ar'
 			}),
@@ -112,6 +123,7 @@ export const PREVIEW_SCREENS = Object.freeze([
 				'evento',
 				'buscar',
 				'fondo',
+				'tienda',
 				'ayuda',
 				'vincular',
 				'sigo',
@@ -429,6 +441,47 @@ export const PREVIEW_SCREENS = Object.freeze([
 				'',
 				escapeTelegramHtml(t('miniapp.vacio'))
 			].join('\n')
+		})
+	},
+	{
+		id: 'tienda',
+		label: 'Tienda: resultados de /tienda (con más de 5)',
+		keys: ['tienda.encontre', 'tienda.encontre_uno', 'tienda.hay_mas', 'tienda.boton_ver_mas'],
+		build: (t) => ({
+			html: [
+				t('tienda.encontre', { busqueda: 'cuerda', cantidad: 7 }),
+				...SAMPLE_PRODUCTS.map(productLine),
+				t('tienda.hay_mas', { mostrados: 5, cantidad: 7 })
+			].join('\n\n'),
+			buttons: [
+				...SAMPLE_PRODUCTS.map((p) => [{ text: `${p.name} ↗`, link: true }]),
+				[{ text: t('tienda.boton_ver_mas'), link: true }],
+				[{ text: t('inicio.boton_inicio') }]
+			]
+		})
+	},
+	{
+		id: 'tienda_ayuda',
+		label: 'Tienda: /tienda sin nada',
+		keys: ['tienda.ayuda', 'tienda.boton_tienda'],
+		build: (t) => ({
+			html: t('tienda.ayuda'),
+			buttons: [
+				[{ text: t('tienda.boton_tienda'), link: true }],
+				[{ text: t('inicio.boton_inicio') }]
+			]
+		})
+	},
+	{
+		id: 'tienda_sin_resultados',
+		label: 'Tienda: /tienda sin resultados',
+		keys: ['tienda.sin_resultados'],
+		build: (t) => ({
+			html: t('tienda.sin_resultados', { busqueda: 'cuerda' }),
+			buttons: [
+				[{ text: t('tienda.boton_tienda'), link: true }],
+				[{ text: t('inicio.boton_inicio') }]
+			]
 		})
 	},
 	{
@@ -795,7 +848,9 @@ export const PREVIEW_SCREENS = Object.freeze([
 			'admin.aviso_conector',
 			'admin.aviso_fallas',
 			'admin.aviso_fallas_sitio',
-			'admin.aviso_deploy'
+			'admin.aviso_deploy',
+			'admin.aviso_tienda_ventas',
+			'admin.aviso_tienda_stock'
 		],
 		build: (t) => ({
 			html: t('admin.avisos'),
@@ -809,6 +864,8 @@ export const PREVIEW_SCREENS = Object.freeze([
 				[{ text: `⬜ ${t('admin.aviso_fallas')}` }],
 				[{ text: `⬜ ${t('admin.aviso_fallas_sitio')}` }],
 				[{ text: `⬜ ${t('admin.aviso_deploy')}` }],
+				[{ text: `⬜ ${t('admin.aviso_tienda_ventas')}` }],
+				[{ text: `⬜ ${t('admin.aviso_tienda_stock')}` }],
 				[{ text: t('admin.boton_estado') }, { text: t('inicio.boton_inicio') }]
 			]
 		})
@@ -907,6 +964,55 @@ export const PREVIEW_SCREENS = Object.freeze([
 			].join('\n')}</blockquote>`,
 			buttons: [[{ text: t('admin.boton_panel'), link: true }]]
 		})
+	},
+	{
+		id: 'admin_aviso_tienda',
+		label: 'Avisos (admins): la tienda (ventas, bajas, sin stock y el resumen diario)',
+		keys: [
+			'admin.tienda_venta',
+			'admin.tienda_producto',
+			'admin.tienda_productos_mas',
+			'admin.tienda_comprador',
+			'admin.tienda_mail',
+			'admin.tienda_envio',
+			'admin.tienda_cancelada',
+			'admin.tienda_reembolsada',
+			'admin.tienda_reembolso_parcial',
+			'admin.tienda_anulada',
+			'admin.tienda_sin_stock',
+			'admin.tienda_sin_stock_producto',
+			'admin.tienda_resumen',
+			'admin.tienda_sin_enviar'
+		],
+		build: (t) => {
+			const orden = { orden: '1234', total: '$ 23.000' };
+			return {
+				html: [
+					`${[
+						t('admin.tienda_venta', orden),
+						t('admin.tienda_producto', { cantidad: 2, producto: 'Libro de ejemplo' }),
+						t('admin.tienda_productos_mas', { cantidad: 3 })
+					].join('\n')}\n<blockquote>${[
+						t('admin.tienda_comprador', { nombre: 'Persona de Ejemplo' }),
+						t('admin.tienda_mail', { mail: 'persona@example.com' }),
+						t('admin.tienda_envio', { envio: 'Retiro en persona' })
+					].join('\n')}</blockquote>`,
+					t('admin.tienda_cancelada', orden),
+					t('admin.tienda_reembolsada', orden),
+					t('admin.tienda_reembolso_parcial', orden),
+					t('admin.tienda_anulada', orden),
+					[
+						t('admin.tienda_sin_stock'),
+						t('admin.tienda_sin_stock_producto', { producto: 'Libro de ejemplo' })
+					].join('\n'),
+					[
+						t('admin.tienda_resumen', { hora: '9:00', ventas: 4, total: '$ 92.000' }),
+						t('admin.tienda_sin_enviar', { cantidad: 2 })
+					].join('\n')
+				].join('\n\n'),
+				buttons: [[{ text: t('admin.boton_panel'), link: true }]]
+			};
+		}
 	},
 	{
 		id: 'admin_aviso_conector',
