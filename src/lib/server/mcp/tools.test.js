@@ -202,7 +202,7 @@ describe('leer y eventos_proximos: lo que necesita el asistente', () => {
 			},
 			{ actor: 'admin-de-prueba' }
 		);
-		await createField(
+		const created = await createField(
 			t.db,
 			'evento-inventado',
 			{ label: '¿Venís por primera vez?', kind: 'select', required: true, options: ['Sí', 'No'] },
@@ -211,6 +211,7 @@ describe('leer y eventos_proximos: lo que necesita el asistente', () => {
 		const out = await TOOLS.leer.run(ctx(), { nombre: 'evento-inventado', tipo: 'evento' });
 		expect(/** @type {any} */ (out.result).preguntas_de_compra).toEqual([
 			{
+				id: created.ok ? created.id : 0,
 				pregunta: '¿Venís por primera vez?',
 				tipo: 'select',
 				obligatoria: true,

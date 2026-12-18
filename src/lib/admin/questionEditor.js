@@ -24,8 +24,10 @@ import { hasOptions, parseNumber } from '$lib/utils/formularios.js';
  *   max: string,
  *   perTicket: boolean,
  *   scope: 'all' | 'some',
- *   ticketTypes: string[]
+ *   ticketTypes: string[],
+ *   onNewEvents: boolean
  * }} EditorQuestion
+ * `onNewEvents`: solo en las preguntas generales, «Usar en los eventos nuevos».
  */
 
 let counter = 0;
@@ -54,7 +56,8 @@ export function toEditorItems(questions) {
 		max: q.max === undefined || q.max === null ? '' : String(q.max),
 		perTicket: Boolean(q.perTicket),
 		scope: q.ticketTypes?.length ? 'some' : 'all',
-		ticketTypes: Array.isArray(q.ticketTypes) ? [...q.ticketTypes] : []
+		ticketTypes: Array.isArray(q.ticketTypes) ? [...q.ticketTypes] : [],
+		onNewEvents: Boolean(q.onNewEvents)
 	}));
 }
 
@@ -75,7 +78,8 @@ export function blankItem() {
 		max: '',
 		perTicket: false,
 		scope: 'all',
-		ticketTypes: []
+		ticketTypes: [],
+		onNewEvents: false
 	};
 }
 
@@ -120,12 +124,12 @@ export function duplicateItem(list, index) {
 /**
  * Lo que se manda al guardar (JSON en el campo `questions`), en el orden de la lista: la ayuda,
  * los extremos del puntaje y el mínimo y el máximo de un número; las de inscripción, también su
- * etiqueta corta y su alcance.
+ * etiqueta corta y su alcance; las generales, si se usan en los eventos nuevos.
  *
  * @param {readonly EditorQuestion[]} list
- * @param {{ signup?: boolean }} [opts]
+ * @param {{ signup?: boolean, general?: boolean }} [opts]
  */
-export function toPayload(list, { signup = false } = {}) {
+export function toPayload(list, { signup = false, general = false } = {}) {
 	return list.map((q) => {
 		const question = {
 			id: q.id,
@@ -143,7 +147,8 @@ export function toPayload(list, { signup = false } = {}) {
 			shortLabel: q.shortLabel,
 			perTicket: q.perTicket,
 			scope: q.scope,
-			ticketTypes: q.scope === 'some' ? q.ticketTypes : []
+			ticketTypes: q.scope === 'some' ? q.ticketTypes : [],
+			...(general ? { onNewEvents: q.onNewEvents } : {})
 		};
 	});
 }

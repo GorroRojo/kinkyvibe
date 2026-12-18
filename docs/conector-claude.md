@@ -112,7 +112,7 @@ usa en 20 horas, también (el token de renovación vence).
 | Herramienta        | Qué recibe                                                                                                                                                                        | Qué devuelve                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `buscar`           | `texto`; opcional `tipo` (evento, material, perfil, etiqueta, lugar) y `limite`                                                                                                   | tipo, slug, título, visibilidad y enlaces (al sitio y al panel) de lo que coincide, también lo oculto. Usa el índice de búsqueda de la base (`searchObjects`, sin tildes, cada palabra como comienzo).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `leer`             | `nombre` (slug o nombre); opcional `tipo`                                                                                                                                         | todos los datos del objeto, como el editor del panel, quién y cuándo lo creó y editó, sus relaciones y sus enlaces (de un evento, también `preguntas_de_compra`: las preguntas del formulario de compra, nunca las respuestas); o las opciones si hay varios.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `leer`             | `nombre` (slug o nombre); opcional `tipo`                                                                                                                                         | todos los datos del objeto, como el editor del panel, quién y cuándo lo creó y editó, sus relaciones y sus enlaces (de un evento, también `preguntas_de_compra`: las preguntas del formulario de compra, con su `id` y `general: true` las generales, nunca las respuestas); o las opciones si hay varios.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `ventas`           | `evento` (slug o nombre); opcional `estado` (todas, aprobadas, pendientes, reembolsadas, vencidas, canceladas) y `limite` (hasta 500)                                             | el resumen de la pestaña Ventas (vendidas, reservadas, cupo, recaudado, neto sin la comisión de MP, Fondo, la ganancia con Gastos y reparto prendido, por tipo, órdenes por estado) y las órdenes como en la pestaña Órdenes: referencia, nombre, últimos 3 del DNI, mail, montos, su estado, pago MP, nota y respuestas. Una aprobada a la que se le devolvió algo (reembolso parcial de MP o la diferencia de un pase a otro evento) trae `reembolso_parcial`. Cada transferencia que espera el pago (o vencida) trae además `a_transferir` (el monto exacto que se le pidió) y `vence` / `vence_texto`. De una aprobada, `mail` dice cómo le fue al mail con las entradas y por qué no llegó: `enviado`, lo que avisó Resend (rebotó, spam), `sin mail` (la compra no tiene dirección, como una venta en la puerta: no hay a quién mandárselo) o `no salió` (se reintenta solo 48 h; después, «Reenviar mail»). |
 | `eventos_proximos` | opcional `dias` (hasta 365) y `limite`                                                                                                                                            | los eventos desde hoy: slug, título, fechas, lugar, si está oculto, sin publicar o es borrador (con la marca y todavía oculto: uno que se hizo visible sin «Confirmar» ya no cuenta), y si vende entradas, vendidas, reservadas y cupo.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `historial`        | `tipo` (evento, material, perfil, lugar, etiqueta, kinkipedia, imagen), `objeto` (slug o nombre); opcional `limite` (hasta 50)                                                    | `version_actual` y `versiones`: `[{ version, cuando, quien, origen, cambios, es_la_actual?, deshacer_vuelve_aca?, sin_relaciones_guardadas? }]`. `cambios` son los nombres de los campos que cambiaron, no los valores.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -159,7 +159,8 @@ Operaciones (`operacion`):
   (slug o nombre; una etiqueta, también su nombre exacto) y `cambios`, alguno de los campos de
   abajo. Cada tipo se guarda por el «Guardar» de su editor del panel.
 - **`editar_evento`** (de #607, sigue igual): lo mismo que `editar_objeto` con `tipo: evento`; el
-  evento va en `evento`.
+  evento va en `evento`. También las preguntas de compra, solas (ver
+  [Preguntas de compra](#preguntas-de-compra)).
 - **`crear_borrador`**: `tipo` (evento, material, perfil, lugar, etiqueta) y `cambios` (ver
   [Borradores](#borradores)); una etiqueta nueva se publica al toque.
 - **`deshacer`**: `tipo`, `objeto` y opcional `a_version` (ver [Deshacer](#deshacer)). Sin
@@ -218,6 +219,44 @@ Argentina):
   (Telegram falló), se suelta y el próximo cambio reintenta. Corre en segundo plano después de
   guardar (`waitUntil`): sin el bot, sin «Telegram para admins», sin `TELEGRAM_BOT_TOKEN` o con
   Telegram caído, el cambio se guarda igual y el problema solo queda en el log.
+
+## Preguntas de compra
+
+Lo que pregunta un evento al comprar (la pestaña Preguntas de su ficha; [personas-eventos.md](personas-eventos.md)):
+`editar_evento` (o `editar_objeto` con `tipo: evento`) con `cambios.preguntas_de_compra`, **solo**
+(otro cambio del evento va en otra vista previa). Una de estas formas:
+
+- **`generales`**: las preguntas generales que usa el evento (se definen en Eventos › Roles y
+  preguntas), **la lista entera**: la que no está se deja de usar. Cada una `{ pregunta,
+solo_para_tipos? }` (el texto, o el `id` que da `leer`; `solo_para_tipos`: nombres o ids de tipos
+  de entrada, sin él aplica a todas) o solo el texto. Lo mismo que «Guardar elección».
+- **`propias`**: las preguntas del evento, **la lista entera y en orden**: la que no está se borra
+  (borrado suave: se recupera desde Actividad, como en el panel). Cada una `{ id?, pregunta, tipo,
+obligatoria?, opciones?, ayuda?, bajo?, alto?, minimo?, maximo?, etiqueta_corta?,
+una_por_entrada?, solo_para_tipos? }`; `tipo` como en los formularios, sin `foto` (también vale
+  el que muestra `leer`: `text`, `choice`…). Con `id` (el de `leer`) se mantiene la pregunta; sin
+  él, toma el de una de ahora con el mismo texto. Lo mismo que «Guardar preguntas».
+- **`copiar_de`**: otro evento (slug o nombre). Deja las generales y las propias como las tiene
+  ese, reemplazando las de este. Los tipos de entrada se buscan por id y, si no, por nombre; la
+  vista previa avisa los que este evento no tiene (si una pregunta era solo para tipos que no
+  están, queda para todas las entradas).
+
+`generales` y `propias` pueden ir juntas; `copiar_de` va solo. La validación es la del panel
+(`validateFieldList` en `src/lib/server/personas/admin.js`) y `aplicar` guarda por las mismas
+acciones de la pestaña (`setGeneral` y `saveFields`), con su anotación en Actividad. Como en el
+panel, también en eventos que todavía no venden entradas (se preparan antes de abrir la venta; sin
+tipos de entrada, aplican a todas).
+
+- **El resumen** dice cada general que se suma, se deja de usar o cambia de entradas, cada propia
+  nueva, cambiada o que se saca (con su tipo, si es obligatoria, sus opciones y a qué entradas
+  aplica) y el orden.
+- **Las respuestas** ya guardadas no cambian: cada compra tiene las preguntas como estaban al
+  comprar. El panel no frena por eso y esto tampoco; si el evento ya tiene compras con respuestas,
+  la vista previa lo avisa.
+- **La versión** es una huella de las propias (id, cuándo se editó, lugar) y de la elección de
+  generales; con `copiar_de`, también las del otro evento.
+- **No se deshacen con `deshacer`**: las preguntas no están en el historial del evento. Para
+  volver atrás, otra vista previa con lo de antes (el resumen lo muestra).
 
 ## Confirmar una transferencia
 
@@ -604,6 +643,7 @@ claude.ai ──POST /mcp/token (code + code_verifier)           ──▶ token
 | Herramientas de lectura               | `src/lib/server/mcp/tools.js`                                                                                                                                                                    |
 | Cambios (vista previa y aplicar)      | `src/lib/server/mcp/edicion.js`, `cambios.js`, `objetos.js`, `editarPost.js`, `editarEvento.js`, `editarMaterial.js`, `editarPerfil.js`, `editarEtiqueta.js`, `borradores.js`, `crearCodigo.js`  |
 | Confirmar una transferencia           | `src/lib/server/mcp/confirmarTransferencia.js`; la función compartida con el panel, `confirmTransferPayment` en `src/lib/server/admin/transfers.js`; pruebas en `confirmarTransferencia.test.js` |
+| Preguntas de compra                   | `src/lib/server/mcp/preguntasCompra.js`; las acciones de `src/routes/(authed)/admin/eventos/[slug]/preguntas/+page.server.js`                                                                    |
 | Formularios                           | `src/lib/server/mcp/formularios.js`; la validación, `checkFormSave` en `src/lib/server/formularios/admin.js`                                                                                     |
 | Mandar un formulario                  | `src/lib/server/mcp/mandarFormulario.js`; las acciones del panel en `src/routes/(authed)/admin/comunidad/formularios/[id]/+page.server.js`; pruebas en `mandarFormulario.test.js`                |
 | Cuentas y actividad                   | `src/lib/server/mcp/cuentas.js`; pruebas en `cuentas.test.js`                                                                                                                                    |

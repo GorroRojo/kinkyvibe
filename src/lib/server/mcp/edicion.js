@@ -95,6 +95,7 @@ import { linksFor, planUndo } from './historial.js';
 import { HISTORY_TYPES, LOG_TYPE, TYPE_TEXT, editType, findTarget } from './objetos.js';
 import { ToolInputError, resolveEvent } from './tools.js';
 import { FORM_TYPE, planFormCreate, planFormEdit } from './formularios.js';
+import { QUESTIONS_TEXT, hasQuestions, planQuestions } from './preguntasCompra.js';
 import {
 	TRANSFER_OPERATION,
 	applyTransferConfirm,
@@ -120,7 +121,8 @@ export const OPERATIONS = Object.freeze([
 const OPERATION_TEXT = /** @type {Record<string, string>} */ ({
 	editar_objeto:
 		'editar un evento, material, perfil, lugar, etiqueta o entrada de la Kinkipedia (`tipo` y `objeto`)',
-	editar_evento: 'lo mismo que `editar_objeto` con `tipo: evento` (el evento va en `evento`)',
+	editar_evento:
+		'lo mismo que `editar_objeto` con `tipo: evento` (el evento va en `evento`); también las preguntas de compra (`cambios.preguntas_de_compra`, solas)',
 	crear_codigo: 'crear un código de descuento',
 	crear_borrador:
 		'crear un borrador sin publicar de un evento, material, perfil o lugar, o una etiqueta nueva',
@@ -177,7 +179,9 @@ const BASE_PROPERTIES = {
 			'vacío la saca; `entradas`: `[{ tipo, precio? | a_la_gorra?: { minimo, sugerido } | tandas?: ' +
 			'[{ nombre, precio, cantidad?, hasta? }], cupo? }]`, un tipo que no existe se suma; `precios`: ' +
 			'`[{ tipo, precio }]`; `propiedades`: `{ clave: valor }` de otras propiedades del texto, `null` ' +
-			'la saca; fechas «AAAA-MM-DDTHH:MM», hora de Argentina). Material: ' +
+			'la saca; fechas «AAAA-MM-DDTHH:MM», hora de Argentina).' +
+			QUESTIONS_TEXT +
+			' Material: ' +
 			MATERIAL_FIELDS.join(', ') +
 			'. Perfil o lugar: ' +
 			PROFILE_FIELDS.join(', ') +
@@ -242,6 +246,18 @@ async function planEdit(ctx, operation, tipo, query, cambios) {
 		targetLog: { targetType: LOG_TYPE[tipo], targetId: slug },
 		links: linksFor(tipo, slug)
 	};
+	// Las preguntas de compra van solas, por la pestaña Preguntas (./preguntasCompra.js).
+	if (tipo === 'evento' && hasQuestions(cambios)) {
+		return {
+			...common,
+			...(await planQuestions(
+				ctx,
+				slug,
+				object.title,
+				/** @type {Record<string, unknown>} */ (cambios)
+			))
+		};
+	}
 	if (tipo === 'evento') {
 		const state = await eventState(ctx, slug);
 		if (!state) throw new ToolInputError('Ese evento no está en la base (o está borrado).');

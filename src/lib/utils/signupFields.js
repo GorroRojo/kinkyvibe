@@ -66,10 +66,11 @@ const TYPE_ID_MAX = 60;
  *
  * @typedef {{ id: number, label: string, kind: FieldKind, required: boolean, options: string[],
  *   perTicket?: boolean, ticketTypes?: string[], shortLabel?: string, help?: string,
- *   low?: string, high?: string, min?: number, max?: number }} SignupField
+ *   low?: string, high?: string, min?: number, max?: number, onNewEvents?: boolean }} SignupField
  *   `shortLabel`: etiqueta corta opcional (migración 0083) para el panel de Órdenes; sin ella se
  *   usa `label`. Quien compra siempre ve `label`. `help`, `low`/`high` (puntaje) y `min`/`max`
- *   (número): como en los formularios (columna `settings`, migración 0084).
+ *   (número): como en los formularios (columna `settings`, migración 0084). `onNewEvents`: solo
+ *   en las generales, «Usar en los eventos nuevos» (migración 0097).
  * @typedef {{ id: number, label: string, value: string, ticket?: number, kind?: string }} Answer
  *   `ticket`: en las preguntas "una vez por entrada", qué entrada de la compra (1, 2, 3…).
  *   `kind`: el tipo de la pregunta, solo en los tipos nuevos (no en texto, opciones ni casilla).

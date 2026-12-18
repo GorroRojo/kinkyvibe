@@ -165,8 +165,9 @@ export async function load({ locals, url, params, platform }) {
 		tabCounts: counts,
 		dateChange,
 		dbAvailable: Boolean(db),
-		// Pestaña Preguntas (preguntas de inscripción).
-		signupFieldsTab: Boolean(db && config),
+		// Pestaña Preguntas (preguntas de inscripción): con base, aunque todavía no venda entradas
+		// (se preparan antes de abrir la venta).
+		signupFieldsTab: Boolean(db),
 		waitlistTab,
 		// La encuesta de después del evento (Mails › Encuesta).
 		surveyTab: Boolean(db && config),

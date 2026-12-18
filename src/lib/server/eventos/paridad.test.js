@@ -2,7 +2,7 @@
  * Paridad entre los caminos que arman un evento desde otro (gorrite: «make sure they're either the
  * same feature or they have feature-parity»): Duplicar, la carga rápida de la agenda (y el conector
  * de Claude, que usa su action) y la importación de la planilla. Todos copian lo del original que
- * vive en la base por ./duplicar.js (`sourceLinks` antes de guardar, `copyFromSource` después) y
+ * vive en la base por ./duplicar.js (`sourceLinks` antes de guardar, `setUpNewEvent` después) y
  * ofrecen las mismas casillas (`copyOptions`, el componente CopyChoices). Si un camino se separa,
  * esto falla. D1 de miniflare; eventos, imagen, lugar y datos inventados.
  */
@@ -220,9 +220,9 @@ describe('un solo camino', () => {
 	const DUPLICAR = 'src/routes/(authed)/admin/eventos/nuevo/+page.server.js';
 	const AGENDA = 'src/routes/(authed)/admin/eventos/agenda/+page.server.js';
 
-	it('cada camino copia con copyFromSource y lleva la imagen y el lugar con sourceLinks', () => {
+	it('cada camino copia con setUpNewEvent y lleva la imagen y el lugar con sourceLinks', () => {
 		for (const path of [DUPLICAR, AGENDA, 'src/lib/server/eventos/importarBase.js'])
-			expect(src(path), path).toContain('copyFromSource(');
+			expect(src(path), path).toContain('setUpNewEvent(');
 		for (const path of [
 			DUPLICAR,
 			'src/lib/server/eventos/drafts.js',

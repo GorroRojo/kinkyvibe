@@ -7,7 +7,8 @@
 	 * Si se sacan preguntas guardadas, pide confirmar (se recuperan desde Actividad).
 	 *
 	 * Props: `fields` (las preguntas guardadas), `types` (los tipos de entrada del evento; vacío en
-	 * las generales), `form` (lo que devolvió la acción), `idPrefix`, `max`.
+	 * las generales), `form` (lo que devolvió la acción), `idPrefix`, `max`, `general` (las
+	 * generales: «Usar en los eventos nuevos»).
 	 */
 	import { enhance } from '$app/forms';
 	import { askConfirm } from '$lib/admin/confirm.js';
@@ -24,6 +25,7 @@
 	export let form = null;
 	export let idPrefix = 'inscripcion';
 	export let max = 10;
+	export let general = false;
 
 	let dirty = false;
 	let removed = 0;
@@ -60,6 +62,7 @@
 			questions={fields}
 			kinds={FIELD_KINDS}
 			signup
+			{general}
 			{types}
 			{max}
 			{idPrefix}

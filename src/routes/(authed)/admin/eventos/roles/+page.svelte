@@ -100,10 +100,15 @@
 			Se definen una vez y cada evento elige cuáles usa (pestaña Preguntas de su ficha). Las
 			respuestas son datos de quien compra: se ven solo en Órdenes y en su CSV.
 		</p>
+		<p class="kv-note">
+			Las que tienen «Usar en los eventos nuevos» se eligen solas, para todas las entradas, en cada
+			evento que se crea (también al duplicar uno). Después, cada evento las puede sacar.
+		</p>
 		<SignupQuestionsEditor
 			fields={data.fields}
 			{form}
 			idPrefix="general"
+			general
 			max={MAX_GENERAL_FIELDS}
 		/>
 	</Card>

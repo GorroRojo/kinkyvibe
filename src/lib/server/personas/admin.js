@@ -54,6 +54,71 @@ export async function eventTicketTypes(eventSlug) {
 }
 
 /**
+ * Valida la lista entera de preguntas como la manda el editor (cada una `{ id?, label,
+ * shortLabel?, kind, required?, options?, help?, low?, high?, min?, max?, perTicket?, scope?,
+ * ticketTypes?, onNewEvents? }`), con las reglas de siempre. La usan «Guardar preguntas» y el conector de Claude
+ * (src/lib/server/mcp/preguntasCompra.js). El tope de cuántas va aparte.
+ *
+ * @param {readonly unknown[]} list
+ * @param {readonly string[]} typeIds los tipos de entrada del evento (`[]` para las generales)
+ * @returns {{ ok: true, wanted: { id: number | null, field: Omit<import('$lib/utils/signupFields.js').SignupField, 'id'> }[] }
+ *   | { ok: false, message: string, errors: Record<number, Record<string, string>> }}
+ */
+export function validateFieldList(list, typeIds) {
+	/** @type {Record<number, Record<string, string>>} */
+	const errors = {};
+	/** @type {{ id: number | null, field: Omit<import('$lib/utils/signupFields.js').SignupField, 'id'> }[]} */
+	const wanted = [];
+	list.forEach((raw, i) => {
+		const item = raw && typeof raw === 'object' ? /** @type {Record<string, unknown>} */ (raw) : {};
+		const def = validateFieldDef({
+			label: typeof item.label === 'string' ? item.label.slice(0, 500) : '',
+			shortLabel: typeof item.shortLabel === 'string' ? item.shortLabel.slice(0, 200) : '',
+			kind: item.kind,
+			required: item.required === true,
+			options: Array.isArray(item.options) ? item.options.slice(0, 50).map(String) : [],
+			// Lo propio de cada tipo (como en los formularios): ayuda, puntaje y número.
+			help: typeof item.help === 'string' ? item.help.slice(0, 500) : '',
+			low: typeof item.low === 'string' ? item.low.slice(0, 200) : '',
+			high: typeof item.high === 'string' ? item.high.slice(0, 200) : '',
+			min: typeof item.min === 'string' || typeof item.min === 'number' ? item.min : '',
+			max: typeof item.max === 'string' || typeof item.max === 'number' ? item.max : ''
+		});
+		const scope = validateFieldScope(
+			{
+				perTicket: item.perTicket === true,
+				scope: item.scope === 'some' ? 'some' : 'all',
+				ticketTypes: Array.isArray(item.ticketTypes) ? item.ticketTypes.slice(0, 50) : []
+			},
+			typeIds
+		);
+		if (!def.ok || !scope.ok) {
+			errors[i] = { ...(def.ok ? {} : def.errors), ...(scope.ok ? {} : scope.errors) };
+			return;
+		}
+		const id = Number(item.id);
+		wanted.push({
+			id: Number.isSafeInteger(id) && id > 0 ? id : null,
+			field: {
+				...def.field,
+				perTicket: scope.perTicket,
+				ticketTypes: scope.ticketTypes,
+				// Solo cuenta en las generales: «Usar en los eventos nuevos» (migración 0097).
+				...(item.onNewEvents === true ? { onNewEvents: true } : {})
+			}
+		});
+	});
+	const n = Object.keys(errors).length;
+	if (n)
+		return {
+			ok: false,
+			message: n === 1 ? 'Revisá 1 pregunta.' : `Revisá ${n} preguntas.`,
+			errors
+		};
+	return { ok: true, wanted };
+}
+
+/**
  * Acción «Guardar preguntas» del editor compartido (QuestionEditor;
  * docs/formularios.md): la lista entera en su orden (JSON en `questions`). Las que traen el id de
  * una pregunta de acá se editan si cambiaron, las nuevas se crean y las que ya no están se borran
@@ -89,53 +154,9 @@ export async function saveFieldsAction(event, eventSlug) {
 		});
 	}
 	const typeIds = (await eventTicketTypes(eventSlug)).map((t) => t.id);
-	/** @type {Record<number, Record<string, string>>} */
-	const errors = {};
-	/** @type {{ id: number | null, field: Omit<import('$lib/utils/signupFields.js').SignupField, 'id'> }[]} */
-	const wanted = [];
-	list.forEach((raw, i) => {
-		const item = raw && typeof raw === 'object' ? /** @type {Record<string, unknown>} */ (raw) : {};
-		const def = validateFieldDef({
-			label: typeof item.label === 'string' ? item.label.slice(0, 500) : '',
-			shortLabel: typeof item.shortLabel === 'string' ? item.shortLabel.slice(0, 200) : '',
-			kind: item.kind,
-			required: item.required === true,
-			options: Array.isArray(item.options) ? item.options.slice(0, 50).map(String) : [],
-			// Lo propio de cada tipo (como en los formularios): ayuda, puntaje y número.
-			help: typeof item.help === 'string' ? item.help.slice(0, 500) : '',
-			low: typeof item.low === 'string' ? item.low.slice(0, 200) : '',
-			high: typeof item.high === 'string' ? item.high.slice(0, 200) : '',
-			min: typeof item.min === 'string' || typeof item.min === 'number' ? item.min : '',
-			max: typeof item.max === 'string' || typeof item.max === 'number' ? item.max : ''
-		});
-		const scope = validateFieldScope(
-			{
-				perTicket: item.perTicket === true,
-				scope: item.scope === 'some' ? 'some' : 'all',
-				ticketTypes: Array.isArray(item.ticketTypes) ? item.ticketTypes.slice(0, 50) : []
-			},
-			typeIds
-		);
-		if (!def.ok || !scope.ok) {
-			errors[i] = { ...(def.ok ? {} : def.errors), ...(scope.ok ? {} : scope.errors) };
-			return;
-		}
-		const id = Number(item.id);
-		wanted.push({
-			id: Number.isSafeInteger(id) && id > 0 ? id : null,
-			field: { ...def.field, perTicket: scope.perTicket, ticketTypes: scope.ticketTypes }
-		});
-	});
-	if (Object.keys(errors).length) {
-		const n = Object.keys(errors).length;
-		return fail(400, {
-			fields: {
-				ok: false,
-				message: n === 1 ? 'Revisá 1 pregunta.' : `Revisá ${n} preguntas.`,
-				errors
-			}
-		});
-	}
+	const checked = validateFieldList(list, typeIds);
+	if (!checked.ok) return fail(400, { fields: checked });
+	const { wanted } = checked;
 	/** @type {{ created: string[], updated: string[], deleted: string[] }} */
 	const done = { created: [], updated: [], deleted: [] };
 	/** @type {number[]} */
@@ -162,6 +183,7 @@ export async function saveFieldsAction(event, eventSlug) {
 					JSON.stringify(before.options) === JSON.stringify(w.field.options) &&
 					JSON.stringify(questionSettings(before)) === JSON.stringify(questionSettings(w.field)) &&
 					Boolean(before.perTicket) === Boolean(w.field.perTicket) &&
+					(eventSlug !== null || Boolean(before.onNewEvents) === Boolean(w.field.onNewEvents)) &&
 					JSON.stringify(before.ticketTypes ?? []) ===
 						JSON.stringify(eventSlug === null ? [] : w.field.ticketTypes);
 				if (!same) {

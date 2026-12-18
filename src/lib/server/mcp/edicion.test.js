@@ -405,3 +405,105 @@ describe('crear un código', () => {
 		expect(r.content[0].text).toMatch(/valor: Un número entero entre 1 y 100/);
 	});
 });
+
+describe('preguntas de compra (./preguntasCompra.js)', () => {
+	const TALLER = 'taller-inventado-2031-02';
+	/** @param {Record<string, unknown>} preguntas */
+	const ask = (preguntas) => ({
+		operacion: 'editar_evento',
+		evento: SLUG,
+		cambios: { preguntas_de_compra: preguntas }
+	});
+	/** @param {Awaited<ReturnType<typeof setup>>} s @param {Record<string, unknown>} args */
+	const previewAndApply = async (s, args) => {
+		const p = await s.call('vista_previa', args);
+		expect(p.isError).toBe(false);
+		const { hash, version } = p.structuredContent;
+		const a = await s.call('aplicar', { ...args, hash, version });
+		expect(a.structuredContent.aplicado).toBe(true);
+		return p.structuredContent;
+	};
+
+	it('elige generales y guarda las propias, como la pestaña Preguntas', async () => {
+		const s = await setup();
+		const fields = await import('$lib/server/tickets/signupFields.js');
+		const general = await fields.createField(
+			t.db,
+			null,
+			{ label: '¿Cómo te enteraste del evento?', kind: 'text', required: false, options: [] },
+			{ by: 'test' }
+		);
+		const args = ask({
+			generales: ['como te enteraste del evento'],
+			propias: [
+				{ pregunta: '¿Traés tu soga?', tipo: 'opciones', opciones: ['Sí', 'No'], obligatoria: true }
+			]
+		});
+		const p = await previewAndApply(s, args);
+		expect(p.resumen).toContain('Cambiar las preguntas de compra de «Fiesta Inventada de Prueba»');
+		expect(p.resumen).toContain(
+			'pregunta general que se suma: «¿Cómo te enteraste del evento?» (todas las entradas)'
+		);
+		expect(p.resumen).toMatch(/pregunta propia 1 \(nueva\): «¿Traés tu soga\?» .*obligatoria/);
+		expect(await fields.chosenGeneral(t.db, SLUG)).toEqual([
+			{ id: general.ok && general.id, ticketTypes: [] }
+		]);
+		expect((await fields.listOwnFields(t.db, SLUG)).map((f) => f.label)).toEqual([
+			'¿Traés tu soga?'
+		]);
+		// Otra vez lo mismo: no hay nada para cambiar.
+		const again = await s.call('vista_previa', args);
+		expect(again.content[0].text).toMatch(/Eso ya está así/);
+		// Validación del panel.
+		const bad = await s.call(
+			'vista_previa',
+			ask({ propias: [{ pregunta: 'x', tipo: 'opciones' }] })
+		);
+		expect(bad.content[0].text).toMatch(/Revisá 1 pregunta/);
+	});
+
+	it('copia las de otro evento y dice qué tipo de entrada no está', async () => {
+		const s = await setup();
+		const fields = await import('$lib/server/tickets/signupFields.js');
+		const general = await fields.createField(
+			t.db,
+			null,
+			{ label: '¿Cómo te enteraste del evento?', kind: 'text', required: false, options: [] },
+			{ by: 'test' }
+		);
+		if (!general.ok) throw new Error('sin general');
+		await fields.setChosenGeneral(t.db, TALLER, [general.id]);
+		await fields.createField(
+			t.db,
+			TALLER,
+			{
+				label: '¿Con quién venís?',
+				kind: 'short',
+				required: true,
+				options: [],
+				ticketTypes: ['pareja']
+			},
+			{ by: 'test' }
+		);
+		const p = await previewAndApply(s, ask({ copiar_de: TALLER }));
+		expect(p.avisos.join(' ')).toMatch(/«¿Con quién venís\?» era solo para «pareja»/);
+		expect(await fields.chosenGeneral(t.db, SLUG)).toEqual([{ id: general.id, ticketTypes: [] }]);
+		const own = await fields.listOwnFields(t.db, SLUG);
+		expect(own.map((f) => [f.label, f.ticketTypes])).toEqual([['¿Con quién venís?', []]]);
+	});
+
+	it('también en un evento que todavía no vende entradas', async () => {
+		const s = await setup();
+		const fields = await import('$lib/server/tickets/signupFields.js');
+		await previewAndApply(s, {
+			operacion: 'editar_evento',
+			evento: TALLER,
+			cambios: {
+				preguntas_de_compra: { propias: [{ pregunta: '¿Traés cuerdas?', tipo: 'casilla' }] }
+			}
+		});
+		expect((await fields.listOwnFields(t.db, TALLER)).map((f) => f.label)).toEqual([
+			'¿Traés cuerdas?'
+		]);
+	});
+});

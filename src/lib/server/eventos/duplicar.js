@@ -14,6 +14,9 @@
  * - después de guardar, {@link copyFromSource}: lo elegido en «También copiar» (gorrite, Mesa
  *   29/11), con {@link copyOptions} para las casillas y {@link readCopyChoice} para leerlas.
  *
+ * Todo evento nuevo (copiado o no) termina en {@link setUpNewEvent}: lo de «También copiar» si hay
+ * original y después las preguntas generales «Usar en los eventos nuevos» que le falten.
+ *
  * Cada cosa es una casilla, solo si el original la tiene:
  *
  * - `preguntas`: las preguntas de inscripción (propias, en su orden, y la elección de generales).
@@ -48,6 +51,7 @@ import {
 	setSurveyReplacement
 } from '$lib/server/formularios/surveyReplacement.js';
 import {
+	addDefaultGeneral,
 	chosenGeneralIds,
 	copyEventSignupFields,
 	listOwnFields
@@ -393,4 +397,32 @@ export async function copyFromSource(db, locals, { source, slug, by, kinds, now 
 		});
 	}
 	return { copied, warnings };
+}
+
+/**
+ * Lo de la base de un evento recién creado, en todos los caminos (el alta del panel, Duplicar, la
+ * carga rápida de la agenda y el conector, la importación de la planilla): con original, lo elegido
+ * en «También copiar» ({@link copyFromSource}); después, siempre, las preguntas generales marcadas
+ * «Usar en los eventos nuevos» que todavía no elige, para todas las entradas (`addDefaultGeneral`;
+ * va después para no tapar la elección copiada). Si eso falla, el evento queda y vuelve un aviso.
+ *
+ * @param {D1Database | null} db
+ * @param {App.Locals | null} locals
+ * @param {{ source: string | null, slug: string, by: string, kinds: Set<CopyKind>, now?: number }} input
+ * @returns {Promise<{ copied: Copied | null, warnings: string[] }>}
+ */
+export async function setUpNewEvent(db, locals, { source, ...input }) {
+	const r = source ? await copyFromSource(db, locals, { source, ...input }) : null;
+	const warnings = r ? [...r.warnings] : [];
+	if (db) {
+		try {
+			await addDefaultGeneral(db, input.slug);
+		} catch (e) {
+			logDBError('preguntas generales de los eventos nuevos', e);
+			warnings.push(
+				'El evento se guardó, pero no se pudieron sumar las preguntas generales de los eventos nuevos: elegilas en su pestaña Preguntas.'
+			);
+		}
+	}
+	return { copied: r?.copied ?? null, warnings };
 }

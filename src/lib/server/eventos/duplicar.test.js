@@ -6,7 +6,12 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
-import { createField, setChosenGeneral, listOwnFields } from '$lib/server/tickets/signupFields.js';
+import {
+	chosenGeneral,
+	createField,
+	setChosenGeneral,
+	listOwnFields
+} from '$lib/server/tickets/signupFields.js';
 import {
 	ensureEventSurvey,
 	getEventSurvey,
@@ -27,7 +32,8 @@ import {
 	copyFromSource,
 	copyOptions,
 	copySummary,
-	readCopyChoice
+	readCopyChoice,
+	setUpNewEvent
 } from './duplicar.js';
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
@@ -340,5 +346,43 @@ describe('copyFromSource', () => {
 			kinds: new Set(['mails'])
 		});
 		expect(again.copied.mails).toBe(0);
+	});
+});
+
+describe('setUpNewEvent: las generales «Usar en los eventos nuevos»', () => {
+	/** @param {string} label @param {boolean} onNewEvents */
+	const general = async (label, onNewEvents) =>
+		/** @type {{ id: number }} */ (
+			await createField(
+				t.db,
+				null,
+				{ label, kind: 'text', required: false, options: [], onNewEvents },
+				by
+			)
+		).id;
+
+	it('un evento nuevo las elige solas, para todas las entradas; al duplicar, suma las que falten', async () => {
+		const enteraste = await general('¿Cómo te enteraste?', true);
+		const talle = await general('Talle', false);
+		const pronombres = await general('Pronombres', true);
+		// Sin original: solo las marcadas.
+		await setUpNewEvent(t.db, null, { source: null, slug: 'nuevo', ...by, kinds: new Set() });
+		expect(await chosenGeneral(t.db, 'nuevo')).toEqual([
+			{ id: enteraste, ticketTypes: [] },
+			{ id: pronombres, ticketTypes: [] }
+		]);
+		// Duplicando: la elección del original como estaba, más las marcadas que no tenía.
+		await setChosenGeneral(t.db, 'original', [talle, enteraste], { [enteraste]: ['general'] });
+		await setUpNewEvent(t.db, null, {
+			source: 'original',
+			slug: 'copia',
+			...by,
+			kinds: readCopyChoice(formData(null))
+		});
+		expect(await chosenGeneral(t.db, 'copia')).toEqual([
+			{ id: talle, ticketTypes: [] },
+			{ id: enteraste, ticketTypes: ['general'] },
+			{ id: pronombres, ticketTypes: [] }
+		]);
 	});
 });
