@@ -156,7 +156,9 @@
 							? ' (puerta)'
 							: o.channel === 'manual'
 								? ' (carga a mano)'
-								: ''} · {formatARS(o.total)}
+								: ''} · {formatARS(o.total)}{#if o.charged}
+							(más {formatARS(o.charged)} de una diferencia que pagó aparte: «Reembolsar…» se la devuelve
+							por Mercado Pago){/if}
 					</li>
 				{/each}
 			</ul>

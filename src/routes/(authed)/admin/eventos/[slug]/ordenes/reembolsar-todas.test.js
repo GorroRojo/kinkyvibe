@@ -259,7 +259,8 @@ describe('qué cuenta «Reembolsar todas»', () => {
 				name: 'Persona en la puerta',
 				method: 'efectivo',
 				channel: 'manual',
-				total: 9000
+				total: 9000,
+				charged: 0
 			}
 		]);
 		expect(preview.free).toBe(1);

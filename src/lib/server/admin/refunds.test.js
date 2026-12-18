@@ -76,6 +76,30 @@ describe('lo que queda por devolver incluye los extras', () => {
 		expect(preview.free).toBe(0);
 	});
 
+	it('con una diferencia cobrada aparte, el resumen suma los extras y la diferencia', async () => {
+		const mp = await insertOrder(t.db, { slug: SLUG, method: 'mercadopago', unitPrice: 10000 });
+		await setMoney(mp, { extras: 4000, paymentId: '444', refunded: 1000 });
+		const manual = await insertOrder(t.db, {
+			slug: SLUG,
+			method: 'transferencia',
+			unitPrice: 8000
+		});
+		await setMoney(manual, { extras: 3000 });
+		for (const [id, amount] of [
+			[mp, 2000],
+			[manual, 1500]
+		]) {
+			await t.db
+				.prepare('UPDATE orders SET charged_amount = ?2 WHERE id = ?1')
+				.bind(id, amount)
+				.run();
+		}
+
+		const preview = await refundAllPreview(t.db, SLUG);
+		expect(preview.mp).toEqual({ count: 1, total: 10000 + 4000 - 1000 + 2000 });
+		expect(preview.manual.map((m) => [m.id, m.total, m.charged])).toEqual([[manual, 11000, 1500]]);
+	});
+
 	it('una compra con las entradas en $ 0 y extras pagados se devuelve, no es «sin cargo»', async () => {
 		const mp = await insertOrder(t.db, { slug: SLUG, method: 'mercadopago' });
 		await setMoney(mp, { extras: 5000, freeTickets: true, paymentId: '333' });

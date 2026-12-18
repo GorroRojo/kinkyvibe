@@ -17,6 +17,7 @@ import {
 } from '$lib/utils/tickets.js';
 import {
 	buildDateChangeEmail,
+	buildDifferenceChargeEmail,
 	buildDifferenceRefundEmail,
 	buildRefundEmail,
 	buildReminderEmail,
@@ -1113,6 +1114,42 @@ export async function sendDifferenceRefundEmail({ db, order, amount, key, fetch:
 		return result !== 'failed';
 	} catch (error) {
 		console.error(`[tickets] no se pudo mandar el aviso de la diferencia de ${order.id}:`, error);
+		return false;
+	}
+}
+
+/**
+ * Le manda a quien compró el link para pagar la diferencia de un pase (decisión 0062).
+ * `resend`: reenviarlo desde el panel (otra clave de idempotencia de Resend, así sale de nuevo).
+ *
+ * @param {{ db: import('@cloudflare/workers-types').D1Database, order: import('./orders.js').Order,
+ *   charge: import('./charges.js').Charge, fetch: typeof fetch, resend?: number }} input
+ * @returns {Promise<boolean>} si salió
+ */
+export async function sendDifferenceChargeEmail({ db, order, charge, fetch: fetchFn, resend }) {
+	if (!order.buyer_email || !charge.pay_url) return false;
+	try {
+		const config = await getEventTickets(order.event_slug);
+		const message = buildDifferenceChargeEmail({
+			order,
+			event: { title: config?.title || order.event_slug },
+			amount: charge.amount,
+			payUrl: charge.pay_url,
+			expiresAt: charge.expires_at,
+			contactEmail: contactEmail()
+		});
+		const result = await deliver({
+			db,
+			fetch: fetchFn,
+			to: order.buyer_email,
+			message,
+			idempotencyKey: resend ? `charge-${charge.id}-${resend}` : `charge-${charge.id}`,
+			kind: 'diferencia',
+			optOut: false
+		});
+		return result !== 'failed';
+	} catch (error) {
+		console.error(`[tickets] no se pudo mandar el link de la diferencia de ${order.id}:`, error);
 		return false;
 	}
 }

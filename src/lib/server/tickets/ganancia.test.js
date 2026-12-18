@@ -67,6 +67,24 @@ async function seed(slug) {
 		fondoAmount: 4000,
 		surcharge: 300
 	});
+	// Con una diferencia cobrada aparte al pasarla a un evento más caro (decisión 0062): una
+	// transferencia y una de MP con reembolso parcial; y una reembolsada entera (no cuenta).
+	const charged = await insertOrder(db, { slug, unitPrice: 8000, method: 'transferencia' });
+	const both = await insertOrder(db, { slug, unitPrice: 10000, surcharge: 210 });
+	const gone = await insertOrder(db, { slug, unitPrice: 10000, status: 'refunded' });
+	for (const [id, amount, fee, refunded] of [
+		[charged, 4000, 300, null],
+		[both, 2000, 150, 1000],
+		[gone, 3000, 200, null]
+	]) {
+		await db
+			.prepare(
+				`UPDATE orders SET charged_amount = ?2, charged_fee_amount = ?3,
+					refunded_amount = COALESCE(?4, refunded_amount) WHERE id = ?1`
+			)
+			.bind(id, amount, fee, refunded)
+			.run();
+	}
 }
 
 describe('profitsQuery', () => {

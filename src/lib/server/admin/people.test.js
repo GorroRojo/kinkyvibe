@@ -130,6 +130,12 @@ describe('personas', () => {
 	it('«gastó» resta el reembolso parcial hecho en MP (como «Recaudado»)', () => {
 		const [p] = groupPeople([order({ total: 10000, refunded_amount: 4000 })], events);
 		expect(p.spent).toBe(6000);
+		// Y suma lo que pagó aparte por una diferencia al pasar la compra (decisión 0062).
+		const [q] = groupPeople(
+			[order({ total: 10000, refunded_amount: 4000, charged_amount: 3000 })],
+			events
+		);
+		expect(q.spent).toBe(9000);
 	});
 
 	it('busca sin tildes ni mayúsculas en nombre, email y pronombres', () => {
