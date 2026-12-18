@@ -806,6 +806,32 @@ export function feeCostText(fee, cost, fmt = fmtARS) {
 }
 
 /**
+ * Lo de una contratación en una línea: «$ 10.000 fijo» o «35 % de las ventas de Taller y Pase
+ * completo · mínimo $ 35.000 · cobra el mínimo» (el resumen de la página y del conector). Con
+ * `shares`, cada tipo que cuenta en parte lleva su parte: «Pase completo (62,5 %)».
+ *
+ * @param {Fee} fee
+ * @param {{ usedMin: boolean } | undefined} cost
+ * @param {(id: string) => string} typeName
+ * @param {{ shares?: boolean, fmt?: (n: number) => string }} [opts]
+ */
+export function feeSummaryText(fee, cost, typeName, { shares = false, fmt = fmtARS } = {}) {
+	if (fee.pay !== 'ventas') return `${fmt(fee.amount)} fijo`;
+	const names = fee.types.map(
+		(t) => typeName(t.id) + (shares && t.share !== 100 ? ` (${fmtPct(t.share)} %)` : '')
+	);
+	const list =
+		names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
+	return [
+		`${fmtPct(fee.pct)} % de las ventas` + (fee.allTypes || !list ? '' : ` de ${list}`),
+		fee.minAmount ? `mínimo ${fmt(fee.minAmount)}` : '',
+		cost?.usedMin ? 'cobra el mínimo' : ''
+	]
+		.filter(Boolean)
+		.join(' · ');
+}
+
+/**
  * La parte sugerida de un tipo de entrada que se marca, según los precios de hoy: si ya cuentan
  * enteros otros tipos (por ejemplo, el taller), es un pase que cubre también otros bloques, y
  * cuenta en proporción a su precio: los enteros sobre los enteros más los que no cuentan y son más

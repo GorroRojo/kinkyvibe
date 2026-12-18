@@ -954,7 +954,8 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
   que cobró Mercado Pago (o el recargo si MP no la informó) ni lo devuelto (entero o parcial); sin los extras; antes de lo del lugar. Con
   «Todas», lo mismo que la base del % del lugar sin extras. La página muestra el monto y cómo salió
   («Ventas que cuentan: $ 76.875 · 35 % de $ 76.875 = $ 26.906; cobra el mínimo») y se actualiza
-  con cada venta; cuenta en la cuenta, el cierre, la ganancia estimada y el conector. Al cerrar, lo
+  con cada venta; cuenta en la cuenta, el cierre, la ganancia estimada y el conector, que también la carga
+  (`editar_evento` con `cambios.gastos`, [conector-claude.md](conector-claude.md#gastos-y-reparto)). Al cerrar, lo
   que cobró queda en la foto (en su `amount`, y las ventas por tipo en `income.sales`); las fotos
   de antes se leen igual que antes. Sin migración: va en el JSON de `event_accounts`.
   **Otros gastos**: concepto

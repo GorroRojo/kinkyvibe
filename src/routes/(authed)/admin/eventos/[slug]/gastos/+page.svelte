@@ -26,6 +26,7 @@
 		computeAccount,
 		extraIncomeText,
 		feeNote,
+		feeSummaryText,
 		fondoLine,
 		newFee,
 		newPart,
@@ -233,22 +234,8 @@
 	const pctText = (n) => String(n).replace('.', ',');
 	/** @param {string} id */
 	const typeName = (id) => data.ticketTypes.find((t) => t.id === id)?.name ?? id;
-	/** «A», «A y B», «A, B y C». @param {string[]} xs */
-	const listText = (xs) =>
-		xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`;
-	/**
-	 * «35 % de las ventas de Taller y Pase completo · mínimo $ 35.000 · cobra el mínimo».
-	 * @param {Fee} f @param {{ usedMin: boolean } | undefined} cost
-	 */
-	const feeSummary = (f, cost) =>
-		[
-			`${pctText(f.pct)} % de las ventas` +
-				(f.allTypes ? '' : ` de ${listText(f.types.map((t) => typeName(t.id)))}`),
-			f.minAmount ? `mínimo ${formatARS(f.minAmount)}` : '',
-			cost?.usedMin ? 'cobra el mínimo' : ''
-		]
-			.filter(Boolean)
-			.join(' · ');
+	/** El resumen debajo del nombre. @param {Fee} f @param {{ usedMin: boolean } | undefined} cost */
+	const feeSummary = (f, cost) => feeSummaryText(f, cost, typeName);
 	function addOtherIncome() {
 		account.otherIncome = [
 			...account.otherIncome,

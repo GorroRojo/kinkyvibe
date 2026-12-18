@@ -84,7 +84,13 @@ describe('gastos', () => {
 		expect(r.lo_que_entro.entradas).toBe(2);
 		expect(r.cuenta.lugar).toMatchObject({ regla: 'monto fijo de $ 3000', pago: 'falta pagar' });
 		expect(r.cuenta.otros_gastos).toEqual([
-			{ concepto: 'Cuerdas', monto: 1000, pago: 'Facilitadora Inventada', el: '2031-03-09' }
+			{
+				id: 'g1',
+				concepto: 'Cuerdas',
+				monto: 1000,
+				pago: 'Facilitadora Inventada',
+				el: '2031-03-09'
+			}
 		]);
 		// La misma cuenta que la página.
 		const income = eventIncome(await listOrders(t.db, SLUG));

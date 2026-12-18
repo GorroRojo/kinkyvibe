@@ -42,8 +42,11 @@ por la dirección (slug).
   aviso de cambio de fecha).
 - **Todo cambio se puede deshacer**: cada guardado deja una versión en el historial, con sus
   relaciones, y `deshacer` vuelve a cualquiera por el mismo guardado (ver [Deshacer](#deshacer)).
-- **Nada de plata ni mails**: ni ventas, ni reembolsos, ni envíos, ni cancelar un evento (ver
-  [Lo que no hace](#lo-que-no-hace)). **Dos excepciones**, siempre después de la vista previa:
+- **Todo menos mover plata, y sin mails** (gorrite, 18/12, decisión
+  [0070](decisiones/0070-conector-todo-menos-mover-plata.md); antes, «nada de plata ni mails»): ni
+  cobrar, ni reembolsar, ni donar, ni envíos, ni cancelar un evento (ver
+  [Lo que no hace](#lo-que-no-hace)). Anotar la cuenta de Gastos y reparto sí (ver
+  [Gastos y reparto](#gastos-y-reparto)). **Dos excepciones** a «sin mails ni plata», siempre después de la vista previa:
   `confirmar_transferencia` (gorrite, 26/11), confirmar que llegó el pago de una transferencia,
   por la misma función que «Confirmar pago» del panel y **sin pasar nunca un límite** (ver
   [Confirmar una transferencia](#confirmar-una-transferencia)); y `mandar_formulario` /
@@ -123,7 +126,7 @@ usa en 20 horas, también (el token de renovación vence).
 | `codigos`          | opcional `evento` (slug o nombre) y `codigo` (exacto)                                                                                                                             | como Ventas › Códigos (`listDiscountCodes`): cada código con su estado (como la tabla), descuento, evento, fechas, límites y usos (aprobados, en reserva, descontado). Con `evento`, como la pestaña Códigos de la ficha: los suyos, los de todos y, con `combo_codigos` prendido, los combos.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `propinas`         | opcional `destino` (kinkyvibe, fondo) y `limite` (hasta 200)                                                                                                                      | como Estadísticas › Propinas y Ajustes › Fondo (`tipSummary`, `listTips`, `resolveFondoPercent` y, con `paypal` prendido, `loadPaypalPanel`): el porcentaje del Fondo de ahora y de dónde sale; las de Mercado Pago aprobadas en total, por destino, por mes y por publicación, y cuántas no se aprobaron; la lista (monto, estado, destino, publicación y mensaje; nunca quién la dio ni ids de pago) y, con PayPal, el reparto por mes Fondo, la cotización y los retiros.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `perfiles`         | opcional `vista` (lista, pedidos, invitar), `estado` (para-aprobar, sin-revisar, aprobado, rechazado, oculto, borrado), `tipo`, `origen`, `texto`, `todos` y `limite` (hasta 200) | como Comunidad › Perfiles (`listProfiles`, `pendingManageInvites`, `listClaims`, `listBatchCandidates`). `lista`: las cuentas de la lista y cada perfil con su estado, origen, mail, quiénes lo manejan y la invitación de les admins pendiente. `pedidos`: los «Es mi perfil» (con `todos`, también los decididos), con el mail y el mensaje de quien pidió. `invitar`: los de «Invitar en tanda».                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `gastos`           | opcional `evento` (slug o nombre) o `anio`                                                                                                                                        | con `evento`, como su pestaña Gastos (`eventIncome`, `getAccount`/`shownAccount` o la foto del cierre, y `computeAccount`): lo que entró por fuente, la cuenta cargada (lugar, contrataciones, gastos y quién los pagó, otros ingresos, las partes, quién tiene la plata) y la cuenta hecha (ganancia, lo de cada parte, Caja KV, quién le pasa a quién). Sin `evento`, como Ventas › Cuentas del año (`listClosings`, `yearSummary`, `yearShares`). Nunca alias ni CBU (la cuenta no los guarda).                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `gastos`           | opcional `evento` (slug o nombre) o `anio`                                                                                                                                        | con `evento`, como su pestaña Gastos (`eventIncome`, `getAccount`/`shownAccount` o la foto del cierre, y `computeAccount`): lo que entró por fuente, la cuenta cargada (lugar; contrataciones, gastos y otros ingresos, cada renglón con su `id`, y cada contratación con `cobra: fijo \| ventas` y, con `ventas`, `porcentaje`, `minimo`, `entradas` (`todas` o `[{ tipo, cuenta }]`), `ventas_que_cuentan` y `cuenta`; las partes, quién tiene la plata) y la cuenta hecha (ganancia, lo de cada parte, Caja KV, quién le pasa a quién). Sin `evento`, como Ventas › Cuentas del año (`listClosings`, `yearSummary`, `yearShares`). Nunca alias ni CBU (la cuenta no los guarda).                                                                                                                                                                                                                                |
 | `persona`          | `persona`: el mail exacto, o parte del nombre o del mail de quien compró                                                                                                          | como su ficha de Comunidad › Personas (`loadFicha`): el resumen, las notas de les admins, su cuenta (si está suspendida, sin el motivo, que queda solo en la ficha; y solo cuántas sesiones), sus compras, perfiles, pedidos «Es mi perfil», invitaciones a manejar un perfil y lo hecho sobre ella en Actividad. Del DNI nunca el número (la ficha lo muestra solo con «Mostrar», que queda en Actividad): solo si la compra tiene uno. Actividad anota el id corto de la ficha, nunca el mail. Con `tienda_compradores`, `compras_en_la_tienda` (como la ficha).                                                                                                                                                                                                                                                                                                                                                 |
 | `registro`         | opcional `admin`, `tipo` (acción o familia), `objeto`, `evento` (slug o nombre) y `limite` (hasta 500)                                                                            | como Ajustes › Actividad (`queryAudit`, `auditFacets`, `listRecoverable`): cuándo, quién, la acción, sobre qué y el resumen; les admins que aparecen; lo borrado que se puede recuperar. Sin el detalle de cada entrada (la página tampoco lo muestra).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `interruptores`    | nada                                                                                                                                                                              | como Ajustes › Interruptores (`listFlags`, `emergencyPauses`): cada uno prendido o no, si una variable lo fuerza, quién lo cambió y cuándo, y las dos pausas de emergencia.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -257,6 +260,37 @@ tipos de entrada, aplican a todas).
   generales; con `copiar_de`, también las del otro evento.
 - **No se deshacen con `deshacer`**: las preguntas no están en el historial del evento. Para
   volver atrás, otra vista previa con lo de antes (el resumen lo muestra).
+
+## Gastos y reparto
+
+La cuenta de un evento que vende entradas (la pestaña Gastos y reparto; [tickets.md](tickets.md#gastos-y-reparto)):
+`editar_evento` con `cambios.gastos`, **solo** (otro cambio del evento va en otra vista previa).
+Es anotar la cuenta, no mover plata (decisión [0070](decisiones/0070-conector-todo-menos-mover-plata.md)).
+`gastos: { contrataciones?, otros_gastos?, otros_ingresos? }`, cada una **la lista entera**: el
+renglón que falta se saca. Con el `id` que da `gastos`, el renglón se mantiene y lo que no se manda
+queda como estaba (para cambiar un monto, alcanza con `{ id, monto }` y los demás con su `id`).
+
+- **Contratación**: `{ id?, concepto, cobra: fijo | ventas, monto?, porcentaje?, minimo?,
+entradas?, del_equipo?, lo_deja_en_la_caja?, pago?, pagado_el? }`. Con `cobra: ventas` cobra el
+  `porcentaje` de las ventas que cuentan y nunca menos que `minimo` (`feeCost`, como en la página).
+  `entradas`: `todas` (por defecto) o una lista de tipos por nombre (o id), cada uno `tipo` o
+  `{ tipo, cuenta }`: `cuenta` es la parte en % (un pase que cubre otros bloques); sin ella, la que
+  sugiere la página según los precios (`suggestShare`, en el orden de la lista).
+- **Otro gasto**: `{ id?, concepto, monto, pago?, pagado_el? }`. **Otro ingreso**: `{ id?, concepto,
+monto, lo_tiene? }`.
+- `pago` y `lo_tiene`: «Caja KV», el nombre de una parte del reparto u otro nombre; vacío, falta
+  pagar. `pagado_el`: AAAA-MM-DD. Nunca alias ni CBU.
+- **La vista previa** dice cada renglón nuevo, cambiado o que se saca, con lo que cobra hoy cada
+  contratación con un % («35 % de las ventas de Taller y Pase completo (62,5 %) · mínimo $ 35.000 ·
+  cobra el mínimo → hoy $ 35.000»), y cómo quedan los totales y la ganancia estimada. Avisa si la
+  cuenta no estaba guardada (se guarda con la regla del lugar que muestra el panel) o si el reparto
+  queda con un problema.
+- **`aplicar`** guarda por la acción «Guardar» de la página (`guardar`: la validación
+  `cleanAccount`, el control de versión y la anotación `event_account.save` en Actividad). La
+  versión es la de la cuenta guardada (`gastos:N`).
+- **Con la cuenta cerrada, no**: se reabre en el panel. El lugar, el reparto, quién tiene la plata,
+  cerrar y reabrir siguen en el panel por ahora. No se deshace con `deshacer` (la cuenta no está en
+  el historial): otra vista previa con lo de antes.
 
 ## Confirmar una transferencia
 
@@ -546,8 +580,9 @@ sesiones, los ids de Telegram y de los pagos, y las cuentas internas de errores 
 
 ## Lo que no hace
 
-Nada que mande mails ni mueva plata (gorrite, 3/11): ni ventas, ni reembolsos, ni envíos, ni
-cambiar montos. Las excepciones: confirmar que llegó una transferencia, sin pasar nunca un límite
+Nada que mande mails ni mueva plata (gorrite, 3/11; desde el 18/12, «todo menos mover plata»,
+decisión [0070](decisiones/0070-conector-todo-menos-mover-plata.md)): ni ventas, ni cobrar la
+diferencia, ni reembolsos, ni donar al Fondo, ni envíos. Anotar Gastos y reparto sí. Las excepciones: confirmar que llegó una transferencia, sin pasar nunca un límite
 (gorrite, 26/11; ver [Confirmar una transferencia](#confirmar-una-transferencia)), y mandar o
 programar el link de un formulario «quienes tenían entrada» (Gancho Fácil con el sí de gorrite,
 29/11; ver [Mandar un formulario](#mandar-un-formulario)). En los eventos:
@@ -644,6 +679,7 @@ claude.ai ──POST /mcp/token (code + code_verifier)           ──▶ token
 | Cambios (vista previa y aplicar)      | `src/lib/server/mcp/edicion.js`, `cambios.js`, `objetos.js`, `editarPost.js`, `editarEvento.js`, `editarMaterial.js`, `editarPerfil.js`, `editarEtiqueta.js`, `borradores.js`, `crearCodigo.js`  |
 | Confirmar una transferencia           | `src/lib/server/mcp/confirmarTransferencia.js`; la función compartida con el panel, `confirmTransferPayment` en `src/lib/server/admin/transfers.js`; pruebas en `confirmarTransferencia.test.js` |
 | Preguntas de compra                   | `src/lib/server/mcp/preguntasCompra.js`; las acciones de `src/routes/(authed)/admin/eventos/[slug]/preguntas/+page.server.js`                                                                    |
+| Gastos y reparto (cambiar)            | `src/lib/server/mcp/gastosEdicion.js`; la acción `guardar` de `src/routes/(authed)/admin/eventos/[slug]/gastos/+page.server.js`; pruebas en `edicion.test.js`                                    |
 | Formularios                           | `src/lib/server/mcp/formularios.js`; la validación, `checkFormSave` en `src/lib/server/formularios/admin.js`                                                                                     |
 | Mandar un formulario                  | `src/lib/server/mcp/mandarFormulario.js`; las acciones del panel en `src/routes/(authed)/admin/comunidad/formularios/[id]/+page.server.js`; pruebas en `mandarFormulario.test.js`                |
 | Cuentas y actividad                   | `src/lib/server/mcp/cuentas.js`; pruebas en `cuentas.test.js`                                                                                                                                    |
