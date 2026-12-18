@@ -1,4 +1,4 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { sitePosts } from '$lib/server/contenido/posts.js';
 import { getDB } from '$lib/server/db';
 import { batchesReads } from '$lib/server/db/autoBatch.js';
@@ -18,6 +18,7 @@ import { followButtonState } from '$lib/server/sigo/button.js';
 import { askVenuePlacesEarly } from '$lib/server/amigues/venues.js';
 import { linksHere } from '$lib/server/contenido/loQueEnlaza.js';
 import { profileCard } from '$lib/server/ogObjeto.js';
+import { redirectPath } from '$lib/server/objects/slugChange.js';
 
 /**
  * La página de un perfil, solo desde la base («solo base»), con la misma dirección que tenía la
@@ -56,6 +57,9 @@ export async function load({ params, platform, locals, setHeaders }) {
 	const found = await findProfileForPage(db, params.profile, locals);
 	rememberProfilePage(params.profile, found, locals);
 	if (!found) {
+		// Una dirección que se cambió desde el panel lleva a la de hoy (url-cambiar).
+		const moved = await redirectPath(db, 'perfil', params.profile);
+		if (moved) redirect(301, moved);
 		await postsP;
 		error(404, 'Not found');
 	}

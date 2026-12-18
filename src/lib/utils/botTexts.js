@@ -48,6 +48,7 @@ export const BOT_TEXT_SECTIONS = Object.freeze([
 	{ id: 'sitio', label: 'Buscar en todo el sitio y modo inline' },
 	{ id: 'secciones', label: 'Secciones del sitio (Material, Kinkipedia, Amigues, Series)' },
 	{ id: 'entradas', label: 'Mis entradas (con el QR para la puerta)' },
+	{ id: 'tienda', label: 'Tienda (/tienda)' },
 	{ id: 'miniapp', label: 'Mini App del calendario (la página /telegram/app)' },
 	{ id: 'compartir', label: 'Mensajes enriquecidos y compartir desde la Mini App' },
 	{ id: 'errores', label: 'Errores' }
@@ -189,11 +190,19 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 				// fuente; acá va aparte porque se edita desde el panel (lo chequea searchGuide.test.js).
 				'/buscar <texto>: buscá en todo el sitio (materiales, perfiles, eventos y la Kinkipedia)\n' +
 				'/fondo: cuánto juntó el Fondo Kinky Vibe este mes\n' +
+				'{tienda}' +
 				'/inicio: volver al inicio, con botones para todo\n' +
 				'{cuenta}\n' +
 				'Para comprar entradas y ver todo lo demás, entrá a {sitio}',
 			{
 				vars: [
+					{
+						name: 'tienda',
+						label:
+							'la línea de /tienda (el texto de abajo, con su salto de línea), solo con la tienda prendida',
+						sample: '',
+						html: true
+					},
 					{
 						name: 'cuenta',
 						label: 'los comandos de la cuenta (el texto de abajo), solo con «Lo que sigo» prendido',
@@ -203,6 +212,14 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 					V.sitio
 				]
 			}
+		),
+		f(
+			'inicio.ayuda_tienda',
+			'inicio',
+			'line',
+			'La ayuda: la línea de /tienda (va en {tienda})',
+			'/tienda <texto>: buscá productos en la tienda de Kinky Vibe',
+			{ help: 'Solo con el bot y «Tienda: espejo de productos» prendidos.' }
 		),
 		f(
 			'inicio.ayuda_cuenta',
@@ -307,6 +324,14 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 			f(`comandos.${command}`, 'comandos', 'command', `/${command}`, value, {
 				help: 'Solo en chats privados y con «Lo que sigo» prendido.'
 			})
+		),
+		f(
+			'comandos.tienda',
+			'comandos',
+			'command',
+			'/tienda',
+			'Buscá productos en la tienda de Kinky Vibe',
+			{ help: 'Solo con el bot y «Tienda: espejo de productos» prendidos.' }
 		),
 
 		// -----------------------------------------------------------------------------------------
@@ -1008,6 +1033,22 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 			max: 56,
 			help: 'El bot le suma ✅ o ⬜ adelante.'
 		}),
+		f(
+			'admin.aviso_tienda_ventas',
+			'admin',
+			'button',
+			'Mis avisos: ventas de la tienda',
+			'Ventas de la tienda',
+			{ max: 56, help: 'El bot le suma ✅ o ⬜ adelante.' }
+		),
+		f(
+			'admin.aviso_tienda_stock',
+			'admin',
+			'button',
+			'Mis avisos: sin stock en la tienda',
+			'Sin stock en la tienda',
+			{ max: 56, help: 'El bot le suma ✅ o ⬜ adelante.' }
+		),
 		f('admin.prendido', 'admin', 'toast', 'Mis avisos: al prender uno', 'Prendido: {aviso}', {
 			vars: [{ name: 'aviso', label: 'el aviso', sample: 'Resumen diario' }]
 		}),
@@ -1383,6 +1424,192 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 				help: 'Les llega a quienes prendieron «Cada venta», como mucho uno por hora. Nunca dice quién compró.'
 			}
 		),
+		// Los avisos de la tienda (docs/tienda.md, src/lib/server/tienda/avisos.js).
+		f(
+			'admin.tienda_venta',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: la orden pagada',
+			'🛍 **Venta en la tienda**: orden #{orden} · {total}',
+			{
+				vars: [
+					{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' },
+					{ name: 'total', label: 'el total de la orden', sample: '$ 23.000' }
+				],
+				required: ['orden'],
+				help: 'Abajo va una línea por producto y, en un bloque que se despliega, el nombre, el mail y el envío de quien compró.'
+			}
+		),
+		f(
+			'admin.tienda_producto',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: cada producto',
+			'• {cantidad} × {producto}',
+			{
+				vars: [
+					{ name: 'cantidad', label: 'cuántos', sample: '2' },
+					{ name: 'producto', label: 'el nombre del producto', sample: 'Libro de ejemplo' }
+				],
+				required: ['producto']
+			}
+		),
+		f(
+			'admin.tienda_productos_mas',
+			'admin',
+			'line',
+			'Avisos de la tienda: más productos de los que entran',
+			'…y {cantidad} más',
+			{
+				vars: [{ name: 'cantidad', label: 'cuántos productos más', sample: '3' }],
+				required: ['cantidad'],
+				help: 'Se muestran hasta 20 productos; el resto, en esta línea.'
+			}
+		),
+		f(
+			'admin.tienda_comprador',
+			'admin',
+			'line',
+			'Detalle de «Ventas de la tienda»: quién compró',
+			'👤 {nombre}',
+			{
+				vars: [{ name: 'nombre', label: 'el nombre de quien compró', sample: 'Persona Inventada' }],
+				required: ['nombre'],
+				help: 'En el bloque que se despliega. Solo les llega a admins que prendieron «Ventas de la tienda».'
+			}
+		),
+		f(
+			'admin.tienda_mail',
+			'admin',
+			'line',
+			'Detalle de «Ventas de la tienda»: el mail',
+			'✉️ {mail}',
+			{
+				vars: [{ name: 'mail', label: 'el mail de quien compró', sample: 'persona@example.com' }],
+				required: ['mail']
+			}
+		),
+		f(
+			'admin.tienda_envio',
+			'admin',
+			'line',
+			'Detalle de «Ventas de la tienda»: la forma de envío',
+			'🚚 {envio}',
+			{
+				vars: [
+					{ name: 'envio', label: 'la forma de envío que eligió', sample: 'Retiro en persona' }
+				],
+				required: ['envio']
+			}
+		),
+		f(
+			'admin.tienda_cancelada',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: una orden pagada que se canceló',
+			'❌ Se canceló la orden #{orden} de la tienda ({total}).',
+			{
+				vars: [
+					{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' },
+					{ name: 'total', label: 'el total de la orden', sample: '$ 23.000' }
+				],
+				required: ['orden'],
+				help: 'Solo si la orden se había pagado. Nunca dice quién compró.'
+			}
+		),
+		f(
+			'admin.tienda_reembolsada',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: una orden reembolsada',
+			'↩️ Se reembolsó la orden #{orden} de la tienda ({total}).',
+			{
+				vars: [
+					{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' },
+					{ name: 'total', label: 'el total de la orden', sample: '$ 23.000' }
+				],
+				required: ['orden'],
+				help: 'Solo si la orden se había pagado. Nunca dice quién compró.'
+			}
+		),
+		f(
+			'admin.tienda_reembolso_parcial',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: un reembolso parcial',
+			'↩️ Reembolso parcial de la orden #{orden} de la tienda ({total}).',
+			{
+				vars: [
+					{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' },
+					{ name: 'total', label: 'el total de la orden', sample: '$ 23.000' }
+				],
+				required: ['orden'],
+				help: 'Solo si la orden se había pagado. Nunca dice quién compró.'
+			}
+		),
+		f(
+			'admin.tienda_anulada',
+			'admin',
+			'line',
+			'Aviso «Ventas de la tienda»: un pago anulado',
+			'❌ Se anuló el pago de la orden #{orden} de la tienda ({total}).',
+			{
+				vars: [
+					{ name: 'orden', label: 'el número de la orden en la tienda', sample: '1234' },
+					{ name: 'total', label: 'el total de la orden', sample: '$ 23.000' }
+				],
+				required: ['orden'],
+				help: 'Solo si la orden se había pagado. Nunca dice quién compró.'
+			}
+		),
+		f(
+			'admin.tienda_sin_stock',
+			'admin',
+			'line',
+			'Aviso «Sin stock en la tienda»: el título',
+			'📦 **Se quedó sin stock en la tienda**:',
+			{ help: 'Abajo va una línea por producto (los que pasaron de tener stock a 0).' }
+		),
+		f(
+			'admin.tienda_sin_stock_producto',
+			'admin',
+			'line',
+			'Aviso «Sin stock en la tienda»: cada producto',
+			'• {producto}',
+			{
+				vars: [{ name: 'producto', label: 'el nombre del producto', sample: 'Libro de ejemplo' }],
+				required: ['producto']
+			}
+		),
+		f(
+			'admin.tienda_resumen',
+			'admin',
+			'line',
+			'Resumen diario: la tienda',
+			'🛍 **Tienda**, desde ayer a las {hora}: órdenes pagadas: {ventas} · {total}',
+			{
+				vars: [
+					{ name: 'hora', label: 'la hora del resumen', sample: '9:00' },
+					{ name: 'ventas', label: 'cuántas órdenes se pagaron', sample: '4' },
+					{ name: 'total', label: 'lo que suman', sample: '$ 92.000' }
+				],
+				required: ['ventas'],
+				help: 'Un mensaje aparte del resumen diario, a quienes lo prendieron. Solo cantidades.'
+			}
+		),
+		f(
+			'admin.tienda_sin_enviar',
+			'admin',
+			'line',
+			'Resumen diario: órdenes de la tienda pagadas sin enviar',
+			'📦 Pagadas sin enviar: {cantidad}',
+			{
+				vars: [
+					{ name: 'cantidad', label: 'cuántas órdenes pagadas todavía no salieron', sample: '2' }
+				],
+				required: ['cantidad']
+			}
+		),
 		f(
 			'admin.falla_compra',
 			'admin',
@@ -1713,7 +1940,7 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 			'sitio.seguir_etiqueta',
 			'sitio',
 			'line',
-			'Sin resultados: lo buscado es una etiqueta (con «Lo que sigo» prendido, por chat privado)',
+			'Sin resultados: lo buscado es una etiqueta (con «Lo que sigo» prendido; en un grupo, «Seguir» abre el chat privado)',
 			'Todavía no hay nada con «{nombre}». Seguila y te avisamos cuando aparezca algo.',
 			{ vars: [{ ...V.nombre, label: 'la etiqueta (hasta 40 letras)' }] }
 		),
@@ -2196,14 +2423,6 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 		// Mensajes enriquecidos y compartir desde la Mini App (interruptor `telegram_enriquecido`)
 		// -----------------------------------------------------------------------------------------
 		f(
-			'compartir.sigue',
-			'compartir',
-			'line',
-			'Mensaje enriquecido: abajo del texto, cuando es largo y se cortó',
-			'Esto es el comienzo. El resto está en el sitio: tocá «Ver en el sitio».',
-			{ help: 'El texto de la página llega hasta unos 2500 caracteres; si sigue, va esta línea.' }
-		),
-		f(
 			'compartir.pie',
 			'compartir',
 			'inline',
@@ -2265,6 +2484,71 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 			'Mini App del calendario: arriba del evento cuando se abre desde «Abrir en el calendario»',
 			'📌 Te pasaron este evento',
 			{ help: MINIAPP, max: 60 }
+		),
+
+		// -----------------------------------------------------------------------------------------
+		// Tienda (/tienda): solo con el bot y el interruptor `tienda` prendidos
+		// -----------------------------------------------------------------------------------------
+		f(
+			'tienda.ayuda',
+			'tienda',
+			'message',
+			'/tienda sin nada: cómo se usa',
+			'**🛍 La tienda de Kinky Vibe**\n\n' +
+				'Escribí /tienda y lo que buscás, por ejemplo «/tienda cuerda» o «/tienda pinzas». ' +
+				'Busco por nombre, marca y categoría entre los productos que hay en stock.'
+		),
+		f(
+			'tienda.encontre_uno',
+			'tienda',
+			'line',
+			'/tienda: un resultado (el encabezado)',
+			'**Encontré esto en la tienda para «{busqueda}»**',
+			{ vars: [V.busqueda] }
+		),
+		f(
+			'tienda.encontre',
+			'tienda',
+			'line',
+			'/tienda: varios resultados (el encabezado)',
+			'**Encontré {cantidad} en la tienda para «{busqueda}»**',
+			{ vars: [V.cantidad, V.busqueda] }
+		),
+		f(
+			'tienda.hay_mas',
+			'tienda',
+			'line',
+			'/tienda: abajo de los resultados, cuando hay más de 5',
+			'Te muestro {mostrados} de {cantidad}: el resto está en la tienda.',
+			{
+				vars: [
+					{ name: 'mostrados', label: 'cuántos se muestran', sample: '5' },
+					{ name: 'cantidad', label: 'cuántos se encontraron', sample: '12' }
+				]
+			}
+		),
+		f(
+			'tienda.sin_resultados',
+			'tienda',
+			'message',
+			'/tienda: sin resultados',
+			'No encontré nada en la tienda para «{busqueda}». ' +
+				'Probá con otra palabra o mirá todo lo que hay en la tienda.',
+			{ vars: [V.busqueda] }
+		),
+		f(
+			'tienda.boton_tienda',
+			'tienda',
+			'button',
+			'/tienda: el botón a la tienda',
+			'🛍 Ir a la tienda ↗'
+		),
+		f(
+			'tienda.boton_ver_mas',
+			'tienda',
+			'button',
+			'/tienda: el botón a la búsqueda en la tienda (cuando hay más de 5)',
+			'Ver más en la tienda ↗'
 		),
 
 		// -----------------------------------------------------------------------------------------

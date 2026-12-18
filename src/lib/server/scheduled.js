@@ -270,6 +270,25 @@ export async function runRates(env, now, fetchFn = fetch) {
 }
 
 /**
+ * La sincronización completa del espejo de la tienda (docs/tienda.md): `POST /api/cron/tienda`,
+ * que no hace nada con el interruptor `tienda` apagado o sin las variables de Tiendanube. **Nunca
+ * hace fallar la corrida**: si falla, queda en el log y la arreglan los avisos o la noche siguiente.
+ *
+ * @param {ScheduledEnv} env
+ * @param {import('@cloudflare/workers-types').ExecutionContext} ctx
+ * @param {AppFetch} appFetch
+ * @returns {Promise<string | null>} lo que contestó, o null si falló
+ */
+export async function runTiendaSync(env, ctx, appFetch) {
+	try {
+		return await postCronEndpoint('tienda', '/api/cron/tienda', env, ctx, appFetch);
+	} catch (error) {
+		console.error('[tienda] la sincronización de la noche falló (el backup ya se hizo)', error);
+		return null;
+	}
+}
+
+/**
  * Elige la tarea según el cron que disparó.
  *
  * @param {{ cron: string, scheduledTime: number }} controller
@@ -291,6 +310,8 @@ async function runCron(controller, env, ctx, appFetch) {
 			await runAnalyticsRollup(env, { now: new Date(controller.scheduledTime) });
 			await runSessionCleanup(env, new Date(controller.scheduledTime));
 			await runMediaCopy(env);
+			// Y el espejo de la tienda (nunca hace fallar la corrida).
+			await runTiendaSync(env, ctx, appFetch);
 			return backup;
 		}
 		case RATES_CRON:

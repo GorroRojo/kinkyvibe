@@ -57,6 +57,7 @@ sus plantillas propias) está en la ficha del evento.
 | Mail                      | Cuándo sale                                                                       | Plantilla     | Código                                  |
 | ------------------------- | --------------------------------------------------------------------------------- | ------------- | --------------------------------------- |
 | Tus entradas              | al aprobarse una compra o confirmarse una transferencia; "Reenviar"               | `tickets`     | `buildTicketEmail` en `email.js`        |
+| Te pasaron una entrada    | «Pasar la entrada» en Órdenes, a la persona nueva, en el momento                  | `pass`        | `buildTicketEmail` (`pass`), `pass.js`  |
 | Reserva por transferencia | al reservar pagando por transferencia                                             | `transfer`    | `buildTransferEmail`                    |
 | Link de la transmisión    | "Enviar el link a todes" en un evento online                                      | `stream`      | `buildStreamLinkEmail`, `stream.js`     |
 | Recordatorio              | antes del evento, según Mensajes → Configuración                                  | `reminder`    | `buildReminderEmail`, `reminders.js`    |
@@ -94,7 +95,7 @@ pedido, con la misma función, las mismas reservas y el mismo «No fui yo» que 
 resto pedido para el cron: «Enviar el link a todes», «Avisar a les compradores», «Mandar el link a
 quienes tienen entrada» (formularios). «Mail a compradores» manda una tanda por toque. Los de una
 persona («Reenviar mail», cargar una orden, la puerta, la prueba de una plantilla, «Mandar ahora»
-de un formulario) salen en el momento. Un botón nunca corre recordatorios, la conciliación con
+de un formulario, «Pasar la entrada») salen en el momento. Un botón nunca corre recordatorios, la conciliación con
 Mercado Pago ni el resto del cron (la lista de espera solo manda los mails de su evento cuando
 une admin la toca, como siempre).
 
@@ -276,7 +277,10 @@ falla (Resend caído, un timeout, el Worker que se cortó), la orden queda aprob
   las más viejas primero, 5 por corrida. Va aparte de la tanda de mails (no usa su tope) y en su
   propio try/catch: si falla, lo demás sale igual. La respuesta del cron suma
   `unsentOrders: { sent, failed }`. Una orden sin mail (una venta en la puerta sin mail) no se
-  reintenta ni sale en el aviso «mails sin enviar» del Inicio: no hay a quién mandárselo.
+  reintenta ni sale en el aviso «mails sin enviar» del Inicio, ni cuenta en el aviso del cupo por
+  el bot ni en el `no_salieron` del conector (va aparte, como `sin_mail`): no hay a quién
+  mandárselo. Todos usan la misma condición, `hasBuyerEmailSql` (`tickets/mailAddress.js`), y
+  Ventas › Órdenes la muestra como «sin mail» (no «mail NO enviado»).
 - **Sin duplicar:** usa `sendOrderEmail` con la clave de siempre (`tickets-<orden>`). Si el primer
   intento sí había llegado a Resend (un timeout), Resend no lo manda de nuevo. Ojo: Resend guarda
   las claves 24 h.

@@ -918,6 +918,16 @@ article.wiki {
 		display: block;
 		margin-block: 0.75em;
 	}
+	/* Tablas de textos viejos (la guía de canes): en el celu son más anchas que la pantalla y, como
+	   `html` tiene `overflow-x: hidden`, la última columna quedaba cortada. Se desplazan de costado
+	   adentro de su caja; `fit-content` mantiene el ancho propio (y el `margin-inline: auto` del
+	   texto) cuando entran. */
+	table {
+		display: block;
+		width: fit-content;
+		max-width: 100%;
+		overflow-x: auto;
+	}
 	blockquote {
 		font-size: var(--step-0);
 		opacity: 0.9;

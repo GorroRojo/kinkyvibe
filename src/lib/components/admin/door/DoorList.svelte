@@ -36,7 +36,7 @@
 	const time = (at) => (at ? argTime(at) : '');
 </script>
 
-<aside class="door-list" aria-label="Entradas del evento">
+<section class="door-list" aria-label="Entradas del evento">
 	<div class="head">
 		<input
 			type="search"
@@ -93,7 +93,7 @@
 					: 'Todavía no hay nadie.'}
 		</p>
 	{/if}
-</aside>
+</section>
 
 <style>
 	.door-list {

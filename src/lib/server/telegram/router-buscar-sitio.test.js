@@ -201,7 +201,7 @@ describe('las tarjetas', () => {
 		expect(step.method).toBe('editMessageMedia');
 		expect(step.media.media).toBe(inlineThumbUrl(IMG, ORIGIN, CARD_IMAGE_OPTIONS));
 		expect(step.media.media).not.toBe(`${ORIGIN}${IMG}`);
-		expect(step.media.caption).toContain('<b>📚 Guía de cuerdas</b>');
+		expect(step.media.caption).toContain('<b>Guía de cuerdas</b>\n📚 Material');
 		expect(step.media.caption).toContain('Cómo atar sin &lt;apuro&gt;');
 		expect(step.reply_markup.inline_keyboard).toEqual([
 			[{ text: renderBotText('sitio.boton_ver'), url: `${ORIGIN}/material/guia-cuerdas` }],
@@ -217,9 +217,9 @@ describe('las tarjetas', () => {
 			(await planUpdate(docTap('/amigues/persona-cuerdas'), deps()))?.steps[0]
 		);
 		expect(person.method).toBe('editMessageText');
-		expect(person.text).toContain('<b>👥 Persona de cuerdas</b>\nProyecto · Da talleres');
+		expect(person.text).toContain('<b>Persona de cuerdas</b>\n👥 Proyecto\n\nDa talleres');
 		const wiki = /** @type {any} */ ((await planUpdate(docTap('/wiki/cuerdas'), deps()))?.steps[0]);
-		expect(wiki.text).toContain('<b>📖 🪢 Cuerdas</b>\nAtar con cuerdas');
+		expect(wiki.text).toContain('<b>🪢 Cuerdas</b>\n📖 Kinkipedia\n\nAtar con cuerdas');
 	});
 
 	it('un evento próximo: la tarjeta de siempre, con «‹ Volver» a los resultados', async () => {
@@ -239,7 +239,7 @@ describe('las tarjetas', () => {
 		const step = /** @type {any} */ (
 			(await planUpdate(docTap('/calendario/cuerdas-pasado'), deps()))?.steps[0]
 		);
-		expect(step.text).toContain('<b>📅 Cuerdas del año pasado</b>');
+		expect(step.text).toContain('<b>Cuerdas del año pasado</b>\n📅 <tg-time');
 		expect(step.text).toContain('<tg-time');
 	});
 

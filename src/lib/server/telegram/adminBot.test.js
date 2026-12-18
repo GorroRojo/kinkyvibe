@@ -113,7 +113,7 @@ describe('adminNav: los botones de admins', () => {
 		}
 	});
 
-	it('los tipos de aviso: los cinco de las partes 2 a 4, el del conector de Claude, las fallas en compras, las del sitio y cada deploy, en orden', () => {
+	it('los tipos de aviso: los cinco de las partes 2 a 4, el del conector de Claude, las fallas en compras, las del sitio, cada deploy y los dos de la tienda, en orden', () => {
 		expect(NOTICE_KINDS).toEqual([
 			'resumen_diario',
 			'cada_venta',
@@ -123,7 +123,9 @@ describe('adminNav: los botones de admins', () => {
 			'conector_claude',
 			'fallas_compra',
 			'fallas_sitio',
-			'cada_deploy'
+			'cada_deploy',
+			'tienda_ventas',
+			'tienda_sin_stock'
 		]);
 		expect(NOTICE_KINDS.map(noticeLabel)).toEqual([
 			'Resumen diario',
@@ -134,7 +136,9 @@ describe('adminNav: los botones de admins', () => {
 			'Cambios de Claude',
 			'Fallas en compras',
 			'Fallas del sitio',
-			'Cada deploy'
+			'Cada deploy',
+			'Ventas de la tienda',
+			'Sin stock en la tienda'
 		]);
 	});
 });

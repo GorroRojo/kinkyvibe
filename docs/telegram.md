@@ -86,7 +86,9 @@ Decisiones [0029](decisiones/0029-bot-de-telegram.md) y [0034](decisiones/0034-b
        Mini App en privado, la lista de próximos en un grupo.
     3. **Lo que viene**: los 3 próximos eventos del índice, con la línea de la lista de resultados.
     4. **«⭐ Seguir <etiqueta>»** si lo buscado es una etiqueta (que todavía no tiene nada público),
-       solo por chat privado y con «Lo que sigo» prendido (en un grupo no aparece). Es el mismo
+       con «Lo que sigo» prendido. En un grupo es «⭐ Seguir <etiqueta> ↗», un link al chat
+       privado (`?start=et-<etiqueta>`) que hace ahí la misma búsqueda (sin contarla de nuevo en
+       las estadísticas), con este botón; sin el usuario del bot, ni el botón ni su línea. Es el mismo
        `follow` que «Seguir» en una tarjeta (seguir.js, con sus topes y «Algo nuevo» por Telegram,
        0036). El botón (`sf:<etiqueta>:<texto>`) vuelve a buscar lo mismo y saca la etiqueta **de
        lo buscado**: uno armado a mano no puede seguir otra cosa, y si la búsqueda ya trae algo
@@ -135,6 +137,20 @@ Decisiones [0029](decisiones/0029-bot-de-telegram.md) y [0034](decisiones/0034-b
   entradas. Solo lectura, con la memoria de `tickets/fondoMonth.js` (10 minutos, último valor
   guardado) y solo los campos de `/api/porcentaje` (issue #265); nada de quiénes aportan ni de
   propinas.
+- **`/tienda <texto>`** (ítem `tienda-bot`, `tienda.js`): busca en el **espejo** de la tienda
+  online (`tienda_productos`, [tienda.md](tienda.md)), nunca en Tiendanube. Solo los productos
+  publicados con stock (o sin límite); por nombre, marca y categoría, sin tildes ni mayúsculas,
+  con todas las palabras (también en singular: «cuerdas» encuentra «Cuerda»), primero los que las
+  tienen en el nombre. Contesta hasta 5 como tarjetas compactas (0061): el nombre, la marca y el
+  precio en pesos, y un botón por producto a su página en la tienda. Si hay más, «Ver más en la
+  tienda ↗» a la búsqueda de la tienda (`https://tienda.kinkyvibe.ar/search/?q=<texto>`,
+  verificada el 16/12). `/tienda` solo: cómo se usa y «🛍 Ir a la tienda ↗»; sin resultados, lo
+  mismo con un texto amable. Solo con el bot y el interruptor `tienda` prendidos: apagado, no va
+  en el menú «/» y contesta como un comando que no existe. Anda igual en grupos (es público). Los
+  textos, en «Textos del bot» (sección «Tienda», `tienda.*` y `comandos.tienda`). Con la tienda
+  prendida, `/ayuda` (y «❓ Ayuda») suma la línea `inicio.ayuda_tienda` después de `/fondo` (la
+  variable `{tienda}` de `inicio.ayuda`); apagada, la ayuda queda igual. Las
+  estadísticas (0045) cuentan el comando como los demás; lo buscado en la tienda no se guarda.
 - Nada de estado en la base: el botón lleva todo. Un botón viejo (también los `ev:`/`ls` de antes)
   sigue andando; si el evento ya no está entre los próximos públicos, contesta «Ese evento ya no
   está disponible.» y no cambia el mensaje.
@@ -177,7 +193,9 @@ contesta «Esa entrada ya no está acá.», lo mismo que un botón viejo. El bot
 token.
 
 **Deep links** (`t.me/<bot>?start=…`, solo `A-Za-z0-9_-`): `hoy`, `semana`, `finde`, `proximos`,
-`ev-<id>` (la tarjeta), `seguir-<id>`, `sigo`, `mis-entradas`, `fondo`, `buscar`, `inicio`
+`ev-<id>` (la tarjeta), `seguir-<id>`, `et-<etiqueta>` (buscar esa etiqueta, desde «⭐ Seguir ↗»
+de una búsqueda sin resultados en un grupo: su forma de URL, o `_<hash>` si tiene tildes o no
+entra; `tagDeepId` en nav.js), `sigo`, `mis-entradas`, `fondo`, `buscar`, `inicio`
 (`mis-entradas` y no `entradas`: 8 letras se leería como un código de vincular). El código de vincular
 (8 letras y números) sigue entrando por `?start=<código>`; un deep link conocido de 8 letras
 (`proximos`) se mira antes y no cuenta como código (los códigos nunca llevan I ni O).
@@ -388,7 +406,10 @@ Código: `inline.js` (la respuesta, funciones puras) e `inlineSource.js` (de dó
   armado una vez por cambio de la base y compartido con el endpoint), su mismo orden (`find` +
   `groupHits`: próximos eventos, series, material, amigues, Kinkipedia, eventos pasados) y **la
   misma sintaxis** ([buscar.md](buscar.md): frases, `-palabra`, `#etiqueta`, `@persona`, tipos,
-  `lugar:`, fechas). Buscar en el chat usa lo mismo.
+  `lugar:`, fechas). Buscar en el chat usa lo mismo. Busca en el cuerpo entero (con la segunda
+  parte del índice, `/api/search-index-rest.json`, como el sitio después de la primera búsqueda),
+  pero lo que muestra lleva el cuerpo recortado de la primera ([buscar.md](buscar.md), «Cuerpo
+  entero»).
 - **Tipos** (opcionales, en cualquier lugar de lo escrito): `evento:` (`e:`), `material:` (`m:`),
   `wiki:` o `kinkipedia:` (`w:`, con las series), `serie:` (`s:`), `amigues:` (`a:`). Con un tipo
   y nada más: todo lo de ese tipo (los eventos, solo los próximos; el material, del más nuevo),
@@ -403,15 +424,27 @@ Código: `inline.js` (la respuesta, funciones puras) e `inlineSource.js` (de dó
   (`kinkyvibe.ar`, la zona con transformaciones); en un preview o en local, sin miniaturas. Cada
   miniatura distinta cuenta una vez por mes en el cupo de 5000 (docs/compartir.md): son unas
   pocas cientos. La foto de la tarjeta compacta del chat (Buscar) es la misma idea, de 480 px.
-- **La tarjeta que se manda**: el título en negrita y una o dos líneas; en un evento, como la
-  tarjeta del bot: la fecha (`tg-time`), el lugar como lo muestra la página (`feedVenues` +
-  `eventPlace`) y el estado de la venta si no se puede comprar. Botones: «Ver en el sitio» y, si el
+- **La tarjeta que se manda** es la **tarjeta compacta** (`compact.js`; gorrite, 8/12, decisión
+  [0061](decisiones/0061-bot-tarjeta-compacta.md)): lo mismo que un ítem de las listas del sitio
+  (`PostListItem`), **nunca el texto de la página**, para todos los tipos:
+  - el título en negrita (con el ícono de la etiqueta en la Kinkipedia y las series);
+  - qué es: en un evento, la fecha (`tg-time`), el lugar como lo muestra la página (`feedVenues` +
+    `eventPlace`) y el estado de la venta si no se puede comprar; en un material, el ícono como
+    la lista (🛒 pago, ⬇️ descargable, 👆 interactivo, 📚 el resto), «Material», les autores y la
+    fecha; «📖 Kinkipedia», «📖 Serie de eventos» o «👥» y el tipo de perfil;
+  - el resumen (el `summary`, como la lista; hasta 300 caracteres);
+  - las etiquetas como la fila de chips: hasta 5 y «+N» (`cardTags`), con su nombre visible y sin
+    «KinkyVibe» ni la etiqueta de la propia entrada.
+
+  Botones: «Ver en el sitio» y, si el
   evento vende entradas acá y están a la venta, «🎟 Entradas». Solo botones con link (un botón de
   pantalla no anda en un mensaje inline). HTML escapado (`parse_mode: HTML`). Arriba del texto va
   la vista previa del link de la página (su imagen para compartir), chica y al costado, como cuando
   une usuarie la achica al mandar un link (`link_preview_options` con `prefer_small_media` y
   `show_above_text`; gorrite, 12/10). La tarjeta del bot en su chat sigue con la grande. Sin
-  https, apagada.
+  https, apagada. Va siempre como texto, también con `telegram_enriquecido`: un mensaje
+  enriquecido mandado por el modo inline no lleva imagen ni vista previa.
+
 - **`answerInlineQuery`**: `InlineQueryResultArticle` con `thumbnail_url`, 20 por página con
   `next_offset` (hasta 200 en total), `cache_time` 120 segundos e `is_personal: false` (es lo
   mismo para todes). Sin resultados, un botón arriba («No encontré nada. Probá en el bot») que abre
@@ -456,28 +489,25 @@ sale como antes, byte a byte (la golden no cambia).
 
 Los «rich messages» de Telegram (`sendRichMessage`, `editMessageText` con `rich_message`,
 `InputRichMessageContent` en el modo inline; nombres sacados de core.telegram.org/bots/api, 10.3
-del 24/8/2026) dejan mandar un mensaje armado por bloques. El bot los usa para que **se lea el
-contenido adentro del chat**, sin salir de Telegram (`rich.js`, funciones puras):
+del 24/8/2026) dejan mandar un mensaje armado por bloques. El bot los usa para la **tarjeta
+compacta del chat** (`rich.js`, funciones puras):
 
-- **Qué va**: el título (con su ícono), el resumen en itálica, el texto en párrafos, la fecha
-  (`tg-time`), el lugar y la venta en un evento, y un pie chiquito («Kinkipedia · Kinky Vibe»). Si
-  el texto se cortó, «Esto es el comienzo. El resto está en el sitio…». Los botones son los de
-  siempre: «Ver en el sitio» (y «🎟 Entradas»).
-- **De dónde sale**: del índice público de la búsqueda, lo mismo que Buscar y el modo inline: el
-  título, el resumen y el cuerpo **en texto plano y recortado** (hasta 2500 caracteres en material
-  y Kinkipedia, 400 en eventos: `BODY_MAX` de `siteIndex.js`). Por eso no hay títulos ni listas
-  adentro del texto, y un material largo se lee hasta ahí. Nada que no esté ya en el índice o en
-  la tarjeta de siempre; el lugar, como la página del evento.
-- **Dónde**: en el **modo inline** (Kinkipedia, series, material y eventos; amigues sigue con la
-  tarjeta) y en la **tarjeta compacta** del chat (Buscar y las secciones), por chat privado. En
-  el modo inline no hay foto (Telegram solo acepta archivos ya subidos); en el chat, la foto
-  achicada arriba (`<figure><img>`).
+- **Qué va**: lo mismo que la tarjeta compacta de texto (`compact.js`: el título, qué es, la fecha,
+  el lugar y la venta en un evento, el resumen en itálica y las etiquetas), la foto achicada
+  arriba (`<figure><img>`) y un pie chiquito («Kinkipedia · Kinky Vibe»). **Nunca el texto de la
+  página** (gorrite, 8/12, [0061](decisiones/0061-bot-tarjeta-compacta.md)): antes iba el cuerpo
+  del índice en párrafos. Los botones son los de siempre: «Ver en el sitio» (y «🎟 Entradas»).
+- **De dónde sale**: del índice público de la búsqueda, lo mismo que Buscar y el modo inline.
+  Nada que no esté ya en el índice o en la tarjeta de siempre; el lugar, como la página del evento.
+- **Dónde**: solo en la **tarjeta compacta** del chat (Buscar y las secciones), por chat privado
+  (Kinkipedia, series, material y eventos que ya pasaron, con resumen; amigues y lo que no tiene
+  resumen siguen con la de texto). El **modo inline** y «📤 Mandar a un chat» mandan siempre la
+  tarjeta de texto, con la vista previa chica del link (arriba, «Modo inline»).
 - **Solo con el token**: así hay vuelta atrás. Si Telegram rechaza el enriquecido (una app que no
-  lo soporte, una foto que no pudo bajar), sale la tarjeta de siempre, una sola vez: en el modo
-  inline, la misma respuesta con las tarjetas de texto; en el chat, la pantalla de texto
-  (`deliver.js`). Sin token, en los grupos y en los efímeros, la de siempre.
-- **«📅 Abrir en el calendario»**: un evento mandado por el modo inline o desde la Mini App suma
-  ese botón, el link directo a la Mini App en ese evento (abajo). Solo con
+  lo soporte, una foto que no pudo bajar), sale la pantalla de texto, una sola vez (`deliver.js`).
+  Sin token, en los grupos y en los efímeros, la de siempre.
+- **«📅 Abrir en el calendario»** (con el interruptor): un evento mandado por el modo inline o
+  desde la Mini App suma ese botón, el link directo a la Mini App en ese evento (abajo). Solo con
   `TELEGRAM_BOT_USERNAME`.
 - **Sin confirmar**: cómo se ve un enriquecido en una app de Telegram vieja. Por eso el
   interruptor: prenderlo primero en un preview y mirarlo en un par de celus.
@@ -487,7 +517,7 @@ contenido adentro del chat**, sin salir de Telegram (`rich.js`, funciones puras)
 - **«📤 Mandar a un chat»** en cada evento (solo adentro de Telegram, con el interruptor y el
   token). La Mini App manda su `initData` y la dirección del evento a `/telegram/app/compartir`; el
   servidor valida el `initData` (`initData.js`), busca el evento **en el índice público** (y que no
-  haya empezado), arma **la misma tarjeta del modo inline** (enriquecida si se puede) y la guarda
+  haya empezado), arma **la misma tarjeta compacta del modo inline** y la guarda
   con `savePreparedInlineMessage` (Bot API 8.0) para ese usuario de Telegram. La Mini App abre el
   selector de chats de Telegram con `shareMessage(id)`: la persona elige a quién mandarla. En una
   app vieja (antes de la 8.0) o si falla, abre el modo inline del bot en el chat que se elija
@@ -503,7 +533,8 @@ contenido adentro del chat**, sin salir de Telegram (`rich.js`, funciones puras)
   @BotFather** (paso 6 de la puesta en marcha).
 - «Compartir en tu historia» (`shareToStory`): no (gorrite, 12/10).
 - **Textos**: en «Textos del bot», sección «Mensajes enriquecidos y compartir desde la Mini App»,
-  con su vista previa (la Kinkipedia y un evento como mensaje enriquecido, y la Mini App).
+  con su vista previa (la Kinkipedia y un evento que ya pasó como mensaje enriquecido, un evento
+  mandado por el modo inline, y la Mini App).
 
 ### Puesta en marcha (la hace gorrite)
 
@@ -511,8 +542,7 @@ contenido adentro del chat**, sin salir de Telegram (`rich.js`, funciones puras)
 2. Registrar la **Main Mini App** en @BotFather (paso 6 de abajo) con la URL
    `https://kinkyvibe.ar/telegram/app`: sin eso, «📅 Abrir en el calendario» no abre la Mini App.
 3. Prender **Telegram: mensajes enriquecidos y compartir** primero en un preview, y probar en dos
-   celus (uno con la app al día y otro más viejo): `@<bot> wiki: <algo>`, Buscar → abrir una
-   entrada, y en la Mini App «📤 Mandar a un chat» y tocar «📅 Abrir en el calendario» en lo que
+   celus (uno con la app al día y otro más viejo): Buscar → abrir una entrada de la Kinkipedia, y en la Mini App «📤 Mandar a un chat» y tocar «📅 Abrir en el calendario» en lo que
    llegó. Después, en producción.
 4. Para cortarlo de golpe: `TELEGRAM_ENRIQUECIDO_ENABLED=0` o apagar el interruptor.
 
@@ -525,7 +555,9 @@ coincidan).
 
 - **Para todes** (alcance `default`): `/inicio` (primero), `/proximos`, `/hoy`, `/semana`,
   `/finde`, `/evento`, `/buscar` («Buscá en todo el sitio: materiales, perfiles, eventos y
-  la Kinkipedia», copia de `SEARCH_SCOPE` de `searchScope.js`), `/fondo`, `/ayuda`.
+  la Kinkipedia», copia de `SEARCH_SCOPE` de `searchScope.js`), `/fondo`, `/ayuda`. Con el bot y
+  la tienda (`tienda`) prendidos, también `/tienda`, antes de `/ayuda` (en los tres alcances;
+  `TIENDA_COMMANDS` y `tiendaCommandOn`).
 - **En grupos** (alcance `all_group_chats`): los mismos, **efímeros** (`is_ephemeral`).
 - **En chats privados** (alcance `all_private_chats`): esos y, solo con «Lo que sigo» prendido,
   `/vincular`, `/sigo`, `/entradas`, `/silenciar`, `/reanudar`, `/desvincular`.
@@ -535,7 +567,7 @@ coincidan).
 **Se registran solos**: el cron de cada 15 minutos (`/api/cron/recordatorios`,
 `commandsSync.js`) arma las listas, les saca un hash y lo compara con el último registrado
 (`ticket_settings`, clave `telegram_commands_sync`). Si cambió (otra lista en el código, o se
-prendió o apagó «Lo que sigo») y está el token, manda los tres `setMyCommands`, guarda el hash y
+prendió o apagó «Lo que sigo» o la tienda) y está el token, manda los tres `setMyCommands`, guarda el hash y
 lo anota en el registro de actividad (`telegram.commands`, «automático»). Si Telegram falla, lo
 loguea sin el token y no guarda el hash: se reintenta en la próxima corrida. Sin token, no hace
 nada. **Ya no hace falta tocar el botón después de cada deploy.**
@@ -668,6 +700,7 @@ minutos), con estas reglas:
 | `src/lib/server/telegram/usoPanel.js`         | Estadísticas de uso: lo que lee el panel (con el umbral)            |
 | `src/lib/server/telegram/commandsSync.js`     | El registro automático del menú «/» (cron)                          |
 | `src/lib/server/telegram/commands.js`         | La lista de comandos y el `setMyCommands` del menú «/»              |
+| `src/lib/server/telegram/tienda.js`           | `/tienda`: busca en el espejo de la tienda, pantalla pura           |
 | `src/lib/server/telegram/keyboards.js`        | Los botones de antes (`ev:`/`ls`), que siguen andando               |
 | `src/lib/server/telegram/format.js`           | Los textos (HTML de Telegram), funciones puras                      |
 | `src/lib/server/telegram/texts.js`            | «Textos del bot»: lo cambiado en el panel, `botText`, una lectura   |
@@ -898,11 +931,12 @@ falla la base) el bot le contesta **exactamente lo mismo que a un comando o bot�
 - **Solo cantidades**: las consultas son `SUM`/`COUNT` sobre `orders` (y la lista de espera); nunca
   leen nombres, mails, DNI, titulares, códigos ni tokens (`admin-privacy.test.js` llena la base con
   todo eso y revisa que no aparezca en ninguna pantalla). Lo de cada compra, en el panel.
-- **🔔 Mis avisos**: nueve tipos (resumen diario, cada venta, cada transferencia, día del evento,
-  recordatorios, cambios de Claude, fallas en compras, fallas del sitio y cada deploy), **todos
-  apagados al empezar**; tocar uno lo prende o lo apaga (✅/⬜). Se guarda por id de GitHub en
-  `telegram_admin_notices` (migración `0054`, sin fila = apagado): volver a vincular no borra lo
-  elegido. Salen los nueve (abajo).
+- **🔔 Mis avisos**: once tipos (resumen diario, cada venta, cada transferencia, día del evento,
+  recordatorios, cambios de Claude, fallas en compras, fallas del sitio, cada deploy, ventas de la
+  tienda y sin stock en la tienda), **todos apagados al empezar**; tocar uno lo prende o lo apaga
+  (✅/⬜). Se guarda por id de GitHub en `telegram_admin_notices` (migración `0054`, sin fila =
+  apagado): volver a vincular no borra lo elegido. Salen los once (abajo; los dos de la tienda, en
+  «Avisos de la tienda»).
 - Los textos están en «Textos del bot» (sección «Estado y avisos (admins)»), con sus pantallas en
   la vista previa.
 
@@ -1081,8 +1115,21 @@ de arriba (a quién, interruptores, horario de silencio sin sonido).
   `checkout.js`), `mp_preferencia` (no se pudo crear el pago en Mercado Pago), `gratis` (no se
   pudieron emitir entradas gratis), `mp_pago` (el webhook no pudo leer un pago de Mercado Pago),
   `pago` (no se pudo aplicar un pago a su orden), `pago_no_coincide` (monto, moneda o medio no
-  coinciden con la orden, `processPayment`) y `mail_entradas` (el mail con las entradas no salió;
-  no cuenta cuando Resend dice «ahora no», que se reintenta solo).
+  coinciden con la orden, `processPayment`), `mail_entradas` (el mail con las entradas no salió;
+  no cuenta cuando Resend dice «ahora no», que se reintenta solo) y `conciliacion` (la
+  conciliación con Mercado Pago del cron de mails tiró o se cortó por fallas seguidas con MP: el
+  cron igual termina bien, así que la vigilancia de las tareas no lo ve; una orden suelta que
+  falla no avisa, se reintenta en la corrida siguiente).
+- **Cupo pasado** (plan `lanzamiento-avisos-venta`; no es una falla del sistema, pero hay que
+  mirarlo durante la venta): `cupo_pasado` (un pago llegó con la reserva vencida y ya no había cupo,
+  o no se pudo revisar: la orden queda aprobada y `late_payment` en «Para revisar»), `cobro_doble`
+  (otro pago aprobado para una orden ya pagada: `duplicate_payment`) y `puerta_cupo` (una venta de
+  la puerta sin conexión pasó el cupo al sincronizarse: `offline_review`). Salen de
+  `processPayment` (MP, PayPal, la conciliación y la página de estado; `paymentReviewFailure`) y de
+  la sincronización de la puerta (`doorReviewFailure`), solo la primera vez (un reintento del mismo
+  pago no vuelve a avisar). Los otros límites de la puerta sin conexión (precio, cierre, más de 10)
+  no se avisan: los ve quien está en la puerta. Una venta con conexión que pasa el cupo la confirma
+  une admin a propósito: tampoco se avisa.
 - **El texto** («⚠️ Falló una compra: no se pudo crear el pago en Mercado Pago. Orden: KV-1A2B3C4D ·
   código de la falla: mp_preferencia. Van 3 desde las 14:30…»): qué falló, el código, la
   referencia de la orden (o «sin identificar») y cuántas van en esa media hora. **Nunca** datos de
@@ -1147,6 +1194,28 @@ prende en «🔔 Mis avisos».
   variables → Actions → New repository secret, `DEPLOY_NOTIFY_SECRET`). Después, prender «Cada
   deploy» en «🔔 Mis avisos». Sin el secreto en GitHub, el workflow no hace nada; sin el del
   Worker, el workflow falla con 503 (se ve en Actions).
+
+### Avisos de la tienda
+
+Los de la tienda online (Tiendanube): `src/lib/server/tienda/avisos.js`, detalle en
+[tienda.md](tienda.md) («Avisos a admins»). Mismas reglas que los demás (`noticeRecipients`,
+`deliverOnce`, `telegram_admin_sent`, sin sonido de noche) y además el interruptor `tienda`.
+
+- **Ventas de la tienda** (`tienda_ventas`, letra `n`): cada orden pagada, con sus productos,
+  cantidades y el total; abajo, en un bloque que se despliega, el nombre, el mail y la forma de
+  envío de quien compró (aprobado por gorrite el 16/12, como el detalle de «Cada venta» de 0058).
+  Nunca el teléfono, el documento, la dirección ni los datos del pago: la orden pasa por
+  `tiendaOrderSummary` y `tiendaBuyerDetail` (lista cerrada) antes del texto. También las bajas de
+  una orden **pagada**: cancelada, reembolsada (toda o una parte) o con el pago anulado; solo el
+  número y el total.
+- **Sin stock en la tienda** (`tienda_sin_stock`, letra `k`): un producto publicado que pasó de
+  tener stock a 0 (lo ve el espejo, en un aviso de producto o en una sincronización). Con «Ver en
+  el panel ↗» a Ventas › Tienda.
+- **Resumen diario**: a quien prendió «Resumen diario», un mensaje aparte de la tienda con las
+  órdenes pagadas desde ayer a las 9 y su total, y cuántas pagadas falta enviar. Sin nada que
+  contar, no sale.
+- Los textos están en «Textos del bot» (`admin.tienda_*`, `admin.aviso_tienda_*`), con su
+  pantalla en la vista previa.
 
 ### Puesta en marcha del estado y los avisos (la hace gorrite)
 

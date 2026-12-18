@@ -44,6 +44,14 @@ export default defineConfig({
 		sequence: { sequencer: DurationSequencer },
 		// La plantilla de la base de prueba, migrada una vez por corrida (src/tests/globalSetup.js).
 		globalSetup: ['src/tests/globalSetup.js'],
+		// Cobertura, solo a mano (`npm run test:coverage`; la CI no la mide). Ver docs/pruebas-y-ci.md.
+		coverage: {
+			provider: 'v8',
+			include: ['src/**/*.js'],
+			exclude: ['src/**/*.test.js', 'src/tests/**', 'src/lib/server/semilla/**'],
+			reporter: ['text-summary', 'json-summary', 'json'],
+			reportsDirectory: 'coverage'
+		},
 		// `include` va en cada proyecto: con `extends: true` las listas se suman.
 		projects: [
 			// Casi todas: en Node, y los componentes con el render del servidor (`svelte/server`).

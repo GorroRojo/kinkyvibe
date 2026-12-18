@@ -20,7 +20,6 @@ import {
 	ENLAZA_TARGETS
 } from '../src/lib/server/objects/enlaces.js';
 import { saveObject } from '../src/lib/server/objects/save.js';
-import { revisionStatement } from '../src/lib/server/contenido/revisions.js';
 import { openLocalD1 } from './local-d1.js';
 
 const ACTOR = 'script:enlaces-backfill';
@@ -37,7 +36,8 @@ async function resave(db, o) {
 		{
 			actor: ACTOR,
 			now: o.updated_at,
-			also: (self) => [
+			source: 'migracion',
+			also: () => [
 				...[
 					['content_sources', 'object_id'],
 					['profile_sources', 'profile_id'],
@@ -48,8 +48,7 @@ async function resave(db, o) {
 							`UPDATE ${table} SET imported_version = ?3 WHERE ${col} = ?1 AND imported_version = ?2`
 						)
 						.bind(o.id, o.version, o.version + 1)
-				),
-				revisionStatement(db, self, 'migracion')
+				)
 			]
 		}
 	);

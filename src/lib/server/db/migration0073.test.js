@@ -16,7 +16,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { unstable_splitSqlQuery } from 'wrangler';
 import { applyMigrations, createTestDB } from './testing.js';
-import { listRevisions, revisionStatement } from '../contenido/revisions.js';
+import { listRevisions } from '../contenido/revisions.js';
+import { revisionStatement } from '../objects/revisions.js';
 
 /** @type {Awaited<ReturnType<typeof createTestDB>>} */
 let t;
