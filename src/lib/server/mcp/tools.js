@@ -33,7 +33,7 @@ import { EMAIL_PROBLEM } from '$lib/admin/orderFormat.js';
 import { argDeadline } from '$lib/utils/dates.js';
 import { runQuery } from '$lib/server/db/batch.js';
 import { profitsQuery } from '$lib/server/tickets/ganancia.js';
-import { eventSignupFields } from '$lib/server/tickets/signupFields.js';
+import { fieldsForEvent } from '$lib/server/tickets/signupFields.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/objects/read.js').StoredObject} StoredObject */
@@ -239,11 +239,14 @@ function linksOf(o) {
 }
 
 /**
- * Una pregunta del formulario de compra como la ve quien compra (sin lo del panel).
- * @param {import('$lib/utils/signupFields.js').SignupField} f
+ * Una pregunta del formulario de compra como la ve quien compra, con su id y si es general (para
+ * cambiarlas con `editar_evento`, ./preguntasCompra.js).
+ * @param {import('$lib/utils/signupFields.js').SignupField & { eventSlug?: string | null }} f
  */
 export function questionForClaude(f) {
 	return {
+		id: f.id,
+		...(f.eventSlug === null ? { general: true } : {}),
 		pregunta: f.label,
 		tipo: f.kind,
 		obligatoria: f.required,
@@ -396,7 +399,7 @@ export const TOOLS = {
 				'Lee un evento, material, perfil, lugar o etiqueta por su slug o su nombre: todos sus ' +
 				'campos (los públicos y los que ve el panel), quién y cuándo lo editó, sus relaciones y ' +
 				'sus enlaces; de un evento, también las preguntas que se hacen al comprar ' +
-				'(`preguntas_de_compra`, nunca las respuestas). Si el nombre coincide con varios, devuelve las opciones para elegir por slug. ' +
+				'(`preguntas_de_compra`, con su `id` y `general: true` las generales; nunca las respuestas). Si el nombre coincide con varios, devuelve las opciones para elegir por slug. ' +
 				'Con `tipo: imagen` o `tipo: archivo`, una cosa de la biblioteca (por id, slug, dirección ' +
 				'o nombre): nombre, texto alternativo, peso, medidas, copias chicas, quién la subió y dónde se usa.',
 			inputSchema: {
@@ -458,7 +461,7 @@ export const TOOLS = {
 				listRevisions(ctx.db, o.id, { limit: 1 }).catch(() => []),
 				// Las preguntas del formulario de compra (Preguntas de inscripción); no viven en el
 				// objeto. Nunca las respuestas.
-				o.type === 'evento' ? eventSignupFields(ctx.db, o.slug).catch(() => []) : []
+				o.type === 'evento' ? fieldsForEvent(ctx.db, o.slug).catch(() => []) : []
 			]);
 			return {
 				result: {
