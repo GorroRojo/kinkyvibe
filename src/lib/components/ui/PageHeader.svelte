@@ -9,7 +9,8 @@
 	 * (debajo del subtítulo).
 	 * También pone el <title> de la pestaña del navegador ("<title> · Panel").
 	 * El `back` lleva la flecha de Lucide (no «←» de texto) y se toca en 44px de alto
-	 * (`.tap-target`, sin agrandar lo que se ve; gorrite, 12/10).
+	 * (`.tap-target`, sin agrandar lo que se ve; gorrite, 12/10). Su estilo es `.kv-back` de
+	 * panel.scss, el mismo de los «volver» de las páginas con encabezado propio.
 	 */
 	import { ArrowLeft } from '@lucide/svelte';
 	/** @type {string} */
@@ -37,7 +38,7 @@
 			</div>
 		{/if}
 		<div class="cover-text">
-			{#if back}<a class="back tap-target" href={back.href}
+			{#if back}<a class="kv-back tap-target" href={back.href}
 					><ArrowLeft size={16} aria-hidden="true" />{back.label}</a
 				>{/if}
 			<h1>{title}</h1>
@@ -50,7 +51,7 @@
 {:else}
 	<header class="head">
 		<div class="text">
-			{#if back}<a class="back tap-target" href={back.href}
+			{#if back}<a class="kv-back tap-target" href={back.href}
 					><ArrowLeft size={16} aria-hidden="true" />{back.label}</a
 				>{/if}
 			<div class="row">
@@ -89,14 +90,6 @@
 	}
 	.sub {
 		margin: 0.2rem 0 0;
-		color: var(--muted);
-	}
-	.back {
-		display: inline-flex;
-		align-items: center;
-		align-self: flex-start;
-		gap: var(--space-3xs);
-		font-size: var(--text-sm);
 		color: var(--muted);
 	}
 	.actions {
