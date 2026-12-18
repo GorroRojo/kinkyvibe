@@ -2,7 +2,8 @@
  * Compras para facturar: las compras con plata de todos los eventos que todavía no se marcaron
  * «Facturada», de la más vieja a la más nueva y por mes de compra. Con `?mes=AAAA-MM` se ven
  * también las ya facturadas de ese mes. La casilla es la misma de Ventas › Órdenes
- * ($lib/server/admin/invoiced.js). Solo admins (`requireAdmin` en el `load` y en la acción: las
+ * ($lib/server/admin/invoiced.js). Una diferencia cobrada aparte al pasar una compra a un evento
+ * más caro es otro pago: su propia fila y su propia casilla (`charge`). Solo admins (`requireAdmin` en el `load` y en la acción: las
  * acciones no pasan por el layout).
  */
 import { error, fail } from '@sveltejs/kit';
@@ -10,6 +11,7 @@ import { requireAdmin } from '$lib/server/auth';
 import { getDB } from '$lib/server/db';
 import {
 	INVOICE_LIST_LIMIT,
+	chargeInvoicedFromPanel,
 	invoiceMonthLabel,
 	invoiceMonths,
 	invoicedFromPanel,
@@ -41,7 +43,7 @@ export async function load({ locals, url, platform, setHeaders }) {
 		open: month === open,
 		orders: [...pending, ...invoiced]
 			.filter((o) => o.month === month)
-			.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+			.sort((a, b) => a.createdAt - b.createdAt || a.key.localeCompare(b.key))
 	}));
 	const total = months.reduce((n, m) => n + m.pending, 0);
 	return {
@@ -66,6 +68,16 @@ export const actions = {
 		const db = getDB(platform);
 		if (!db) return fail(503, { invoiced: { ok: false, message: 'Sin base de datos.' } });
 		const form = await request.formData();
+		// La casilla de una diferencia cobrada aparte (decisión 0062).
+		const charge = String(form.get('charge') ?? '');
+		if (charge) {
+			const c = await chargeInvoicedFromPanel(db, locals, {
+				chargeId: charge,
+				invoiced: form.get('invoiced') === '1',
+				by: admin.login
+			});
+			return c.ok ? c.body : fail(c.status, c.body);
+		}
 		const r = await invoicedFromPanel(db, locals, {
 			orderId: String(form.get('order') ?? ''),
 			invoiced: form.get('invoiced') === '1',

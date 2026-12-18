@@ -8,6 +8,7 @@
  */
 import { signWebhook } from './mercadopago.js';
 import { tipIdFromReference } from '../propinas/index.js';
+import { chargeIdFromReference } from './charges.js';
 
 /** @typedef {ReturnType<typeof import('./mercadopago.js').checkoutProPreference>} Preference */
 /** @typedef {import('./orders.js').MPPayment & { status_detail: string, date_created: string }} MockPayment */
@@ -64,7 +65,11 @@ export const mockGateway = {
 		const ref = preference.external_reference;
 		// Las propinas (`propina:<id>`) tienen su propia página de checkout simulado.
 		const tipId = tipIdFromReference(ref);
-		const path = tipId ? `/propinas/simular-pago/${tipId}` : `/entradas/simular-pago/${ref}`;
+		// La diferencia de un pase (`diferencia:<id>`): el mismo checkout, con `diferencia-<id>`.
+		const chargeId = chargeIdFromReference(ref);
+		const path = tipId
+			? `/propinas/simular-pago/${tipId}`
+			: `/entradas/simular-pago/${chargeId ? `diferencia-${chargeId}` : ref}`;
 		return { id, init_point: origin + path };
 	},
 	async getPayment(id) {

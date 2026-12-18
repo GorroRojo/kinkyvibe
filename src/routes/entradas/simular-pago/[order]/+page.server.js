@@ -12,6 +12,7 @@ import { isMpMock, webhookSecret } from '$lib/server/tickets/index.js';
 import { itemDetail } from '$lib/server/tickets/mercadopago.js';
 import { getOrder } from '$lib/server/tickets/orders.js';
 import { orderPaid } from '$lib/utils/extras.js';
+import { chargeIdFromReference, chargeReference, getCharge } from '$lib/server/tickets/charges.js';
 
 async function loadMock() {
 	// Con `dev` constante `false` en el build, el import desaparece del bundle de producción.
@@ -19,10 +20,36 @@ async function loadMock() {
 	error(404, 'Not found');
 }
 
+/**
+ * La referencia de MP de la página: el id de una orden o, para la diferencia de un pase
+ * (charges.js), `diferencia-<id>` → `diferencia:<id>`.
+ * @param {string} param
+ */
+const referenceOf = (param) =>
+	param.startsWith('diferencia-') ? chargeReference(param.slice('diferencia-'.length)) : param;
+
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ params, platform }) {
 	const { getMockPreference } = await loadMock();
 	const db = getDB(platform);
+	const chargeId = chargeIdFromReference(referenceOf(params.order));
+	if (chargeId) {
+		const charge = db ? await getCharge(db, chargeId) : null;
+		const order = charge && db ? await getOrder(db, charge.order_id) : null;
+		const preference = getMockPreference(referenceOf(params.order));
+		if (!charge || !order || !preference)
+			error(404, 'No hay un pago simulado para esa diferencia.');
+		return {
+			order: {
+				id: order.id,
+				status: charge.status,
+				total: charge.amount,
+				email: order.buyer_email,
+				expiresAt: charge.expires_at
+			},
+			detail: itemDetail(preference.items[0])
+		};
+	}
 	const order = db ? await getOrder(db, params.order) : null;
 	const preference = getMockPreference(params.order);
 	if (!order || !preference) error(404, 'No hay un pago simulado para esa orden.');
@@ -44,10 +71,11 @@ export async function load({ params, platform }) {
 export const actions = {
 	default: async ({ params, request, fetch }) => {
 		const { completeMockCheckout, getMockPreference } = await loadMock();
-		if (!getMockPreference(params.order)) error(404, 'No hay un pago simulado para esa orden.');
+		const reference = referenceOf(params.order);
+		if (!getMockPreference(reference)) error(404, 'No hay un pago simulado para esa orden.');
 		const form = await request.formData();
 		const location = await completeMockCheckout({
-			reference: params.order,
+			reference,
 			outcome: String(form.get('outcome')),
 			fetch,
 			secret: /** @type {string} */ (webhookSecret())
