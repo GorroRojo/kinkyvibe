@@ -14,6 +14,7 @@ import {
 	orderMpFee,
 	orderRevenue,
 	parseSalesGoal,
+	paymentMpFee,
 	paymentRevenue,
 	salesGoalProblem,
 	storedSalesGoal
@@ -149,6 +150,19 @@ describe('lo cobrado aparte con una diferencia (decisión 0062)', () => {
 				charged_fee_amount: 150
 			})
 		).toBe(500);
+	});
+
+	it('paymentMpFee es solo la del pago de la orden (real o, si no la informó, el recargo)', () => {
+		const o = {
+			payment_method: 'mercadopago',
+			surcharge_amount: 360,
+			mp_fee_amount: 350,
+			charged_fee_amount: 150
+		};
+		expect(paymentMpFee(o)).toBe(350);
+		expect(paymentMpFee({ ...o, mp_fee_amount: null })).toBe(360);
+		expect(paymentMpFee({ ...o, payment_method: 'transferencia' })).toBe(0);
+		expect(orderMpFee(o)).toBe(paymentMpFee(o) + 150);
 	});
 });
 

@@ -13,6 +13,7 @@ import { foldText } from '$lib/server/tickets/orders.js';
 import { getEventInfo } from '$lib/server/tickets/events.js';
 import { noteDeletionPath, softDeletionStatement } from './deletions.js';
 import { EVENT_START_SQL, SALE_AT_SQL } from './saleMonth.js';
+import { orderRevenue } from '$lib/utils/salesGoal.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 
@@ -154,8 +155,9 @@ export function groupPeople(orders, events, { now = Date.now() } = {}) {
 			g.p.refunded++;
 			continue;
 		}
-		// Con lo que pagó aparte por una diferencia al pasar la compra (decisión 0062).
-		g.p.spent += o.total + (Number(o.charged_amount) || 0);
+		// Lo que quedó: sin el reembolso parcial hecho en MP y con lo que pagó aparte por una
+		// diferencia al pasar la compra (decisión 0062), como «Recaudado» (`orderRevenue`).
+		g.p.spent += orderRevenue(o);
 		g.bought.add(o.event_slug);
 		if (o.checked > 0) g.attended.add(o.event_slug);
 	}

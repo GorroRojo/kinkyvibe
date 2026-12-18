@@ -175,6 +175,35 @@ export function orderRevenue(order) {
 }
 
 /**
+ * Lo que queda por devolver de una orden, en SQL: lo que se pagó entero (las entradas y los
+ * extras, `orderPaid` de ./extras.js) menos el reembolso parcial ya hecho en Mercado Pago. Es lo
+ * que devuelve un reembolso TOTAL del pago en MP (que cobró entradas y extras juntos) y lo que hay
+ * que devolver a mano. No es «Recaudado» ({@link REVENUE_SQL}, que es lo de las entradas).
+ */
+export const LEFT_TO_REFUND_SQL = `MAX(0, total + COALESCE(extras_amount, 0) - COALESCE(refunded_amount, 0))`;
+
+/**
+ * Lo mismo que {@link LEFT_TO_REFUND_SQL}, sobre una orden ya leída.
+ * @param {{ total: number, extras_amount?: number | null, refunded_amount?: number | null }} order
+ */
+export function orderLeftToRefund(order) {
+	return Math.max(
+		0,
+		(Number(order.total) || 0) +
+			(Number(order.extras_amount) || 0) -
+			(Number(order.refunded_amount) || 0)
+	);
+}
+
+/**
+ * La comisión del pago de la orden, en SQL: {@link MP_FEE_SQL} sin la de las diferencias cobradas
+ * aparte. Para quien suma la de las diferencias por su lado (`eventIncome` en reparto.js, la
+ * ganancia en SQL de ganancia.js), así no la cuenta dos veces.
+ */
+export const PAYMENT_MP_FEE_SQL = `CASE WHEN payment_method IN ('mercadopago', 'paypal')
+	THEN COALESCE(mp_fee_amount, surcharge_amount) ELSE 0 END`;
+
+/**
  * La comisión de Mercado Pago de una orden, en SQL (sobre una fila de `orders`), 0 si no se pagó
  * con Mercado Pago (transferencia, puerta, manual y sin cargo no tienen comisión):
  * - la que **cobró MP** (`mp_fee_amount`, migración 0069), si el pago la informó
@@ -191,8 +220,7 @@ export function orderRevenue(order) {
  * Más la comisión de MP de las diferencias cobradas aparte (`charged_fee_amount`, migración 0090):
  * se pagan siempre por MP, sea cual sea el medio de la orden, y sin recargo (decisión 0062).
  */
-export const MP_FEE_SQL = `(CASE WHEN payment_method IN ('mercadopago', 'paypal')
-	THEN COALESCE(mp_fee_amount, surcharge_amount) ELSE 0 END + COALESCE(charged_fee_amount, 0))`;
+export const MP_FEE_SQL = `(${PAYMENT_MP_FEE_SQL} + COALESCE(charged_fee_amount, 0))`;
 
 /** La parte de {@link MP_FEE_SQL} que es estimada (MP no informó la comisión de esa orden). */
 export const MP_FEE_ESTIMATED_SQL = `CASE WHEN payment_method IN ('mercadopago', 'paypal')
@@ -207,14 +235,20 @@ const FEE_METHODS = new Set(['mercadopago', 'paypal']);
  *   mp_fee_amount?: number | null, charged_fee_amount?: number | null }} order
  */
 export function orderMpFee(order) {
-	const charged = Math.max(0, Number(order.charged_fee_amount) || 0);
-	if (!FEE_METHODS.has(String(order.payment_method))) return charged;
-	return (
-		charged +
-		(order.mp_fee_amount === null || order.mp_fee_amount === undefined
-			? Number(order.surcharge_amount) || 0
-			: Number(order.mp_fee_amount) || 0)
-	);
+	return paymentMpFee(order) + Math.max(0, Number(order.charged_fee_amount) || 0);
+}
+
+/**
+ * Lo mismo que {@link PAYMENT_MP_FEE_SQL}, sobre una orden ya leída: la comisión de su pago, sin
+ * la de las diferencias cobradas aparte.
+ * @param {{ payment_method?: string | null, surcharge_amount?: number | null,
+ *   mp_fee_amount?: number | null }} order
+ */
+export function paymentMpFee(order) {
+	if (!FEE_METHODS.has(String(order.payment_method))) return 0;
+	return order.mp_fee_amount === null || order.mp_fee_amount === undefined
+		? Number(order.surcharge_amount) || 0
+		: Number(order.mp_fee_amount) || 0;
 }
 
 /**

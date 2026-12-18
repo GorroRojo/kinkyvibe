@@ -194,3 +194,33 @@ describe('la lista de todas las que faltan', () => {
 		expect(await listInvoicedInMonth(t.db, 'cualquier-cosa')).toEqual([]);
 	});
 });
+
+describe('el monto para facturar es lo de las entradas, sin los extras', () => {
+	it('las entradas menos el reembolso parcial de MP; los extras no se facturan', async () => {
+		await order('con-extras', { total: 10000, refunded: 1000 });
+		await t.db.prepare(`UPDATE orders SET extras_amount = 4000 WHERE id = 'con-extras'`).run();
+		const [row] = await listUninvoicedOrders(t.db);
+		expect(row).toMatchObject({ id: 'con-extras', total: 9000 });
+	});
+
+	it('lo devuelto se resta primero de las entradas: si pasa de ellas, no queda nada', async () => {
+		await order('devuelto-de-mas', { total: 3000, refunded: 3000 });
+		await t.db.prepare(`UPDATE orders SET extras_amount = 4000 WHERE id = 'devuelto-de-mas'`).run();
+		expect(await listUninvoicedOrders(t.db)).toEqual([]);
+	});
+
+	it('lo cobrado aparte con una diferencia no se suma al monto de la orden (va en su fila)', async () => {
+		await order('con-diferencia', { total: 10000, refunded: 1000 });
+		await t.db.prepare(`UPDATE orders SET charged_amount = 4000 WHERE id = 'con-diferencia'`).run();
+		const [row] = await listUninvoicedOrders(t.db);
+		expect(row).toMatchObject({ id: 'con-diferencia', total: 9000 });
+	});
+
+	it('una compra con las entradas en $ 0 y solo extras pagados no es para facturar', async () => {
+		await order('solo-extras', { total: 0, method: 'mercadopago', channel: 'manual' });
+		await t.db.prepare(`UPDATE orders SET extras_amount = 5000 WHERE id = 'solo-extras'`).run();
+		expect(countsForInvoicing({ status: 'approved', total: 0, extras_amount: 5000 })).toBe(false);
+		expect(await listUninvoicedOrders(t.db)).toEqual([]);
+		expect(await countUninvoicedOrders(t.db)).toBe(0);
+	});
+});

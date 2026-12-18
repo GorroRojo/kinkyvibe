@@ -80,3 +80,22 @@ describe('mails: la línea de la devolución', () => {
 		expect(early.text).toContain(LINE);
 	});
 });
+
+describe('mail «Reembolsamos tu compra»: el monto', () => {
+	it('dice lo que se devuelve ahora: lo pagado (entradas y extras) menos el reembolso parcial previo', async () => {
+		const { buildRefundEmail } = await import('./email.js');
+		const base = fixtureOrder();
+		const order = { ...base, extras_amount: 3000, refunded_amount: 2000 };
+		const m = buildRefundEmail({
+			order,
+			event: EVENT,
+			typeName: 'General',
+			contactEmail: 'contacto@example.com'
+		});
+		const amount = Number(base.total) + 3000 - 2000;
+		const { formatARS } = await import('$lib/utils/money.js');
+		const ars = formatARS(amount);
+		expect(m.text).toContain(`reembolso de ${ars} de tu compra`);
+		expect(m.html).toContain(`reembolso de ${ars} de tu compra`);
+	});
+});
