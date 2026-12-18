@@ -842,7 +842,9 @@ describe('nada que mande mails o mueva plata', () => {
 				'crear_codigo',
 				'deshacer',
 				'editar_evento',
-				'editar_objeto'
+				'editar_objeto',
+				// Preguntas generales: ni plata ni mails (decisión 0070).
+				'editar_preguntas_generales'
 			].sort()
 		);
 	});
