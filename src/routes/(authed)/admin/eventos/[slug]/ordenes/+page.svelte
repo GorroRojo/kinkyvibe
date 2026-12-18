@@ -448,6 +448,10 @@
 					{#if o.needsReview === 'late_payment'}
 						Pago aprobado con la reserva ya vencida y sin cupo libre: puede haber más entradas
 						vendidas que el cupo. Decidí si se acepta o se reembolsa.
+					{:else if o.needsReview === 'chargeback_won'}
+						Mercado Pago resolvió a favor un contracargo y la compra volvió a estar pagada, con sus
+						entradas. Mientras estuvo reembolsada su lugar quedó libre: fijate si se vendió de nuevo
+						y decidí si se acepta o se reembolsa.
 					{:else if o.needsReview === 'duplicate_payment'}
 						Llegó otro pago aprobado de {formatARS(o.total)} (Mercado Pago n.° {o.reviewDetail})
 						para esta orden, que ya estaba pagada: posible cobro doble. Revisalo en Mercado Pago y

@@ -290,6 +290,70 @@ describe('Mercado Pago', () => {
 		expect(notices[0].order).toMatchObject({ id: o.id, status: 'refunded' });
 	});
 
+	it('contracargo resuelto a favor: vuelve a estar pagada, con sus entradas, para revisar y con aviso (una vez)', async () => {
+		envVars.RESEND_API_KEY = 're_inventada';
+		const o = await order('mercadopago');
+		await applyPayment(t.db, payment(o, 'approved', 7006));
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await processPayment({
+			db: t.db,
+			payment: payment(o, 'charged_back', 7006),
+			origin: 'https://kinkyvibe.ar',
+			fetch: noFetch
+		});
+		const refunded = /** @type {any} */ (await getOrder(t.db, o.id));
+		nudges.calls.length = 0;
+		adminNotices.calls.length = 0;
+		const { fetch, subjects } = resendSpy();
+		const won = { ...payment(o, 'charged_back', 7006), status_detail: 'reimbursed' };
+		const first = await processPayment({ db: t.db, payment: won, origin: 'https://x', fetch });
+		// El reintento del webhook (o el pago en `approved`) no cambia nada más.
+		const again = await processPayment({ db: t.db, payment: won, origin: 'https://x', fetch });
+		const approved = payment(o, 'approved', 7006);
+		const third = await processPayment({ db: t.db, payment: approved, origin: 'https://x', fetch });
+		warn.mockRestore();
+		expect([first.outcome, again.outcome, third.outcome]).toEqual([
+			'updated',
+			'unchanged',
+			'unchanged'
+		]);
+		const fresh = /** @type {any} */ (await getOrder(t.db, o.id));
+		expect(fresh).toMatchObject({
+			status: 'approved',
+			refunded_at: null,
+			needs_review: 'late_payment',
+			review_detail: 'contracargo:7006',
+			// El momento de la venta no cambia.
+			updated_at: refunded.updated_at
+		});
+		const tickets = await t.db
+			.prepare('SELECT COUNT(*) AS n FROM tickets WHERE order_id = ?1')
+			.bind(o.id)
+			.first();
+		expect(tickets?.n).toBe(1);
+		// Sin mail a quien compró, sin empujar la lista; un solo aviso a les admins.
+		expect(subjects).toHaveLength(0);
+		expect(nudges.calls).toHaveLength(0);
+		expect(adminNotices.calls.map((c) => c.kind)).toEqual(['contracargo_a_favor']);
+	});
+
+	it('un reembolso hecho por une admin no vuelve aunque llegue el pago aprobado', async () => {
+		const o = await order('mercadopago');
+		await applyPayment(t.db, payment(o, 'approved', 7007));
+		await t.db
+			.prepare("UPDATE orders SET status = 'refunded', refunded_by = 'admin' WHERE id = ?1")
+			.bind(o.id)
+			.run();
+		const r = await processPayment({
+			db: t.db,
+			payment: payment(o, 'approved', 7007),
+			origin: 'https://x',
+			fetch: noFetch
+		});
+		expect(r.outcome).toBe('unchanged');
+		expect((await getOrder(t.db, o.id))?.status).toBe('refunded');
+	});
+
 	it('un pago aprobado no empuja', async () => {
 		const o = await order('mercadopago');
 		const err = vi.spyOn(console, 'error').mockImplementation(() => {});

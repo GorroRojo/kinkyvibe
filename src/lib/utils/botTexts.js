@@ -1372,6 +1372,22 @@ export const BOT_TEXT_FIELDS = Object.freeze(
 			}
 		),
 		f(
+			'admin.contracargo_a_favor',
+			'admin',
+			'line',
+			'Aviso «Cada venta»: un contracargo resuelto a favor',
+			'✅ Contracargo resuelto a favor: orden {orden} de **{evento}** ({monto}). Mercado Pago devolvió la plata y las entradas volvieron a valer. Quedó «para revisar»: fijate si su lugar se vendió de nuevo.',
+			{
+				vars: [
+					{ name: 'orden', label: 'la referencia de la orden', sample: 'KV-1A2B3C4D' },
+					V.evento,
+					{ name: 'monto', label: 'el total de la orden', sample: '$ 10.000' }
+				],
+				required: ['orden', 'evento'],
+				help: 'Les llega a quienes prendieron «Cada venta». Nunca dice quién compró.'
+			}
+		),
+		f(
 			'admin.conector_cambios',
 			'admin',
 			'line',

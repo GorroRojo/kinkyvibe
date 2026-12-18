@@ -886,6 +886,7 @@ export const PREVIEW_SCREENS = Object.freeze([
 			'admin.ventas',
 			'admin.transferencia',
 			'admin.contracargo',
+			'admin.contracargo_a_favor',
 			'admin.mails_cupo'
 		],
 		build: (t) => ({
@@ -906,6 +907,11 @@ export const PREVIEW_SCREENS = Object.freeze([
 					pendientes: 3
 				}),
 				t('admin.contracargo', {
+					orden: 'KV-1A2B3C4D',
+					evento: 'Fiesta de ejemplo',
+					monto: '$ 10.000'
+				}),
+				t('admin.contracargo_a_favor', {
 					orden: 'KV-1A2B3C4D',
 					evento: 'Fiesta de ejemplo',
 					monto: '$ 10.000'

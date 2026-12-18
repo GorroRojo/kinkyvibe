@@ -20,6 +20,7 @@ import { profileKindOf } from '$lib/server/objects/types/perfil.js';
 import { getEventInfo } from '$lib/server/tickets/events.js';
 import { cleanSavedBuyer } from '$lib/utils/savedBuyer.js';
 import { showAnswer } from '$lib/utils/questions.js';
+import { reviewReason } from '$lib/utils/tickets.js';
 import { groupPeople, normalizeEmail, personId } from './people.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -636,7 +637,9 @@ export async function loadFicha(db, key, opts = {}) {
 			refundedBy: str(o.refunded_by),
 			emailSentAt: num(o.email_sent_at),
 			createdAt: Number(o.created_at),
-			needsReview: str(o.needs_review) || (Number(o.offline_review) === 1 ? 'door_offline' : ''),
+			needsReview:
+				reviewReason(str(o.needs_review), str(o.review_detail)) ||
+				(Number(o.offline_review) === 1 ? 'door_offline' : ''),
 			reviewDetail: str(o.review_detail),
 			adminNote: str(o.admin_note),
 			tickets,

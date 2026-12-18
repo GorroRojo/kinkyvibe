@@ -358,6 +358,18 @@ export async function processPayment({ db, payment, origin, fetch: fetchFn, plat
 			await inBackground(sendRefundEmail({ db, order: result.order, fetch: fetchFn }), platform);
 		}
 	}
+	if (result.reinstated && result.order) {
+		// Contracargo resuelto a favor: la compra volvió a estar pagada y quedó «para revisar»
+		// (applyPayment). Sin mail a quien compró; a les admins con «Cada venta», un aviso.
+		await queueOrderNotice({
+			db,
+			platform,
+			kind: 'contracargo_a_favor',
+			order: result.order,
+			origin,
+			fetch: fetchFn
+		});
+	}
 	// Reembolso, contracargo o pago cancelado: se liberó el lugar y la lista de espera pasa a la
 	// próxima persona (en segundo plano; el cron lo garantiza igual).
 	if (
