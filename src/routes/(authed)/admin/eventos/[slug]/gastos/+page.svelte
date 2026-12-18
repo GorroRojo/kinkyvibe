@@ -26,6 +26,7 @@
 		computeAccount,
 		extraIncomeText,
 		feeCostText,
+		feeNote,
 		fondoLine,
 		newFee,
 		newPart,
@@ -397,8 +398,7 @@
 							{#if income.mpFee}
 								<tr>
 									<td colspan="3" class="muted small"
-										>Sin el recargo de Mercado Pago ({formatARS(income.mpFee)}): lo pagó quien
-										compró y se lo quedó MP.</td
+										>{feeNote(income.mpFee, income.mpFeeEstimated ?? income.mpFee)}</td
 									>
 								</tr>
 							{/if}

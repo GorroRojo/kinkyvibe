@@ -8,7 +8,9 @@
  *   devuelto de las que siguen aprobadas, `refunded_amount`, con su tope por orden): `eventIncome`
  *   es lineal en cada columna, así que sumar las órdenes antes de pasárselas da lo mismo que
  *   pasarlas una por una (lo que importa para la ganancia; la cantidad de órdenes por fuente no se
- *   usa). El tipo, por las contrataciones con un % de las ventas de algunos tipos (`feeCost`);
+ *   usa). El tipo, por las contrataciones con un % de las ventas de algunos tipos (`feeCost`). La
+ *   comisión va sumada como `mp_fee_amount` (`MP_FEE_SQL`: la real, o el recargo si el pago no la
+ *   informó; decisión 0065), así que `eventIncome` la usa tal cual;
  * - lo guardado de cada cuenta (`event_accounts`);
  * - la regla por defecto del lugar de cada evento (`venue_cost_rules`): sin cuenta guardada, la
  *   ganancia estimada usa la cuenta que muestra Gastos y reparto (`shownAccount`);
@@ -18,6 +20,7 @@ import { cleanAccount, cleanVenueRule, eventIncome } from '$lib/admin/reparto.js
 import { eventProfit } from '$lib/admin/ganancia.js';
 import { eventVenueRulesStatement } from '$lib/server/amigues/venues.js';
 import { rowsOf, runQuery } from '$lib/server/db/batch.js';
+import { MP_FEE_SQL } from '$lib/utils/salesGoal.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/admin/ganancia.js').EventProfit} EventProfit */
@@ -49,6 +52,7 @@ export function profitsQuery(slugs) {
 								`SELECT event_slug, channel, payment_method, ticket_type, 'approved' AS status,
 									SUM(quantity) AS quantity, SUM(total) AS total,
 									SUM(COALESCE(surcharge_amount, 0)) AS surcharge_amount,
+									SUM(${MP_FEE_SQL}) AS mp_fee_amount,
 									SUM(COALESCE(fondo_amount, 0)) AS fondo_amount,
 									SUM(COALESCE(fondo_contribution, 0)) AS fondo_contribution,
 									SUM(COALESCE(extras_amount, 0)) AS extras_amount,

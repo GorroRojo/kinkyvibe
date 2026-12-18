@@ -6,7 +6,7 @@
  *
  * - **cuenta cerrada**: la ganancia del cierre (`event_account_closings.profit`), «Ganancia»;
  * - **cuenta abierta o sin empezar**: «Ganancia estimada» = la cuenta de Gastos y reparto
- *   (`computeAccount`) con lo que entró hasta ahora (`eventIncome`: sin el recargo de MP, con el
+ *   (`computeAccount`) con lo que entró hasta ahora (`eventIncome`: sin la comisión de MP, con el
  *   Fondo orden por orden y los extras) y lo guardado de la cuenta hasta ahora (lugar,
  *   contrataciones, otros gastos, otros ingresos). Sin nada guardado, la misma cuenta que muestra
  *   la página para una cuenta sin guardar (`shownAccount`: la regla por defecto del lugar), con la
@@ -24,7 +24,8 @@ import { formatSignedARS } from '$lib/utils/money.js';
  * @prop {boolean} noExpenses abierta y sin ningún gasto (lugar, contrataciones u otros)
  * @prop {boolean} venueDefault abierta, sin nada guardado y con gastos: los de la regla por defecto
  *   del lugar (lo que muestra Gastos y reparto antes de guardar)
- * @prop {number} income los ingresos de la cuenta (entradas sin recargo, Fondo, extras y otros)
+ * @prop {number} income los ingresos de la cuenta (entradas sin la comisión de MP, Fondo, extras y
+ *   otros)
  * @prop {number} expenses los gastos cargados hasta ahora (o los del cierre)
  */
 
