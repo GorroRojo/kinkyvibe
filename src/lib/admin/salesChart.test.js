@@ -33,6 +33,10 @@ describe('días', () => {
 		expect(dayDate(day('2026-10-08'))).toBe('2026-10-08');
 		// 23:30 en Argentina ya es el día siguiente en UTC: sigue siendo el 8.
 		expect(dayDate(dayNumber(at('2026-10-08', 23) + 30 * 60 * 1000))).toBe('2026-10-08');
+		// El cambio de día cae a las 03:00 UTC.
+		const midnight = Date.parse('2026-10-08T03:00:00Z');
+		expect(dayDate(dayNumber(midnight - 1))).toBe('2026-10-07');
+		expect(dayDate(dayNumber(midnight))).toBe('2026-10-08');
 		expect(dayShort(day('2026-10-08'))).toBe('8/10');
 		expect(dayShort(day('2026-10-08'), true)).toBe('jue 8/10');
 	});

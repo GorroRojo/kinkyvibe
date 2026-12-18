@@ -108,6 +108,7 @@ describe('/admin/ajustes/textos-bot', () => {
 			'Buscar en todo el sitio y modo inline',
 			'Secciones del sitio (Material, Kinkipedia, Amigues, Series)',
 			'Mis entradas (con el QR para la puerta)',
+			'Tienda (/tienda)',
 			'Mini App del calendario (la página /telegram/app)',
 			'Mensajes enriquecidos y compartir desde la Mini App',
 			'Errores'

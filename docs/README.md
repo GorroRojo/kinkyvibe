@@ -19,6 +19,7 @@ Si recién llegás, empezá por [incorporacion.md](incorporacion.md).
 | [tickets.md](tickets.md)                       | Venta de entradas: referencia completa (precios, Fondo, Mercado Pago, variables, pendientes)                        |
 | [propinas.md](propinas.md)                     | Propinas con Mercado Pago al pie de las publicaciones de KinkyVibe (en lugar del cafecito)                          |
 | [paypal.md](paypal.md)                         | Pagar con PayPal (propinas y entradas): cómo funciona y la lista para prenderlo                                     |
+| [tienda.md](tienda.md)                         | Espejo de los productos de la tienda (Tiendanube) e informe de Ventas › Tienda: variables, avisos y la API          |
 | [contenido.md](contenido.md)                   | Eventos, material, amigues y wiki: todo en la base (D1), cómo se editan, la semilla local y «Descargar todo»        |
 | [imagenes.md](imagenes.md)                     | La biblioteca en R2: imágenes, documentos y video, cómo se suben y cómo se sirven                                   |
 | [publicar-contenido.md](publicar-contenido.md) | Cómo se publica lo que se guarda en el panel: en la base, al momento (antes, un PR por cambio)                      |
@@ -50,6 +51,11 @@ Otras guías sueltas:
 
 - [`README.md`](../README.md) de la raíz: qué es el sitio y cómo arrancar.
 - [`CLAUDE.md`](../CLAUDE.md): reglas para los agentes (también valen para humanes).
+- [`auditorias/`](auditorias/rendimiento-2026-12.md): auditorías con sus mediciones (rendimiento,
+  diciembre de 2026).
+- [auditorias/a11y-2026-12.md](auditorias/a11y-2026-12.md): auditoría de accesibilidad (WCAG 2.1 AA)
+  de diciembre de 2026: método, hallazgos y qué sigue abierto.
+- [auditorias/dependencias-2026-12.md](auditorias/dependencias-2026-12.md): auditorías puntuales (dependencias, diciembre 2026).
 
 ## Cómo mantener esto
 

@@ -45,6 +45,11 @@ async function seed(slug) {
 	const extra = await insertOrder(db, { slug, unitPrice: 10000, method: 'transferencia' });
 	await db.prepare(`UPDATE orders SET extras_amount = 4000 WHERE id = ?1`).bind(extra).run();
 	await insertOrder(db, { slug, unitPrice: 10000, status: 'refunded' });
+	// Aprobadas con algo devuelto (reembolso parcial de MP o la diferencia de un pase).
+	const partial = await insertOrder(db, { slug, unitPrice: 10000, surcharge: 210 });
+	await db.prepare('UPDATE orders SET refunded_amount = 3000 WHERE id = ?1').bind(partial).run();
+	const back = await insertOrder(db, { slug, unitPrice: 8000, method: 'transferencia' });
+	await db.prepare('UPDATE orders SET refunded_amount = 2500 WHERE id = ?1').bind(back).run();
 }
 
 describe('profitsQuery', () => {

@@ -585,3 +585,16 @@ describe('el contador «No listadas» del menú del panel', () => {
 		}
 	});
 });
+
+describe('normalizeMeta: fin de un evento que cruza la medianoche de Argentina', () => {
+	const start = '2026-10-03T00:30:00-03:00';
+	const norm = (/** @type {string} */ end) =>
+		/** @type {{ end: string }} */ (normalizeMeta({ category: 'calendario', start, end })).end;
+
+	it('un fin anterior al inicio el mismo día de Argentina pasa al día siguiente', () => {
+		expect(norm('2026-10-03T03:10:00Z')).toBe('2026-10-04T03:10:00.000Z');
+	});
+	it('un fin de otro día de Argentina (un milisegundo antes de la medianoche) queda igual', () => {
+		expect(norm('2026-10-03T02:59:59.999Z')).toBe('2026-10-03T02:59:59.999Z');
+	});
+});

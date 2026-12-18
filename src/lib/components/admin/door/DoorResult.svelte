@@ -13,17 +13,24 @@
 	 * Aviso de puerta (decisión 0053): si la entrada coincide (`card.notice`), un cartel con solo
 	 * `DOOR_NOTICE_TEXT`, sin motivo ni detalles. No cambia el resultado: decide quien está en la
 	 * puerta. Con un link, el servidor lo manda solo en la tarjeta de un escaneo (doorScreen.js).
+	 *
+	 * En verde (entra o se vendió), la pauta del documento (`DOOR_ID_GUIDELINE`): solo para
+	 * confirmar la edad, el nombre no tiene que coincidir y no se lee en voz alta.
 	 */
-	import { createEventDispatcher } from 'svelte';
+	import { createEventDispatcher, onMount } from 'svelte';
+	import { announceNow } from '$lib/admin/announce.js';
+	import { doorResultSpeech } from '$lib/admin/doorSpeech.js';
 	import { invalidTitle } from '$lib/admin/doorOffline.js';
 	import { argTime } from '$lib/utils/dates.js';
 	import { DOOR_NOTICE_TEXT } from '$lib/utils/doorNotices.js';
+	import { DOOR_ID_GUIDELINE } from '$lib/utils/tickets.js';
 	import ExtrasDelivery from './ExtrasDelivery.svelte';
 	import {
 		ChevronRight,
 		CircleCheck,
 		CircleX,
 		CloudUpload,
+		IdCard,
 		Sparkles,
 		TriangleAlert,
 		Undo2
@@ -76,6 +83,10 @@
 		return ms ? argTime(ms) : '';
 	}
 
+	// La pantalla arma esta tarjeta de nuevo en cada escaneo ({#key}): se lee al aparecer, también
+	// si es igual a la anterior (dos «Ya ingresó» seguidos). Ver doorSpeech.js.
+	onMount(() => announceNow(doorResultSpeech(scan, title, time)));
+
 	/** @param {string} d */
 	const dotted = (d) => Number(d).toLocaleString('es-AR');
 
@@ -84,14 +95,8 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y-click-events-have-key-events (con teclado: el botón "Ver compra") -->
-<div
-	class="result {tone}"
-	class:clickable={Boolean(card)}
-	role="status"
-	aria-live="assertive"
-	on:click={details}
->
+<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions (con teclado: el botón "Ver compra"; el resultado se lee con announceNow) -->
+<div class="result {tone}" class:clickable={Boolean(card)} on:click={details}>
 	<div class="head">
 		<p class="title">
 			{#if tone === 'ok'}<CircleCheck size={34} strokeWidth={2.5} />
@@ -108,7 +113,7 @@
 
 	{#if card}
 		{#if card.notice}
-			<p class="notice" role="alert">
+			<p class="notice">
 				<TriangleAlert size={20} strokeWidth={2.5} />
 				{DOOR_NOTICE_TEXT}
 			</p>
@@ -174,6 +179,9 @@
 					{scan.result === 'sold' ? 'pendiente de sincronizar' : 'sin conexión'}</span
 				>{/if}
 		</p>
+		{#if tone === 'ok'}
+			<p class="small id-guideline"><IdCard size={16} aria-hidden="true" /> {DOOR_ID_GUIDELINE}</p>
+		{/if}
 		{#if scan.result === 'sold' && !scan.offline && orderHref}
 			<a class="fix" href={orderHref} on:click|stopPropagation>¿Te equivocaste? Ver la orden</a>
 		{:else if scan.result === 'sold' && scan.offline && canDiscard}
@@ -274,6 +282,16 @@
 	.small {
 		font-size: var(--text-sm);
 		overflow-wrap: anywhere;
+	}
+	.id-guideline {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3xs);
+		line-height: 1.3;
+	}
+	.id-guideline :global(svg) {
+		flex: none;
+		margin-top: 0.1em;
 	}
 	.sale-note {
 		font-weight: 600;

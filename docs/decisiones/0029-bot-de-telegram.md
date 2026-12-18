@@ -147,3 +147,5 @@ Reglas:
   sale del índice público de la búsqueda, y lo que se manda lo elige la persona (el bot no anuncia
   nada). Detrás de `telegram_enriquecido`. Un canal de anuncios y «Entrar con Telegram» quedan sin
   elegir por ahora; «compartir en tu historia», no. Detalle en [`docs/telegram.md`](../telegram.md).
+- 8/12: lo que se manda ya no trae el texto de la página, solo la tarjeta compacta (como un ítem
+  de las listas del sitio): [0061](0061-bot-tarjeta-compacta.md).

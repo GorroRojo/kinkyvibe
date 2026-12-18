@@ -22,7 +22,7 @@ import {
 import { eventVenuesStamp, feedVenues, linkedVenues } from '$lib/server/amigues/venues.js';
 import { isOnlinePlace, ONLINE_PLACE_TEXT } from '$lib/utils/eventPlace.js';
 import { currentSiteTags } from '$lib/utils/siteTags.js';
-import { buildSearchIndex } from '$lib/server/search/siteIndex.js';
+import { buildSearchIndexParts } from '$lib/server/search/siteIndex.js';
 import { siteTagSource } from '$lib/server/etiquetas/source.js';
 import { siteWikiBodies, siteWikiPosts } from '$lib/server/wiki/site.js';
 
@@ -31,9 +31,14 @@ import { siteWikiBodies, siteWikiPosts } from '$lib/server/wiki/site.js';
  * quien necesite algo más de lo mismo (la imagen y la fecha de cada cosa, en el bot). Nada de acá
  * puede salir si no está en `raw`: lo leído trae también lo que el índice deja afuera.
  *
+ * `rest`/`restJson`: la segunda parte (el resto de los cuerpos que el índice recorta, lo que sirve
+ * /api/search-index-rest.json), armada junto con el índice: es solo más de los mismos docs.
+ *
  * @typedef {{
  *   raw: import('$lib/utils/search').RawSearchIndex,
  *   json: string,
+ *   rest: import('$lib/utils/search').RawSearchRest,
+ *   restJson: string,
  *   posts: readonly ProcessedPost[],
  *   wikiPosts: readonly ProcessedPost[],
  *   profiles: readonly import('./siteIndex.js').IndexProfile[] | null,
@@ -140,7 +145,7 @@ async function buildIndex(tagManager, platform, { profiles }) {
 		if (isOnlinePlace(meta)) return ONLINE_PLACE_TEXT;
 		return typeof meta.location_name === 'string' ? meta.location_name : '';
 	};
-	const raw = await buildSearchIndex({
+	const { index: raw, rest } = await buildSearchIndexParts({
 		posts,
 		wikiPosts,
 		tags: tagManager,
@@ -154,6 +159,8 @@ async function buildIndex(tagManager, platform, { profiles }) {
 	return {
 		raw,
 		json: JSON.stringify(raw),
+		rest,
+		restJson: JSON.stringify(rest),
 		posts,
 		wikiPosts,
 		profiles: profileList ? [...profileList, ...venues] : null,

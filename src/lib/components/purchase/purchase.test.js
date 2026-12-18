@@ -91,6 +91,11 @@ describe('PurchaseSummary', () => {
 		expect(body).toContain('La venta cierra el sábado');
 		// El recargo "de muestra" no es texto de la página (va en ::before).
 		expect(body).not.toContain('>Recargo Mercado Pago<');
+		// Va adentro de <main>: una sección con nombre («Tu compra»), no un <aside> (a11y B11).
+		expect(body).toMatch(
+			/^(<!--[^>]*-->)*<section class="summary[^"]*" aria-labelledby="resumen-titulo"/
+		);
+		expect(body).not.toContain('<aside');
 	});
 });
 

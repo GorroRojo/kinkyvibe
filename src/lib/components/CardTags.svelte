@@ -39,7 +39,7 @@
 	<li>
 		<button
 			type="button"
-			class="kv-tag more tap-target"
+			class="kv-tag more tap-target js-only"
 			aria-expanded={expanded ? 'true' : 'false'}
 			on:click={toggle}
 		>

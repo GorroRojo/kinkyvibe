@@ -128,6 +128,7 @@ async function seed() {
 
 	await dbObject('material', 'material-visible', 'Material Visible Inventado', {
 		published_date: '2030-05-01',
+		summary: 'Resumen visible inventado.',
 		body: 'Texto visible inventado. Se puede leer adentro del chat.'
 	});
 	await dbObject(
@@ -496,7 +497,7 @@ describe('mensajes enriquecidos y compartir: solo lo público', () => {
 		'casa-escondida'
 	];
 
-	it('modo inline enriquecido: nada oculto en ninguna consulta; lo público se lee entero', async () => {
+	it('modo inline con el interruptor: nada oculto en ninguna consulta; la tarjeta compacta, sin el texto', async () => {
 		await seed();
 		const { ask } = await inlineDeps();
 		const answers = [];
@@ -515,24 +516,28 @@ describe('mensajes enriquecidos y compartir: solo lo público', () => {
 		for (const text of HIDDEN) expect(json, text).not.toContain(text);
 		for (const slug of HIDDEN_SLUGS) expect(json, slug).not.toContain(`/${slug}`);
 		for (const slug of HIDDEN_SLUGS) expect(json, slug).not.toContain(`startapp=ev-${slug}`);
-		// El texto público sí está, adentro del mensaje enriquecido.
-		const rich = answers
+		// La tarjeta compacta (como un ítem de las listas del sitio): el lugar sí, el texto de la
+		// página no (gorrite, 8/12), y nunca un mensaje enriquecido.
+		const cards = answers
 			.flatMap((a) => a.results)
-			.map((/** @type {any} */ r) => r.input_message_content.rich_message?.html ?? '')
+			.map((/** @type {any} */ r) => r.input_message_content.message_text ?? '')
 			.join('\n');
-		expect(rich).toContain('Texto visible inventado.');
-		expect(rich).toContain('Descripción visible del evento inventado.');
-		expect(rich).toContain('Barrio Inventado');
+		expect(json).not.toContain('rich_message');
+		expect(cards).toContain('Barrio Inventado');
+		expect(cards).toContain('Resumen visible inventado.');
+		expect(cards).not.toContain('Texto visible inventado.');
+		expect(cards).not.toContain('Descripción visible del evento inventado.');
 		expect(json).toContain('startapp=ev-evento-visible');
 	});
 
-	it('la tarjeta enriquecida del chat: lo público entero; lo oculto, ni abriéndolo a mano', async () => {
+	it('la tarjeta enriquecida del chat: compacta, sin el texto; lo oculto, ni abriéndolo a mano', async () => {
 		await seed();
 		const { chat, open, richChat } = await inlineDeps();
 		richChat();
 		const visible = JSON.stringify(await open('/material/material-visible', 'visible'));
 		expect(visible).toContain('rich_message');
-		expect(visible).toContain('Texto visible inventado.');
+		expect(visible).toContain('Resumen visible inventado.');
+		expect(visible).not.toContain('Texto visible inventado.');
 		const answers = [];
 		for (const q of ['escondido', 'inventado', ...HIDDEN]) {
 			answers.push(
@@ -582,7 +587,6 @@ describe('mensajes enriquecidos y compartir: solo lo público', () => {
 				now: NOW,
 				source: () => inlineSource(t.platform, NOW),
 				events: (metas) => inlineEventInfo(t.platform, metas),
-				rich: true,
 				call: async (_method, body) => {
 					sent.push(body);
 					return { ok: true, status: 200, result: { id: 'p-1' } };

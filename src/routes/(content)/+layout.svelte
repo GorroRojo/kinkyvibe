@@ -84,6 +84,16 @@
 <svelte:head>
 	<link rel="icon" href="/favicon-32x32.png" />
 	<meta name="theme-color" content="hsl(319, 90%, 60%)" />
+	<!-- Sin JavaScript (docs/estilo.md, «Sin JavaScript»): los controles que solo andan con JS
+	     (`.js-only`: buscador, filtros, copiar...) no se muestran, en vez de quedar como botones
+	     que no hacen nada. Con JS, el <noscript> no cuenta y no cambia nada. -->
+	<noscript>
+		<style>
+			.js-only {
+				display: none !important;
+			}
+		</style>
+	</noscript>
 </svelte:head>
 
 <!-- Mientras carga la página siguiente (si tarda más de 150 ms), una barrita arriba. -->
@@ -110,7 +120,7 @@
 		<ul id="redes">
 			<!-- el buscador global reemplaza acá al link de Cafecito y a los íconos de
 			     Telegram/Instagram (todos siguen en el footer) -->
-			<li class="search">
+			<li class="search js-only">
 				<SearchButton variant="icon" />
 			</li>
 			<!-- recursero -->

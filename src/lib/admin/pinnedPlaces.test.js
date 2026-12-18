@@ -68,7 +68,7 @@ describe('pinnedPlaces (Fijados)', () => {
 		expect(isPinned(list, places(1)[0].href)).toBe(true);
 		list = places(PIN_MAX);
 		expect(addPin(list, { href: '/admin/ventas/codigos', label: 'Códigos' })).toBe(list);
-		expect(addPin([], { href: '/admin/ventas/tienda', label: 'Tienda' })).toEqual([]);
+		expect(addPin([], { href: '/admin/contenido/videos', label: 'Videos' })).toEqual([]);
 		expect(removePin(places(3), places(3)[1].href)).toEqual([places(3)[0], places(3)[2]]);
 	});
 
@@ -91,7 +91,7 @@ describe('pinnedPlaces (Fijados)', () => {
 		storage.setItem(
 			pinKey('ana'),
 			JSON.stringify([
-				{ href: '/admin/ventas/tienda', label: 'Tienda (próximamente)' },
+				{ href: '/admin/contenido/videos', label: 'Videos (próximamente)' },
 				{ href: '/admin/ventas', label: 'Ventas (está en la barra)' },
 				{ href: '/admin/ventas/codigos', label: 'Códigos' },
 				'basura'

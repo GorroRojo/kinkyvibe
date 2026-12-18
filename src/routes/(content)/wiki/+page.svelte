@@ -92,7 +92,7 @@
 		>.
 	</p>
 
-	<div class="searchbox">
+	<div class="searchbox js-only">
 		<label class="visually-hidden" for="wiki-buscar">Buscar en la Kinkipedia</label>
 		<ChipCombobox
 			values={[]}

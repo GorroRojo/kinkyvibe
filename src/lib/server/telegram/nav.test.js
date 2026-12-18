@@ -11,12 +11,14 @@ import {
 	decodeNav,
 	encodeNav,
 	findByDeepId,
+	findTagByDeepId,
 	findByNavId,
 	navId,
 	parseStartParam,
 	startLink,
 	startParam
 } from './nav.js';
+import { tagsFactory } from '$lib/utils/tags.js';
 
 const LONG = `evento-de-mentira-${'x'.repeat(80)}`;
 const EVENTS = [
@@ -150,6 +152,33 @@ describe('deep links', () => {
 		expect(parseStartParam('sigo')).toEqual({ screen: 'sigo' });
 		expect(parseStartParam('fondo')).toEqual({ screen: 'fondo' });
 		expect(parseStartParam('buscar')).toEqual({ screen: 'search' });
+	});
+
+	it('una etiqueta (`et-`): su forma de URL o, con tildes o muy larga, un hash', () => {
+		const tm = tagsFactory(
+			/** @type {any} */ ([
+				{ id: 'root', children: ['cuerdas', 'juegos de impacto', 'látex', LONG] },
+				{ id: 'cuerdas' },
+				{ id: 'juegos de impacto' },
+				{ id: 'látex' },
+				{ id: LONG }
+			])
+		);
+		expect(startParam({ screen: 'follow_tag', tag: 'juegos de impacto' })).toBe(
+			'et-juegos-de-impacto'
+		);
+		for (const tag of ['cuerdas', 'juegos de impacto', 'látex', LONG]) {
+			const param = startParam({ screen: 'follow_tag', tag });
+			expect(param).toMatch(/^[A-Za-z0-9_-]+$/);
+			expect(param.length).toBeLessThanOrEqual(START_PARAM_MAX);
+			const parsed = /** @type {any} */ (parseStartParam(param));
+			expect(parsed.screen).toBe('follow_tag');
+			expect(findTagByDeepId(tm, parsed.deep)).toBe(tag);
+		}
+		expect(startParam({ screen: 'follow_tag', tag: 'látex' })).toMatch(/^et-_/);
+		expect(findTagByDeepId(tm, 'no-existe')).toBeNull();
+		expect(findTagByDeepId(tm, '_zzzz')).toBeNull();
+		expect(findTagByDeepId(tm, 'root')).toBeNull();
 	});
 
 	it('el código de vincular no se confunde con un deep link', () => {
