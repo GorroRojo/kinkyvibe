@@ -137,6 +137,20 @@ Decisiones [0029](decisiones/0029-bot-de-telegram.md) y [0034](decisiones/0034-b
   entradas. Solo lectura, con la memoria de `tickets/fondoMonth.js` (10 minutos, último valor
   guardado) y solo los campos de `/api/porcentaje` (issue #265); nada de quiénes aportan ni de
   propinas.
+- **`/tienda <texto>`** (ítem `tienda-bot`, `tienda.js`): busca en el **espejo** de la tienda
+  online (`tienda_productos`, [tienda.md](tienda.md)), nunca en Tiendanube. Solo los productos
+  publicados con stock (o sin límite); por nombre, marca y categoría, sin tildes ni mayúsculas,
+  con todas las palabras (también en singular: «cuerdas» encuentra «Cuerda»), primero los que las
+  tienen en el nombre. Contesta hasta 5 como tarjetas compactas (0061): el nombre, la marca y el
+  precio en pesos, y un botón por producto a su página en la tienda. Si hay más, «Ver más en la
+  tienda ↗» a la búsqueda de la tienda (`https://tienda.kinkyvibe.ar/search/?q=<texto>`,
+  verificada el 16/12). `/tienda` solo: cómo se usa y «🛍 Ir a la tienda ↗»; sin resultados, lo
+  mismo con un texto amable. Solo con el bot y el interruptor `tienda` prendidos: apagado, no va
+  en el menú «/» y contesta como un comando que no existe. Anda igual en grupos (es público). Los
+  textos, en «Textos del bot» (sección «Tienda», `tienda.*` y `comandos.tienda`). Con la tienda
+  prendida, `/ayuda` (y «❓ Ayuda») suma la línea `inicio.ayuda_tienda` después de `/fondo` (la
+  variable `{tienda}` de `inicio.ayuda`); apagada, la ayuda queda igual. Las
+  estadísticas (0045) cuentan el comando como los demás; lo buscado en la tienda no se guarda.
 - Nada de estado en la base: el botón lleva todo. Un botón viejo (también los `ev:`/`ls` de antes)
   sigue andando; si el evento ya no está entre los próximos públicos, contesta «Ese evento ya no
   está disponible.» y no cambia el mensaje.
@@ -541,7 +555,9 @@ coincidan).
 
 - **Para todes** (alcance `default`): `/inicio` (primero), `/proximos`, `/hoy`, `/semana`,
   `/finde`, `/evento`, `/buscar` («Buscá en todo el sitio: materiales, perfiles, eventos y
-  la Kinkipedia», copia de `SEARCH_SCOPE` de `searchScope.js`), `/fondo`, `/ayuda`.
+  la Kinkipedia», copia de `SEARCH_SCOPE` de `searchScope.js`), `/fondo`, `/ayuda`. Con el bot y
+  la tienda (`tienda`) prendidos, también `/tienda`, antes de `/ayuda` (en los tres alcances;
+  `TIENDA_COMMANDS` y `tiendaCommandOn`).
 - **En grupos** (alcance `all_group_chats`): los mismos, **efímeros** (`is_ephemeral`).
 - **En chats privados** (alcance `all_private_chats`): esos y, solo con «Lo que sigo» prendido,
   `/vincular`, `/sigo`, `/entradas`, `/silenciar`, `/reanudar`, `/desvincular`.
@@ -551,7 +567,7 @@ coincidan).
 **Se registran solos**: el cron de cada 15 minutos (`/api/cron/recordatorios`,
 `commandsSync.js`) arma las listas, les saca un hash y lo compara con el último registrado
 (`ticket_settings`, clave `telegram_commands_sync`). Si cambió (otra lista en el código, o se
-prendió o apagó «Lo que sigo») y está el token, manda los tres `setMyCommands`, guarda el hash y
+prendió o apagó «Lo que sigo» o la tienda) y está el token, manda los tres `setMyCommands`, guarda el hash y
 lo anota en el registro de actividad (`telegram.commands`, «automático»). Si Telegram falla, lo
 loguea sin el token y no guarda el hash: se reintenta en la próxima corrida. Sin token, no hace
 nada. **Ya no hace falta tocar el botón después de cada deploy.**
@@ -684,6 +700,7 @@ minutos), con estas reglas:
 | `src/lib/server/telegram/usoPanel.js`         | Estadísticas de uso: lo que lee el panel (con el umbral)            |
 | `src/lib/server/telegram/commandsSync.js`     | El registro automático del menú «/» (cron)                          |
 | `src/lib/server/telegram/commands.js`         | La lista de comandos y el `setMyCommands` del menú «/»              |
+| `src/lib/server/telegram/tienda.js`           | `/tienda`: busca en el espejo de la tienda, pantalla pura           |
 | `src/lib/server/telegram/keyboards.js`        | Los botones de antes (`ev:`/`ls`), que siguen andando               |
 | `src/lib/server/telegram/format.js`           | Los textos (HTML de Telegram), funciones puras                      |
 | `src/lib/server/telegram/texts.js`            | «Textos del bot»: lo cambiado en el panel, `botText`, una lectura   |
@@ -914,11 +931,12 @@ falla la base) el bot le contesta **exactamente lo mismo que a un comando o bot�
 - **Solo cantidades**: las consultas son `SUM`/`COUNT` sobre `orders` (y la lista de espera); nunca
   leen nombres, mails, DNI, titulares, códigos ni tokens (`admin-privacy.test.js` llena la base con
   todo eso y revisa que no aparezca en ninguna pantalla). Lo de cada compra, en el panel.
-- **🔔 Mis avisos**: nueve tipos (resumen diario, cada venta, cada transferencia, día del evento,
-  recordatorios, cambios de Claude, fallas en compras, fallas del sitio y cada deploy), **todos
-  apagados al empezar**; tocar uno lo prende o lo apaga (✅/⬜). Se guarda por id de GitHub en
-  `telegram_admin_notices` (migración `0054`, sin fila = apagado): volver a vincular no borra lo
-  elegido. Salen los nueve (abajo).
+- **🔔 Mis avisos**: once tipos (resumen diario, cada venta, cada transferencia, día del evento,
+  recordatorios, cambios de Claude, fallas en compras, fallas del sitio, cada deploy, ventas de la
+  tienda y sin stock en la tienda), **todos apagados al empezar**; tocar uno lo prende o lo apaga
+  (✅/⬜). Se guarda por id de GitHub en `telegram_admin_notices` (migración `0054`, sin fila =
+  apagado): volver a vincular no borra lo elegido. Salen los once (abajo; los dos de la tienda, en
+  «Avisos de la tienda»).
 - Los textos están en «Textos del bot» (sección «Estado y avisos (admins)»), con sus pantallas en
   la vista previa.
 
@@ -1095,8 +1113,11 @@ de arriba (a quién, interruptores, horario de silencio sin sonido).
   `checkout.js`), `mp_preferencia` (no se pudo crear el pago en Mercado Pago), `gratis` (no se
   pudieron emitir entradas gratis), `mp_pago` (el webhook no pudo leer un pago de Mercado Pago),
   `pago` (no se pudo aplicar un pago a su orden), `pago_no_coincide` (monto, moneda o medio no
-  coinciden con la orden, `processPayment`) y `mail_entradas` (el mail con las entradas no salió;
-  no cuenta cuando Resend dice «ahora no», que se reintenta solo).
+  coinciden con la orden, `processPayment`), `mail_entradas` (el mail con las entradas no salió;
+  no cuenta cuando Resend dice «ahora no», que se reintenta solo) y `conciliacion` (la
+  conciliación con Mercado Pago del cron de mails tiró o se cortó por fallas seguidas con MP: el
+  cron igual termina bien, así que la vigilancia de las tareas no lo ve; una orden suelta que
+  falla no avisa, se reintenta en la corrida siguiente).
 - **Cupo pasado** (plan `lanzamiento-avisos-venta`; no es una falla del sistema, pero hay que
   mirarlo durante la venta): `cupo_pasado` (un pago llegó con la reserva vencida y ya no había cupo,
   o no se pudo revisar: la orden queda aprobada y `late_payment` en «Para revisar»), `cobro_doble`
@@ -1171,6 +1192,28 @@ prende en «🔔 Mis avisos».
   variables → Actions → New repository secret, `DEPLOY_NOTIFY_SECRET`). Después, prender «Cada
   deploy» en «🔔 Mis avisos». Sin el secreto en GitHub, el workflow no hace nada; sin el del
   Worker, el workflow falla con 503 (se ve en Actions).
+
+### Avisos de la tienda
+
+Los de la tienda online (Tiendanube): `src/lib/server/tienda/avisos.js`, detalle en
+[tienda.md](tienda.md) («Avisos a admins»). Mismas reglas que los demás (`noticeRecipients`,
+`deliverOnce`, `telegram_admin_sent`, sin sonido de noche) y además el interruptor `tienda`.
+
+- **Ventas de la tienda** (`tienda_ventas`, letra `n`): cada orden pagada, con sus productos,
+  cantidades y el total; abajo, en un bloque que se despliega, el nombre, el mail y la forma de
+  envío de quien compró (aprobado por gorrite el 16/12, como el detalle de «Cada venta» de 0058).
+  Nunca el teléfono, el documento, la dirección ni los datos del pago: la orden pasa por
+  `tiendaOrderSummary` y `tiendaBuyerDetail` (lista cerrada) antes del texto. También las bajas de
+  una orden **pagada**: cancelada, reembolsada (toda o una parte) o con el pago anulado; solo el
+  número y el total.
+- **Sin stock en la tienda** (`tienda_sin_stock`, letra `k`): un producto publicado que pasó de
+  tener stock a 0 (lo ve el espejo, en un aviso de producto o en una sincronización). Con «Ver en
+  el panel ↗» a Ventas › Tienda.
+- **Resumen diario**: a quien prendió «Resumen diario», un mensaje aparte de la tienda con las
+  órdenes pagadas desde ayer a las 9 y su total, y cuántas pagadas falta enviar. Sin nada que
+  contar, no sale.
+- Los textos están en «Textos del bot» (`admin.tienda_*`, `admin.aviso_tienda_*`), con su
+  pantalla en la vista previa.
 
 ### Puesta en marcha del estado y los avisos (la hace gorrite)
 

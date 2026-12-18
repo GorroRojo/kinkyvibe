@@ -12,7 +12,8 @@
  * los avisos de "Avisame si se repite" (ver $lib/server/series/notify.js), la encuesta de después
  * de cada evento y los links de formularios (ver $lib/server/formularios/send.js), una vez por hora la salud
  * del webhook del bot (ver $lib/server/telegram/webhookHealth.js), el resumen diario de
- * ventas para admins por Telegram (ver $lib/server/telegram/adminNotify.js) y el registro automático
+ * ventas para admins por Telegram (ver $lib/server/telegram/adminNotify.js; la parte de la tienda,
+ * $lib/server/tienda/avisos.js) y el registro automático
  * de los comandos del bot de Telegram (ver $lib/server/telegram/commandsSync.js) y borra las filas
  * por persona de las estadísticas de uso del bot de más de 180 días (ver
  * $lib/server/telegram/uso.js) y avisa por IndexNow las páginas públicas que cambiaron (ver
@@ -34,6 +35,8 @@
  * responde 503 (nunca queda abierto).
  */
 import { json } from '@sveltejs/kit';
+import { runTiendaDailySummary } from '$lib/server/tienda/avisos.js';
+import { tiendaApi, tiendaConfig } from '$lib/server/tienda/config.js';
 import { env } from '$env/dynamic/private';
 import { getDB, logDBError } from '$lib/server/db';
 import {
@@ -61,7 +64,8 @@ import {
 } from '$lib/server/telegram/adminNotify.js';
 import { pruneUso } from '$lib/server/telegram/uso.js';
 import { resendUnsentOrderEmails } from '$lib/server/tickets/unsentOrders.js';
-import { reconcilePendingPayments } from '$lib/server/tickets/reconcile.js';
+import { reconcileFailed, reconcilePendingPayments } from '$lib/server/tickets/reconcile.js';
+import { reportPurchaseFailure } from '$lib/server/telegram/purchaseAlerts.js';
 import { runIndexNow } from '$lib/server/seo/indexnow.js';
 import { sitePosts } from '$lib/server/contenido/posts.js';
 import { logMailsPaused, mailsPaused, ticketsPausedMessage } from '$lib/server/emergencia.js';
@@ -105,12 +109,27 @@ export async function POST({ request, platform, url, fetch }) {
 		});
 		// Conciliación con MP: órdenes cuyo webhook no llegó. Antes del reintento de mails y aparte:
 		// si falla, lo demás sale igual. Sigue con las pausas (es plata que ya entró).
+		// Si falla entera o se corta por fallas seguidas, aviso por Telegram («Fallas en compras»,
+		// uno cada media hora como mucho): si no, la corrida sale bien y nadie se entera.
 		let reconciled = null;
+		/** @type {unknown} */
+		let reconcileOutcome;
 		try {
 			const c = await reconcilePendingPayments({ db, origin: siteOrigin(url), fetch, platform });
+			reconcileOutcome = c;
 			if (!('skipped' in c)) reconciled = c;
 		} catch (error) {
 			logDBError('cron conciliación con MP', error);
+			reconcileOutcome = error instanceof Error ? error : new Error(String(error));
+		}
+		if (reconcileFailed(reconcileOutcome)) {
+			await reportPurchaseFailure({
+				db,
+				platform,
+				code: 'conciliacion',
+				origin: siteOrigin(url),
+				fetch
+			});
 		}
 		// El mail con las entradas que no salió al aprobarse la orden: aparte de la tanda (tiene su
 		// propio tope) y si falla, lo demás sale igual.
@@ -188,6 +207,24 @@ export async function POST({ request, platform, url, fetch }) {
 			});
 		} catch (error) {
 			logDBError('cron avisos de admins', error);
+		}
+		// La tienda en el resumen diario (docs/tienda.md): las órdenes pagadas desde ayer y las que
+		// falta enviar, a quien prendió «Resumen diario». Con el interruptor `tienda` y las variables
+		// de Tiendanube. Aparte: si falla, lo demás ya salió.
+		let telegramTienda = null;
+		const tienda = tiendaConfig();
+		if (tienda) {
+			try {
+				telegramTienda = await runTiendaDailySummary({
+					db,
+					api: tiendaApi(tienda, fetch),
+					origin: siteOrigin(url),
+					token: env.TELEGRAM_BOT_TOKEN,
+					fetch
+				});
+			} catch (error) {
+				logDBError('cron resumen de la tienda', error);
+			}
 		}
 		// El día del evento y los recordatorios (el evento de mañana, falta el lugar o el link), a
 		// la misma hora y solo a quien los prendió. Aparte del resumen diario.
@@ -275,6 +312,7 @@ export async function POST({ request, platform, url, fetch }) {
 				...(forms ? { forms } : {}),
 				...(telegramAdmin ? { telegramAdmin } : {}),
 				...(telegramAdminDia ? { telegramAdminDia } : {}),
+				...(telegramTienda ? { telegramTienda } : {}),
 				...(telegramUsoBorradas ? { telegramUsoBorradas } : {}),
 				...('skipped' in indexNow ? {} : { indexNow }),
 				...(doorNotices && (doorNotices.expired || doorNotices.reminded) ? { doorNotices } : {}),

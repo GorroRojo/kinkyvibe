@@ -1,11 +1,11 @@
 /**
  * El menú «/» del bot se registra solo (pedido de gorrite, 11/10): el cron de cada 15 minutos
  * (`/api/cron/recordatorios`) arma las listas que habría que registrar (`commandPayloads`, con el
- * interruptor `lo_que_sigo`), les saca un hash y lo compara con el último registrado, guardado en
- * `ticket_settings` (el mismo almacén clave-valor que ya usan el Fondo y los ajustes de venta; sin
- * tabla nueva). Si cambió y hay token, manda los `setMyCommands`, guarda el hash y lo anota en el
- * registro de actividad (`telegram.commands`, «automático»). Idempotente: si no cambió nada, no
- * llama a Telegram.
+ * interruptor `lo_que_sigo` y, para `/tienda`, `telegram_bot` y `tienda`), les saca un hash y lo
+ * compara con el último registrado, guardado en `ticket_settings` (el mismo almacén clave-valor
+ * que ya usan el Fondo y los ajustes de venta; sin tabla nueva). Si cambió y hay token, manda los
+ * `setMyCommands`, guarda el hash y lo anota en el registro de actividad (`telegram.commands`,
+ * «automático»). Idempotente: si no cambió nada, no llama a Telegram.
  *
  * - Sin token: no hace nada.
  * - Si Telegram falla: lo loguea (sin el token, ver `callTelegramApi`), **no** guarda el hash (así
@@ -31,10 +31,21 @@ export const AUTO_ACTOR = 'automático';
  * El hash de lo que se registraría (los tres alcances, en orden). Con las descripciones cambiadas
  * en «Textos del bot» (`texts`): así, cambiarlas en el panel hace que el cron las registre.
  *
- * @param {{ accounts: boolean, texts?: import('$lib/utils/botTexts.js').BotTexts | null }} opts
+ * @param {{ accounts: boolean, tienda?: boolean,
+ *   texts?: import('$lib/utils/botTexts.js').BotTexts | null }} opts
  */
-export function commandsHash({ accounts, texts = null }) {
-	return sha256Hex(JSON.stringify(commandPayloads({ accounts, texts })));
+export function commandsHash({ accounts, tienda = false, texts = null }) {
+	return sha256Hex(JSON.stringify(commandPayloads({ accounts, tienda, texts })));
+}
+
+/**
+ * ¿Va `/tienda` en el menú? Con el bot (`telegram_bot`) y la tienda (`tienda`) prendidos.
+ *
+ * @param {D1Database | null | undefined} db
+ */
+export async function tiendaCommandOn(db) {
+	if (!db) return false;
+	return (await isFlagOn(db, 'telegram_bot')) && (await isFlagOn(db, 'tienda'));
 }
 
 /**
@@ -89,11 +100,18 @@ export async function syncBotCommands({ db, token, now = Date.now(), fetch: fetc
 	if (!db) return 'no_db';
 	try {
 		const accounts = await isFlagOn(db, 'lo_que_sigo');
+		const tienda = await tiendaCommandOn(db);
 		const texts = await botTextOverrides(db);
-		const hash = await commandsHash({ accounts, texts });
+		const hash = await commandsHash({ accounts, tienda, texts });
 		const stored = await getCommandsSync(db);
 		if (stored?.hash === hash) return 'unchanged';
-		const r = await registerBotCommands({ token: clean, accounts, fetch: fetchFn, texts });
+		const r = await registerBotCommands({
+			token: clean,
+			accounts,
+			tienda,
+			fetch: fetchFn,
+			texts
+		});
 		const results = 'results' in r ? r.results : [];
 		if (!r.ok) {
 			// Los errores ya vienen sin el token (callTelegramApi). Sin guardar: se reintenta.

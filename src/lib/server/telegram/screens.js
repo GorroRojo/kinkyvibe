@@ -49,12 +49,13 @@ import { searchHelp } from '$lib/utils/searchSyntax.js';
  *
  * @typedef {{ origin: string, chat: 'private' | 'group', now?: number,
  *   botUsername?: string | null, sigo?: boolean, site?: boolean, door?: boolean,
- *   entradas?: boolean, admin?: boolean, rich?: boolean }} ScreenCtx
+ *   entradas?: boolean, admin?: boolean, rich?: boolean, tienda?: boolean }} ScreenCtx
  *   `site`: Buscar busca en todo el sitio (con el índice público de la búsqueda). `entradas`:
  *   «🎟 Mis entradas» en el inicio (con las cuentas prendidas, misEntradas.js). `admin`: une
  *   admin vinculade con «Telegram para admins» prendido (el router, solo por chat privado):
  *   «📊 Estado · 🔔 Mis avisos» en el inicio. `rich`: la tarjeta compacta va también como mensaje
- *   enriquecido (`telegram_enriquecido`, con el token; rich.js).
+ *   enriquecido (`telegram_enriquecido`, con el token; rich.js). `tienda`: `/tienda` anda (el
+ *   interruptor `tienda`, tienda.js), así que la ayuda lo nombra.
  */
 /**
  * Lo público de la tarjeta de un evento: lo mismo que la página del evento le muestra a cualquiera.
@@ -631,7 +632,7 @@ export function fondoScreen(fondo, ctx) {
  */
 export function helpScreen(ctx, { accounts = false } = {}) {
 	return {
-		text: formatHelp(ctx.origin, { accounts }),
+		text: formatHelp(ctx.origin, { accounts, tienda: Boolean(ctx.tienda) }),
 		keyboard: [
 			[
 				{

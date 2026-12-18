@@ -13,9 +13,13 @@
  * - PW_CHROMIUM: ruta a un Chromium ya instalado (opcional).
  * - TICKETS_SHOTS_DIR: carpeta para guardar capturas (opcional).
  * - LISTA_ESPERA_ENABLED=1: el interruptor de la lista de espera prendido.
+ * - LO_QUE_SIGO_ENABLED=1: «Lo que sigo» prendido (seguir una etiqueta con una cuenta).
+ * - La salida de vite dev también queda en un archivo (tests/tickets/devLog.js): de ahí sale el
+ *   código para entrar con una cuenta, que en dev se muestra en la consola en vez de mandarse.
  * - PAYPAL_MOCK=1 / PAYPAL_ENABLED=1 / PAYPAL_MOCK_RATE: PayPal simulado en /paypal/simular/<id>,
  *   con una cotización inventada (docs/paypal.md).
  */
+import { DEV_LOG } from './tests/tickets/devLog.js';
 import {
 	MP_FEE_PERCENT,
 	TRANSFER_INFO,
@@ -39,7 +43,9 @@ const config = {
 	webServer: {
 		// Mismo modo que `npm run dev:tickets` (lee .env.tickets); las variables de abajo lo pisan
 		// para que las pruebas no dependan de lo que tenga cada compu.
-		command: `npm run dev:tickets -- --port ${PORT} --strictPort`,
+		// La salida también va a un archivo: cuentas.spec.js lee de ahí el código para entrar
+		// (tests/tickets/devLog.js). `pipefail`: si vite dev falla, el comando falla igual.
+		command: `bash -o pipefail -c 'npm run dev:tickets -- --port ${PORT} --strictPort 2>&1 | tee "${DEV_LOG}"'`,
 		port: PORT,
 		timeout: 180000,
 		reuseExistingServer: false,
@@ -58,6 +64,8 @@ const config = {
 			CRON_SECRET: 'e2e-cron-secret-0123456789',
 			// La lista de espera prendida (los eventos de prueba no tienen lista: no les cambia nada).
 			LISTA_ESPERA_ENABLED: '1',
+			// «Lo que sigo» prendido: el botón «Seguir» de las etiquetas (cuentas.spec.js).
+			LO_QUE_SIGO_ENABLED: '1',
 			PAYPAL_MOCK: '1',
 			PAYPAL_ENABLED: '1',
 			PAYPAL_MOCK_RATE: '1250',

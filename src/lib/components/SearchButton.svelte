@@ -42,7 +42,7 @@
 
 <button
 	type="button"
-	class="search-btn {variant}"
+	class="search-btn {variant} js-only"
 	class:hidden={variant === 'fab' && $searchOpen}
 	class:away={variant === 'fab' && scrolledAway && !focused}
 	data-search-trigger={variant}
