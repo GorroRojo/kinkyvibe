@@ -85,15 +85,27 @@ const STATUS_LABEL = /** @type {Record<string, string>} */ ({
 	expired: 'vencida'
 });
 
-/** El filtro `estado` de `ventas` → estados de la orden. */
-const STATUS_FILTER = /** @type {Record<string, string[] | null>} */ ({
+/** Una orden donada al Fondo (decisión 0070): `refunded` con `donatedAt`. */
+const DONATED_LABEL = 'donada al Fondo';
+
+/** @param {{ status: string, donatedAt?: number | null }} o */
+const statusLabel = (o) =>
+	o.status === 'refunded' && o.donatedAt ? DONATED_LABEL : (STATUS_LABEL[o.status] ?? o.status);
+
+/**
+ * El filtro `estado` de `ventas` → qué órdenes entran. Las donadas al Fondo van aparte de las
+ * reembolsadas (las dos quedan `refunded`).
+ * @type {Record<string, ((o: { status: string, donatedAt?: number | null }) => boolean) | null>}
+ */
+const STATUS_FILTER = {
 	todas: null,
-	aprobadas: ['approved'],
-	pendientes: ['pending', 'awaiting_transfer'],
-	reembolsadas: ['refunded'],
-	vencidas: ['expired'],
-	canceladas: ['cancelled', 'rejected']
-});
+	aprobadas: (o) => o.status === 'approved',
+	pendientes: (o) => o.status === 'pending' || o.status === 'awaiting_transfer',
+	reembolsadas: (o) => o.status === 'refunded' && !o.donatedAt,
+	donadas: (o) => o.status === 'refunded' && Boolean(o.donatedAt),
+	vencidas: (o) => o.status === 'expired',
+	canceladas: (o) => o.status === 'cancelled' || o.status === 'rejected'
+};
 
 /** Dónde vive cada tipo en el sitio público (como src/lib/server/seo/indexnow.js). */
 const PUBLIC_PREFIX = /** @type {Record<string, string>} */ ({
@@ -173,7 +185,7 @@ export function orderForClaude(o) {
 		descuento: o.discountAmount || undefined,
 		recargo_mp: o.surcharge || undefined,
 		medio: o.method,
-		estado: STATUS_LABEL[o.status] ?? o.status,
+		estado: statusLabel(o),
 		fecha: new Date(o.createdAt).toISOString(),
 		vence: transfer ? iso(o.expiresAt) : undefined,
 		// Lo que tiene que llegar (las entradas, con el aporte al Fondo y los recargos, más los
@@ -188,9 +200,18 @@ export function orderForClaude(o) {
 		[o.status === 'cancelled' ? 'cancelada_por' : 'confirmada_por']: o.confirmedBy || undefined,
 		mail: o.status === 'approved' ? ticketMailState(o) : undefined,
 		reembolsada:
-			o.status === 'refunded'
+			o.status === 'refunded' && !o.donatedAt
 				? { cuando: iso(o.refundedAt), por: o.refundedBy || 'desde Mercado Pago' }
 				: undefined,
+		// Donada al Fondo (decisión 0070): no se devolvió nada; `monto` es lo que fue al Fondo (lo
+		// pagado menos la comisión de MP).
+		donada_al_fondo: o.donatedAt
+			? {
+					cuando: iso(o.donatedAt),
+					por: o.donatedBy || 'quien compró',
+					monto: o.donatedAmount ?? 0
+				}
+			: undefined,
 		// Lo devuelto de una compra que sigue en pie (reembolso parcial de MP o la diferencia de un
 		// pase a otro evento), como «Reembolso parcial» en la tarjeta.
 		reembolso_parcial: o.refundedAmount || undefined,
@@ -509,7 +530,8 @@ export const TOOLS = {
 				'lista de sus órdenes (referencia, nombre, mail, ' +
 				'tipo, cantidad, total, medio de pago, estado, fecha, cuántes ingresaron y lo demás que ' +
 				'muestra la pestaña Órdenes del panel: últimos 3 del DNI, pago de Mercado Pago, entradas, ' +
-				'respuestas, nota). Cada transferencia que espera el pago (o vencida) trae además ' +
+				'respuestas, nota). Una compra donada al Fondo dice `donada_al_fondo` (cuándo, quién y ' +
+				'cuánto fue al Fondo) y sus aportes ya están en `aportes_al_fondo`. Cada transferencia que espera el pago (o vencida) trae además ' +
 				'`a_transferir` (el monto exacto que se le pidió, con Fondo, recargos y extras) y `vence` / ' +
 				'`vence_texto` (hasta cuándo se guarda el lugar), para encontrar la orden de un comprobante. ' +
 				'El evento va por slug o nombre.',
@@ -579,13 +601,14 @@ export const TOOLS = {
 			]);
 			const s = summarizeEvent({ slug, config }, counts, { now: ctx.now, profit });
 			const wanted = STATUS_FILTER[estado];
-			const filtered = rows.filter((o) => !wanted || wanted.includes(o.status));
+			const filtered = rows.filter((o) => !wanted || wanted(o));
 			/** @type {Record<string, number>} */
 			const byStatus = {};
 			for (const o of rows) {
-				const k = STATUS_LABEL[o.status] ?? o.status;
+				const k = statusLabel(o);
 				byStatus[k] = (byStatus[k] ?? 0) + 1;
 			}
+			const donated = rows.filter((o) => o.donatedAt);
 			return {
 				result: {
 					encontrado: true,
@@ -600,7 +623,16 @@ export const TOOLS = {
 						recaudado: s.revenue,
 						neto_sin_comision_mp: s.net,
 						fondo_usado: s.fondoUsed,
+						// Con lo donado al Fondo (decisión 0070), como en el panel.
 						aportes_al_fondo: s.contribution,
+						...(donated.length
+							? {
+									donadas_al_fondo: {
+										ordenes: donated.length,
+										monto: donated.reduce((n, o) => n + (o.donatedAmount ?? 0), 0)
+									}
+								}
+							: {}),
 						recargos: s.surcharge,
 						// Gastos y reparto: la del cierre o la estimada (lo que entró − gastos cargados).
 						ganancia: profit && {

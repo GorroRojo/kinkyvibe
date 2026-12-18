@@ -1136,6 +1136,44 @@ export function buildDifferenceChargeEmail({
 }
 
 /**
+ * Aviso de que la compra se donó al Fondo Kinky Vibe («Donar al Fondo», decisión 0070): las
+ * entradas ya no valen y no se devuelve nada. Corto y sin texto propio (no hay plantilla editable).
+ *
+ * @param {{
+ *   order: import('./orders.js').Order,
+ *   event: { title: string },
+ *   contactEmail: string,
+ *   origin?: string
+ * }} input `order`: ya donada (`donated_amount`)
+ */
+export function buildDonationEmail({ order, event, contactEmail, origin }) {
+	const amount = formatARS(Number(order.donated_amount) || 0);
+	const subject = `Donaste tu compra al Fondo · ${event.title}`;
+	const thanks = `Hola ${order.buyer_name}, tu compra para ${event.title} quedó donada al Fondo Kinky Vibe: ${amount} van al Fondo. ¡Gracias!`;
+	const voided = `${order.quantity === 1 ? 'La entrada ya no es válida' : 'Las entradas ya no son válidas'} y el lugar queda libre para otra persona.`;
+	const html = mailLayout({
+		origin,
+		label: 'Fondo Kinky Vibe',
+		titleHtml: 'Gracias por donar tu compra',
+		contentHtml: `<p>Hola ${escapeHtml(order.buyer_name)}, tu compra para <strong>${escapeHtml(event.title)}</strong> quedó donada al Fondo Kinky Vibe: <strong>${escapeHtml(amount)}</strong> van al Fondo. ¡Gracias!</p>
+		<p>${escapeHtml(voided)}</p>`,
+		afterHtml: `<p style="${SMALL}">${purchaseNumber(order)}<br>Si tenés alguna duda, respondé este mail o escribinos a ${escapeHtml(contactEmail)}.</p>`,
+		whyHtml: WHY_BOUGHT,
+		contactEmail
+	});
+	const text = [
+		'Gracias por donar tu compra',
+		'',
+		thanks,
+		voided,
+		'',
+		purchaseNumber(order),
+		`Dudas: respondé este mail o escribinos a ${contactEmail}.`
+	].join('\n');
+	return { subject, html, text };
+}
+
+/**
  * Email con los datos para transferir (orden `awaiting_transfer`). Sin DNI ni datos de otras
  * entradas: solo lo necesario para pagar.
  *

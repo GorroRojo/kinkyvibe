@@ -108,7 +108,11 @@ function incomeOut(income) {
 		preventa: income.presale,
 		puerta: income.door,
 		cubrio_el_fondo: income.fondoUsed,
+		// Con lo donado al Fondo (decisión 0070): no es ingreso del evento, se le pasa al Fondo.
 		aportes_al_fondo: income.fondoContributed,
+		...(income.donated?.orders
+			? { donadas_al_fondo: { ordenes: income.donated.orders, monto: income.donated.amount } }
+			: {}),
 		extras: income.extras,
 		...(income.extrasLines?.length
 			? {

@@ -19,6 +19,7 @@ import {
 	buildDateChangeEmail,
 	buildDifferenceChargeEmail,
 	buildDifferenceRefundEmail,
+	buildDonationEmail,
 	buildRefundEmail,
 	buildReminderEmail,
 	buildStreamLinkEmail,
@@ -1081,6 +1082,38 @@ export async function sendRefundEmail({ db, order: plainOrder, fetch: fetchFn })
 		return result !== 'failed';
 	} catch (error) {
 		console.error(`[tickets] no se pudo mandar el aviso de reembolso de ${order.id}:`, error);
+		return false;
+	}
+}
+
+/**
+ * Avisa por mail que la compra se donó al Fondo («Donar al Fondo», decisión 0070). Idempotente del
+ * lado de Resend por orden (`donation-<orden>`).
+ *
+ * @param {{ db: import('@cloudflare/workers-types').D1Database, order: import('./orders.js').Order,
+ *   fetch: typeof fetch }} input `order`: ya donada
+ */
+export async function sendDonationEmail({ db, order, fetch: fetchFn }) {
+	if (!order.buyer_email) return false;
+	try {
+		const config = await getEventTickets(order.event_slug);
+		const message = buildDonationEmail({
+			order,
+			event: { title: config?.title || order.event_slug },
+			contactEmail: contactEmail()
+		});
+		const result = await deliver({
+			db,
+			fetch: fetchFn,
+			to: order.buyer_email,
+			message,
+			idempotencyKey: `donation-${order.id}`,
+			kind: 'donacion',
+			optOut: false
+		});
+		return result !== 'failed';
+	} catch (error) {
+		console.error(`[tickets] no se pudo mandar el aviso de la donación de ${order.id}:`, error);
 		return false;
 	}
 }

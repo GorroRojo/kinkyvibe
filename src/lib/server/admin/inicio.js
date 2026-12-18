@@ -28,6 +28,7 @@ import {
 	REVENUE_SQL,
 	goalProgress
 } from '$lib/utils/salesGoal.js';
+import { FONDO_CONTRIBUTION_SQL } from '$lib/utils/donation.js';
 import { KIND_LABELS } from '$lib/utils/perfiles.js';
 import {
 	DUE_REMINDER_WHERE,
@@ -192,7 +193,7 @@ export function ticketTotalsQuery(slugs, now) {
 						THEN quantity ELSE 0 END) AS held,
 					SUM(CASE WHEN status = 'approved' THEN ${REVENUE_SQL} ELSE 0 END) AS revenue,
 					SUM(CASE WHEN status = 'approved' THEN fondo_amount ELSE 0 END) AS fondo,
-					SUM(CASE WHEN status = 'approved' THEN fondo_contribution ELSE 0 END) AS contribution,
+					SUM(${FONDO_CONTRIBUTION_SQL}) AS contribution,
 					SUM(CASE WHEN status = 'approved' THEN ${MP_FEE_SQL} ELSE 0 END) AS mp_fee,
 					SUM(CASE WHEN status = 'approved' THEN ${MP_FEE_ESTIMATED_SQL} ELSE 0 END) AS mp_fee_estimated
 				FROM orders WHERE event_slug IN (${placeholders(slugs)})
@@ -603,7 +604,8 @@ export function integrityRunQuery() {
  * ./saleMonth.js), cuántas órdenes y entradas, y el neto del Fondo (aportes − lo que cubrió).
  * Los aportes son los de las entradas solidarias (`fondo_contribution`) más las propinas
  * "Para el Fondo" aprobadas este mes (`fondoTips`, ya sumadas en `fondoNet`; una propina no tiene
- * evento: va por su fecha de aprobación; docs/propinas.md).
+ * evento: va por su fecha de aprobación; docs/propinas.md) y lo donado al Fondo de las compras de
+ * los eventos de este mes (`FONDO_CONTRIBUTION_SQL`, decisión 0070; en el mismo `fondo_net`).
  *
  * @param {D1Database | null | undefined} db
  * @param {number} now
@@ -638,12 +640,17 @@ export function monthMoneyQuery(now) {
 				(db) => [
 					db
 						.prepare(
-							`SELECT COUNT(*) AS orders, COALESCE(SUM(quantity), 0) AS tickets,
-					COALESCE(SUM(${REVENUE_SQL}), 0) AS total,
-					COALESCE(SUM(${MP_FEE_SQL}), 0) AS mp_fee,
-					COALESCE(SUM(${MP_FEE_ESTIMATED_SQL}), 0) AS mp_fee_estimated,
-					COALESCE(SUM(fondo_contribution - fondo_amount), 0) AS fondo_net
-				FROM orders o WHERE status = 'approved' AND ${SALE_AT_SQL} >= ?1 AND ${SALE_AT_SQL} < ?2`
+							`SELECT COALESCE(SUM(status = 'approved'), 0) AS orders,
+					COALESCE(SUM(CASE WHEN status = 'approved' THEN quantity ELSE 0 END), 0) AS tickets,
+					COALESCE(SUM(CASE WHEN status = 'approved' THEN ${REVENUE_SQL} ELSE 0 END), 0) AS total,
+					COALESCE(SUM(CASE WHEN status = 'approved' THEN ${MP_FEE_SQL} ELSE 0 END), 0) AS mp_fee,
+					COALESCE(SUM(CASE WHEN status = 'approved' THEN ${MP_FEE_ESTIMATED_SQL} ELSE 0 END), 0)
+						AS mp_fee_estimated,
+					COALESCE(SUM(${FONDO_CONTRIBUTION_SQL}
+						- CASE WHEN status = 'approved' THEN fondo_amount ELSE 0 END), 0) AS fondo_net
+				FROM orders o
+				WHERE (status = 'approved' OR (status = 'refunded' AND donated_at IS NOT NULL))
+					AND ${SALE_AT_SQL} >= ?1 AND ${SALE_AT_SQL} < ?2`
 						)
 						.bind(start, end)
 				],
@@ -782,7 +789,7 @@ export function recentActivityRowsQuery({ limit = 12, since = 0 } = {}) {
 			part(
 				'actividad: órdenes',
 				`SELECT id, event_slug, status, buyer_name, buyer_pronouns, quantity, ticket_type, total,
-						payment_method, updated_at, created_at
+						payment_method, updated_at, created_at, donated_at
 					FROM orders WHERE status IN ('approved', 'awaiting_transfer', 'refunded') AND updated_at > ?
 					ORDER BY updated_at DESC LIMIT ?`,
 				[since, limit]
@@ -836,7 +843,9 @@ export function activityItems({ orders, audit, checkins, tips }, { limit, titles
 					: 'Compra'
 				: kind === 'transfer'
 					? 'Reservó por transferencia'
-					: 'Reembolso';
+					: o.donated_at != null
+						? 'Donada al Fondo'
+						: 'Reembolso';
 		items.push({
 			at: Number(o.updated_at),
 			kind,

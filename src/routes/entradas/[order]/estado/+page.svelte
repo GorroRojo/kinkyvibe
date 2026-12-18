@@ -157,6 +157,9 @@
 				compra, {order.reference}.
 			</p>
 		{/if}
+	{:else if order.status === 'refunded' && order.donated}
+		<h1>Donaste esta compra al Fondo</h1>
+		<p>Las entradas de esta compra ya no son válidas. ¡Gracias!</p>
 	{:else if order.status === 'refunded'}
 		<h1>Esta compra fue reembolsada</h1>
 		<p>Las entradas de esta compra ya no son válidas.</p>

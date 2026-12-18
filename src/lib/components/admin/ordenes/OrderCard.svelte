@@ -35,15 +35,16 @@
 	import { announceResult } from '$lib/admin/announce.js';
 	import {
 		EMAIL_PROBLEM,
-		ORDER_STATUS,
 		ORDER_STATUS_TONE,
 		PAYMENT_METHOD,
 		orderMoneyLines,
+		orderStatusLabel,
 		shortTime
 	} from '$lib/admin/orderFormat.js';
 	import { orderAnswerGroups } from '$lib/admin/ordersView.js';
 	import { formatARS } from '$lib/utils/money.js';
 	import { orderLeftToRefund } from '$lib/utils/salesGoal.js';
+	import { donationAmount } from '$lib/utils/donation.js';
 	import { formatUSD } from '$lib/utils/paypal.js';
 
 	/** @type {any} */
@@ -75,6 +76,17 @@
 		total: o.total,
 		extras_amount: o.extrasAmount,
 		refunded_amount: o.refundedAmount
+	});
+	// «Donar al Fondo…» (decisión 0070): lo pagado menos la comisión de MP o PayPal.
+	$: toFondo = donationAmount({
+		total: o.total,
+		extras_amount: o.extrasAmount,
+		refunded_amount: o.refundedAmount,
+		payment_method: o.method,
+		mp_fee_amount: o.mpFee,
+		surcharge_amount: o.surcharge,
+		charged_amount: o.chargedAmount,
+		charged_fee_amount: o.chargedFee
 	});
 	// «Deshacer rechazo»: una transferencia cancelada a mano (por une admin, no vencida sola).
 	$: canReopen = o.method === 'transferencia' && o.status === 'cancelled' && Boolean(o.confirmedBy);
@@ -109,6 +121,16 @@
 			refunding = false;
 		};
 	};
+	let donating = false;
+	/** @type {import('@sveltejs/kit').SubmitFunction} */
+	const submitDonate = () => {
+		donating = true;
+		return async ({ result, update }) => {
+			await update();
+			announceResult(result, 'donate');
+			donating = false;
+		};
+	};
 </script>
 
 <li
@@ -133,7 +155,7 @@
 		<a href="mailto:{o.email}">{o.email}</a>
 		<DniReveal orderId={o.id} tail={o.dniTail} {form} />
 		<span class="status"
-			><Badge tone={ORDER_STATUS_TONE[o.status] ?? 'neutral'}>{ORDER_STATUS[o.status]}</Badge></span
+			><Badge tone={ORDER_STATUS_TONE[o.status] ?? 'neutral'}>{orderStatusLabel(o)}</Badge></span
 		>
 	</div>
 	<!-- Lo pagado y lo que queda arriba; el desglose (Fondo, recargo, comisión, extras) abajo,
@@ -200,7 +222,12 @@
 				>{:else if o.emailSent}mail enviado{:else if !String(o.email ?? '').trim()}sin mail{:else}mail
 				NO enviado{/if}
 		{/if}
-		{#if o.status === 'refunded'}
+		{#if o.donatedAt}
+			· donada al Fondo {shortTime(o.donatedAt)}{o.donatedBy
+				? ` por ${o.donatedBy}`
+				: ' por quien compró'}
+			({formatARS(o.donatedAmount ?? 0)} al Fondo)
+		{:else if o.status === 'refunded'}
 			· reembolsada {o.refundedAt ? shortTime(o.refundedAt) : ''}{o.refundedBy
 				? ` por ${o.refundedBy}`
 				: ' (desde Mercado Pago)'}
@@ -338,6 +365,35 @@
 							</form>
 						</div>
 					</details>
+					{#if left > 0}
+						<!-- «Donar al Fondo…» (decisión 0070): con su paso de confirmación, como reembolsar. -->
+						<details class="refund donate">
+							<summary>Donar al Fondo…</summary>
+							<div class="refund-panel donate-panel">
+								<p>
+									<strong>{formatARS(toFondo)}</strong> al Fondo Kinky Vibe ·
+									{o.quantity}
+									{o.quantity === 1 ? 'entrada' : 'entradas'} de <strong>{o.name}</strong>.
+								</p>
+								<p class="note">
+									No se devuelve nada: lo pagado, sin la comisión de Mercado Pago, pasa a ser un
+									aporte al Fondo y sale de los ingresos del evento. Las entradas quedan anuladas,
+									se libera el cupo y le avisamos por mail.
+								</p>
+								<form method="POST" action="?/donate" use:enhance={submitDonate}>
+									<input type="hidden" name="order" value={o.id} />
+									<button
+										type="submit"
+										class="refund-confirm donate-confirm"
+										disabled={donating}
+										aria-busy={donating}
+									>
+										{donating ? 'Donando…' : `Confirmar: donar ${formatARS(toFondo)} al Fondo`}
+									</button>
+								</form>
+							</div>
+						</details>
+					{/if}
 				</div>
 			</details>
 		{/if}
@@ -546,6 +602,15 @@
 		cursor: pointer;
 		background: var(--bad);
 		color: var(--surface);
+	}
+	.donate summary {
+		color: var(--ok);
+	}
+	.donate-panel {
+		background: var(--ok-bg);
+	}
+	.donate-confirm {
+		background: var(--ok);
 	}
 	.refund-confirm:disabled {
 		opacity: 0.5;

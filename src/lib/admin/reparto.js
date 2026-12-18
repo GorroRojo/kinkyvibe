@@ -70,6 +70,10 @@ import { orderMpFeeEstimated, paymentMpFee } from '$lib/utils/salesGoal.js';
  *   (`refunded_amount`: reembolsos parciales de MP y la diferencia de «Pasar a otro evento»), ya
  *   restado de lo de arriba (las fotos de antes no lo tienen)
  * @prop {{ orders: number, amount: number }} awaiting transferencias sin confirmar: no cuentan
+ * @prop {{ orders: number, amount: number }} [donated] compras donadas al Fondo (decisión 0070):
+ *   lo donado (lo pagado sin la comisión) está en `fondoContributed`, no en los ingresos; la plata
+ *   sigue en `rows` (la tiene quien cobró) y la comisión en `mpFee`, así «quién le pasa a quién»
+ *   le pasa lo donado al Fondo (las fotos de antes no lo tienen)
  */
 
 const SOURCE_LABELS = /** @type {Record<string, string>} */ ({
@@ -131,7 +135,12 @@ const int = (x) => {
  * Mercado Pago, sea cual sea el medio de la orden) y en lo de antes del evento (`presale`), menos
  * la comisión que cobró MP por esos pagos (`charged_fee_amount`, en `mpFee`: no tienen recargo).
  *
- * @param {(Pick<Order, 'status' | 'quantity' | 'total' | 'payment_method' | 'channel' | 'surcharge_amount' | 'fondo_amount' | 'fondo_contribution'> & { id?: string, extras_amount?: number | null, refunded_amount?: number | null, mp_fee_amount?: number | null, charged_amount?: number | null, charged_fee_amount?: number | null })[]} orders
+ * Una compra donada al Fondo (decisión 0070; `refunded` con `donated_at`) no es del evento: no
+ * suma entradas, preventa, puerta ni extras, y lo donado (`donated_amount`: lo pagado menos la
+ * comisión) es un aporte al Fondo (`fondoContributed`). Lo cobrado y la comisión siguen en su
+ * fuente (la plata está en esa cuenta): quien la tiene se la pasa al Fondo. La ganancia no cambia.
+ *
+ * @param {(Pick<Order, 'status' | 'quantity' | 'total' | 'payment_method' | 'channel' | 'surcharge_amount' | 'fondo_amount' | 'fondo_contribution'> & { id?: string, extras_amount?: number | null, refunded_amount?: number | null, mp_fee_amount?: number | null, charged_amount?: number | null, charged_fee_amount?: number | null, donated_at?: number | null, donated_amount?: number | null })[]} orders
  * @param {Map<string, { id: string, name: string, price: number, quantity: number }[]>} [extrasByOrder]
  * @returns {Income}
  */
@@ -151,13 +160,41 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 		refunded: { orders: 0, amount: 0 },
 		partial: { orders: 0, amount: 0 },
 		charged: { orders: 0, amount: 0 },
-		awaiting: { orders: 0, amount: 0 }
+		awaiting: { orders: 0, amount: 0 },
+		donated: { orders: 0, amount: 0 }
 	};
 	/** @type {Map<string, ExtraIncome>} */
 	const lines = new Map();
 	for (const o of orders) {
 		const total = int(o.total);
 		const extras = Math.max(0, int(o.extras_amount));
+		if (o.status === 'refunded' && o.donated_at != null) {
+			const key = incomeSource(o);
+			const row = by.get(key) ?? newRow(key, o.channel === 'puerta' ? 'puerta' : 'preventa');
+			const fee = int(paymentMpFee(o));
+			const back = Math.min(Math.max(0, int(o.refunded_amount)), Math.max(0, total));
+			const donated = Math.max(0, int(o.donated_amount));
+			row.amount += total - back;
+			row.extras += extras;
+			row.mpFee += fee;
+			by.set(key, row);
+			// Lo cobrado aparte (una diferencia de un pase) también se dona: sigue en su fila.
+			const charged = Math.max(0, int(o.charged_amount));
+			const chargedFee = charged > 0 ? Math.max(0, int(o.charged_fee_amount)) : 0;
+			if (charged > 0) {
+				const c = by.get('diferencia') ?? newRow('diferencia', 'preventa');
+				c.amount += charged;
+				c.mpFee += chargedFee;
+				by.set('diferencia', c);
+			}
+			out.gross += total - back + charged;
+			out.mpFee += fee + chargedFee;
+			out.mpFeeEstimated += int(orderMpFeeEstimated(o));
+			out.fondoContributed += donated;
+			out.donated.orders += 1;
+			out.donated.amount += donated;
+			continue;
+		}
 		if (o.status === 'refunded') {
 			out.refunded.orders += 1;
 			out.refunded.amount += total + extras;
@@ -172,16 +209,7 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 		const key = incomeSource(o);
 		/** @type {'preventa' | 'puerta'} */
 		const part = o.channel === 'puerta' ? 'puerta' : 'preventa';
-		const row = by.get(key) ?? {
-			key,
-			label: incomeLabel(key),
-			part,
-			orders: 0,
-			tickets: 0,
-			amount: 0,
-			extras: 0,
-			mpFee: 0
-		};
+		const row = by.get(key) ?? newRow(key, part);
 		// La comisión del medio de pago (MP o PayPal) no es plata del evento: la que cobró de verdad,
 		// o el recargo si el pago no la informó (decisión 0065). Solo la del pago de la orden: la de
 		// lo cobrado aparte (`charged_fee_amount`) va en su propia fila, más abajo.
@@ -290,6 +318,22 @@ export function cleanIncome(raw) {
 export function extraIncomeText(line, fmt = fmtARS) {
 	return `${line.quantity} × ${line.name} ${fmt(line.amount)}`;
 }
+
+/**
+ * Una fila vacía de «Lo que entró».
+ * @param {string} key @param {'preventa' | 'puerta'} part
+ * @returns {IncomeRow}
+ */
+const newRow = (key, part) => ({
+	key,
+	label: incomeLabel(key),
+	part,
+	orders: 0,
+	tickets: 0,
+	amount: 0,
+	extras: 0,
+	mpFee: 0
+});
 
 /** @param {string[]} order @param {string} key */
 const rank = (order, key) => (order.includes(key) ? order.indexOf(key) : order.length);

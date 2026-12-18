@@ -155,9 +155,14 @@ export const PERSON_TOOL = {
 				compras: f.orders.map((o) => ({
 					evento: { slug: o.slug, titulo: o.event },
 					cuando: iso(o.createdAt),
-					estado: ORDER_STATUS[o.status] ?? o.status,
+					estado:
+						o.status === 'refunded' && o.donatedAt
+							? 'donada al Fondo'
+							: (ORDER_STATUS[o.status] ?? o.status),
 					entradas: o.quantity,
 					total: o.total,
+					// Donada al Fondo (decisión 0070): lo que fue al Fondo (cuenta en `gastado`).
+					...(o.donatedAt ? { donada_al_fondo: o.donatedAmount ?? 0 } : {}),
 					...(o.name ? { nombre: o.name } : {}),
 					...(o.hasDni ? { con_dni: true } : {}),
 					...(o.adminNote ? { nota_de_la_orden: o.adminNote } : {})

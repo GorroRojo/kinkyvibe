@@ -13,6 +13,7 @@ import { normalizeEmail } from './people.js';
 import { lastMonths, monthKey, monthLabel } from './stats.js';
 import { saleAt } from './saleMonth.js';
 import { orderMpFee, orderMpFeeEstimated, orderRevenue } from '$lib/utils/salesGoal.js';
+import { isDonated } from '$lib/utils/donation.js';
 
 /** @typedef {import('./people.js').PersonOrder} PersonOrder */
 /** @typedef {import('./people.js').EventInfo} EventInfo */
@@ -146,7 +147,7 @@ export function attendanceReturn(orders, perEvent, events = new Map(), seriesInd
 
 /**
  * Fondo y finanzas por mes (el mes del evento, ./saleMonth.js; aprobadas): lo que cubrió el Fondo (descuentos
- * `fondo`), lo que se aportó (opciones solidarias), el neto (aportado − usado), el recargo de
+ * `fondo`), lo que se aportó (opciones solidarias y compras donadas al Fondo, decisión 0070), el neto (aportado − usado), el recargo de
  * Mercado Pago que pagaron les compradores y la comisión de MP (`mpFee`: la que cobró MP o, si no
  * la informó, la estimada; `mpFeeEstimated`: la parte estimada, así un mes mezclado dice cuánto es
  * estimado).
@@ -170,6 +171,12 @@ export function fondoByMonth(orders, { now = Date.now(), months = 12 } = {}) {
 		])
 	);
 	for (const o of orders) {
+		if (isDonated(o)) {
+			// Donada al Fondo: lo donado es un aporte (sin comisión: ya está restada).
+			const d = map.get(monthKey(saleAt(o)));
+			if (d) d.contributed += Number(o.donated_amount) || 0;
+			continue;
+		}
 		if (o.status !== 'approved') continue;
 		const r = map.get(monthKey(saleAt(o)));
 		if (!r) continue;
