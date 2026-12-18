@@ -38,7 +38,7 @@ import { fieldDeletionPath, softDeletionStatement } from '$lib/server/admin/dele
 /** @typedef {SignupField & { eventSlug: string | null, position: number, updatedAt: number, updatedBy: string }} StoredField */
 
 const BASE_COLUMNS =
-	'f.id, f.event_slug, f.label, f.kind, f.required, f.options, f.position, f.updated_at, f.updated_by, f.per_ticket, f.short_label, f.settings';
+	'f.id, f.event_slug, f.label, f.kind, f.required, f.options, f.position, f.updated_at, f.updated_by, f.per_ticket, f.short_label, f.settings, f.on_new_events';
 /** Las de la pregunta, con sus propios tipos de entrada. */
 const COLUMNS = `${BASE_COLUMNS}, f.ticket_types`;
 
@@ -66,6 +66,8 @@ function rowToField(r) {
 		options,
 		perTicket: Number(r.per_ticket) === 1,
 		ticketTypes: parseTicketTypes(r.ticket_types ?? '[]'),
+		// Una general que se elige sola en los eventos nuevos (migración 0097).
+		...(r.event_slug == null && Number(r.on_new_events) === 1 ? { onNewEvents: true } : {}),
 		position: Number(r.position ?? 0),
 		updatedAt: Number(r.updated_at),
 		updatedBy: String(r.updated_by ?? '')
@@ -174,7 +176,7 @@ export async function eventSignupFields(db, slug) {
 	try {
 		return (await fieldsForEvent(db, slug)).map(
 			// Lo del panel (dónde va, quién la cambió, la etiqueta corta) no va al formulario de compra.
-			({ eventSlug, position, updatedAt, updatedBy, shortLabel, ...field }) => field
+			({ eventSlug, position, updatedAt, updatedBy, shortLabel, onNewEvents, ...field }) => field
 		);
 	} catch (error) {
 		logDBError('preguntas de inscripción', error);
@@ -228,10 +230,11 @@ export async function createField(db, eventSlug, field, { by, now = Date.now() }
 	const row = await db
 		.prepare(
 			`INSERT INTO signup_fields (event_slug, label, kind, required, options, position,
-				created_at, updated_at, updated_by, per_ticket, ticket_types, short_label, settings)
+				created_at, updated_at, updated_by, per_ticket, ticket_types, short_label, settings,
+				on_new_events)
 			SELECT ?1, ?2, ?3, ?4, ?5,
 				(SELECT COALESCE(MAX(position), -1) + 1 FROM signup_fields WHERE event_slug IS ?1),
-				?6, ?6, ?7, ?9, ?10, ?11, ?12
+				?6, ?6, ?7, ?9, ?10, ?11, ?12, ?13
 			WHERE (SELECT COUNT(*) FROM signup_fields WHERE event_slug IS ?1 AND deleted_at IS NULL) < ?8
 			RETURNING id`
 		)
@@ -247,7 +250,8 @@ export async function createField(db, eventSlug, field, { by, now = Date.now() }
 			field.perTicket ? 1 : 0,
 			JSON.stringify(eventSlug === null ? [] : (field.ticketTypes ?? [])),
 			field.shortLabel || null,
-			JSON.stringify(questionSettings(field))
+			JSON.stringify(questionSettings(field)),
+			eventSlug === null && field.onNewEvents ? 1 : 0
 		)
 		.first();
 	if (!row) {
@@ -286,7 +290,7 @@ export async function updateField(db, id, eventSlug, field, { by, now = Date.now
 		.prepare(
 			`UPDATE signup_fields SET label = ?3, kind = ?4, required = ?5, options = ?6,
 				per_ticket = ?7, ticket_types = ?8, updated_at = ?9, updated_by = ?10, short_label = ?11,
-				settings = ?12
+				settings = ?12, on_new_events = ?13
 			WHERE id = ?1 AND event_slug IS ?2 AND deleted_at IS NULL`
 		)
 		.bind(
@@ -301,7 +305,8 @@ export async function updateField(db, id, eventSlug, field, { by, now = Date.now
 			now,
 			by,
 			field.shortLabel || null,
-			JSON.stringify(questionSettings(field))
+			JSON.stringify(questionSettings(field)),
+			eventSlug === null && field.onNewEvents ? 1 : 0
 		)
 		.run();
 	return res.meta.changes === 1 ? String(before.label) : null;
@@ -521,5 +526,32 @@ export async function copyEventSignupFields(db, fromSlug, toSlug, { by, now = Da
 			)
 			.bind(fromSlug, toSlug)
 	]);
+	return res.meta.changes ?? 0;
+}
+
+/**
+ * Un evento recién creado: las generales marcadas «Usar en los eventos nuevos» que todavía no elige
+ * (migración 0097), después de las que ya tiene y para todos los tipos de entrada. Lo que ya
+ * eligió (copiado de otro evento al duplicar) queda como está. Devuelve cuántas sumó.
+ *
+ * @param {D1Database} db
+ * @param {string} slug
+ */
+export async function addDefaultGeneral(db, slug) {
+	const res = await db
+		.prepare(
+			`INSERT INTO event_signup_general (event_slug, field_id, position, ticket_types)
+			SELECT ?1, f.id,
+				(SELECT COALESCE(MAX(position), -1) + 1 FROM event_signup_general WHERE event_slug = ?1)
+					+ f.position,
+				'[]'
+			FROM signup_fields f
+			WHERE f.event_slug IS NULL AND f.deleted_at IS NULL AND f.on_new_events = 1
+				AND NOT EXISTS (SELECT 1 FROM event_signup_general
+					WHERE event_slug = ?1 AND field_id = f.id)
+			ORDER BY f.position, f.id`
+		)
+		.bind(slug)
+		.run();
 	return res.meta.changes ?? 0;
 }

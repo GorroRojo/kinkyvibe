@@ -14,7 +14,8 @@ Sin base, ni las páginas, ni el editor, ni la compra, ni el CSV de Órdenes cam
 2. **Preguntas de inscripción (B8).** Preguntas extra al comprar o inscribirse (los tipos de los
    formularios menos «Foto»; obligatorias u opcionales): propias de un evento (pestaña **Preguntas** de su
    ficha) y generales, que se definen una vez (Eventos → **Roles y preguntas**) y cada evento
-   elige. Las respuestas se guardan con la orden y se ven en la pestaña **Órdenes** (en cada
+   elige (las marcadas «Usar en los eventos nuevos» se eligen solas al crear uno). La pestaña
+   anda también antes de que el evento venda entradas, para dejarlas listas. Las respuestas se guardan con la orden y se ven en la pestaña **Órdenes** (en cada
    compra y, en la vista «Respuestas», una tarjeta por pregunta con barras o la lista de quienes
    escribieron; ver [tickets.md](tickets.md#ventas--órdenes-compras-y-respuestas)) y en su CSV.
 
@@ -119,11 +120,11 @@ personas:
 
 ### Preguntas
 
-| Tabla                  | Qué guarda                                                                 |
-| ---------------------- | -------------------------------------------------------------------------- |
-| `signup_fields`        | cada pregunta; `event_slug` NULL = general; `deleted_at` = borrada (0049)  |
-| `event_signup_general` | qué generales usa cada evento                                              |
-| `order_answers`        | las respuestas de cada orden (JSON `[{ id, label, value }]`), con la orden |
+| Tabla                  | Qué guarda                                                                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `signup_fields`        | cada pregunta; `event_slug` NULL = general; `deleted_at` = borrada (0049); `on_new_events` = general «Usar en los eventos nuevos» (0097) |
+| `event_signup_general` | qué generales usa cada evento                                                                                                            |
+| `order_answers`        | las respuestas de cada orden (JSON `[{ id, label, value }]`), con la orden                                                               |
 
 **Tipos (migración 0084; gorrite, 25/11: «que todos los sistemas de formularios estén completos
 entre sí»).** Los mismos que los formularios menos «Foto»: texto, texto corto, opciones, varias
@@ -201,6 +202,19 @@ Al duplicar un evento (Duplicar, la carga rápida de la agenda, el conector o la
 copia lleva sus preguntas propias (en su orden) y la elección de generales
 (`copyEventSignupFields`), salvo que se destilde «Preguntas de inscripción» en «También copiar»
 ([formularios.md](formularios.md#duplicar-un-evento)).
+
+**«Usar en los eventos nuevos»** (migración 0097). Una casilla de cada pregunta general (Eventos →
+Roles y preguntas). Las marcadas se eligen solas, para todas las entradas, en cada evento que se
+crea: el alta del panel, Duplicar, la carga rápida de la agenda (y el borrador del conector) y la
+importación de la planilla, todos por `setUpNewEvent` (`src/lib/server/eventos/duplicar.js`), que
+corre `addDefaultGeneral` después de copiar: al duplicar, la elección del original queda como
+estaba (con sus tipos de entrada) y se suman las marcadas que no tenía. Después cada evento las
+puede sacar en su pestaña Preguntas. Marcar una no cambia los eventos que ya existen.
+
+**Antes de abrir la venta.** La pestaña Preguntas anda en cualquier evento (con base), aunque
+todavía no venda entradas: las preguntas quedan listas y se hacen cuando abre la venta. Sin tipos
+de entrada todavía, aplican a todas; acotarlas a algunos tipos se puede cuando el evento los tiene.
+El conector de Claude también ([conector-claude.md](conector-claude.md#preguntas-de-compra)).
 
 ### Respuestas para les organizadores
 

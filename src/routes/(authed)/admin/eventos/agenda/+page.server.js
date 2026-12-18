@@ -15,7 +15,7 @@
  * - action `crearBorrador`: un borrador (no listado, «anunciado») en un día, duplicando un evento
  *   (`source`) o de cero (`title`), sin salir de la agenda. Al duplicar, lo del original copia lo
  *   mismo que Duplicar, por el mismo camino (eventos/duplicar.js): la imagen y el lugar al
- *   guardar, y después lo elegido en «También copiar» (`copyFromSource`; sin la elección, lo de
+ *   guardar, y después lo elegido en «También copiar» (`setUpNewEvent`; sin la elección, lo de
  *   siempre: preguntas y encuesta);
  * - action `confirmar`: un borrador pasa a publicado (queda en Actividad).
  */
@@ -33,7 +33,7 @@ import { getDB } from '$lib/server/db';
 import { getEventAdmin, getRepoClient, isMockMode } from '$lib/server/eventos';
 import { saveAgendaRow, saveAgendaRows } from '$lib/server/eventos/agenda.js';
 import { confirmDraft, createQuickDraft, duplicableEvents } from '$lib/server/eventos/drafts.js';
-import { copyFromSource, copyOptionsOrNone, readCopyChoice } from '$lib/server/eventos/duplicar.js';
+import { copyOptionsOrNone, readCopyChoice, setUpNewEvent } from '$lib/server/eventos/duplicar.js';
 import { PathExistsError } from '$lib/server/contenido/cliente.js';
 import { agendaRows } from '$lib/server/eventos/panel.js';
 import { eventTagGroups } from '$lib/utils/adminTags.js';
@@ -213,15 +213,14 @@ export const actions = {
 			}`,
 			detail: { source: field('source') || null, commit: r.commitUrl }
 		});
-		// Lo elegido en «También copiar», por el mismo camino que Duplicar (eventos/duplicar.js).
-		const { warnings } = field('source')
-			? await copyFromSource(db, locals, {
-					source: field('source'),
-					slug: r.slug,
-					by: admin.login,
-					kinds: readCopyChoice(data)
-				})
-			: { warnings: [] };
+		// Lo elegido en «También copiar» y las preguntas generales de los eventos nuevos, por el mismo
+		// camino que Duplicar (eventos/duplicar.js).
+		const { warnings } = await setUpNewEvent(db, locals, {
+			source: field('source') || null,
+			slug: r.slug,
+			by: admin.login,
+			kinds: readCopyChoice(data)
+		});
 		return {
 			draft: {
 				...r,

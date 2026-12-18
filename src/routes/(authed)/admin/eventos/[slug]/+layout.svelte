@@ -55,7 +55,7 @@
 			!SALES_TABS.includes(t.id) ||
 			(t.id === 'ingreso' && data.workshop?.coveredDoor)
 	)
-		// Preguntas de inscripción: con base y venta de entradas.
+		// Preguntas de inscripción: con base (también antes de abrir la venta).
 		.filter((t) => t.id !== 'preguntas' || data.signupFieldsTab)
 		// Los eventos online no tienen control de ingreso (las entradas llevan el link).
 		.filter((t) => !(t.id === 'ingreso' && e.online))

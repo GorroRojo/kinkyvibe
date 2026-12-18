@@ -42,7 +42,7 @@ import {
 import { readVenueChoice } from '$lib/utils/venueChoice.js';
 import { duplicableEvents } from '$lib/server/eventos/drafts.js';
 import {
-	copyFromSource,
+	setUpNewEvent,
 	copyOptionsOrNone,
 	readCopyChoice,
 	sourceLinks
@@ -436,16 +436,15 @@ export const actions = {
 			});
 			if (!venueSaved.ok) warnings.push(venueNotSavedWarning(venueSaved.message));
 			// Al duplicar, lo que vive en la base y no en el archivo del evento y se eligió en
-			// «También copiar» (preguntas, encuesta, formularios, mails; eventos/duplicar.js).
-			if (source) {
-				const copied = await copyFromSource(getDB(platform), locals, {
-					source,
-					slug,
-					by: admin.login,
-					kinds: readCopyChoice(data)
-				});
-				warnings.push(...copied.warnings);
-			}
+			// «También copiar» (preguntas, encuesta, formularios, mails); siempre, las preguntas
+			// generales de los eventos nuevos (eventos/duplicar.js).
+			const setUp = await setUpNewEvent(getDB(platform), locals, {
+				source: source || null,
+				slug,
+				by: admin.login,
+				kinds: readCopyChoice(data)
+			});
+			warnings.push(...setUp.warnings);
 			return {
 				success: true,
 				slug,
