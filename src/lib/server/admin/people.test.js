@@ -127,6 +127,11 @@ describe('personas', () => {
 		expect(seriesLabel('Cine-debate kinky')).toBe('Cine-debate kinky');
 	});
 
+	it('«gastó» resta el reembolso parcial hecho en MP (como «Recaudado»)', () => {
+		const [p] = groupPeople([order({ total: 10000, refunded_amount: 4000 })], events);
+		expect(p.spent).toBe(6000);
+	});
+
 	it('busca sin tildes ni mayúsculas en nombre, email y pronombres', () => {
 		const [p] = groupPeople(
 			[order({ buyer_name: 'Ñandú José', buyer_email: 'x@example.com' })],
