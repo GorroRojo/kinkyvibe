@@ -194,22 +194,21 @@
 		if (f.pay === 'ventas') openFees = openFees.add(f.id);
 		touch();
 	}
-	/** «Todas»: cuentan todas las entradas. @param {Fee} f */
-	function setAllTypes(f) {
-		f.allTypes = true;
+	/** «Todas»: cuentan todas las entradas (o, sin marcar, las que se marquen). @param {Fee} f @param {boolean} on */
+	function setAllTypes(f, on) {
+		f.allTypes = on;
 		account.fees = account.fees;
 		touch();
 	}
 	/**
 	 * Marca o desmarca un tipo de entrada. Al marcarlo, cuánto cuenta sale de los precios de hoy
-	 * (`suggestShare`: un pase cuenta en parte). Sin ninguno marcado, vuelve a «Todas».
+	 * (`suggestShare`: un pase cuenta en parte).
 	 * @param {Fee} f @param {string} typeId
 	 */
 	function toggleType(f, typeId) {
 		const chosen = f.allTypes ? [] : f.types;
 		if (chosen.some((t) => t.id === typeId)) {
 			f.types = chosen.filter((t) => t.id !== typeId);
-			f.allTypes = f.types.length === 0;
 		} else {
 			f.types = [...chosen, { id: typeId, share: suggestShare(data.ticketTypes, chosen, typeId) }];
 			f.allTypes = false;
@@ -786,94 +785,106 @@
 								{/if}
 								{#if f.pay === 'ventas'}
 									<div class="sales">
-										<button
-											type="button"
-											class="summary"
-											aria-expanded={openFees.has(f.id)}
-											on:click={() => toggleOpen(f.id)}>{feeSummary(f, cost)}</button
-										>
-										{#if openFees.has(f.id)}
-											<div class="sentence">
-												Cobra
-												<span class="affix pct"
-													><input
-														class="kv-input"
-														type="number"
-														inputmode="decimal"
-														min="0"
-														max="100"
-														step="0.5"
-														aria-label="Porcentaje de las ventas"
-														bind:value={f.pct}
-														on:input={touch}
-													/><span aria-hidden="true">%</span></span
-												>
-												de las ventas de
-												<span class="type-chips" role="group" aria-label="Qué entradas cuentan">
-													<Chip pressable selected={f.allTypes} on:click={() => setAllTypes(f)}
-														>Todas</Chip
-													>
-													{#each data.ticketTypes as t (t.id)}
-														<Chip
-															pressable
-															selected={!f.allTypes && f.types.some((x) => x.id === t.id)}
-															on:click={() => toggleType(f, t.id)}>{t.name}</Chip
+										{#if !openFees.has(f.id)}
+											<button
+												type="button"
+												class="fee-summary"
+												aria-expanded="false"
+												on:click={() => toggleOpen(f.id)}>{feeSummary(f, cost)}</button
+											>
+										{:else}
+											<div class="fee-editor">
+												<div class="fee-fields">
+													<label class="kv-field">
+														<span>Porcentaje</span>
+														<span class="affix"
+															><input
+																class="kv-input"
+																type="number"
+																inputmode="decimal"
+																min="0"
+																max="100"
+																step="0.5"
+																bind:value={f.pct}
+																on:input={touch}
+															/><span aria-hidden="true">%</span></span
 														>
-													{/each}
-												</span>
-												<span class="keep"
-													>con un mínimo de $
-													<input
-														class="kv-input min"
-														type="number"
-														inputmode="numeric"
-														min="0"
-														step="1"
-														placeholder="0"
-														aria-label="Mínimo (opcional)"
-														bind:value={f.minAmount}
-														on:input={touch}
-													/></span
-												>
-											</div>
-											{#if !f.allTypes}
-												{#each f.types as ft (ft.id)}
-													{#if ft.share !== 100 || priceShare(f, ft.id) !== 100}
-														<p class="pass-share muted small">
-															{typeName(ft.id)} cuenta
-															{#if editingShare === `${f.id}:${ft.id}`}
-																<span class="affix"
-																	><input
-																		class="kv-input"
-																		type="number"
-																		inputmode="decimal"
-																		min="0"
-																		max="100"
-																		step="0.5"
-																		aria-label="Cuánto cuenta cada {typeName(ft.id)}"
-																		value={ft.share}
-																		on:input={(ev) =>
-																			setShare(f, ft.id, Number(ev.currentTarget.value) || 0)}
-																	/><span aria-hidden="true">%</span></span
+													</label>
+													<label class="kv-field">
+														<span>Mínimo (opcional)</span>
+														<input
+															class="kv-input"
+															type="number"
+															inputmode="numeric"
+															min="0"
+															step="1"
+															bind:value={f.minAmount}
+															on:input={touch}
+														/>
+													</label>
+												</div>
+												<div class="fee-types" role="group" aria-labelledby="fee-types-{f.id}">
+													<span id="fee-types-{f.id}" class="group-label">Qué entradas cuentan</span
+													>
+													<Checkbox
+														checked={f.allTypes}
+														on:change={(ev) =>
+															setAllTypes(f, /** @type {HTMLInputElement} */ (ev.target).checked)}
+														>Todas</Checkbox
+													>
+													{#if !f.allTypes}
+														<div class="type-checks">
+															{#each data.ticketTypes as t (t.id)}
+																<Checkbox
+																	checked={f.types.some((x) => x.id === t.id)}
+																	on:change={() => toggleType(f, t.id)}>{t.name}</Checkbox
 																>
-															{:else}
-																{pctText(ft.share)} %
-																<Button
-																	variant="link"
-																	size="small"
-																	on:click={() => (editingShare = `${f.id}:${ft.id}`)}
-																	>cambiar</Button
-																>
+															{/each}
+														</div>
+														{#each f.types as ft (ft.id)}
+															{#if ft.share !== 100 || priceShare(f, ft.id) !== 100}
+																<p class="pass-share muted small">
+																	{typeName(ft.id)} cuenta
+																	{#if editingShare === `${f.id}:${ft.id}`}
+																		<span class="affix"
+																			><input
+																				class="kv-input"
+																				type="number"
+																				inputmode="decimal"
+																				min="0"
+																				max="100"
+																				step="0.5"
+																				aria-label="Cuánto cuenta cada {typeName(ft.id)}"
+																				value={ft.share}
+																				on:input={(ev) =>
+																					setShare(f, ft.id, Number(ev.currentTarget.value) || 0)}
+																			/><span aria-hidden="true">%</span></span
+																		>
+																	{:else}
+																		{pctText(ft.share)} % ·
+																		<Button
+																			variant="link"
+																			size="small"
+																			on:click={() => (editingShare = `${f.id}:${ft.id}`)}
+																			>cambiar</Button
+																		>
+																	{/if}
+																</p>
 															{/if}
-														</p>
+														{/each}
 													{/if}
-												{/each}
-											{/if}
-											<p class="muted small calc">
-												Ventas que cuentan {formatARS(cost?.base ?? 0)} · {pctText(f.pct)} % = {formatARS(
-													cost?.byPct ?? 0
-												)}{cost?.usedMin ? ` → cobra el mínimo ${formatARS(cost.min)}` : ''}
-											</p>
+												</div>
+												<div class="fee-foot">
+													<p class="muted small">
+														Ventas que cuentan {formatARS(cost?.base ?? 0)} · {pctText(f.pct)} % = {formatARS(
+															cost?.byPct ?? 0
+														)}{cost?.usedMin ? ' · cobra el mínimo' : ''}
+													</p>
+													<Button variant="link" size="small" on:click={() => toggleOpen(f.id)}
+														>Listo</Button
+													>
+												</div>
+											</div>
 										{/if}
 									</div>
 								{/if}
@@ -1479,7 +1490,7 @@
 		gap: var(--space-3xs);
 		min-width: 0;
 	}
-	.summary {
+	.fee-summary {
 		all: unset;
 		cursor: pointer;
 		color: var(--muted);
@@ -1487,32 +1498,59 @@
 		text-decoration: underline dotted;
 		text-underline-offset: 0.2em;
 	}
-	.summary:focus-visible {
+	.fee-summary:focus-visible {
 		outline: 2px solid currentColor;
 		outline-offset: 2px;
 	}
-	.sentence {
+	/* Abierta: un panel suave debajo del renglón, con los campos como los del lugar. */
+	.fee-editor {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-xs);
+		padding: var(--space-xs);
+		margin-bottom: var(--space-2xs);
+		border-radius: var(--radius-s);
+		background: var(--surface-2);
+	}
+	.fee-fields {
+		display: grid;
+		gap: var(--space-2xs);
+		/* Las mismas columnas que los campos del lugar (`venue-fields`), sin estirar las dos. */
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+	}
+	.fee-types {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3xs);
+	}
+	.group-label {
+		font-weight: 700;
 		font-size: var(--text-sm);
+	}
+	.type-checks {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
+		gap: var(--space-3xs) var(--space-s);
+	}
+	.fee-foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
 		gap: var(--space-3xs) var(--space-2xs);
 	}
-	.sentence .pct input {
-		width: 4.5rem;
+	.fee-foot p {
+		margin: 0;
 	}
-	.sentence .min {
-		width: 6.5rem;
+	.fee-foot > :global(:last-child) {
+		margin-left: auto;
 	}
-	/* Los chips de los tipos de entrada van sueltos en la frase (cortan donde haga falta). */
-	.type-chips {
-		display: contents;
-	}
-	.keep {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2xs);
-		white-space: nowrap;
+	/* Angosto: un tipo de entrada por renglón (sin uno suelto en el segundo). */
+	@container (max-width: 26rem) {
+		.type-checks {
+			flex-direction: column;
+			align-items: flex-start;
+		}
 	}
 	.pass-share {
 		display: flex;
@@ -1523,9 +1561,6 @@
 	}
 	.pass-share input {
 		width: 4.5rem;
-	}
-	.calc {
-		margin: 0;
 	}
 	.line > :global(:last-child) {
 		grid-area: del;
