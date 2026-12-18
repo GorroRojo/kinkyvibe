@@ -94,7 +94,9 @@ export const EVENT_FIELDS = Object.freeze([
 	'lugar',
 	'estado',
 	'precios',
-	'entradas'
+	'entradas',
+	// Solas, por ./preguntasCompra.js (no pasan por el texto del evento).
+	'preguntas_de_compra'
 ]);
 
 /** Los estados que se eligen desde acá (cancelar, desde el panel). */

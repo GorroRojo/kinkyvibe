@@ -435,9 +435,9 @@ function questionsInput(raw) {
  * Las preguntas que vienen sin `id` toman el de una pregunta de ahora con el mismo texto (así
  * siguen siendo «la misma» en el resumen de las respuestas).
  * @param {Array<Record<string, unknown>>} list
- * @param {Question[]} current
+ * @param {readonly { id: unknown, label: string }[]} current
  */
-function keepIds(list, current) {
+export function keepIds(list, current) {
 	const used = new Set(list.map((q) => q.id).filter(Boolean));
 	return list.map((q) => {
 		if (q.id) return q;
@@ -461,7 +461,7 @@ function checkMessage(r) {
 }
 
 /** Una pregunta en el antes y después. @param {Question} q */
-function questionText(q) {
+export function questionText(q) {
 	const kind = /** @type {Record<string, string>} */ (QUESTION_KIND_LABELS)[q.kind] ?? q.kind;
 	return [
 		`«${q.label}» (${kind}${q.required ? ', obligatoria' : ''})`,
@@ -474,28 +474,29 @@ function questionText(q) {
 }
 
 /**
- * El antes y después de las preguntas, por id.
- * @param {Question[]} before
- * @param {Question[]} after
+ * El antes y después de las preguntas, por id. `text`: cómo se dice cada una (las de compra suman
+ * a qué entradas aplica; ./preguntasCompra.js).
+ * @param {any[]} before
+ * @param {any[]} after
+ * @param {(q: any) => string} [text]
  */
-function questionChanges(before, after) {
+export function questionChanges(before, after, text = questionText) {
 	const changes = [];
 	const old = new Map(before.map((q) => [q.id, q]));
 	after.forEach((q, i) => {
 		const prev = old.get(q.id);
-		if (!prev)
-			changes.push({ campo: `pregunta ${i + 1} (nueva)`, antes: '', despues: questionText(q) });
+		if (!prev) changes.push({ campo: `pregunta ${i + 1} (nueva)`, antes: '', despues: text(q) });
 		else if (JSON.stringify(prev) !== JSON.stringify(q))
 			changes.push({
 				campo: `pregunta ${i + 1}`,
-				antes: questionText(prev),
-				despues: questionText(q)
+				antes: text(prev),
+				despues: text(q)
 			});
 	});
 	const now = new Set(after.map((q) => q.id));
 	for (const q of before) {
 		if (!now.has(q.id))
-			changes.push({ campo: 'pregunta que se saca', antes: questionText(q), despues: '(se saca)' });
+			changes.push({ campo: 'pregunta que se saca', antes: text(q), despues: '(se saca)' });
 	}
 	const kept = before.filter((q) => now.has(q.id)).map((q) => q.id);
 	const order = after.filter((q) => old.has(q.id)).map((q) => q.id);

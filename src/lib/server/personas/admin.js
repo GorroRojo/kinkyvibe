@@ -54,41 +54,17 @@ export async function eventTicketTypes(eventSlug) {
 }
 
 /**
- * Acción «Guardar preguntas» del editor compartido (QuestionEditor;
- * docs/formularios.md): la lista entera en su orden (JSON en `questions`). Las que traen el id de
- * una pregunta de acá se editan si cambiaron, las nuevas se crean y las que ya no están se borran
- * (borrado suave, decisión 0033: se recuperan desde Actividad). Después guarda el orden. Las
- * respuestas ya guardadas no cambian. Las tablas son las de siempre (`signup_fields`).
+ * Valida la lista entera de preguntas como la manda el editor (cada una `{ id?, label,
+ * shortLabel?, kind, required?, options?, help?, low?, high?, min?, max?, perTicket?, scope?,
+ * ticketTypes? }`), con las reglas de siempre. La usan «Guardar preguntas» y el conector de Claude
+ * (src/lib/server/mcp/preguntasCompra.js). El tope de cuántas va aparte.
  *
- * @param {import('@sveltejs/kit').RequestEvent} event
- * @param {string | null} eventSlug
+ * @param {readonly unknown[]} list
+ * @param {readonly string[]} typeIds los tipos de entrada del evento (`[]` para las generales)
+ * @returns {{ ok: true, wanted: { id: number | null, field: Omit<import('$lib/utils/signupFields.js').SignupField, 'id'> }[] }
+ *   | { ok: false, message: string, errors: Record<number, Record<string, string>> }}
  */
-export async function saveFieldsAction(event, eventSlug) {
-	const { admin, db } = await requirePersonasAdmin(event);
-	const form = await event.request.formData();
-	const max = eventSlug === null ? MAX_GENERAL_FIELDS : MAX_EVENT_FIELDS;
-	/** @type {unknown} */
-	let list;
-	try {
-		list = JSON.parse(String(form.get('questions') ?? '[]').slice(0, 200_000));
-	} catch {
-		list = null;
-	}
-	if (!Array.isArray(list)) {
-		return fail(400, { fields: { ok: false, message: 'No se pudieron leer las preguntas.' } });
-	}
-	if (list.length > max) {
-		return fail(400, {
-			fields: {
-				ok: false,
-				message:
-					eventSlug === null
-						? `Hasta ${MAX_GENERAL_FIELDS} preguntas generales.`
-						: `Hasta ${MAX_EVENT_FIELDS} preguntas propias por evento.`
-			}
-		});
-	}
-	const typeIds = (await eventTicketTypes(eventSlug)).map((t) => t.id);
+export function validateFieldList(list, typeIds) {
 	/** @type {Record<number, Record<string, string>>} */
 	const errors = {};
 	/** @type {{ id: number | null, field: Omit<import('$lib/utils/signupFields.js').SignupField, 'id'> }[]} */
@@ -126,16 +102,55 @@ export async function saveFieldsAction(event, eventSlug) {
 			field: { ...def.field, perTicket: scope.perTicket, ticketTypes: scope.ticketTypes }
 		});
 	});
-	if (Object.keys(errors).length) {
-		const n = Object.keys(errors).length;
+	const n = Object.keys(errors).length;
+	if (n)
+		return {
+			ok: false,
+			message: n === 1 ? 'Revisá 1 pregunta.' : `Revisá ${n} preguntas.`,
+			errors
+		};
+	return { ok: true, wanted };
+}
+
+/**
+ * Acción «Guardar preguntas» del editor compartido (QuestionEditor;
+ * docs/formularios.md): la lista entera en su orden (JSON en `questions`). Las que traen el id de
+ * una pregunta de acá se editan si cambiaron, las nuevas se crean y las que ya no están se borran
+ * (borrado suave, decisión 0033: se recuperan desde Actividad). Después guarda el orden. Las
+ * respuestas ya guardadas no cambian. Las tablas son las de siempre (`signup_fields`).
+ *
+ * @param {import('@sveltejs/kit').RequestEvent} event
+ * @param {string | null} eventSlug
+ */
+export async function saveFieldsAction(event, eventSlug) {
+	const { admin, db } = await requirePersonasAdmin(event);
+	const form = await event.request.formData();
+	const max = eventSlug === null ? MAX_GENERAL_FIELDS : MAX_EVENT_FIELDS;
+	/** @type {unknown} */
+	let list;
+	try {
+		list = JSON.parse(String(form.get('questions') ?? '[]').slice(0, 200_000));
+	} catch {
+		list = null;
+	}
+	if (!Array.isArray(list)) {
+		return fail(400, { fields: { ok: false, message: 'No se pudieron leer las preguntas.' } });
+	}
+	if (list.length > max) {
 		return fail(400, {
 			fields: {
 				ok: false,
-				message: n === 1 ? 'Revisá 1 pregunta.' : `Revisá ${n} preguntas.`,
-				errors
+				message:
+					eventSlug === null
+						? `Hasta ${MAX_GENERAL_FIELDS} preguntas generales.`
+						: `Hasta ${MAX_EVENT_FIELDS} preguntas propias por evento.`
 			}
 		});
 	}
+	const typeIds = (await eventTicketTypes(eventSlug)).map((t) => t.id);
+	const checked = validateFieldList(list, typeIds);
+	if (!checked.ok) return fail(400, { fields: checked });
+	const { wanted } = checked;
 	/** @type {{ created: string[], updated: string[], deleted: string[] }} */
 	const done = { created: [], updated: [], deleted: [] };
 	/** @type {number[]} */
