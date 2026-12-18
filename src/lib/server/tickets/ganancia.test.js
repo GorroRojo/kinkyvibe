@@ -48,6 +48,9 @@ async function seed(slug) {
 	// Aprobadas con algo devuelto (reembolso parcial de MP o la diferencia de un pase).
 	const partial = await insertOrder(db, { slug, unitPrice: 10000, surcharge: 210 });
 	await db.prepare('UPDATE orders SET refunded_amount = 3000 WHERE id = ?1').bind(partial).run();
+	// La comisión que informó MP (distinta del recargo): la ganancia resta esta (decisión 0065).
+	const real = await insertOrder(db, { slug, unitPrice: 10000, surcharge: 210 });
+	await db.prepare('UPDATE orders SET mp_fee_amount = 480 WHERE id = ?1').bind(real).run();
 	const back = await insertOrder(db, { slug, unitPrice: 8000, method: 'transferencia' });
 	await db.prepare('UPDATE orders SET refunded_amount = 2500 WHERE id = ?1').bind(back).run();
 }

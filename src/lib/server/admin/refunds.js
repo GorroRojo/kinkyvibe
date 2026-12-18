@@ -14,14 +14,15 @@
  * {@link REFUND_ALL_BATCH} por pedido, una después de otra, en orden de compra. Las demás
  * aprobadas (puerta, carga a mano, transferencia) se listan «para devolver a mano» y no se tocan.
  *
- * Cada monto es lo que queda por devolver de la orden: su `total` menos el reembolso parcial ya
- * hecho desde MP (`refunded_amount`, `orderRevenue` / `REVENUE_SQL` de $lib/utils/salesGoal.js).
+ * Cada monto es lo que queda por devolver de la orden: lo que se pagó (`total` más los extras,
+ * `extras_amount`) menos el reembolso parcial ya hecho desde MP (`refunded_amount`;
+ * `orderLeftToRefund` / `LEFT_TO_REFUND_SQL` de $lib/utils/salesGoal.js).
  * El pedido a MP es el de siempre (reembolso TOTAL, body vacío; MP no deja que lo reembolsado de
  * un pago pase lo pagado); una orden a la que ya no le queda nada no se cuenta ni se pide.
  */
 
 import { getOrder, isValidOrderId, refundOrder } from '$lib/server/tickets/orders.js';
-import { REVENUE_SQL, orderRevenue } from '$lib/utils/salesGoal.js';
+import { LEFT_TO_REFUND_SQL, orderLeftToRefund } from '$lib/utils/salesGoal.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/tickets/orders.js').Order} Order */
@@ -152,7 +153,7 @@ const MP_REFUNDABLE_SQL = `o.status = 'approved' AND COALESCE(o.channel, 'online
 	OR (o.payment_method = 'paypal' AND o.paypal_capture_id IS NOT NULL AND o.paypal_capture_id != ''))`;
 
 /** Las de {@link MP_REFUNDABLE_SQL} a las que les queda algo por devolver (las de «Reembolsar todas»). */
-const MP_REFUND_ALL_SQL = `${MP_REFUNDABLE_SQL} AND ${REVENUE_SQL} > 0`;
+const MP_REFUND_ALL_SQL = `${MP_REFUNDABLE_SQL} AND ${LEFT_TO_REFUND_SQL} > 0`;
 
 /**
  * Lo que mostraría «Reembolsar todas» de un evento: las órdenes que se devuelven por MP (cuántas y
@@ -173,20 +174,20 @@ export async function refundAllPreview(db, eventSlug) {
 		.bind(eventSlug)
 		.all();
 	const orders = /** @type {(Order & { channel?: string | null })[]} */ (results);
-	const mp = orders.filter((o) => isMpRefundable(o) && orderRevenue(o) > 0);
+	const mp = orders.filter((o) => isMpRefundable(o) && orderLeftToRefund(o) > 0);
 	const rest = orders.filter((o) => !isMpRefundable(o));
 	return {
-		mp: { count: mp.length, total: mp.reduce((s, o) => s + orderRevenue(o), 0) },
+		mp: { count: mp.length, total: mp.reduce((s, o) => s + orderLeftToRefund(o), 0) },
 		manual: rest
-			.filter((o) => orderRevenue(o) > 0)
+			.filter((o) => orderLeftToRefund(o) > 0)
 			.map((o) => ({
 				id: o.id,
 				name: o.buyer_name,
 				method: o.payment_method,
 				channel: o.channel ?? 'online',
-				total: orderRevenue(o)
+				total: orderLeftToRefund(o)
 			})),
-		free: rest.filter((o) => o.total === 0).length
+		free: rest.filter((o) => orderLeftToRefund(o) === 0).length
 	};
 }
 
@@ -209,7 +210,7 @@ export async function refundAllPreview(db, eventSlug) {
  *   limit?: number,
  *   onRefunded?: (fresh: Order, before: Order) => Promise<void>
  * }} input `onRefunded`: lo que sigue a cada reembolso hecho (Actividad, mail, lista de espera).
- * En los resultados, `total` es lo que quedaba por devolver de la orden ({@link orderRevenue}).
+ * En los resultados, `total` es lo que quedaba por devolver de la orden ({@link orderLeftToRefund}).
  * @returns {Promise<{
  *   results: { id: string, name: string, total: number, result: RefundResult }[],
  *   after: string | null,
@@ -258,7 +259,7 @@ export async function refundAllBatch({
 			result = 'not-marked';
 		}
 		console.log(`[tickets] reembolsar todas ${eventSlug}: ${order.id} → ${result}`);
-		out.push({ id: order.id, name: order.buyer_name, total: orderRevenue(order), result });
+		out.push({ id: order.id, name: order.buyer_name, total: orderLeftToRefund(order), result });
 	}
 	const last = batch.at(-1) ?? from;
 	/** @type {number | null} */

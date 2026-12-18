@@ -1267,7 +1267,9 @@ async function overCapacity(db, order, capacityOf, now) {
 }
 
 /**
- * Marca una orden para revisar a mano (no pisa una marca que ya tenga).
+ * Marca una orden para revisar a mano (no pisa una marca que ya tenga). No toca `updated_at`: es el
+ * momento de la venta para el panel y el bot, y un cobro doble que llega días después no es una
+ * venta nueva (auditoría de plata 2026-12, R3). `now` queda por compatibilidad.
  *
  * @param {D1Database} db
  * @param {string} orderId
@@ -1279,10 +1281,10 @@ async function overCapacity(db, order, capacityOf, now) {
 export async function flagOrder(db, orderId, reason, detail, now = Date.now()) {
 	const res = await db
 		.prepare(
-			`UPDATE orders SET needs_review = ?2, review_detail = ?3, updated_at = ?4
+			`UPDATE orders SET needs_review = ?2, review_detail = ?3
 			WHERE id = ?1 AND needs_review IS NULL`
 		)
-		.bind(orderId, reason, detail, now)
+		.bind(orderId, reason, detail)
 		.run();
 	return res.meta.changes === 1;
 }
@@ -1309,7 +1311,7 @@ export async function ordersNeedingReview(db, eventSlug) {
 
 /**
  * Une admin ya revisó la orden: se saca la marca (también la de una venta sin conexión que pasó
- * un límite, `offline_review`, migración 0051).
+ * un límite, `offline_review`, migración 0051). Como {@link flagOrder}, no toca `updated_at`.
  *
  * @param {D1Database} db
  * @param {string} orderId
@@ -1318,11 +1320,10 @@ export async function ordersNeedingReview(db, eventSlug) {
 export async function clearReview(db, orderId, now = Date.now()) {
 	const res = await db
 		.prepare(
-			`UPDATE orders SET needs_review = NULL, review_detail = NULL, offline_review = NULL,
-				updated_at = ?2
+			`UPDATE orders SET needs_review = NULL, review_detail = NULL, offline_review = NULL
 			WHERE id = ?1 AND (needs_review IS NOT NULL OR offline_review IS NOT NULL)`
 		)
-		.bind(orderId, now)
+		.bind(orderId)
 		.run();
 	return res.meta.changes === 1;
 }

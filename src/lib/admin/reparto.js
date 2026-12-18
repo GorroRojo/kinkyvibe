@@ -15,6 +15,7 @@
  */
 
 import { formatARS as fmtARS } from '$lib/utils/money.js';
+import { orderMpFee, orderMpFeeEstimated } from '$lib/utils/salesGoal.js';
 
 /** @typedef {import('$lib/server/tickets/orders.js').Order} Order */
 
@@ -28,7 +29,8 @@ import { formatARS as fmtARS } from '$lib/utils/money.js';
  * @prop {number} amount lo cobrado por las entradas (el `total` de las órdenes, con el recargo)
  * @prop {number} extras lo cobrado por los extras (`extras_amount`, a precio de lista; sin recargo:
  *   el recargo de MP de los extras ya está en `total`)
- * @prop {number} mpFee el recargo de Mercado Pago de esas órdenes (se lo queda MP)
+ * @prop {number} mpFee la comisión del medio de pago de esas órdenes: la que cobró Mercado Pago (o
+ *   PayPal) de verdad, o el recargo si no la informó (`orderMpFee`, decisión 0065)
  */
 
 /**
@@ -44,12 +46,16 @@ import { formatARS as fmtARS } from '$lib/utils/money.js';
  * @typedef {object} Income
  * @prop {IncomeRow[]} rows solo las que cobraron algo
  * @prop {number} gross lo cobrado por las entradas (con el recargo de MP de todo, sin los extras)
- * @prop {number} mpFee el recargo de MP (lo pagó quien compró y se lo quedó MP)
+ * @prop {number} mpFee la comisión de MP y PayPal: la que cobraron de verdad (`mp_fee_amount`) o,
+ *   si el pago no la informó, el recargo que pagó quien compró (`orderMpFee`, decisión 0065)
+ * @prop {number} [mpFeeEstimated] la parte de `mpFee` que es el recargo porque el medio de pago no
+ *   informó la comisión. Las fotos de las cuentas cerradas antes de la decisión 0065 no lo tienen:
+ *   ahí `mpFee` era todo el recargo (`cleanIncome` lo deja igual a `mpFee`)
  * @prop {number} fondoUsed lo que cubrió el Fondo con su descuento (`fondo_amount`)
  * @prop {number} fondoContributed lo que se pagó de más para el Fondo (`fondo_contribution`)
  * @prop {number} tickets entradas de las órdenes aprobadas
  * @prop {number} presale lo que pagó la gente por las entradas antes del evento (online y a mano),
- *   sin el recargo de MP ni los aportes al Fondo
+ *   sin la comisión de MP ni los aportes al Fondo
  * @prop {number} door lo mismo, en la puerta
  * @prop {number} extras lo que se pagó por los extras de la compra (online, puerta o a mano), a
  *   precio de lista: sin el recargo de MP (está en `total`) y sin Fondo ni descuento
@@ -101,20 +107,21 @@ const int = (x) => {
 
 /**
  * Lo que entró con un evento, de sus órdenes (`listOrders`). Como el resto del panel: solo las
- * aprobadas. El recargo de MP es el guardado en cada orden pagada con MP (`orderMpFee`,
- * docs/tickets.md, «Meta de venta»). El Fondo, orden por orden: `fondo_amount` (lo que cubrió su
+ * aprobadas. La comisión de MP (o PayPal) es la que cobró de verdad en cada pago, o el recargo si el
+ * pago no la informó (`orderMpFee`, la misma de la meta neta; decisión 0065, docs/tickets.md, «Meta
+ * de venta»): la diferencia entre el recargo y la comisión real queda en la cuenta. El Fondo, orden por orden: `fondo_amount` (lo que cubrió su
  * descuento) y `fondo_contribution` (el aporte de las solidarias), nunca un promedio.
  *
  * Los extras (migración 0077) van aparte: `extras_amount` de cada orden aprobada, en su fuente (la
- * plata entró con el mismo pago) y en `extras`. Su recargo de MP ya está en `total` (y en
- * `surcharge_amount`), así que no se descuenta dos veces. Con `extrasByOrder` (las filas de
+ * plata entró con el mismo pago) y en `extras`. La comisión de MP es de todo el pago (entradas y
+ * extras) y se resta una sola vez, de lo de las entradas (como el recargo, que está en `total`). Con `extrasByOrder` (las filas de
  * `order_extras` por orden), además el detalle por extra. Lo entregado no importa: cuenta lo pagado.
  *
  * Lo devuelto de una orden que sigue aprobada (`refunded_amount`: reembolsos parciales de MP y la
  * diferencia de «Pasar a otro evento», decisión 0062) se resta de lo que entró (`partial` dice
  * cuánto), igual que en «Recaudado» (`REVENUE_SQL`).
  *
- * @param {(Pick<Order, 'status' | 'quantity' | 'total' | 'payment_method' | 'channel' | 'surcharge_amount' | 'fondo_amount' | 'fondo_contribution'> & { id?: string, extras_amount?: number | null, refunded_amount?: number | null })[]} orders
+ * @param {(Pick<Order, 'status' | 'quantity' | 'total' | 'payment_method' | 'channel' | 'surcharge_amount' | 'fondo_amount' | 'fondo_contribution'> & { id?: string, extras_amount?: number | null, refunded_amount?: number | null, mp_fee_amount?: number | null })[]} orders
  * @param {Map<string, { id: string, name: string, price: number, quantity: number }[]>} [extrasByOrder]
  * @returns {Income}
  */
@@ -124,6 +131,7 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 	const out = {
 		gross: 0,
 		mpFee: 0,
+		mpFeeEstimated: 0,
 		fondoUsed: 0,
 		fondoContributed: 0,
 		tickets: 0,
@@ -163,11 +171,9 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 			extras: 0,
 			mpFee: 0
 		};
-		// El recargo (de MP o de PayPal) no es plata del evento: es la comisión del medio de pago.
-		const fee =
-			o.payment_method === 'mercadopago' || o.payment_method === 'paypal'
-				? int(o.surcharge_amount)
-				: 0;
+		// La comisión del medio de pago (MP o PayPal) no es plata del evento: la que cobró de verdad,
+		// o el recargo si el pago no la informó (decisión 0065).
+		const fee = int(orderMpFee(o));
 		const contribution = int(o.fondo_contribution);
 		const quantity = int(o.quantity);
 		// Lo devuelto de una orden que sigue aprobada (`refunded_amount`: un reembolso parcial de MP
@@ -187,10 +193,11 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 		by.set(key, row);
 		out.gross += total - back;
 		out.mpFee += fee;
+		out.mpFeeEstimated += int(orderMpFeeEstimated(o));
 		out.tickets += quantity;
 		out.fondoUsed += int(o.fondo_amount);
 		out.fondoContributed += contribution;
-		// Lo que pagó por las entradas: sin el recargo (de MP) ni el aporte (del Fondo) ni lo devuelto.
+		// Lo que pagó por las entradas: sin la comisión (de MP) ni el aporte (del Fondo) ni lo devuelto.
 		out[part === 'puerta' ? 'door' : 'presale'] += total - fee - contribution - back;
 		out.extras += extras;
 		if (extras > 0 && o.id) {
@@ -225,6 +232,8 @@ export function cleanIncome(raw) {
 		...raw,
 		rows: raw.rows.map((/** @type {any} */ r) => ({ ...r, extras: int(r?.extras) })),
 		extras: int(raw.extras),
+		// Antes de la decisión 0065 la foto restaba el recargo: todo «estimado».
+		mpFeeEstimated: raw.mpFeeEstimated === undefined ? int(raw.mpFee) : int(raw.mpFeeEstimated),
 		extrasLines: Array.isArray(raw.extrasLines) ? raw.extrasLines : [],
 		partial: {
 			orders: int(raw.partial?.orders),
@@ -271,6 +280,22 @@ export function fondoLine(income, fmt) {
 				? `el evento le pasa ${fmt(-net)} al Fondo`
 				: 'quedan a mano';
 	return `Fondo: cubrió ${fmt(income.fondoUsed)} en descuentos − recibió ${fmt(income.fondoContributed)} en aportes = ${result}`;
+}
+
+/**
+ * La nota de la comisión debajo de «Lo que entró» (decisión 0065): la que cobró MP de verdad, con
+ * la parte que es el recargo (MP no la informó); si es todo recargo (o una foto de antes), como
+ * antes.
+ * @param {number} fee `income.mpFee`
+ * @param {number} estimated `income.mpFeeEstimated`
+ * @param {(n: number) => string} [fmt]
+ */
+export function feeNote(fee, estimated, fmt = fmtARS) {
+	if (estimated >= fee)
+		return `Sin el recargo de Mercado Pago (${fmt(fee)}): lo pagó quien compró y se lo quedó MP.`;
+	if (estimated > 0)
+		return `Sin la comisión que cobró Mercado Pago (${fmt(fee)}; ${fmt(estimated)} es el recargo de las compras en las que MP no la informó).`;
+	return `Sin la comisión que cobró Mercado Pago (${fmt(fee)}).`;
 }
 
 /**
@@ -883,7 +908,7 @@ const fmtPct = (x) => String(x).replace('.', ',');
 export function computeAccount(income, data) {
 	const fondo = fondoNet(income);
 	// La base del % del lugar: lo que pagó la gente por las entradas más lo que cubrió el Fondo,
-	// sin los aportes al Fondo ni el recargo de MP («IIBB con fondo» de las planillas).
+	// sin los aportes al Fondo ni la comisión de MP («IIBB con fondo» de las planillas).
 	const ticketIncome = income.presale + income.door + income.fondoUsed;
 	// Los extras (a precio de lista, sin el recargo) suman a los ingresos. Si van al lugar, todo lo
 	// suyo es un gasto del lugar; con `porcentaje`, entran en la base del % del lugar. Una foto de
@@ -963,7 +988,7 @@ export function computeAccount(income, data) {
 			balance: 0
 		});
 	}
-	// La plata cobrada: cada fuente la tiene alguien (sin el recargo de MP: se lo quedó MP), con los
+	// La plata cobrada: cada fuente la tiene alguien (sin la comisión de MP: se la quedó MP), con los
 	// extras de esa fuente (entraron con el mismo pago). Sin elegir, la Caja KV.
 	for (const row of income.rows) {
 		party(data.holders[row.key] || CAJA).held += row.amount + int(row.extras) - row.mpFee;
