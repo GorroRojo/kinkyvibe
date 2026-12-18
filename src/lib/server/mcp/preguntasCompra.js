@@ -138,15 +138,15 @@ function typeIdsOf(raw, types, what) {
 }
 
 /**
- * Una general por su id o su texto.
+ * Una general por su id o su texto (también la usa ./preguntasGenerales.js).
  * @param {unknown} raw
  * @param {readonly import('$lib/server/tickets/signupFields.js').StoredField[]} general
  */
-function findGeneral(raw, general) {
+export function findGeneral(raw, general) {
 	const list = () =>
 		general.length
 			? `Las que hay: ${general.map((g) => `«${g.label}» (${g.id})`).join(', ')}.`
-			: 'Todavía no hay ninguna: se crean en el panel, Eventos › Roles y preguntas.';
+			: 'Todavía no hay ninguna: se crean con `editar_preguntas_generales` o en el panel, Eventos › Roles y preguntas.';
 	const id =
 		typeof raw === 'number' ? raw : /^\d+$/.test(String(raw ?? '').trim()) ? Number(raw) : null;
 	if (id !== null) {

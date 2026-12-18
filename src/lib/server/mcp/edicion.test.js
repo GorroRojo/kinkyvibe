@@ -507,3 +507,91 @@ describe('preguntas de compra (./preguntasCompra.js)', () => {
 		]);
 	});
 });
+
+describe('preguntas generales (./preguntasGenerales.js)', () => {
+	/** @param {Record<string, unknown>} cambios */
+	const ask = (cambios) => ({ operacion: 'editar_preguntas_generales', cambios });
+	/** @param {Awaited<ReturnType<typeof setup>>} s @param {Record<string, unknown>} args */
+	const previewAndApply = async (s, args) => {
+		const p = await s.call('vista_previa', args);
+		expect(p.isError).toBe(false);
+		const { hash, version } = p.structuredContent;
+		const a = await s.call('aplicar', { ...args, hash, version });
+		expect(a.structuredContent.aplicado).toBe(true);
+		return p.structuredContent;
+	};
+
+	it('crea, edita (también «Usar en los eventos nuevos») y saca, como «Guardar preguntas» de Roles y preguntas', async () => {
+		const s = await setup();
+		const fields = await import('$lib/server/tickets/signupFields.js');
+		const created = await previewAndApply(
+			s,
+			ask({
+				crear: [
+					{ pregunta: '¿Cómo te enteraste?', tipo: 'texto', en_eventos_nuevos: true },
+					{ pregunta: '¿Primera vez?', tipo: 'opciones', opciones: ['Sí', 'No'] }
+				]
+			})
+		);
+		expect(created.resumen).toContain('Cambiar las preguntas generales');
+		expect(created.resumen).toMatch(
+			/pregunta general 1 \(nueva\): «¿Cómo te enteraste\?» .*se usa en los eventos nuevos/
+		);
+		expect(created.avisos.join(' ')).toMatch(/se va a sumar sola a cada evento nuevo/);
+		let general = await fields.listGeneralFields(t.db);
+		expect(general.map((f) => [f.label, Boolean(f.onNewEvents)])).toEqual([
+			['¿Cómo te enteraste?', true],
+			['¿Primera vez?', false]
+		]);
+		const [first, second] = general;
+
+		// `leer` y `buscar` muestran el interruptor.
+		const read = await s.call('leer', { nombre: String(first.id), tipo: 'pregunta_general' });
+		expect(read.structuredContent).toMatchObject({
+			id: first.id,
+			pregunta: '¿Cómo te enteraste?',
+			en_eventos_nuevos: true,
+			eventos_que_la_usan: 0
+		});
+		const found = await s.call('buscar', { texto: 'primera vez' });
+		expect(found.structuredContent.resultados).toContainEqual(
+			expect.objectContaining({ tipo: 'pregunta_general', id: second.id, en_eventos_nuevos: false })
+		);
+
+		// Editar: solo lo que se manda; la que un evento usa avisa.
+		await fields.setChosenGeneral(t.db, SLUG, [second.id]);
+		const edited = await previewAndApply(
+			s,
+			ask({
+				editar: [
+					{ general: first.id, en_eventos_nuevos: false },
+					{ general: '¿Primera vez?', obligatoria: true }
+				]
+			})
+		);
+		expect(edited.avisos.join(' ')).toMatch(/«¿Primera vez\?»: 1 evento la usa/);
+		general = await fields.listGeneralFields(t.db);
+		expect(general.map((f) => [f.id, Boolean(f.onNewEvents), f.required])).toEqual([
+			[first.id, false, false],
+			[second.id, false, true]
+		]);
+
+		// Sacar (borrado suave) y la validación del panel.
+		await previewAndApply(s, ask({ borrar: [first.id] }));
+		expect((await fields.listGeneralFields(t.db)).map((f) => f.id)).toEqual([second.id]);
+		const bad = await s.call(
+			'vista_previa',
+			ask({ editar: [{ general: second.id, opciones: [] }] })
+		);
+		expect(bad.content[0].text).toMatch(/Revisá 1 pregunta/);
+		const same = await s.call(
+			'vista_previa',
+			ask({ editar: [{ general: second.id, obligatoria: true }] })
+		);
+		expect(same.content[0].text).toMatch(/Eso ya está así/);
+		const log = await t.db
+			.prepare("SELECT COUNT(*) AS n FROM admin_audit WHERE action = 'signup_field.save'")
+			.first();
+		expect(log?.n).toBe(3);
+	});
+});
