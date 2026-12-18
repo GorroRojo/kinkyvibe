@@ -21,6 +21,7 @@ import {
 	cleanIncome,
 	computeAccount,
 	eventIncome,
+	feeCostText,
 	incomeLabel,
 	shownAccount,
 	yearShares,
@@ -121,10 +122,28 @@ function incomeOut(income) {
 }
 
 /**
+ * Cómo cobra una contratación con un % de las ventas, y cuánto le da (como la página).
+ * @param {import('$lib/admin/reparto.js').Fee} f
+ * @param {ReturnType<typeof computeAccount>['feeCosts'][number] | undefined} cost
+ */
+function feePayOut(f, cost) {
+	if (f.pay !== 'ventas' || !cost) return {};
+	return {
+		cobra: `${f.pct} % de las ventas${f.minAmount ? `, con un mínimo de $ ${f.minAmount}` : ''}`,
+		entradas_que_cuentan: f.allTypes
+			? 'todas'
+			: f.types.map((t) => ({ tipo: t.id, cuenta_el_porcentaje: t.share })),
+		ventas_que_cuentan: cost.base,
+		cuenta: feeCostText(f, cost)
+	};
+}
+
+/**
  * Lo cargado a mano en la cuenta.
  * @param {AccountData} data
+ * @param {ReturnType<typeof computeAccount>} r la cuenta hecha (lo de cada contratación)
  */
-function accountOut(data) {
+function accountOut(data, r) {
 	/** @param {{ paidBy: string, paidAt: string }} p */
 	const paid = (p) =>
 		p.paidBy
@@ -133,9 +152,10 @@ function accountOut(data) {
 	return {
 		lugar: { regla: venueRuleText(data.venue), ...paid(data.venuePayment) },
 		extras_van: EXTRAS_TO[data.extrasTo] ?? data.extrasTo,
-		contrataciones: data.fees.map((f) => ({
+		contrataciones: data.fees.map((f, i) => ({
 			concepto: f.concept,
-			monto: f.amount,
+			monto: r.feeCosts[i]?.amount ?? f.amount,
+			...feePayOut(f, r.feeCosts[i]),
 			...(f.team ? { del_equipo: true, cobra: f.keep === 'cobra' } : {}),
 			...paid(f)
 		})),
@@ -219,6 +239,7 @@ async function eventAccount(ctx, { slug, title }) {
 	const snapshot = /** @type {{ income?: any, data?: any } | null} */ (closing?.snapshot ?? null);
 	const shownIncome = closing ? (cleanIncome(snapshot?.income) ?? income) : income;
 	const data = closing ? cleanAccount(snapshot?.data) : shownAccount(saved?.data, rule);
+	const r = computeAccount(shownIncome, data);
 	const changed =
 		closing &&
 		((snapshot?.income?.gross ?? income.gross) !== income.gross ||
@@ -244,8 +265,8 @@ async function eventAccount(ctx, { slug, title }) {
 					: {}),
 			...(link ? { lugar: link.venue.title } : {}),
 			lo_que_entro: incomeOut(shownIncome),
-			cuenta: accountOut(data),
-			resultado: resultOut(computeAccount(shownIncome, data)),
+			cuenta: accountOut(data, r),
+			resultado: resultOut(r),
 			panel: eventHref(slug, 'gastos')
 		},
 		log: {
@@ -263,7 +284,7 @@ export const ACCOUNTS_DETAIL_TOOL = {
 		description:
 			'Gastos y reparto, como el panel. Con `evento`, su pestaña Gastos: lo que entró (por ' +
 			'fuente, preventa y puerta, el Fondo, los extras, reembolsadas y transferencias sin ' +
-			'confirmar), la cuenta (regla del lugar, contrataciones, otros gastos y quién los pagó, otros ' +
+			'confirmar), la cuenta (regla del lugar, contrataciones con su monto fijo o su % de las ventas, otros gastos y quién los pagó, otros ' +
 			'ingresos, las partes del reparto y quién tiene la plata), y la cuenta hecha: ingresos, ' +
 			'gastos, ganancia, lo de cada parte, la Caja KV y quién le pasa a quién; si está cerrada, la ' +
 			'del cierre. Sin `evento`, Ventas › Cuentas del año (`anio`, por defecto el de hoy): cada ' +

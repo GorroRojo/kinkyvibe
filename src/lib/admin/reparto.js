@@ -60,6 +60,11 @@ import { formatARS as fmtARS } from '$lib/utils/money.js';
  *   (`refunded_amount`: reembolsos parciales de MP y la diferencia de «Pasar a otro evento»), ya
  *   restado de lo de arriba (las fotos de antes no lo tienen)
  * @prop {{ orders: number, amount: number }} awaiting transferencias sin confirmar: no cuentan
+ * @prop {Record<string, number>} [sales] las ventas de cada tipo de entrada (por id): lo que pagó
+ *   la gente (online, a mano y en la puerta, con el descuento de su código) más lo que cubrió el
+ *   Fondo, sin el aporte de las solidarias, el recargo ni lo devuelto; sin los extras. Suman
+ *   `presale + door + fondoUsed`. Para las contrataciones con un % de las ventas (`feeCost`); las
+ *   fotos de antes no lo tienen
  */
 
 const SOURCE_LABELS = /** @type {Record<string, string>} */ ({
@@ -114,7 +119,10 @@ const int = (x) => {
  * diferencia de «Pasar a otro evento», decisión 0062) se resta de lo que entró (`partial` dice
  * cuánto), igual que en «Recaudado» (`REVENUE_SQL`).
  *
- * @param {(Pick<Order, 'status' | 'quantity' | 'total' | 'payment_method' | 'channel' | 'surcharge_amount' | 'fondo_amount' | 'fondo_contribution'> & { id?: string, extras_amount?: number | null, refunded_amount?: number | null })[]} orders
+ * Las ventas de cada tipo de entrada (`sales`, por `ticket_type`) son lineales como el resto: la
+ * ganancia (ganancia.js) las suma en SQL agrupando también por tipo.
+ *
+ * @param {(Pick<Order, 'status' | 'quantity' | 'total' | 'payment_method' | 'channel' | 'surcharge_amount' | 'fondo_amount' | 'fondo_contribution'> & { id?: string, ticket_type?: string | null, extras_amount?: number | null, refunded_amount?: number | null })[]} orders
  * @param {Map<string, { id: string, name: string, price: number, quantity: number }[]>} [extrasByOrder]
  * @returns {Income}
  */
@@ -136,6 +144,8 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 	};
 	/** @type {Map<string, ExtraIncome>} */
 	const lines = new Map();
+	/** @type {Record<string, number>} */
+	const sales = {};
 	for (const o of orders) {
 		const total = int(o.total);
 		const extras = Math.max(0, int(o.extras_amount));
@@ -192,6 +202,8 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 		out.fondoContributed += contribution;
 		// Lo que pagó por las entradas: sin el recargo (de MP) ni el aporte (del Fondo) ni lo devuelto.
 		out[part === 'puerta' ? 'door' : 'presale'] += total - fee - contribution - back;
+		const type = String(o.ticket_type ?? '');
+		sales[type] = (sales[type] ?? 0) + total - fee - contribution - back + int(o.fondo_amount);
 		out.extras += extras;
 		if (extras > 0 && o.id) {
 			for (const x of extrasByOrder.get(o.id) ?? []) {
@@ -209,7 +221,7 @@ export function eventIncome(orders, extrasByOrder = new Map()) {
 	const rows = [...by.values()]
 		.filter((r) => r.amount + r.extras > 0)
 		.sort((a, b) => rank(order, a.key) - rank(order, b.key));
-	return { rows, ...out, extrasLines: [...lines.values()] };
+	return { rows, ...out, extrasLines: [...lines.values()], sales };
 }
 
 /**
@@ -408,8 +420,16 @@ export function venueCost(rule, base) {
 /**
  * Una contratación (monitore, fotografe, técnica…). Si es del equipo de KV, `keep` dice si cobra
  * (`cobra`) o lo deja en la caja (`caja`).
- * @typedef {Payment & { id: string, concept: string, amount: number, team: boolean, keep: 'cobra' | 'caja' }} Fee
+ *
+ * Cobra un monto fijo (`pay: 'fijo'`, `amount`) o un % de las ventas (`pay: 'ventas'`, `pct`),
+ * nunca menos que `minAmount` (0: sin mínimo), como el lugar con `porcentaje_minimo`. Las ventas
+ * que cuentan: las de todos los tipos de entrada (`allTypes`) o solo las de `types`, cada uno con
+ * su parte (`share`, en %: un pase que cubre otros bloques cuenta en parte). Ver `feeCost`.
+ * @typedef {Payment & { id: string, concept: string, amount: number, team: boolean, keep: 'cobra' | 'caja', pay: FeePay, pct: number, minAmount: number, allTypes: boolean, types: FeeType[] }} Fee
  */
+
+/** @typedef {'fijo' | 'ventas'} FeePay */
+/** @typedef {{ id: string, share: number }} FeeType */
 
 /** @typedef {Payment & { id: string, concept: string, amount: number }} Expense */
 
@@ -672,6 +692,119 @@ export function usualParts(parts, makeId, productionPct = USUAL_PRODUCTION_PCT) 
 }
 
 /**
+ * Una contratación limpia. Las guardadas antes del % de las ventas cobran un monto fijo.
+ * @param {any} f
+ * @returns {Fee}
+ */
+function cleanFee(f) {
+	/** @type {FeeType[]} */
+	const types = [];
+	for (const t of (Array.isArray(f?.types) ? f.types : []).slice(0, 50)) {
+		const typeId = str(t?.id);
+		if (typeId && !types.some((x) => x.id === typeId)) {
+			types.push({ id: typeId, share: t?.share == null ? 100 : pct(t.share) });
+		}
+	}
+	return {
+		id: id(f?.id),
+		concept: str(f?.concept),
+		amount: int(nonNeg(f?.amount)),
+		team: f?.team === true,
+		keep: f?.keep === 'caja' ? 'caja' : 'cobra',
+		pay: f?.pay === 'ventas' ? 'ventas' : 'fijo',
+		pct: Math.min(100, Math.round(nonNeg(f?.pct) * 100) / 100),
+		minAmount: int(nonNeg(f?.minAmount)),
+		allTypes: f?.allTypes !== false,
+		types,
+		paidBy: str(f?.paidBy),
+		paidAt: date(f?.paidAt)
+	};
+}
+
+/**
+ * Una contratación nueva, de monto fijo, con lo que falta completado.
+ * @param {Partial<Fee> & { id: string }} f
+ * @returns {Fee}
+ */
+export function newFee(f) {
+	return cleanFee({ concept: '', amount: 0, ...f });
+}
+
+/**
+ * Las ventas que cuentan para una contratación con un % de las ventas: todas (lo mismo que la base
+ * del lugar sin extras: `presale + door + fondoUsed`) o las de los tipos elegidos, cada uno con su
+ * parte. Se redondea al peso una sola vez, al final.
+ *
+ * @param {Pick<Fee, 'allTypes' | 'types'>} fee
+ * @param {Pick<Income, 'presale' | 'door' | 'fondoUsed' | 'sales'>} income
+ * @returns {number | null} `null` si no se puede saber (una foto sin ventas por tipo)
+ */
+export function feeSales(fee, income) {
+	if (fee.allTypes) return int(income.presale) + int(income.door) + int(income.fondoUsed);
+	if (!income.sales) return null;
+	const sales = income.sales;
+	return Math.round(fee.types.reduce((s, t) => s + ((sales[t.id] ?? 0) * t.share) / 100, 0));
+}
+
+/**
+ * Lo que cobra una contratación: su monto fijo o, con `pay: 'ventas'`, lo mayor entre su % de las
+ * ventas que cuentan y su mínimo (la misma cuenta que el lugar, `venueCost`). Si no se pueden saber
+ * las ventas por tipo (una foto vieja), el monto guardado.
+ *
+ * @param {Fee} fee
+ * @param {Pick<Income, 'presale' | 'door' | 'fondoUsed' | 'sales'>} income
+ * @returns {{ amount: number, base: number, byPct: number, min: number, usedMin: boolean }}
+ */
+export function feeCost(fee, income) {
+	const fixed = { amount: fee.amount, base: 0, byPct: 0, min: 0, usedMin: false };
+	if (fee.pay !== 'ventas') return fixed;
+	const base = feeSales(fee, income);
+	if (base === null) return fixed;
+	const rule = {
+		kind: /** @type {const} */ ('porcentaje_minimo'),
+		pct: fee.pct,
+		minAmount: fee.minAmount
+	};
+	return { ...venueCost(rule, base), base };
+}
+
+/**
+ * «35 % de $ 76.875 = $ 26.906; cobra el mínimo» (cómo se calculó lo de una contratación con un %
+ * de las ventas).
+ * @param {Pick<Fee, 'pct'>} fee
+ * @param {ReturnType<typeof feeCost>} cost
+ * @param {(n: number) => string} [fmt]
+ */
+export function feeCostText(fee, cost, fmt = fmtARS) {
+	const text = `${fmtPct(fee.pct)} % de ${fmt(cost.base)} = ${fmt(cost.byPct)}`;
+	return cost.usedMin ? `${text}; cobra el mínimo` : text;
+}
+
+/**
+ * La parte sugerida de un tipo de entrada que se marca, según los precios de hoy: si ya cuentan
+ * enteros otros tipos (por ejemplo, el taller), es un pase que cubre también otros bloques, y
+ * cuenta en proporción a su precio: los enteros sobre los enteros más los que no cuentan y son más
+ * baratos que él (los otros bloques del pase). Un taller a $ 25.000 y otro bloque a $ 15.000: el
+ * pase cuenta 25 / (25 + 15) = 62,5 %. Si no, 100 %.
+ *
+ * @param {{ id: string, price: number }[]} ticketTypes
+ * @param {FeeType[]} chosen los tipos ya marcados
+ * @param {string} typeId el que se marca
+ */
+export function suggestShare(ticketTypes, chosen, typeId) {
+	const price = (/** @type {string} */ x) => int(ticketTypes.find((t) => t.id === x)?.price);
+	const own = price(typeId);
+	const whole = chosen
+		.filter((t) => t.id !== typeId && t.share >= 100)
+		.reduce((s, t) => s + price(t.id), 0);
+	const others = ticketTypes
+		.filter((t) => t.id !== typeId && !chosen.some((c) => c.id === t.id) && int(t.price) < own)
+		.reduce((s, t) => s + int(t.price), 0);
+	if (whole <= 0 || others <= 0) return 100;
+	return pct((whole * 100) / (whole + others));
+}
+
+/**
  * Una cuenta limpia (lo que manda la página, o lo leído de la base). Saca lo que no va, recorta
  * textos y listas, y completa lo que falta. Una cuenta guardada con el reparto de antes (sin
  * `parts`) pasa a partes (`legacyParts`).
@@ -704,14 +837,7 @@ export function cleanAccount(raw) {
 				? 'porcentaje'
 				: 'reparto',
 		venuePayment: payment(r.venuePayment),
-		fees: list(r.fees).map((f) => ({
-			id: id(f?.id),
-			concept: str(f?.concept),
-			amount: int(nonNeg(f?.amount)),
-			team: f?.team === true,
-			keep: f?.keep === 'caja' ? 'caja' : 'cobra',
-			...payment(f)
-		})),
+		fees: list(r.fees).map(cleanFee),
 		expenses: list(r.expenses).map((x) => ({
 			id: id(x?.id),
 			concept: str(x?.concept),
@@ -894,7 +1020,11 @@ export function computeAccount(income, data) {
 	const otherIncome = data.otherIncome.reduce((s, x) => s + x.amount, 0);
 	const totalIncome = ticketIncome + extras + otherIncome;
 	const venue = venueCost(data.venue, venueBase);
-	const fees = data.fees.filter((f) => f.amount > 0);
+	// Lo de cada contratación (en el orden de `data.fees`): su monto fijo o su % de las ventas.
+	const feeCosts = data.fees.map((f) => feeCost(f, income));
+	const fees = data.fees
+		.map((f, i) => ({ ...f, amount: feeCosts[i].amount }))
+		.filter((f) => f.amount > 0);
 	const expenses = data.expenses.filter((x) => x.amount > 0);
 	const feesTotal = fees.reduce((s, f) => s + f.amount, 0);
 	const expensesTotal = expenses.reduce((s, x) => s + x.amount, 0);
@@ -996,6 +1126,7 @@ export function computeAccount(income, data) {
 		totalIncome,
 		venue,
 		venueTotal,
+		feeCosts,
 		feesTotal,
 		feesToCaja,
 		expensesTotal,
@@ -1045,6 +1176,22 @@ export function settleUp(parties) {
 		if (gets[j].left === 0) j++;
 	}
 	return out;
+}
+
+/**
+ * La cuenta como se guarda en la foto del cierre: cada contratación con un % de las ventas lleva en
+ * `amount` lo que cobró al cerrar (las ventas por tipo también quedan en la foto, en `income.sales`).
+ * @param {AccountData} data
+ * @param {ReturnType<typeof computeAccount>} result
+ * @returns {AccountData}
+ */
+export function closingData(data, result) {
+	return {
+		...data,
+		fees: data.fees.map((f, i) =>
+			f.pay === 'ventas' ? { ...f, amount: result.feeCosts[i]?.amount ?? f.amount } : f
+		)
+	};
 }
 
 /**

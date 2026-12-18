@@ -6,7 +6,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { insertOrder } from '$lib/server/admin/testRows.js';
-import { computeAccount, emptyAccount, eventIncome, shownAccount } from '$lib/admin/reparto.js';
+import {
+	computeAccount,
+	emptyAccount,
+	eventIncome,
+	newFee,
+	shownAccount
+} from '$lib/admin/reparto.js';
 import { eventProfit } from '$lib/admin/ganancia.js';
 import { listOrders } from './orders.js';
 import { closeAccount, getVenueRule, saveAccount, saveVenueRule } from './cuentas.js';
@@ -50,6 +56,14 @@ async function seed(slug) {
 	await db.prepare('UPDATE orders SET refunded_amount = 3000 WHERE id = ?1').bind(partial).run();
 	const back = await insertOrder(db, { slug, unitPrice: 8000, method: 'transferencia' });
 	await db.prepare('UPDATE orders SET refunded_amount = 2500 WHERE id = ?1').bind(back).run();
+	// Un pase (otro tipo de entrada): cuenta en parte para una contratación con un % de las ventas.
+	await insertOrder(db, {
+		slug,
+		type: 'pase',
+		unitPrice: 20000,
+		fondoAmount: 4000,
+		surcharge: 300
+	});
 }
 
 describe('profitsQuery', () => {
@@ -61,6 +75,20 @@ describe('profitsQuery', () => {
 			venue: { kind: /** @type {const} */ ('porcentaje'), pct: 20 },
 			expenses: [
 				{ id: 'x', concept: 'Luces', amount: 15000, paidBy: '', paidAt: '', keep: 'cobra' }
+			],
+			// Una contratación con un % de las ventas de algunos tipos (la suma en SQL va por tipo).
+			fees: [
+				newFee({
+					id: 'f',
+					concept: 'Persona de prueba',
+					pay: 'ventas',
+					pct: 35,
+					allTypes: false,
+					types: [
+						{ id: 'general', share: 100 },
+						{ id: 'pase', share: 62.5 }
+					]
+				})
 			]
 		};
 		const r = await saveAccount(t.db, { slug: 'uno', data: account, version: 0, by: 'admin' });
@@ -76,6 +104,7 @@ describe('profitsQuery', () => {
 		const uno = profits.get('uno');
 		const income = eventIncome(await listOrders(t.db, 'uno'));
 		expect(uno?.amount).toBe(computeAccount(income, account).profit);
+		expect(computeAccount(income, account).feesTotal).toBeGreaterThan(0);
 		expect(uno?.noExpenses).toBe(false);
 		expect(uno?.venueDefault).toBe(false);
 		expect(uno?.closed).toBe(false);
