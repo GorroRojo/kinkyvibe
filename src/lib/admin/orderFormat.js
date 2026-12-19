@@ -23,6 +23,16 @@ export const ORDER_STATUS_TONE = /** @type {Record<string, 'ok' | 'warn' | 'bad'
 	expired: 'neutral'
 });
 
+/**
+ * El estado de una orden para mostrar: una reembolsada que se donó al Fondo (decisión 0071) dice
+ * «Donada al Fondo».
+ * @param {{ status: string, donatedAt?: number | null }} o
+ */
+export function orderStatusLabel(o) {
+	if (o.status === 'refunded' && o.donatedAt) return 'Donada al Fondo';
+	return ORDER_STATUS[o.status] ?? o.status;
+}
+
 export const PAYMENT_METHOD = /** @type {Record<string, string>} */ ({
 	mercadopago: 'Mercado Pago',
 	paypal: 'PayPal',

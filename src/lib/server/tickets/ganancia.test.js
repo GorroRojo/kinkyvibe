@@ -85,6 +85,17 @@ async function seed(slug) {
 			.bind(id, amount, fee, refunded)
 			.run();
 	}
+	// Una donada al Fondo (decisión 0071): no suma a la ganancia ni a las ventas por tipo.
+	const donated = await insertOrder(db, {
+		slug,
+		unitPrice: 10000,
+		surcharge: 210,
+		status: 'refunded'
+	});
+	await db
+		.prepare('UPDATE orders SET donated_at = 1, donated_amount = 10000 WHERE id = ?1')
+		.bind(donated)
+		.run();
 }
 
 describe('profitsQuery', () => {

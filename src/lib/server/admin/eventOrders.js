@@ -82,6 +82,8 @@ export async function eventOrderRows(db, slug, config, now = Date.now()) {
 		// Lo cobrado aparte con «Cobrar la diferencia» (los cobros aprobados menos lo devuelto de
 		// ellos; migración 0090): «Reembolsar…» lo devuelve por MP aparte (charges.js).
 		chargedAmount: o.status === 'approved' ? Number(o.charged_amount ?? 0) : 0,
+		// Su comisión de MP (para lo que va al Fondo en «Donar al Fondo…»).
+		chargedFee: o.status === 'approved' ? Number(o.charged_fee_amount ?? 0) : 0,
 		mpFee:
 			o.payment_method === 'mercadopago' || o.payment_method === 'paypal'
 				? (o.mp_fee_amount ?? null)
@@ -106,6 +108,10 @@ export async function eventOrderRows(db, slug, config, now = Date.now()) {
 		confirmedBy: o.confirmed_by,
 		refundedAt: o.refunded_at ?? null,
 		refundedBy: o.refunded_by ?? null,
+		// Donada al Fondo (decisión 0071): cuándo, quién (vacío: quien compró) y cuánto fue al Fondo.
+		donatedAt: o.donated_at ?? null,
+		donatedBy: o.donated_by ?? null,
+		donatedAmount: o.donated_amount ?? null,
 		// «Facturada» (solo admins; invoiced.js): si es para facturar y cuándo se marcó.
 		toInvoice: countsForInvoicing(o),
 		invoicedAt: o.invoiced_at ?? null,

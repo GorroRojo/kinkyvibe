@@ -463,6 +463,16 @@
 								: 'transferencias sin confirmar'} ({formatARS(income.awaiting.amount)}).{/if}
 					</p>
 				{/if}
+				{#if income.donated?.orders}
+					<p class="muted small">
+						{income.donated.orders}
+						{income.donated.orders === 1 ? 'compra donada' : 'compras donadas'} al Fondo ({formatARS(
+							income.donated.amount
+						)}): {income.donated.orders === 1
+							? 'no es un ingreso del evento, va'
+							: 'no son ingresos del evento, van'} en los aportes al Fondo.
+					</p>
+				{/if}
 				{#if result.extras}
 					<h3 class="sub">Extras</h3>
 					<p class="muted small">

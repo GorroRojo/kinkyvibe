@@ -46,7 +46,13 @@ import {
 	validatePassInput
 } from '$lib/server/tickets/pass.js';
 import { dniQueryDigits } from '$lib/admin/orderFormat.js';
-import { cancelTransfer, getOrder, updateBuyerEmail } from '$lib/server/tickets/orders.js';
+import {
+	cancelTransfer,
+	donateOrder,
+	getOrder,
+	updateBuyerEmail
+} from '$lib/server/tickets/orders.js';
+import { afterDonation } from '$lib/server/tickets/donation.js';
 import { isSuppressed } from '$lib/server/email/suppressions.js';
 import { normalizeBuyerEmail } from '$lib/utils/ticketBuyer.js';
 import {
@@ -754,6 +760,36 @@ export const eventTicketActions = {
 		}
 		return fail(409, {
 			refund: { ok: false, message: `No se pudo marcar ${ref} como reembolsada.` }
+		});
+	},
+
+	// «Donar al Fondo…» (decisión 0071): como un reembolso (las entradas quedan anuladas y se libera
+	// el cupo), sin devolver nada: lo pagado, sin la comisión de MP, queda como aporte al Fondo.
+	// Solo admins; queda en Actividad (`order.donate`) y le sale un mail a quien compró.
+	donate: async ({ locals, url, params, platform, request, fetch }) => {
+		const admin = requireAdmin(locals, url);
+		const db = getDB(platform);
+		if (!db) return fail(503, { donate: { ok: false, message: 'Sin base de datos.' } });
+		const orderId = String((await request.formData()).get('order') ?? '');
+		const ref = orderReference(orderId);
+		const r = await donateOrder(db, { orderId, eventSlug: params.slug, by: admin.login });
+		if (r.result === 'not-found') {
+			return fail(404, { donate: { ok: false, message: 'No encontramos esa orden.' } });
+		}
+		if (r.result === 'donated' && r.order) {
+			await afterDonation({ db, locals, platform, url, fetch, order: r.order });
+			return {
+				donate: {
+					ok: true,
+					message: `${ref} donada al Fondo (${formatARS(Number(r.order.donated_amount) || 0)}): se liberó el cupo, las entradas quedaron anuladas y le avisamos a ${r.order.buyer_email}.`
+				}
+			};
+		}
+		if (r.result === 'already') {
+			return { donate: { ok: true, message: `${ref} ya estaba donada al Fondo.` } };
+		}
+		return fail(409, {
+			donate: { ok: false, message: `${ref} no está aprobada: no hay nada que donar.` }
 		});
 	},
 
