@@ -62,8 +62,10 @@ Para el porcentaje de fondo.kinkyvibe.ar (issue #265). Pedido de servidor a serv
   publicaciones y las «Una vez» del Fondo. Las reembolsadas no cuentan (ya no están aprobadas), así
   que el total de un mes cerrado puede bajar. Es la misma definición del panel
   (`FONDO_TIP_WHERE` / `fondoTipTotals`).
-- **Respuesta:** `{ "total": <ARS>, "count": <n>, "month": "<mes>", "updatedAt": "<ISO>" }`, sin
-  nombres, mails, mensajes ni ids de pago. `Cache-Control: private, max-age=300`.
+- **Respuesta:**
+  `{ "total": <ARS>, "count": <n>, "month": "<mes>", "updatedAt": "<ISO>", "aportes_entradas": { "ars": <ARS>, "count": <n> }, "donadas": { "ars": <ARS>, "count": <n> } }`
+  (más `paypal`, abajo), sin nombres, mails, mensajes ni ids de pago ni de órdenes.
+  `Cache-Control: private, max-age=300`.
 - Si la base falla: `503` sin cuerpo (el Fondo usa el último valor que tenía).
 - **No depende de `propinas_fondo`:** las propinas de las publicaciones ya van todas al Fondo, así
   que el total sirve aunque el formulario `?de=fondo` esté apagado, y el endpoint es de solo
@@ -73,6 +75,23 @@ Para el porcentaje de fondo.kinkyvibe.ar (issue #265). Pedido de servidor a serv
   propinas al Fondo con PayPal aprobadas en ese mes Fondo (sin ninguna: ceros). `total` y `count`
   siguen siendo **solo de Mercado Pago**, exactamente como antes: el Fondo suma `paypal.ars` por su
   cuenta. Apagado, la respuesta no trae `paypal`. Ver abajo.
+- **Lo que mandan las entradas, aparte** (issue #878; decisiones
+  [0044](decisiones/0044-reglas-de-la-venta-de-entradas.md) y
+  [0071](decisiones/0071-donar-una-entrada-al-fondo.md)): siempre van las dos partes, en ceros si
+  no hay nada. Solo suman: lo que el Fondo cubre en las entradas (`fondo_amount`) nunca se resta.
+  La cuenta está en `fondoOrderTotals`, con la definición de «Aportes al fondo» del panel
+  (`FONDO_CONTRIBUTION_SQL`).
+  - `aportes_entradas`: el aporte de las entradas solidarias / Sugar (`orders.fondo_contribution`)
+    de las órdenes **aprobadas** con aporte, por su **fecha de compra** (`orders.created_at`; gorrite,
+    #878): una compra del 20/10 para un evento del 10/11 suma en el mes Fondo de octubre. Es
+    distinto de «Ventas por mes» del panel, que cuenta el mes del evento ([panel.md](panel.md)), y
+    no usa `updated_at` (cambia al pasar la compra a otro evento). Una reembolsada no cuenta (el
+    total de un mes cerrado puede bajar, como con las propinas).
+  - `donadas`: las compras donadas con «Donar al Fondo» (orden `refunded` con `donated_at`), por
+    `donated_at`, con `donated_amount`. Una donada no está aprobada, así que su aporte de entrada
+    solidaria no cuenta también en `aportes_entradas`: va una sola vez, acá.
+  - **kv-fondo tiene que sumar `aportes_entradas.ars + donadas.ars`** a su total del mes, igual que
+    suma `paypal.ars`. `total` y `count` no cambian.
 
 ## PayPal: cotización, ajuste y retiros
 
