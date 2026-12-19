@@ -26,9 +26,12 @@
 		computeAccount,
 		extraIncomeText,
 		feeNote,
+		feeSummaryText,
 		fondoLine,
+		newFee,
 		newPart,
 		partNames,
+		suggestShare,
 		usualParts,
 		USUAL_PRODUCTION_PCT
 	} from '$lib/admin/reparto.js';
@@ -41,7 +44,7 @@
 	/** @typedef {import('$lib/admin/reparto.js').AccountData} AccountData */
 
 	const PRESETS = ['Materiales', 'Transporte', 'Difusión', 'Comida y bebida', 'Limpieza'];
-	// Los roles que se contratan con un pago fijo (gorrite, Mesa 5/11): suman una contratación.
+	// Los roles que se contratan (gorrite, Mesa 5/11): suman una contratación.
 	const FEE_PRESETS = ['Monitorea', 'Anfitrione', 'Fotografía', 'Técnica'];
 	const LOSS_OPTIONS = [
 		{ value: 'marcadas', label: 'Solo las marcadas' },
@@ -171,12 +174,67 @@
 	}
 	/** @param {string} concept */
 	function addFee(concept = '') {
-		account.fees = [
-			...account.fees,
-			{ id: newId(), concept, amount: 0, team: false, keep: 'cobra', paidBy: '', paidAt: '' }
-		];
+		account.fees = [...account.fees, newFee({ id: newId(), concept })];
 		touch();
 	}
+	/** @typedef {import('$lib/admin/reparto.js').Fee} Fee */
+	// Las contrataciones con un % de las ventas abiertas para editar (solo en la página).
+	/** @type {Set<string>} */
+	let openFees = new Set();
+	// La parte de un pase que se está cambiando a mano (`id de la contratación:id del tipo`).
+	let editingShare = '';
+	/** @param {string} id */
+	function toggleOpen(id) {
+		if (openFees.has(id)) openFees.delete(id);
+		else openFees.add(id);
+		openFees = openFees;
+	}
+	/** Al elegir «% de las ventas», se abre para completarla. @param {Fee} f */
+	function pickPay(f) {
+		if (f.pay === 'ventas') openFees = openFees.add(f.id);
+		touch();
+	}
+	/** «Todas»: cuentan todas las entradas (o, sin marcar, las que se marquen). @param {Fee} f @param {boolean} on */
+	function setAllTypes(f, on) {
+		f.allTypes = on;
+		account.fees = account.fees;
+		touch();
+	}
+	/**
+	 * Marca o desmarca un tipo de entrada. Al marcarlo, cuánto cuenta sale de los precios de hoy
+	 * (`suggestShare`: un pase cuenta en parte).
+	 * @param {Fee} f @param {string} typeId
+	 */
+	function toggleType(f, typeId) {
+		const chosen = f.allTypes ? [] : f.types;
+		if (chosen.some((t) => t.id === typeId)) {
+			f.types = chosen.filter((t) => t.id !== typeId);
+		} else {
+			f.types = [...chosen, { id: typeId, share: suggestShare(data.ticketTypes, chosen, typeId) }];
+			f.allTypes = false;
+		}
+		account.fees = account.fees;
+		touch();
+	}
+	/** @param {Fee} f @param {string} typeId @param {number} share */
+	function setShare(f, typeId, share) {
+		f.types = f.types.map((t) => (t.id === typeId ? { ...t, share } : t));
+		account.fees = account.fees;
+		touch();
+	}
+	/** Lo que cuenta un tipo según los precios de hoy. @param {Fee} f @param {string} typeId */
+	const priceShare = (f, typeId) =>
+		suggestShare(
+			data.ticketTypes,
+			f.types.filter((t) => t.id !== typeId),
+			typeId
+		);
+	/** «62,5». @param {number} n */
+	const pctText = (n) => String(n).replace('.', ',');
+	/** @param {string} id */
+	const typeName = (id) => data.ticketTypes.find((t) => t.id === id)?.name ?? id;
+	/** El resumen debajo del nombre. @param {Fee} f @param {{ usedMin: boolean } | undefined} cost */
+	const feeSummary = (f, cost) => feeSummaryText(f, cost, typeName);
 	function addOtherIncome() {
 		account.otherIncome = [
 			...account.otherIncome,
@@ -674,8 +732,8 @@
 
 				<h3 class="sub">Contrataciones</h3>
 				<p class="muted small">
-					Quien cobra un monto fijo: monitorea, anfitrione, fotografía, técnica. Si es del equipo de
-					KV, elegí si cobra o lo deja en la caja.
+					Quien cobra un monto fijo o un % de las ventas: monitorea, anfitrione, fotografía,
+					técnica. Si es del equipo de KV, elegí si cobra o lo deja en la caja.
 				</p>
 				{#if !closed}
 					<div class="presets" role="group" aria-label="Agregar una contratación">
@@ -687,7 +745,8 @@
 				{#if account.fees.length}
 					<ul class="lines">
 						{#each account.fees as f, i (f.id)}
-							<li class="line fee">
+							{@const cost = result.feeCosts[i]}
+							<li class="line fee" class:ventas={f.pay === 'ventas'}>
 								<label class="kv-field concept">
 									<span class="visually-hidden">Quién y qué, contratación {i + 1}</span>
 									<input
@@ -697,20 +756,138 @@
 										placeholder="Ej.: Monitorea: Lu"
 									/>
 								</label>
-								<label class="kv-field amount">
+								<label class="kv-field kind">
 									<span class="visually-hidden"
-										>Monto de {f.concept || `la contratación ${i + 1}`}</span
+										>Cómo cobra {f.concept || `la contratación ${i + 1}`}</span
 									>
-									<input
-										class="kv-input"
-										type="number"
-										inputmode="numeric"
-										min="0"
-										step="1"
-										bind:value={f.amount}
-										on:input={touch}
-									/>
+									<select class="kv-input" bind:value={f.pay} on:change={() => pickPay(f)}>
+										<option value="fijo">Monto fijo</option>
+										<option value="ventas">% de las ventas</option>
+									</select>
 								</label>
+								{#if f.pay === 'ventas'}
+									<strong class="amount num computed">{formatARS(cost?.amount ?? 0)}</strong>
+								{:else}
+									<label class="kv-field amount">
+										<span class="visually-hidden"
+											>Monto de {f.concept || `la contratación ${i + 1}`}</span
+										>
+										<input
+											class="kv-input"
+											type="number"
+											inputmode="numeric"
+											min="0"
+											step="1"
+											bind:value={f.amount}
+											on:input={touch}
+										/>
+									</label>
+								{/if}
+								{#if f.pay === 'ventas'}
+									<div class="sales">
+										{#if !openFees.has(f.id)}
+											<button
+												type="button"
+												class="fee-summary"
+												aria-expanded="false"
+												on:click={() => toggleOpen(f.id)}>{feeSummary(f, cost)}</button
+											>
+										{:else}
+											<div class="fee-editor">
+												<div class="fee-fields">
+													<label class="kv-field">
+														<span>Porcentaje</span>
+														<span class="affix"
+															><input
+																class="kv-input"
+																type="number"
+																inputmode="decimal"
+																min="0"
+																max="100"
+																step="0.5"
+																bind:value={f.pct}
+																on:input={touch}
+															/><span aria-hidden="true">%</span></span
+														>
+													</label>
+													<label class="kv-field">
+														<span>Mínimo (opcional)</span>
+														<input
+															class="kv-input"
+															type="number"
+															inputmode="numeric"
+															min="0"
+															step="1"
+															bind:value={f.minAmount}
+															on:input={touch}
+														/>
+													</label>
+												</div>
+												<div class="fee-types" role="group" aria-labelledby="fee-types-{f.id}">
+													<span id="fee-types-{f.id}" class="group-label">Qué entradas cuentan</span
+													>
+													<Checkbox
+														checked={f.allTypes}
+														on:change={(ev) =>
+															setAllTypes(f, /** @type {HTMLInputElement} */ (ev.target).checked)}
+														>Todas</Checkbox
+													>
+													{#if !f.allTypes}
+														<div class="type-checks">
+															{#each data.ticketTypes as t (t.id)}
+																<Checkbox
+																	checked={f.types.some((x) => x.id === t.id)}
+																	on:change={() => toggleType(f, t.id)}>{t.name}</Checkbox
+																>
+															{/each}
+														</div>
+														{#each f.types as ft (ft.id)}
+															{#if ft.share !== 100 || priceShare(f, ft.id) !== 100}
+																<p class="pass-share muted small">
+																	{typeName(ft.id)} cuenta
+																	{#if editingShare === `${f.id}:${ft.id}`}
+																		<span class="affix"
+																			><input
+																				class="kv-input"
+																				type="number"
+																				inputmode="decimal"
+																				min="0"
+																				max="100"
+																				step="0.5"
+																				aria-label="Cuánto cuenta cada {typeName(ft.id)}"
+																				value={ft.share}
+																				on:input={(ev) =>
+																					setShare(f, ft.id, Number(ev.currentTarget.value) || 0)}
+																			/><span aria-hidden="true">%</span></span
+																		>
+																	{:else}
+																		{pctText(ft.share)} % ·
+																		<Button
+																			variant="link"
+																			size="small"
+																			on:click={() => (editingShare = `${f.id}:${ft.id}`)}
+																			>cambiar</Button
+																		>
+																	{/if}
+																</p>
+															{/if}
+														{/each}
+													{/if}
+												</div>
+												<div class="fee-foot">
+													<p class="muted small">
+														Ventas que cuentan {formatARS(cost?.base ?? 0)} · {pctText(f.pct)} % = {formatARS(
+															cost?.byPct ?? 0
+														)}{cost?.usedMin ? ' · cobra el mínimo' : ''}
+													</p>
+													<Button variant="link" size="small" on:click={() => toggleOpen(f.id)}
+														>Listo</Button
+													>
+												</div>
+											</div>
+										{/if}
+									</div>
+								{/if}
 								<span class="team">
 									<Checkbox bind:checked={f.team} on:change={touch}>Es del equipo de KV</Checkbox>
 									{#if f.team}
@@ -1238,7 +1415,13 @@
 		grid-template-areas: 'concept concept del' 'amount who who' 'date date .';
 	}
 	.line.fee {
-		grid-template-areas: 'concept concept del' 'amount who who' 'date date .' 'team team team';
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas: 'concept concept del' 'kind amount amount' 'who who who' 'date date .' 'team team team';
+	}
+	.line.fee.ventas {
+		grid-template-areas:
+			'concept concept del' 'kind amount amount' 'sales sales sales' 'who who who' 'date date .'
+			'team team team';
 	}
 	@container (min-width: 26rem) {
 		.line {
@@ -1250,8 +1433,13 @@
 			grid-template-areas: 'concept concept amount del' 'who who date date';
 		}
 		.line.fee {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 6.5rem auto;
-			grid-template-areas: 'concept concept amount del' 'who who date date' 'team team team team';
+			grid-template-columns: minmax(0, 1fr) 9.5rem 6.5rem auto;
+			grid-template-areas: 'concept kind amount del' 'who who date date' 'team team team team';
+		}
+		.line.fee.ventas {
+			grid-template-areas:
+				'concept kind amount del' 'sales sales sales sales' 'who who date date'
+				'team team team team';
 		}
 	}
 	@container (min-width: 40rem) {
@@ -1259,9 +1447,16 @@
 			grid-template-columns: minmax(0, 1.4fr) 6.5rem minmax(0, 1fr) 9.5rem auto;
 			grid-template-areas: 'concept amount who date del';
 		}
+	}
+	@container (min-width: 56rem) {
 		.line.fee {
-			grid-template-columns: minmax(0, 1.4fr) 6.5rem minmax(0, 1fr) 9.5rem auto;
-			grid-template-areas: 'concept amount who date del' 'team team team team team';
+			grid-template-columns: minmax(0, 1.4fr) 9.5rem 6.5rem minmax(0, 1fr) 9.5rem auto;
+			grid-template-areas: 'concept kind amount who date del' 'team team team team team team';
+		}
+		.line.fee.ventas {
+			grid-template-areas:
+				'concept kind amount who date del' 'sales sales sales sales sales sales'
+				'team team team team team team';
 		}
 	}
 	.line .concept {
@@ -1278,6 +1473,94 @@
 	}
 	.line .team {
 		grid-area: team;
+	}
+	/* Una contratación con un % de las ventas: el resumen (se toca para abrirla) y, abierta, una
+	   frase con lo que se completa, lo que cuenta cada pase y la cuenta en un renglón. */
+	.line .kind {
+		grid-area: kind;
+	}
+	.computed {
+		align-self: center;
+		text-align: right;
+	}
+	.line .sales {
+		grid-area: sales;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3xs);
+		min-width: 0;
+	}
+	.fee-summary {
+		all: unset;
+		cursor: pointer;
+		color: var(--muted);
+		font-size: var(--text-xs);
+		text-decoration: underline dotted;
+		text-underline-offset: 0.2em;
+	}
+	.fee-summary:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 2px;
+	}
+	/* Abierta: un panel suave debajo del renglón, con los campos como los del lugar. */
+	.fee-editor {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-xs);
+		padding: var(--space-xs);
+		margin-bottom: var(--space-2xs);
+		border-radius: var(--radius-s);
+		background: var(--surface-2);
+	}
+	.fee-fields {
+		display: grid;
+		gap: var(--space-2xs);
+		/* Las mismas columnas que los campos del lugar (`venue-fields`), sin estirar las dos. */
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+	}
+	.fee-types {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3xs);
+	}
+	.group-label {
+		font-weight: 700;
+		font-size: var(--text-sm);
+	}
+	.type-checks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3xs) var(--space-s);
+	}
+	.fee-foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-3xs) var(--space-2xs);
+	}
+	.fee-foot p {
+		margin: 0;
+	}
+	.fee-foot > :global(:last-child) {
+		margin-left: auto;
+	}
+	/* Angosto: un tipo de entrada por renglón (sin uno suelto en el segundo). */
+	@container (max-width: 26rem) {
+		.type-checks {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+	}
+	.pass-share {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3xs);
+		margin: 0;
+	}
+	.pass-share input {
+		width: 4.5rem;
 	}
 	.line > :global(:last-child) {
 		grid-area: del;

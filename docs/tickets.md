@@ -978,7 +978,24 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
   su página y los edita quien lo gestiona; las horas no se guardan). Sin regla: 30 % (talleres).
 - **Contrataciones** (quien cobra un monto fijo: Monitorea, Anfitrione, Fotografía, Técnica, con
   atajos; gorrite, Mesa 5/11): concepto, monto, «Es del equipo de KV» y, si lo es, «Cobra» o «Lo
-  deja en la caja» (entonces va a la Caja KV). **Otros gastos**: concepto
+  deja en la caja» (entonces va a la Caja KV). Cada contratación cobra un **Monto fijo** o un **% de
+  las ventas** con un «Mínimo (opcional)»: lo mayor de los dos, la misma cuenta que el lugar con
+  mínimo (`feeCost` en `reparto.js`, con `venueCost`; gorrite, Mesa: «Sí, así»). «Qué entradas
+  cuentan»: «Todas» o solo las que marques, y cada tipo marcado cuenta entero o en parte (un pase
+  que cubre otros bloques). Al marcar un tipo, la página propone cuánto cuenta según los precios de
+  hoy (`suggestShare`: si el taller vale $ 25.000 y el pase cubre además un bloque de $ 15.000, el
+  pase cuenta 25 / (25 + 15) = 62,5 %); se puede cambiar. La parte se aplica a lo que pagó cada
+  pase, así que los tramos de preventa no importan. **Las ventas que cuentan** de cada tipo
+  (`income.sales`, por `ticket_type`): lo que pagó la gente (online, a mano y en la puerta, con el
+  descuento de su código, y la diferencia cobrada aparte al pasarla a otro evento, sin su comisión) más lo que cubrió el Fondo, sin el aporte de las solidarias, la comisión
+  que cobró Mercado Pago (o el recargo si MP no la informó) ni lo devuelto (entero o parcial); sin los extras; antes de lo del lugar. Con
+  «Todas», lo mismo que la base del % del lugar sin extras. La página muestra el monto y cómo salió
+  («Ventas que cuentan: $ 76.875 · 35 % de $ 76.875 = $ 26.906; cobra el mínimo») y se actualiza
+  con cada venta; cuenta en la cuenta, el cierre, la ganancia estimada y el conector, que también la carga
+  (`editar_evento` con `cambios.gastos`, [conector-claude.md](conector-claude.md#gastos-y-reparto)). Al cerrar, lo
+  que cobró queda en la foto (en su `amount`, y las ventas por tipo en `income.sales`); las fotos
+  de antes se leen igual que antes. Sin migración: va en el JSON de `event_accounts`.
+  **Otros gastos**: concepto
   y monto, con atajos. Cada gasto, el lugar y cada contratación: quién pagó (Caja KV, une
   facilitadore o «Falta pagarlo») y «pagado el». Nunca alias ni CBU.
 - **Reparto** (gorrite, 5/11: «que el reparto sea más flexible… que se pueda hacer cualquier
@@ -1053,8 +1070,9 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
     si ni así hay gastos (por ejemplo, una regla de monto fijo en $ 0), «sin gastos cargados». De
     un evento que ya pasó, además, «falta cerrar la cuenta».
   - Para las listas, `src/lib/server/tickets/ganancia.js` (`profitsQuery`): **una** consulta de
-    cuatro sentencias para todos los eventos (las órdenes sumadas en SQL por evento, canal y medio
-    de pago, que dan lo mismo que una por una; `event_accounts`; `event_account_closings`; la regla
+    cuatro sentencias para todos los eventos (las órdenes sumadas en SQL por evento, canal, medio
+    de pago y tipo de entrada, que dan lo mismo que una por una, también para las contrataciones
+    con un % de las ventas de algunos tipos: lo prueba `ganancia.test.js`; `event_accounts`; `event_account_closings`; la regla
     por defecto del lugar de cada evento, `venue_cost_rules`, con `eventVenueRulesStatement` de
     `amigues/venues.js`), que sale en la misma tanda que las otras lecturas de la página.
   - **Dónde se ve:** la ficha › **Resumen**, tarjeta «La cuenta» (cerrada, sus números; abierta,

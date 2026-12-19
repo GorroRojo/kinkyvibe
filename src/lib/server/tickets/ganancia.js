@@ -4,14 +4,15 @@
  * sea cual sea la cantidad de eventos (nada de una consulta por evento). Sin la migración 0078,
  * nada (las páginas se ven como antes).
  *
- * - lo que entró, sumado en SQL por evento, canal y medio de pago (con lo devuelto de las que
+ * - lo que entró, sumado en SQL por evento, canal, medio de pago y tipo de entrada (con lo devuelto de las que
  *   siguen aprobadas, `refunded_amount`, con su tope por orden, y lo cobrado aparte con una
  *   diferencia, `charged_amount` y su comisión): `eventIncome` es lineal en cada
  *   columna, así que sumar las órdenes antes de pasárselas da lo mismo que pasarlas una por
  *   una (lo que importa para la ganancia; la cantidad de órdenes por fuente no se usa). La
  *   comisión del pago va sumada como `mp_fee_amount` (`PAYMENT_MP_FEE_SQL`: la real, o el recargo si
  *   el pago no la informó; decisión 0065), así que `eventIncome` la usa tal cual; la de las
- *   diferencias va aparte, en `charged_fee_amount` (con `MP_FEE_SQL` se contaría dos veces);
+ *   diferencias va aparte, en `charged_fee_amount` (con `MP_FEE_SQL` se contaría dos veces). Por tipo
+ *   de entrada también, por las contrataciones con un % de las ventas de algunos tipos (`feeCost`);
  * - lo guardado de cada cuenta (`event_accounts`);
  * - la regla por defecto del lugar de cada evento (`venue_cost_rules`): sin cuenta guardada, la
  *   ganancia estimada usa la cuenta que muestra Gastos y reparto (`shownAccount`);
@@ -50,7 +51,7 @@ export function profitsQuery(slugs) {
 				: [
 						db
 							.prepare(
-								`SELECT event_slug, channel, payment_method, 'approved' AS status,
+								`SELECT event_slug, channel, payment_method, ticket_type, 'approved' AS status,
 									SUM(quantity) AS quantity, SUM(total) AS total,
 									SUM(COALESCE(surcharge_amount, 0)) AS surcharge_amount,
 									SUM(${PAYMENT_MP_FEE_SQL}) AS mp_fee_amount,
@@ -62,7 +63,7 @@ export function profitsQuery(slugs) {
 									SUM(MAX(COALESCE(charged_amount, 0), 0)) AS charged_amount,
 									SUM(MAX(COALESCE(charged_fee_amount, 0), 0)) AS charged_fee_amount
 								FROM orders WHERE status = 'approved' AND ${where}
-								GROUP BY event_slug, channel, payment_method`
+								GROUP BY event_slug, channel, payment_method, ticket_type`
 							)
 							.bind(...bind),
 						db.prepare(`SELECT event_slug, data FROM event_accounts WHERE ${where}`).bind(...bind),
