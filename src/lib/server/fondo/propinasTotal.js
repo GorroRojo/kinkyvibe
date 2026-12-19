@@ -13,19 +13,31 @@
  *
  * Cuentan todas las propinas al Fondo de Mercado Pago: las del pie de las publicaciones y las «Una
  * vez» que llegan desde fondo.kinkyvibe.ar (`source = 'fondo'`). La respuesta no tiene nombres,
- * mails, mensajes ni ids de pago: solo `{ total, count, month, updatedAt }`.
+ * mails, mensajes ni ids de pago ni de órdenes: solo `{ total, count, month, updatedAt }` y las
+ * partes de abajo.
  * `Cache-Control: private, max-age=300` (nunca en un caché compartido).
  *
  * Con el interruptor `paypal` prendido se suma `paypal: { usd, ars, count }`: las propinas al Fondo
  * con PayPal aprobadas en ese mes, en dólares netos y en pesos estimados con el ajuste de ahora
  * ($lib/server/paypal/index.js). `total` y `count` siguen siendo solo de Mercado Pago: el Fondo
  * suma `paypal.ars` aparte. Apagado, la respuesta es la de siempre, sin `paypal`.
+ *
+ * Siempre van además (issue #878, decisiones 0044 y 0071; en ceros si no hay nada) lo que las
+ * entradas mandan al Fondo, sin restar nunca lo que el Fondo cubre (`fondoOrderTotals`):
+ * - `aportes_entradas: { ars, count }`: el aporte de las entradas solidarias / Sugar
+ *   (`fondo_contribution`) de las órdenes **aprobadas**, en el mes de la venta como lo cuenta el
+ *   panel (`SALE_AT_SQL`: el comienzo del evento, o la compra si el evento ya no está).
+ * - `donadas: { ars, count }`: las compras donadas con «Donar al Fondo», por `donated_at`, con
+ *   `donated_amount`. Una orden donada queda `refunded`, así que su aporte no cuenta también arriba.
+ * El Fondo suma `aportes_entradas.ars + donadas.ars` aparte, como `paypal.ars`.
  */
 import { logDBError } from '$lib/server/db';
 import { fondoTipTotals } from '$lib/server/propinas/index.js';
 import { getAdjustment, paypalTipTotals } from '$lib/server/paypal/index.js';
 import { isValidFondoSecret } from './miLink.js';
 import { arMidnight } from '$lib/utils/dates.js';
+import { FONDO_CONTRIBUTION_SQL } from '$lib/utils/donation.js';
+import { SALE_AT_SQL } from '$lib/server/admin/saleMonth.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 
@@ -51,6 +63,46 @@ export function fondoMonthRange(mes) {
 	const from = arMidnight(year, month - 1, FONDO_MONTH_START_DAY);
 	const to = arMidnight(year, month, FONDO_MONTH_START_DAY);
 	return { from, to };
+}
+
+/** @typedef {{ ars: number, count: number }} FondoPart */
+
+/**
+ * Lo que las entradas mandan al Fondo en un mes Fondo, con la definición de «Aportes al fondo» del
+ * panel (`FONDO_CONTRIBUTION_SQL`), separado en dos partes que no se pisan:
+ * - `aportesEntradas`: órdenes `approved` con aporte, por el momento de la venta del panel
+ *   (`SALE_AT_SQL`, docs/panel.md «Ventas por mes»). Una reembolsada no cuenta (ya no está
+ *   aprobada).
+ * - `donadas`: órdenes `refunded` con `donated_at` en el mes; `FONDO_CONTRIBUTION_SQL` da su
+ *   `donated_amount`. Su `fondo_contribution` no suma en `aportesEntradas`: ya no está aprobada.
+ *
+ * @param {D1Database} db
+ * @param {{ from: number, to: number }} range
+ * @returns {Promise<{ aportesEntradas: FondoPart, donadas: FondoPart }>}
+ */
+export async function fondoOrderTotals(db, { from, to }) {
+	const [aportes, donadas] = await db.batch([
+		db
+			.prepare(
+				`SELECT COUNT(*) AS count, COALESCE(SUM(${FONDO_CONTRIBUTION_SQL}), 0) AS ars FROM orders o
+				WHERE status = 'approved' AND COALESCE(fondo_contribution, 0) > 0
+					AND ${SALE_AT_SQL} >= ?1 AND ${SALE_AT_SQL} < ?2`
+			)
+			.bind(from, to),
+		db
+			.prepare(
+				`SELECT COUNT(*) AS count, COALESCE(SUM(${FONDO_CONTRIBUTION_SQL}), 0) AS ars FROM orders o
+				WHERE status = 'refunded' AND donated_at IS NOT NULL
+					AND donated_at >= ?1 AND donated_at < ?2`
+			)
+			.bind(from, to)
+	]);
+	/** @param {any} result @returns {FondoPart} */
+	const read = (result) => {
+		const row = result?.results?.[0];
+		return { ars: Number(row?.ars ?? 0), count: Number(row?.count ?? 0) };
+	};
+	return { aportesEntradas: read(aportes), donadas: read(donadas) };
 }
 
 /**
@@ -90,10 +142,13 @@ export async function handlePropinasTotal({
 	if (!range) return bare(400);
 	if (!db) return bare(503);
 	let totals;
+	/** @type {Awaited<ReturnType<typeof fondoOrderTotals>>} */
+	let orderTotals;
 	/** @type {{ usd: number, ars: number, count: number } | null} */
 	let paypalTotals = null;
 	try {
 		totals = await fondoTipTotals(db, range);
+		orderTotals = await fondoOrderTotals(db, range);
 		if (typeof paypal === 'function' ? await paypal() : paypal) {
 			const { pct } = await getAdjustment(db);
 			paypalTotals = await paypalTipTotals(db, range, pct);
@@ -108,7 +163,9 @@ export async function handlePropinasTotal({
 			count: totals.count,
 			month: mes,
 			updatedAt: new Date(now).toISOString(),
-			...(paypalTotals ? { paypal: paypalTotals } : {})
+			...(paypalTotals ? { paypal: paypalTotals } : {}),
+			aportes_entradas: orderTotals.aportesEntradas,
+			donadas: orderTotals.donadas
 		},
 		{ headers: { 'cache-control': 'private, max-age=300' } }
 	);
