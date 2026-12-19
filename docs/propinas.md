@@ -82,11 +82,11 @@ Para el porcentaje de fondo.kinkyvibe.ar (issue #265). Pedido de servidor a serv
   La cuenta está en `fondoOrderTotals`, con la definición de «Aportes al fondo» del panel
   (`FONDO_CONTRIBUTION_SQL`).
   - `aportes_entradas`: el aporte de las entradas solidarias / Sugar (`orders.fondo_contribution`)
-    de las órdenes **aprobadas** con aporte, en el mes de la venta como lo cuenta el panel
-    (`SALE_AT_SQL`, [panel.md](panel.md) «Ventas por mes»): el **comienzo del evento** en hora de
-    Argentina, o la fecha de compra si el evento ya no está en la base. Una compra de octubre para
-    un evento del 10/11 suma en el mes Fondo de noviembre. Una reembolsada no cuenta (el total de
-    un mes cerrado puede bajar, como con las propinas).
+    de las órdenes **aprobadas** con aporte, por su **fecha de compra** (`orders.created_at`; gorrite,
+    #878): una compra del 20/10 para un evento del 10/11 suma en el mes Fondo de octubre. Es
+    distinto de «Ventas por mes» del panel, que cuenta el mes del evento ([panel.md](panel.md)), y
+    no usa `updated_at` (cambia al pasar la compra a otro evento). Una reembolsada no cuenta (el
+    total de un mes cerrado puede bajar, como con las propinas).
   - `donadas`: las compras donadas con «Donar al Fondo» (orden `refunded` con `donated_at`), por
     `donated_at`, con `donated_amount`. Una donada no está aprobada, así que su aporte de entrada
     solidaria no cuenta también en `aportes_entradas`: va una sola vez, acá.

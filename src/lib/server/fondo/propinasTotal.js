@@ -25,8 +25,8 @@
  * Siempre van además (issue #878, decisiones 0044 y 0071; en ceros si no hay nada) lo que las
  * entradas mandan al Fondo, sin restar nunca lo que el Fondo cubre (`fondoOrderTotals`):
  * - `aportes_entradas: { ars, count }`: el aporte de las entradas solidarias / Sugar
- *   (`fondo_contribution`) de las órdenes **aprobadas**, en el mes de la venta como lo cuenta el
- *   panel (`SALE_AT_SQL`: el comienzo del evento, o la compra si el evento ya no está).
+ *   (`fondo_contribution`) de las órdenes **aprobadas**, en el mes en que se compraron
+ *   (`created_at`), aunque el evento sea de otro mes (gorrite, #878).
  * - `donadas: { ars, count }`: las compras donadas con «Donar al Fondo», por `donated_at`, con
  *   `donated_amount`. Una orden donada queda `refunded`, así que su aporte no cuenta también arriba.
  * El Fondo suma `aportes_entradas.ars + donadas.ars` aparte, como `paypal.ars`.
@@ -37,7 +37,6 @@ import { getAdjustment, paypalTipTotals } from '$lib/server/paypal/index.js';
 import { isValidFondoSecret } from './miLink.js';
 import { arMidnight } from '$lib/utils/dates.js';
 import { FONDO_CONTRIBUTION_SQL } from '$lib/utils/donation.js';
-import { SALE_AT_SQL } from '$lib/server/admin/saleMonth.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 
@@ -70,8 +69,9 @@ export function fondoMonthRange(mes) {
 /**
  * Lo que las entradas mandan al Fondo en un mes Fondo, con la definición de «Aportes al fondo» del
  * panel (`FONDO_CONTRIBUTION_SQL`), separado en dos partes que no se pisan:
- * - `aportesEntradas`: órdenes `approved` con aporte, por el momento de la venta del panel
- *   (`SALE_AT_SQL`, docs/panel.md «Ventas por mes»). Una reembolsada no cuenta (ya no está
+ * - `aportesEntradas`: órdenes `approved` con aporte, por su fecha de compra
+ *   (`created_at`; no la del evento como «Ventas por mes» del panel, ni `updated_at`, que cambia
+ *   al pasarla a otro evento). Una reembolsada no cuenta (ya no está
  *   aprobada).
  * - `donadas`: órdenes `refunded` con `donated_at` en el mes; `FONDO_CONTRIBUTION_SQL` da su
  *   `donated_amount`. Su `fondo_contribution` no suma en `aportesEntradas`: ya no está aprobada.
@@ -86,7 +86,7 @@ export async function fondoOrderTotals(db, { from, to }) {
 			.prepare(
 				`SELECT COUNT(*) AS count, COALESCE(SUM(${FONDO_CONTRIBUTION_SQL}), 0) AS ars FROM orders o
 				WHERE status = 'approved' AND COALESCE(fondo_contribution, 0) > 0
-					AND ${SALE_AT_SQL} >= ?1 AND ${SALE_AT_SQL} < ?2`
+					AND o.created_at >= ?1 AND o.created_at < ?2`
 			)
 			.bind(from, to),
 		db

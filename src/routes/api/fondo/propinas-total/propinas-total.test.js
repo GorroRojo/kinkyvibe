@@ -253,12 +253,8 @@ describe('GET /api/fondo/propinas-total: aportes de las entradas y compras donad
 	const OCT = Date.parse('2026-10-20T15:00:00Z');
 	const NOV = Date.parse('2026-11-20T15:00:00Z');
 
-	it('`aportes_entradas` por el mes de la venta (el del evento) y `donadas` por `donated_at`, sin contar dos veces ni restar lo que cubre el Fondo', async () => {
+	it('`aportes_entradas` por la fecha de compra y `donadas` por `donated_at`, sin contar dos veces ni restar lo que cubre el Fondo', async () => {
 		await tip({ amount: 1500, approvedAt: OCT });
-		// Un evento de noviembre comprado en octubre: va al mes Fondo de noviembre (el del panel).
-		await makeEvent(t.db, 'fiesta-de-noviembre', { data: { start: '2026-11-10T22:00-03:00' } });
-		await insertOrder(t.db, { slug: 'fiesta-de-noviembre', contribution: 3000, created: OCT });
-		// Sin el evento en la base: cuenta la compra.
 		await insertOrder(t.db, { contribution: 2000, created: OCT });
 		await insertOrder(t.db, { contribution: 1000, quantity: 2, created: OCT });
 		// Lo que cubre el Fondo no se resta; una sin aporte no cuenta.
@@ -297,8 +293,18 @@ describe('GET /api/fondo/propinas-total: aportes de las entradas y compras donad
 		expect(sep.donadas).toEqual({ ars: 0, count: 0 });
 		const nov = await (await GET(event('?mes=2026-11'))).json();
 		expect(nov).toMatchObject({ total: 0, count: 0 });
-		expect(nov.aportes_entradas).toEqual({ ars: 3000, count: 1 });
+		expect(nov.aportes_entradas).toEqual({ ars: 0, count: 0 });
 		expect(nov.donadas).toEqual({ ars: 8000, count: 1 });
+	});
+
+	it('una entrada comprada este mes para un evento del mes que viene suma este mes', async () => {
+		await makeEvent(t.db, 'fiesta-de-noviembre', { data: { start: '2026-11-10T22:00-03:00' } });
+		await insertOrder(t.db, { slug: 'fiesta-de-noviembre', contribution: 3000, created: OCT });
+		const { GET } = await endpoint();
+		const oct = await (await GET(event('?mes=2026-10'))).json();
+		expect(oct.aportes_entradas).toEqual({ ars: 3000, count: 1 });
+		const nov = await (await GET(event('?mes=2026-11'))).json();
+		expect(nov.aportes_entradas).toEqual({ ars: 0, count: 0 });
 	});
 });
 
