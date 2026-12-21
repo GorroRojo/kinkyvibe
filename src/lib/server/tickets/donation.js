@@ -6,8 +6,8 @@
  * cuenta de la plata, $lib/utils/donation.js.
  *
  * Desde la página de la entrada ({@link buyerDonation}): la misma llave que muestra la entrada (el
- * link con el token), y solo si esa entrada sigue siendo de quien compró (no se pasó a otra
- * persona, `holder_email`). Una compra de varias entradas pide además que este navegador sea el
+ * link con el token), y solo si ninguna entrada de la compra se pasó a otra persona
+ * (`holder_email`). Una compra de varias entradas pide además que este navegador sea el
  * de la compra (la cookie firmada de órdenes, `rememberedOrders`): el link de una sola entrada no
  * alcanza para anular las de les demás. Solo compras aprobadas y pagadas, de un evento que todavía
  * no empezó y sin ninguna entrada que ya haya ingresado.
@@ -37,8 +37,9 @@ export const BUYER_ACTOR = 'quien compró';
  */
 export function buyerDonation(ticket, config, now = Date.now()) {
 	if (ticket.order_status !== 'approved' || ticket.order_donated_at) return null;
-	// Pasada a otra persona: es de quien la recibió, no de quien compró.
-	if (ticket.holder_email) return null;
+	// Pasada a otra persona: es de quien la recibió. Con una sola pasada, quien compró tampoco dona
+	// las demás: donar anula todas las de la compra.
+	if (ticket.holder_email || Number(ticket.order_passed) > 0) return null;
 	if (Number(ticket.order_checked_in) > 0) return null;
 	const start = config?.start ? Date.parse(config.start) : NaN;
 	if (!(start > now)) return null;

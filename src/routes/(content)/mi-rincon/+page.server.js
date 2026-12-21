@@ -193,7 +193,8 @@ export async function load(event) {
 		eventStart: events.get(o.event_slug)?.start ?? null,
 		quantity: o.quantity,
 		total: o.total,
-		status: o.status,
+		// Donada al Fondo (decisión 0071): también es `refunded`, pero no hay nada que esperar.
+		status: o.donated && o.status === 'refunded' ? 'donated' : o.status,
 		createdAt: o.created_at
 	});
 	return {

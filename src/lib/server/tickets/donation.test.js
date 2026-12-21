@@ -4,6 +4,7 @@
  * compró. Personas y eventos inventados; D1 de miniflare.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { refundFromPanel } from '$lib/server/admin/refunds.js';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { computeAccount, emptyAccount, eventIncome } from '$lib/admin/reparto.js';
 import { groupPeople, loadPeopleOrders } from '$lib/server/admin/people.js';
@@ -13,6 +14,7 @@ import {
 	applyPayment,
 	checkIn,
 	donateOrder,
+	getOrder,
 	getCounts,
 	getTicketByToken,
 	listOrders,
@@ -166,6 +168,7 @@ describe('donar una compra al Fondo', () => {
 		});
 		// Pasada a otra persona: es de quien la recibió.
 		expect(buyerDonation({ ...ticket, holder_email: 'otra@example.com' }, config, now)).toBeNull();
+		expect(buyerDonation({ ...ticket, order_passed: 1 }, config, now)).toBeNull();
 		// Ya empezó, o alguien de la compra ya ingresó, o ya no está aprobada.
 		expect(buyerDonation(ticket, config, Date.parse('2099-01-03T00:00:00Z'))).toBeNull();
 		expect(buyerDonation({ ...ticket, order_checked_in: 1 }, config, now)).toBeNull();
@@ -176,5 +179,30 @@ describe('donar una compra al Fondo', () => {
 		).toBeNull();
 		// Varias entradas: además, la cookie de la compra (el link de una no alcanza).
 		expect(buyerDonation({ ...ticket, order_quantity: 2 }, config, now)?.needsCookie).toBe(true);
+	});
+
+	it('quien compró no anula una entrada que ya le pasó a otra persona; une admin sí puede', async () => {
+		const { order, tickets } = await paidOrder(2);
+		await t.db
+			.prepare('UPDATE tickets SET holder_email = ?2 WHERE id = ?1')
+			.bind(tickets[1].id, 'otra@example.com')
+			.run();
+		const mine = /** @type {any} */ (await getTicketByToken(t.db, tickets[0].token));
+		expect(mine.order_passed).toBe(1);
+		const input = { orderId: order.id, eventSlug: EVENT };
+		expect((await donateOrder(t.db, { ...input, by: null })).result).toBe('not-approved');
+		expect((await getOrder(t.db, order.id))?.status).toBe('approved');
+		expect((await donateOrder(t.db, { ...input, by: 'admin' })).result).toBe('donated');
+	});
+
+	it('«Reembolsar» sobre una donada no devuelve nada (ni la diferencia) y lo dice', async () => {
+		const { order } = await paidOrder(1);
+		await donateOrder(t.db, { orderId: order.id, eventSlug: EVENT, by: null });
+		const donated = /** @type {any} */ (await getOrder(t.db, order.id));
+		const gateway = async () => {
+			throw new Error('no se le pide nada a MP');
+		};
+		const r = await refundFromPanel({ db: t.db, order: donated, by: 'admin', gateway });
+		expect(r).toEqual({ result: 'donated', order: donated });
 	});
 });

@@ -20,7 +20,8 @@
 	const STATUS = {
 		approved: 'Confirmada',
 		awaiting_transfer: 'Esperando la transferencia',
-		refunded: 'Reembolsada'
+		refunded: 'Reembolsada',
+		donated: 'Donada al Fondo'
 	};
 
 	/** El estado de un pedido «¿Es tu perfil?». @type {Record<string, string>} */

@@ -1474,7 +1474,7 @@ compra al Fondo Kinky Vibe en vez de pedir la devolución:
   Fondo…** abre un paso de confirmación con lo que va al Fondo. Solo admins (`donate` en
   `eventActions.js`); queda en Actividad (`order.donate`).
 - **«Tu entrada»** (`/entradas/t/<token>`): **No puedo ir: donala al Fondo** con su confirmación,
-  solo si la entrada sigue siendo de quien compró (no se pasó a otra persona), la compra está
+  solo si ninguna entrada de la compra se pasó a otra persona (donar anula todas), la compra está
   aprobada y pagada, el evento no empezó y ninguna entrada de la compra ingresó
   (`buyerDonation` en `src/lib/server/tickets/donation.js`). La llave es la de siempre de esa
   página (el link con el token); una compra de **varias** entradas pide además la cookie firmada
@@ -1486,6 +1486,9 @@ compra al Fondo Kinky Vibe en vez de pedir la devolución:
   `donated_at`, `donated_by` (vacío si la donó quien compró) y `donated_amount` (migración 0098). En la misma tanda se anula una diferencia sin pagar de «Cobrar la diferencia» (como al reembolsar): si el link se paga tarde, sigue el camino de un cobro de una orden reembolsada.
   Después (`afterDonation`): Actividad, un mail corto a quien compró («Gracias por donar tu
   compra», `buildDonationEmail`, con Resend como los otros) y la lista de espera sigue.
+- **Cómo se ve:** «Donada al Fondo» (no «Reembolsada») en Órdenes, la ficha, Mi rincón y la compra
+  que muestra la puerta; el CSV suma `donada_el` y `donado_al_fondo`. «Reembolsar» sobre una donada
+  (una pestaña vieja) no le pide nada a MP y lo dice.
 - **La plata** ($lib/utils/donation.js): `donated_amount` es lo pagado (entradas y extras, menos
   un reembolso parcial; `LEFT_TO_REFUND_SQL`; más una diferencia cobrada aparte, `charged_amount`) menos la comisión de MP o PayPal de todo eso (`MP_FEE_SQL`), lo
   que de verdad quedó. Como la orden ya no está aprobada, sale de «Recaudado», de lo neto, de los

@@ -97,6 +97,9 @@ async function entriesCsv({ locals, url, params, platform }, only) {
 		'nota',
 		'reembolsada_el',
 		'reembolsada_por',
+		// «Donar al Fondo» (decisión 0071): el estado es `refunded`, pero no se devolvió nada.
+		'donada_el',
+		'donado_al_fondo',
 		// Lo devuelto de una compra que sigue en pie (`refunded_amount`: reembolso parcial de MP o la
 		// diferencia de un pase a otro evento); lo cobrado es `total` + `monto_extras` − esto.
 		'reembolso_parcial',
@@ -169,6 +172,8 @@ async function entriesCsv({ locals, url, params, platform }, only) {
 				o.admin_note ?? '',
 				o.refunded_at ? new Date(o.refunded_at) : '',
 				o.refunded_at ? (o.refunded_by ?? 'Mercado Pago') : '',
+				o.donated_at ? new Date(o.donated_at) : '',
+				first && o.donated_at ? Number(o.donated_amount ?? 0) : '',
 				first && o.status === 'approved' && Number(o.refunded_amount ?? 0) > 0
 					? Number(o.refunded_amount)
 					: '',

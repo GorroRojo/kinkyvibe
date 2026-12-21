@@ -1175,6 +1175,7 @@ describe('compras de la cuenta', () => {
 		expect(Object.keys(orders[0]).sort()).toEqual(
 			[
 				'created_at',
+				'donated',
 				'event_slug',
 				'id',
 				'payment_method',

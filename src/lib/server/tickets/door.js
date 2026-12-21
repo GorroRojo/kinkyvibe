@@ -54,6 +54,7 @@ import { answersByOrder } from './signupFields.js';
 import { parseStoredAnswers } from '$lib/utils/signupFields.js';
 import { extrasStatements, isExtrasStockError } from './extras.js';
 import { extrasAmount } from '$lib/utils/extras.js';
+import { isDonated } from '$lib/utils/donation.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('./orders.js').Order} Order */
@@ -235,7 +236,7 @@ export async function purchaseDetails(db, { slug, ticketId, typeNames, forLink =
 	const details = {
 		id: order.id,
 		ref: orderRef(order.id),
-		status: order.status,
+		status: isDonated(order) ? 'donated' : order.status,
 		method: order.payment_method,
 		channel: order.channel ?? 'online',
 		type: typeNames[order.ticket_type] ?? order.ticket_type,
