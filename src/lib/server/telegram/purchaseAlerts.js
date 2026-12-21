@@ -60,6 +60,8 @@ export const PURCHASE_FAILURES = Object.freeze({
 		'un pago llegó con la reserva vencida y ya no había cupo (o no se pudo revisar); la orden quedó aprobada y en «Para revisar»',
 	cobro_doble:
 		'llegó otro pago aprobado para una orden ya pagada (posible cobro doble); quedó en «Para revisar»',
+	diferencia_de_mas:
+		'llegó un pago de una diferencia que ya no correspondía (ya estaba pagada, se había anulado o la compra ya no está aprobada); no se devolvió nada y quedó en «Para revisar»',
 	puerta_cupo: 'una venta de la puerta sin conexión pasó el cupo; quedó en «Para revisar»'
 });
 

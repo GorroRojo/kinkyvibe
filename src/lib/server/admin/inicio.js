@@ -11,6 +11,7 @@
  * es una consulta para `runQueries` (así la arma el load del Inicio), y la función del mismo nombre
  * sin `Query` la corre sola.
  */
+import { isChargeReview } from '$lib/utils/chargeReview.js';
 import { combineQueries, mapQuery, rowsOf, runQuery } from '$lib/server/db/batch.js';
 import { orderReference } from '$lib/utils/tickets.js';
 import {
@@ -1253,6 +1254,19 @@ export function reviewItems({ upcoming, transfers, unsent, review, titles, links
 		});
 	}
 	for (const o of review) {
+		// Un pago de más de una diferencia: es de otro monto que la orden (va en el detalle).
+		if (isChargeReview(o.detail)) {
+			items.push({
+				id: `review-${o.id}`,
+				tone: 'bad',
+				icon: 'alert',
+				title: `Pago de más de una diferencia: ${o.buyerName}`,
+				text: `${o.ref} · ${title(o.slug)} · ${o.detail}`,
+				action: 'Ver orden',
+				href: links.order(o.slug, o.id)
+			});
+			continue;
+		}
 		items.push({
 			id: `review-${o.id}`,
 			tone: 'bad',

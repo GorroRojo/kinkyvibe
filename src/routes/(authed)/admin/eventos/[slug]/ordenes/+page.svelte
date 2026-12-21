@@ -53,6 +53,7 @@
 		statusFilterOf,
 		tally
 	} from '$lib/admin/ordersView.js';
+	import { isChargeReview } from '$lib/utils/chargeReview.js';
 	import { formatARS } from '$lib/utils/money.js';
 	import { transferRuleText } from '$lib/utils/transferDeadline.js';
 	import { DEFAULT_ORDER_SORT, orderSortOf, sortOrders } from '$lib/admin/orderSort.js';
@@ -445,7 +446,11 @@
 			{#each data.review as o (o.id)}
 				<li>
 					<strong>{o.reference}</strong> · {o.name} · {o.type} × {o.quantity} ·
-					{#if o.needsReview === 'late_payment'}
+					{#if isChargeReview(o.reviewDetail)}
+						Llegó un pago de una diferencia que ya no correspondía ({o.reviewDetail}): ya estaba
+						pagada, se había anulado o la compra ya no está aprobada. No se devolvió nada: revisalo
+						en Mercado Pago y devolvé lo que sobre.
+					{:else if o.needsReview === 'late_payment'}
 						Pago aprobado con la reserva ya vencida y sin cupo libre: puede haber más entradas
 						vendidas que el cupo. Decidí si se acepta o se reembolsa.
 					{:else if o.needsReview === 'duplicate_payment'}

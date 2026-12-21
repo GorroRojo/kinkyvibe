@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
 		verify: fn(),
 		processPayment: fn(),
 		applyTipPayment: fn(),
+		applyChargePayment: fn(),
 		getOrder: fn(),
 		reportPurchaseFailure: fn(),
 		logDBError: fn()
@@ -44,6 +45,11 @@ vi.mock('$lib/server/propinas/index.js', () => ({
 	isTipReference: (/** @type {unknown} */ ref) =>
 		typeof ref === 'string' && ref.startsWith('propina:'),
 	applyTipPayment: (/** @type {unknown[]} */ ...a) => mocks.applyTipPayment(...a)
+}));
+vi.mock('$lib/server/tickets/charges.js', () => ({
+	isChargeReference: (/** @type {unknown} */ ref) =>
+		typeof ref === 'string' && ref.startsWith('diferencia:'),
+	applyChargePayment: (/** @type {unknown[]} */ ...a) => mocks.applyChargePayment(...a)
 }));
 vi.mock('$lib/server/telegram/purchaseAlerts.js', () => ({
 	reportPurchaseFailure: (/** @type {unknown[]} */ ...a) => mocks.reportPurchaseFailure(...a)
@@ -231,5 +237,29 @@ describe('propinas', () => {
 		expect((await call(PAY)).status).toBe(500);
 		expect(mocks.logDBError).toHaveBeenCalledWith('webhook apply tip payment', expect.any(Error));
 		expect(mocks.reportPurchaseFailure).not.toHaveBeenCalled();
+	});
+});
+
+describe('la diferencia de un pase', () => {
+	it.each([
+		['de más: avisa con la orden', true, 1],
+		['normal: no avisa', false, 0]
+	])('un pago %s', async (_name, extra, notices) => {
+		mocks.gateway.getPayment.mockResolvedValue({ id: 123, external_reference: 'diferencia:x' });
+		mocks.applyChargePayment = vi.fn(async () => ({
+			outcome: 'flagged',
+			charge: { order_id: 'orden-inventada', amount: 3000 },
+			newlyApproved: false,
+			extra
+		}));
+		expect((await call(PAY)).status).toBe(200);
+		expect(mocks.processPayment).not.toHaveBeenCalled();
+		expect(mocks.reportPurchaseFailure).toHaveBeenCalledTimes(notices);
+		if (extra) {
+			expect(mocks.reportPurchaseFailure.mock.calls[0][0]).toMatchObject({
+				code: 'diferencia_de_mas',
+				order: { id: 'orden-inventada' }
+			});
+		}
 	});
 });
