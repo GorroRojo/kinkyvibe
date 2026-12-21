@@ -279,8 +279,16 @@ falla (Resend caído, un timeout, el Worker que se cortó), la orden queda aprob
   `unsentOrders: { sent, failed }`. Una orden sin mail (una venta en la puerta sin mail) no se
   reintenta ni sale en el aviso «mails sin enviar» del Inicio, ni cuenta en el aviso del cupo por
   el bot ni en el `no_salieron` del conector (va aparte, como `sin_mail`): no hay a quién
-  mandárselo. Todos usan la misma condición, `hasBuyerEmailSql` (`tickets/mailAddress.js`), y
+  mandárselo. Todos usan la misma condición, `unsentEmailSql` (`tickets/mailAddress.js`), y
   Ventas › Órdenes la muestra como «sin mail» (no «mail NO enviado»).
+- **Las que nadie pidió mandar no se mandan:** en «Cargar entradas a mano» y «Vender en puerta»
+  (con o sin conexión), con «Mandarle las entradas por mail» sin tildar, la orden queda con
+  `orders.email_skipped_at` (migración 0099). Lo mismo si el link de puerta llegó a su tope de
+  mails por hora o la venta se sincronizó con un link. No se reintenta ni cuenta como mail que no
+  salió en ninguno de esos lugares: Ventas › Órdenes dice «mail no pedido» y el conector la cuenta
+  en `no_pedidos`. «Reenviar mail» (o cualquier envío a mano de sus entradas) la manda y saca la
+  marca, así que si ese envío falla se reintenta como los demás. Las órdenes de antes de la 0099 no
+  tienen la marca.
 - **Sin duplicar:** usa `sendOrderEmail` con la clave de siempre (`tickets-<orden>`). Si el primer
   intento sí había llegado a Resend (un timeout), Resend no lo manda de nuevo. Ojo: Resend guarda
   las claves 24 h.

@@ -100,6 +100,8 @@ export async function eventOrderRows(db, slug, config, now = Date.now()) {
 				: o.status,
 		checkedIn: o.checked_in,
 		emailSent: Boolean(o.email_sent_at),
+		// Nadie pidió mandarlo (migración 0099): no es un mail que falló.
+		emailSkipped: Boolean(o.email_skipped_at),
 		// Lo que avisó Resend del último mail de las entradas (webhook, docs/mails.md).
 		emailProblem: o.email_sent_at ? (o.email_problem ?? null) : null,
 		createdAt: o.created_at,

@@ -972,9 +972,16 @@ describe('límites del link de puerta del lado del servidor', () => {
 		});
 		expect(off.syncSales.results[0].result).toBe('ok');
 		expect(mails.sent).toBe(1);
-		// Une admin al sincronizar, sí.
+		// Une admin al sincronizar, sí (si lo tildó).
 		await syncSales([queued(fields)], {});
 		expect(mails.sent).toBe(2);
+		await syncSales([queued({ ...fields, send_email: '' })], {});
+		expect(mails.sent).toBe(2);
+		// Las que no lo mandaron quedan con el mail no pedido: el cron no las manda después.
+		const { results } = await t.db
+			.prepare('SELECT email_skipped_at IS NOT NULL AS skipped FROM orders ORDER BY rowid')
+			.all();
+		expect(results.map((o) => o.skipped)).toEqual([0, 1, 1, 0, 1]);
 	});
 
 	it('«Ver compra» y la venta: sin nota interna, quién confirmó, descuento ni reembolso; une admin, todo', async () => {

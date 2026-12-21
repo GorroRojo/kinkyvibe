@@ -155,15 +155,19 @@ describe('mails: lo que se le mandó a la gente de un evento', () => {
 		// Una venta en la puerta sin mail: no hay a quién mandárselo.
 		await insertOrder(t.db, { slug: SLUG, email: '', emailSentAt: null, created: NOW - 8e6 });
 		await insertOrder(t.db, { slug: SLUG, email: 'otra@example.com', emailSentAt: null });
+		// Con mail, pero sin tildar «Mandarle las entradas por mail».
+		const skipped = await insertOrder(t.db, { slug: SLUG, emailSentAt: null });
+		await run(`UPDATE orders SET email_skipped_at = ${NOW} WHERE id = ?1`, skipped);
 		const rebote = await insertOrder(t.db, { slug: SLUG, email: 'rebota@example.com' });
 		await run(`UPDATE orders SET email_problem = 'bounced' WHERE id = ?1`, rebote);
 		await insertOrder(t.db, { slug: SLUG, status: 'pending', emailSentAt: null });
 		await insertOrder(t.db, { slug: 'otra-fiesta', email: '', emailSentAt: null });
 		const r = /** @type {any} */ ((await MAILS_TOOL.run(ctx(), { evento: SLUG })).result);
 		expect(r.automaticos.entradas).toMatchObject({
-			compras_aprobadas: 4,
+			compras_aprobadas: 5,
 			enviados: 1,
 			sin_mail: 1,
+			no_pedidos: 1,
 			no_salieron: 1,
 			rebotaron: 1,
 			marcados_como_spam: 0
@@ -186,7 +190,12 @@ describe('mails: lo que se le mandó a la gente de un evento', () => {
 
 describe('ticketMailState (el `mail` de cada orden en `ventas`)', () => {
 	it('dice por qué no llegó', () => {
-		const base = { email: 'una@example.com', emailSent: true, emailProblem: null };
+		const base = {
+			email: 'una@example.com',
+			emailSent: true,
+			emailSkipped: false,
+			emailProblem: null
+		};
 		expect(ticketMailState(base)).toBe('enviado');
 		expect(ticketMailState({ ...base, emailProblem: 'bounced' })).toBe('el mail rebotó');
 		expect(ticketMailState({ ...base, emailProblem: 'complained' })).toBe(
@@ -195,6 +204,9 @@ describe('ticketMailState (el `mail` de cada orden en `ventas`)', () => {
 		expect(ticketMailState({ ...base, email: ' ', emailSent: false })).toMatch(/^sin mail/);
 		expect(ticketMailState({ ...base, email: null, emailSent: false })).toMatch(/^sin mail/);
 		expect(ticketMailState({ ...base, emailSent: false })).toMatch(/^no salió/);
+		expect(ticketMailState({ ...base, emailSent: false, emailSkipped: true })).toMatch(
+			/^no pedido/
+		);
 	});
 });
 

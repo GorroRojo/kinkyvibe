@@ -117,6 +117,31 @@ const sold = async () => (await getCounts(t.db, SLUG)).get('general')?.sold ?? 0
 const overrides = async () =>
 	(await listAudit(t.db)).filter((e) => e.action === 'tickets.override');
 
+describe('«Mandarle las entradas por mail»', () => {
+	it('sin tildar, la orden queda con el mail no pedido; tildada, no', async () => {
+		meta.tickets = [{ id: 'general', name: 'General', price: 8000, capacity: 4 }];
+		const mail = { email: 'persona@example.com' };
+		const skipped = async () =>
+			(
+				await t.db
+					.prepare(
+						'SELECT channel, email_skipped_at IS NOT NULL AS skipped FROM orders ORDER BY rowid'
+					)
+					.all()
+			).results.map((/** @type {any} */ o) => [o.channel, Boolean(o.skipped)]);
+		await load(mail);
+		await sell(mail);
+		await load({ ...mail, send_email: 'on' });
+		await sell({ ...mail, send_email: 'on' });
+		expect(await skipped()).toEqual([
+			['manual', true],
+			['puerta', true],
+			['manual', false],
+			['puerta', false]
+		]);
+	});
+});
+
 describe('venta en la puerta', () => {
 	it('sin pasar límites vende como siempre, sin pedir confirmación', async () => {
 		const r = await sell({ quantity: '2' });

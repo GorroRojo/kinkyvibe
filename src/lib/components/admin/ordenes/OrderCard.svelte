@@ -219,8 +219,8 @@
 		{#if o.status === 'approved'}
 			· {#if o.emailProblem}<strong class="mail-problem"
 					>{EMAIL_PROBLEM[o.emailProblem] ?? 'mail enviado'}</strong
-				>{:else if o.emailSent}mail enviado{:else if !String(o.email ?? '').trim()}sin mail{:else}mail
-				NO enviado{/if}
+				>{:else if o.emailSent}mail enviado{:else if !String(o.email ?? '').trim()}sin mail{:else if o.emailSkipped}mail
+				no pedido{:else}mail NO enviado{/if}
 		{/if}
 		{#if o.donatedAt}
 			· donada al Fondo {shortTime(o.donatedAt)}{o.donatedBy

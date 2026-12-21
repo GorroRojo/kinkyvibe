@@ -64,7 +64,7 @@ import { getStreamLink } from '$lib/server/tickets/stream.js';
 import { placeLine } from '$lib/utils/eventPlace.js';
 import { hitRateLimit } from '$lib/server/db/rateLimit.js';
 import { sha256Hex } from '$lib/server/hash.js';
-import { hasBuyerEmailSql } from '$lib/server/tickets/mailAddress.js';
+import { unsentEmailSql } from '$lib/server/tickets/mailAddress.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/tickets/orders.js').Order} Order */
@@ -1214,8 +1214,7 @@ export async function notifyMailQuota({
 	const row = await db
 		.prepare(
 			`SELECT COUNT(*) AS n FROM orders
-			WHERE status = 'approved' AND email_sent_at IS NULL
-				AND ${hasBuyerEmailSql()} AND updated_at >= ?1`
+			WHERE status = 'approved' AND ${unsentEmailSql()} AND updated_at >= ?1`
 		)
 		.bind(now - MAIL_QUOTA_WINDOW_MS)
 		.first();

@@ -52,6 +52,7 @@ export { TICKET_CODE_LENGTH, normalizeTicketCode };
  *   buyer_dni: string | null, holders: string | null, status: OrderStatus,
  *   mp_preference_id: string | null, mp_payment_id: string | null, confirmed_by: string | null,
  *   email_sent_at: number | null, created_at: number, updated_at: number, expires_at: number,
+ *   email_skipped_at?: number | null,
  *   email_id?: string | null, email_problem?: 'bounced' | 'complained' | 'suppressed' | null,
  *   email_problem_at?: number | null,
  *   refunded_at?: number | null, refunded_by?: string | null,
@@ -1379,6 +1380,39 @@ export async function markEmailSent(db, orderId, now = Date.now(), emailId = nul
 		)
 		.bind(orderId, now, emailId)
 		.run();
+}
+
+/**
+ * El mail de las entradas no se pidió: quien cargó la venta (a mano o en la puerta) no tildó
+ * «Mandarle las entradas por mail», o el link de la puerta no lo manda (llegó a su tope por hora, o
+ * la venta se sincronizó después). Sin esta marca, `email_sent_at` vacío se lee como un envío que
+ * falló y el cron lo manda solo (`unsentEmailSql`, mailAddress.js). La saca el próximo envío pedido
+ * a mano (`sendOrderEmailResult`). Nunca tira: la venta ya está hecha.
+ *
+ * @param {D1Database} db
+ * @param {string} orderId
+ * @param {number} [now]
+ */
+export async function markEmailSkipped(db, orderId, now = Date.now()) {
+	try {
+		await db
+			.prepare('UPDATE orders SET email_skipped_at = ?2 WHERE id = ?1')
+			.bind(orderId, now)
+			.run();
+	} catch (error) {
+		console.error(`[tickets] no se pudo anotar el mail no pedido de la orden ${orderId}:`, error);
+	}
+}
+
+/**
+ * Se pidió mandar las entradas de una orden que tenía el mail no pedido: desde acá, si falla, el
+ * cron lo reintenta como cualquier otro.
+ *
+ * @param {D1Database} db
+ * @param {string} orderId
+ */
+export async function clearEmailSkipped(db, orderId) {
+	await db.prepare('UPDATE orders SET email_skipped_at = NULL WHERE id = ?1').bind(orderId).run();
 }
 
 /**
