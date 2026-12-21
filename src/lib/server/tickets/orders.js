@@ -1139,6 +1139,7 @@ async function applyPaymentStatus(db, payment, { now = Date.now(), capacityOf } 
 		incoming === 'approved' &&
 		order.status === 'refunded' &&
 		!order.refunded_by &&
+		!order.donated_at &&
 		order.mp_payment_id === paymentId
 	) {
 		return reinstateAfterChargeback(db, order, paymentId);
@@ -1209,7 +1210,8 @@ async function applyPaymentStatus(db, payment, { now = Date.now(), capacityOf } 
  * webhook dejó reembolsada (`refunded_by` NULL: la reembolsó MP, no une admin) vuelve a estar
  * pagada con el mismo pago, que MP informa `charged_back` / `reimbursed`. Un reembolso hecho en
  * MP (desde el panel de MP o el nuestro) deja el pago en `refunded`, así que solo un contracargo
- * revertido llega acá.
+ * revertido llega acá. Una compra donada al Fondo ({@link donateOrder}) también está `refunded` sin
+ * `refunded_by`: sigue donada.
  *
  * En una sola transacción: vuelve a `approved`, borra `refunded_at`, emite las entradas que falten
  * (si ya estaban, no hace nada) y la marca «para revisar» (`late_payment` con
@@ -1230,7 +1232,8 @@ async function reinstateAfterChargeback(db, order, paymentId) {
 				`UPDATE orders SET status = 'approved', refunded_at = NULL,
 					needs_review = COALESCE(needs_review, 'late_payment'),
 					review_detail = CASE WHEN needs_review IS NULL THEN ?3 ELSE review_detail END
-				WHERE id = ?1 AND status = 'refunded' AND refunded_by IS NULL AND mp_payment_id = ?2
+				WHERE id = ?1 AND status = 'refunded' AND refunded_by IS NULL AND donated_at IS NULL
+					AND mp_payment_id = ?2
 					AND payment_method = 'mercadopago'`
 			)
 			.bind(order.id, paymentId, `${CHARGEBACK_WON_PREFIX}${paymentId}`),

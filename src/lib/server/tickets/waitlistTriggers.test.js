@@ -69,7 +69,7 @@ import { eventTicketActions } from '$lib/server/admin/eventActions.js';
 import { cancelTransferFromPanel } from '$lib/server/admin/transfers.js';
 import { buyAction } from './checkout.js';
 import { processPayment } from './index.js';
-import { applyPayment, getOrder, reserveOrder } from './orders.js';
+import { applyPayment, donateOrder, getOrder, reserveOrder } from './orders.js';
 import { endWaitlistEntry, joinWaitlist } from './waitlist.js';
 import { offerToken } from './waitlistEngine.js';
 import { waitlistLeaveUrl, waitlistRejoinUrl } from './waitlistMail.js';
@@ -335,6 +335,26 @@ describe('Mercado Pago', () => {
 		expect(subjects).toHaveLength(0);
 		expect(nudges.calls).toHaveLength(0);
 		expect(adminNotices.calls.map((c) => c.kind)).toEqual(['contracargo_a_favor']);
+	});
+
+	it('una compra donada al Fondo sigue donada aunque su contracargo se resuelva a favor', async () => {
+		const o = await order('mercadopago');
+		await applyPayment(t.db, payment(o, 'approved', 7008));
+		await donateOrder(t.db, { orderId: o.id, eventSlug: o.event_slug, by: null });
+		const donated = await getOrder(t.db, o.id);
+		const { fetch } = resendSpy();
+		for (const detail of ['in_process', 'reimbursed']) {
+			await processPayment({
+				db: t.db,
+				payment: { ...payment(o, 'charged_back', 7008), status_detail: detail },
+				origin: 'https://x',
+				fetch
+			});
+		}
+		// Sus entradas siguen anuladas y lo donado sigue contando para el Fondo.
+		expect(await getOrder(t.db, o.id)).toEqual(donated);
+		expect(donated).toMatchObject({ status: 'refunded', refunded_by: null });
+		expect(donated?.donated_amount).toBeGreaterThan(0);
 	});
 
 	it('un reembolso hecho por une admin no vuelve aunque llegue el pago aprobado', async () => {
