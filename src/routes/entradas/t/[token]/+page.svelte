@@ -1,7 +1,7 @@
 <script>
 	import { argDateLog } from '$lib/utils/dates.js';
 	import { enhance } from '$app/forms';
-	import { eventHref } from '$lib/admin/nav.js';
+	import { eventHref } from '$lib/admin/eventHref.js';
 	import Notice from '$lib/components/ui/Notice.svelte';
 	import { formatARS } from '$lib/utils/money.js';
 

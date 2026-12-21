@@ -42,7 +42,7 @@
 	import Sheet from '$lib/components/admin/door/Sheet.svelte';
 	import OverrideDialog from '$lib/components/admin/panel/OverrideDialog.svelte';
 	import WaitlistDoorNote from '$lib/components/admin/WaitlistDoorNote.svelte';
-	import { eventHref } from '$lib/admin/nav.js';
+	import { eventHref } from '$lib/admin/eventHref.js';
 	import { askConfirm } from '$lib/admin/confirm.js';
 	import { orderHref } from '$lib/admin/orderFormat.js';
 	import { CHECKIN_LIST_PARAM } from '$lib/utils/doorEvents.js';

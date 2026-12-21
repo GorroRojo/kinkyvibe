@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, statSync } from 'node:fs';
+import { EVENT_SUFFIXES } from './eventHref.js';
 import {
 	AJUSTES_SUBGROUPS,
 	EVENT_TABS,
@@ -704,6 +705,14 @@ describe('activeNavItem', () => {
 });
 
 describe('links a la ficha del evento', () => {
+	it('las direcciones de eventHref.js son las de las pestañas y sus vistas', () => {
+		const views = EVENT_TABS.flatMap((t) => t.views ?? []);
+		const tabs = EVENT_TABS.filter((t) => !views.some((v) => v.id === t.id));
+		expect(EVENT_SUFFIXES).toEqual(
+			Object.fromEntries([...tabs, ...views].map((x) => [x.id, x.suffix]))
+		);
+	});
+
 	it('eventHref arma la URL de cada pestaña', () => {
 		expect(eventHref('picantearla-2026-10')).toBe('/admin/eventos/picantearla-2026-10');
 		expect(eventHref('x', 'ordenes')).toBe('/admin/eventos/x/ordenes');

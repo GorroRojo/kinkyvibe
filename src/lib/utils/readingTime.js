@@ -7,7 +7,7 @@
  * entidades. Antes se sacan los bloques de código (con cercas o `<pre>`): se miran, no se leen de
  * corrido.
  */
-import { stripMarkdown } from './search.js';
+import { stripMarkdown } from './stripMarkdown.js';
 
 /** Palabras por minuto de una lectura tranquila en castellano. */
 export const WORDS_PER_MINUTE = 200;
