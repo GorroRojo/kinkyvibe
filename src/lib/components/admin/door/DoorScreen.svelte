@@ -134,6 +134,7 @@
 		rejected: 'Rechazada',
 		cancelled: 'Cancelada',
 		refunded: 'Reembolsada',
+		donated: 'Donada al Fondo',
 		expired: 'Vencida'
 	});
 

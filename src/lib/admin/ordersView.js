@@ -36,7 +36,7 @@ import { foldText } from '$lib/utils/text.js';
  * @typedef {{ id: string, reference: string, name: string, email: string, pronouns: string,
  *   status: string, quantity: number, typeId?: string, note?: string, toInvoice?: boolean,
  *   invoicedAt?: number | null, fondo?: number | null, contribution?: number | null,
- *   transferPending?: boolean, holders: ViewHolder[], answers: Answer[] }} ViewOrder
+ *   transferPending?: boolean, donatedAt?: number | null, holders: ViewHolder[], answers: Answer[] }} ViewOrder
  * @typedef {{ key: string, value: string, label: string, multi?: boolean }} AnswerFilter
  *   `multi`: de «Varias opciones» (una opción entre las elegidas, no la respuesta entera)
  */
@@ -110,7 +110,7 @@ export const ORDER_TOGGLES = Object.freeze([
 ]);
 
 /**
- * @param {Pick<ViewOrder, 'toInvoice' | 'invoicedAt' | 'note' | 'holders' | 'fondo' | 'contribution'>} o
+ * @param {Pick<ViewOrder, 'toInvoice' | 'invoicedAt' | 'note' | 'holders' | 'fondo' | 'contribution' | 'donatedAt'>} o
  * @param {string} id
  */
 export function matchesToggle(o, id) {
@@ -124,7 +124,7 @@ export function matchesToggle(o, id) {
 		case 'uso-fondo':
 			return Number(o.fondo ?? 0) > 0;
 		case 'aporto-fondo':
-			return Number(o.contribution ?? 0) > 0;
+			return Number(o.contribution ?? 0) > 0 || Boolean(o.donatedAt);
 		default:
 			return true;
 	}

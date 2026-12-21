@@ -29,6 +29,7 @@ import { getOrder, isValidOrderId, refundOrder } from '$lib/server/tickets/order
 import { refundOrderCharges } from '$lib/server/tickets/charges.js';
 import { LEFT_TO_REFUND_SQL, orderLeftToRefund } from '$lib/utils/salesGoal.js';
 import { formatARS } from '$lib/utils/money.js';
+import { isDonated } from '$lib/utils/donation.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /** @typedef {import('$lib/server/tickets/orders.js').Order} Order */
@@ -45,7 +46,7 @@ export const REFUND_ALL_BATCH = 10;
 export const REFUND_ALL_WORD = 'REEMBOLSAR';
 
 /**
- * @typedef {'refunded' | 'already' | 'not-approved' | 'no-gateway' | 'mp-failed' | 'not-marked'} RefundResult
+ * @typedef {'refunded' | 'already' | 'donated' | 'not-approved' | 'no-gateway' | 'mp-failed' | 'not-marked'} RefundResult
  */
 
 /**
@@ -88,6 +89,8 @@ export async function refundFromPanel(input) {
  * @returns {Promise<{ result: RefundResult, order: Order | null }>}
  */
 async function refundOrderPayment({ db, order, by, gateway, paypal }) {
+	// Donada al Fondo (decisión 0071): también es `refunded`, pero no se devolvió nada ni se devuelve.
+	if (isDonated(order)) return { result: 'donated', order };
 	if (order.status === 'refunded') return { result: 'already', order };
 	if (order.status !== 'approved') return { result: 'not-approved', order };
 	if (order.payment_method === 'paypal') {
@@ -156,6 +159,7 @@ async function refundedAtMp(db, gw, order, by) {
 export const REFUND_REASON = {
 	refunded: 'Reembolsada.',
 	already: 'Ya estaba reembolsada (no se hizo nada de nuevo).',
+	donated: 'Está donada al Fondo: no se devolvió nada.',
 	'not-approved': 'Ya no está aprobada: no hay nada que reembolsar.',
 	'no-gateway': 'Mercado Pago no está disponible (o la orden no tiene pago).',
 	'mp-failed':

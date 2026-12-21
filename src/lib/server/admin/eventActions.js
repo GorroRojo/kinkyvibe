@@ -737,6 +737,11 @@ export const eventTicketActions = {
 				}
 			};
 		}
+		if (r.result === 'donated') {
+			return fail(409, {
+				refund: { ok: false, message: `${ref} está donada al Fondo: no se devolvió nada.` }
+			});
+		}
 		if (r.result === 'not-approved') {
 			return fail(409, {
 				refund: { ok: false, message: `${ref} no está aprobada: no hay nada que reembolsar.` }

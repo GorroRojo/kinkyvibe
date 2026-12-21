@@ -28,7 +28,7 @@ export const VISIBLE_STATUSES = /** @type {const} */ ([
 /**
  * @typedef {{
  *   id: string, event_slug: string, ticket_type: string, quantity: number, total: number,
- *   status: string, payment_method: string, created_at: number
+ *   status: string, payment_method: string, created_at: number, donated: boolean
  * }} AccountOrder
  */
 
@@ -60,7 +60,8 @@ export const saidMineSql = (alias, account) =>
 	`EXISTS (SELECT 1 FROM free_order_choices c
 		WHERE c.account_id = ${account} AND c.order_id = ${alias}.id AND c.mine = 1)`;
 
-const COLUMNS = `id, event_slug, ticket_type, quantity, total, status, payment_method, created_at`;
+const COLUMNS = `id, event_slug, ticket_type, quantity, total, status, payment_method, created_at,
+	donated_at`;
 const STATUSES_SQL = VISIBLE_STATUSES.map((s) => `'${s}'`).join(', ');
 
 /**
@@ -90,7 +91,8 @@ const toOrder = (r) => ({
 	total: Number(r.total),
 	status: String(r.status),
 	payment_method: String(r.payment_method),
-	created_at: Number(r.created_at)
+	created_at: Number(r.created_at),
+	donated: r.donated_at != null
 });
 
 /**

@@ -1441,7 +1441,8 @@ export async function updateBuyerEmail(db, { orderId, eventSlug, email }) {
  *   order_refunded_amount: number | null, order_payment_method: OrderPaymentMethod,
  *   order_mp_fee_amount: number | null, order_surcharge_amount: number | null,
  *   order_donated_at: number | null, order_charged_amount: number | null,
- *   order_charged_fee_amount: number | null, order_checked_in: number }} TicketWithOrder
+ *   order_charged_fee_amount: number | null, order_checked_in: number,
+ *   order_passed: number }} TicketWithOrder
  */
 
 /**
@@ -1450,7 +1451,7 @@ export async function updateBuyerEmail(db, { orderId, eventSlug, email }) {
  * @param {D1Database} db
  * @param {string} token
  * Incluye nombre y DNI de quien compró: solo para el admin (la página pública no los usa).
- * Las `order_*` (lo pagado, la comisión, si se donó y cuántas entradas de la compra ya ingresaron)
+ * Las `order_*` (lo pagado, la comisión, si se donó y cuántas entradas ya ingresaron o se pasaron)
  * son para «No puedo ir: donala al Fondo» ($lib/server/tickets/donation.js), sin otra consulta.
  *
  * @returns {Promise<TicketWithOrder | null>}
@@ -1468,7 +1469,9 @@ export async function getTicketByToken(db, token) {
 					o.charged_amount AS order_charged_amount,
 					o.charged_fee_amount AS order_charged_fee_amount,
 					(SELECT COUNT(*) FROM tickets c WHERE c.order_id = t.order_id
-						AND c.checked_in_at IS NOT NULL) AS order_checked_in
+						AND c.checked_in_at IS NOT NULL) AS order_checked_in,
+					(SELECT COUNT(*) FROM tickets p WHERE p.order_id = t.order_id
+						AND p.holder_email IS NOT NULL) AS order_passed
 				FROM tickets t JOIN orders o ON o.id = t.order_id WHERE t.token = ?1`
 			)
 			.bind(token)
@@ -1921,7 +1924,9 @@ export async function refundOrder(db, { orderId, eventSlug, by, now = Date.now()
  * reembolso (`refunded`: las entradas quedan anuladas y el cupo y el uso del código se liberan),
  * pero sin devolver nada; lo pagado, sin la comisión del medio de pago, queda como aporte al Fondo
  * (`donated_amount`, `DONATION_AMOUNT_SQL`). Una sentencia condicional (si dos pedidos llegan a la
- * vez, uno solo gana) y, en la misma tanda, se anulan las diferencias sin pagar. `by`: le admin, o `null` si la donó quien compró.
+ * vez, uno solo gana) y, en la misma tanda, se anulan las diferencias sin pagar. `by`: le admin, o
+ * `null` si la donó quien compró: entonces, solo si ninguna de sus entradas se pasó a otra persona
+ * ni ingresó (se mira en la misma sentencia).
  *
  * @param {D1Database} db
  * @param {{ orderId: string, eventSlug: string, by: string | null, now?: number }} input
@@ -1935,7 +1940,9 @@ export async function donateOrder(db, { orderId, eventSlug, by, now = Date.now()
 			.prepare(
 				`UPDATE orders SET status = 'refunded', donated_at = ?2, donated_by = ?3,
 					donated_amount = ${DONATION_AMOUNT_SQL}, updated_at = ?2
-				WHERE id = ?1 AND status = 'approved'`
+				WHERE id = ?1 AND status = 'approved'
+					AND (?3 IS NOT NULL OR NOT EXISTS (SELECT 1 FROM tickets t WHERE t.order_id = ?1
+						AND (t.holder_email IS NOT NULL OR t.checked_in_at IS NOT NULL)))`
 			)
 			.bind(orderId, now, by),
 		// Una diferencia sin pagar de «Cobrar la diferencia» (decisión 0062) se anula en la misma
