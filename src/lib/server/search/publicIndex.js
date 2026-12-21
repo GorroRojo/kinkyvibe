@@ -122,21 +122,26 @@ async function buildIndex(tagManager, platform, { profiles }) {
 				meta.category === 'calendario' && !meta.force_unpublished && !meta.force_unlisted
 		)
 		.map(({ meta }) => String(meta.postID));
-	const venues = profiles && db ? await linkedVenues(db, reachableEvents) : [];
 	// El lugar de cada evento como lo muestra su página a cualquiera (`feedVenues`, como las listas):
 	// el lugar vinculado según su nivel o, sin lugar, el nombre del «Dónde». Nunca la calle. Si la
 	// base falla, sin lugares (mejor que uno que debía estar oculto, como `withVenuePlaces`).
 	/** @type {Map<string, import('$lib/utils/venues.js').VenueView>} */
 	let places = new Map();
 	let mdPlaces = true;
-	if (db) {
+	const readPlaces = async () => {
+		if (!db) return;
 		try {
 			places = await feedVenues(db, reachableEvents);
 		} catch (e) {
 			console.error('[buscar] no se pudieron leer los lugares de los eventos', e);
 			mdPlaces = false;
 		}
-	}
+	};
+	// A la par: ninguna de las dos lecturas depende de la otra.
+	const [venues] = await Promise.all([
+		profiles && db ? linkedVenues(db, reachableEvents) : [],
+		readPlaces()
+	]);
 	/** @param {Record<string, any>} meta */
 	const eventPlace = (meta) => {
 		const view = places.get(String(meta.postID));

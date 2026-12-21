@@ -126,6 +126,9 @@ import {
 	Workflow
 } from '@lucide/svelte';
 import { tagSlug } from '$lib/utils/tagSlug.js';
+import { eventHref } from './eventHref.js';
+
+export { eventHref };
 
 /**
  * Íconos del panel: 'lucide' (los del sitio, @lucide/svelte) o 'emoji'. Cambiar esta línea cambia
@@ -872,21 +875,6 @@ export const EVENT_TABS = Object.freeze(
 		});
 	})
 );
-
-/**
- * URL de la ficha de un evento (o de una de sus pestañas o vistas). `tab` es el id de una vista
- * (`ordenes`, `mail`, `mails`…) o de una pestaña de {@link EVENT_TABS}; si es
- * las dos cosas, gana la vista (`mails` son las plantillas, como antes de juntar las pestañas).
- * @param {string} slug
- * @param {string} [tab]
- */
-export function eventHref(slug, tab = 'resumen') {
-	const suffix =
-		EVENT_TABS.flatMap((t) => t.views ?? []).find((v) => v.id === tab)?.suffix ??
-		EVENT_TABS.find((x) => x.id === tab)?.suffix ??
-		'';
-	return `/admin/eventos/${encodeURIComponent(slug)}${suffix}`;
-}
 
 /**
  * La pestaña (y la vista, si tiene) de una dirección de la ficha de un evento. Las subpáginas

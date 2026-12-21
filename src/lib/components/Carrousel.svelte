@@ -27,7 +27,7 @@
 	import { ChevronLeft, ChevronRight, Pause, Play } from '@lucide/svelte';
 	import { argDateList, parseSiteDate } from '$lib/utils/dates.js';
 	import { placeShort } from '$lib/utils/eventPlace.js';
-	import { posterSrcset } from '$lib/utils/mediaCopies.js';
+	import { posterSrcset, smallSrcset } from '$lib/utils/mediaCopies.js';
 	import { ticketCta } from '$lib/utils/ticketCta.js';
 	import { ROTAR, estiloDeDiapositiva, isCarruselEstilo } from '$lib/utils/carruselEstilos.js';
 	import { conFondoPropio, paletasDelCarrusel } from '$lib/utils/carruselPaletas.js';
@@ -446,7 +446,12 @@
 					>
 						{#if current.estilo === 'c'}
 							{#if slide.hasImage && mounted}
-								<img src={slide.post.meta.featured} alt="" loading="lazy" />
+								<img
+									src={slide.post.meta.featured}
+									srcset={smallSrcset(slide.post.meta.featured) || undefined}
+									alt=""
+									loading="lazy"
+								/>
 							{:else if slide.tile}
 								<span class="mini-flyer" style:background={slide.tile.bg} aria-hidden="true"
 									><img class="mini-ficha" src={slide.tile.icon} alt="" /></span

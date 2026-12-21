@@ -81,7 +81,8 @@ cupo de transformaciones de Cloudflare (decidido por gorrite: nada de `/cdn-cgi/
   fijo, así que lo que importa es el lado corto, sea la imagen vertical o apaisada. 360 alcanza
   para 1× (y 1,5×), 720 para 2× y 3×.
 - **Cómo las usan las páginas**: `Card.svelte` lleva `srcset="…-360.webp 1x, …-720.webp 2x"`
-  (`cardSrcset`); `PostListItem.svelte` y `amigues/ProfileHeader.svelte`, solo la de 360 px
+  (`cardSrcset`); `series/SeriesGrid.svelte`, igual; `PostListItem.svelte`,
+  `amigues/ProfileHeader.svelte`, las miniaturas del carrusel y «Lo que sigo», solo la de 360 px
   (`smallSrcset`: alcanza para pantallas de hasta ~2,5× en ~128–160 px, y con una sola densidad la
   imagen mide lo mismo, así la fila, que se acomoda a la imagen, queda igual). El afiche de la
   página de un evento (cuadrado, `object-fit: cover`, su LCP) lleva `srcset` con anchos

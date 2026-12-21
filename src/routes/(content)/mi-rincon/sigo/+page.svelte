@@ -6,6 +6,7 @@
 	import TelegramCard from '$lib/components/sigo/TelegramCard.svelte';
 	import Switch from '$lib/components/ui/Switch.svelte';
 	import { argDateLong } from '$lib/utils/dates.js';
+	import { smallSrcset } from '$lib/utils/mediaCopies.js';
 	import { editionDateLabel } from '$lib/utils/series.js';
 	import { followEmoji, groupFollows, notifyChannels } from '$lib/utils/sigo.js';
 
@@ -119,7 +120,12 @@
 							<div class="top">
 								<span class="badge" class:photo={Boolean(f.image)} aria-hidden="true">
 									{#if f.image}
-										<img src={f.image} alt="" loading="lazy" />
+										<img
+											src={f.image}
+											srcset={smallSrcset(f.image) || undefined}
+											alt=""
+											loading="lazy"
+										/>
 									{:else}
 										{f.available ? followEmoji(f) : '❔'}
 									{/if}

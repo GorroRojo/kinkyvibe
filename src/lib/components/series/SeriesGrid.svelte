@@ -7,6 +7,7 @@
 	 * Props: `series` (lo de seriesSummaries, src/lib/server/series/index.js).
 	 */
 	import { CalendarDays, History, Repeat } from '@lucide/svelte';
+	import { cardSrcset } from '$lib/utils/mediaCopies.js';
 	import { editionDateLabel, groupSeries } from '$lib/utils/series.js';
 
 	/**
@@ -30,7 +31,7 @@
 		<li class="surface-card" class:has-children={s.children.length > 0}>
 			<a class="cover-link" href={s.href}>
 				{#if s.image}
-					<img src={s.image} alt="" loading="lazy" />
+					<img src={s.image} srcset={cardSrcset(s.image) || undefined} alt="" loading="lazy" />
 				{:else}
 					<span class="cover-emoji" aria-hidden="true">{s.icon || '🔁'}</span>
 				{/if}
