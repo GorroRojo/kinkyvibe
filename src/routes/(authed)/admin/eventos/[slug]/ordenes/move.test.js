@@ -70,6 +70,8 @@ import {
 	reserveOrder
 } from '$lib/server/tickets/orders.js';
 import { passTicket } from '$lib/server/tickets/pass.js';
+import { dateChangeRecipients } from '$lib/server/tickets/dateChange.js';
+import { dueReminderOrders } from '$lib/server/tickets/reminders.js';
 import { actions } from './+page.server.js';
 
 /** @type {Awaited<ReturnType<typeof createTestDB>>} */
@@ -460,5 +462,32 @@ describe('pasar una compra a otro evento', () => {
 			confirm: '1'
 		});
 		expect(noTier.status).toBe(400);
+	});
+
+	it('para los mails del evento nuevo cuenta desde que se pasó, no desde que se compró', async () => {
+		const order = await approvedOrder();
+		const HOUR = 60 * 60 * 1000;
+		const now = Date.now();
+		await t.db
+			.prepare('UPDATE orders SET created_at = ?2 WHERE id = ?1')
+			.bind(order.id, now - 72 * HOUR)
+			.run();
+		expect((await moveToB(order.id)).orderMove.ok).toBe(true);
+		/** A quiénes les toca lo que se cambió o venció a `at`. @param {number} at */
+		const due = async (at) => ({
+			change: (
+				await dateChangeRecipients(t.db, { event_slug: 'fiesta-b', changed_at: at, version: 1 })
+			).length,
+			reminder: (
+				await dueReminderOrders(t.db, {
+					events: [{ slug: 'fiesta-b', start: at + 48 * HOUR, reminders: true, cancelled: false }],
+					reminders: [{ kind: 'hours_before', hours: 48, enabled: true }],
+					now: at + HOUR
+				})
+			).length
+		});
+		// De antes del pase: ya recibió las entradas con esa fecha. De después: como cualquiera.
+		expect(await due(now - 24 * HOUR)).toEqual({ change: 0, reminder: 0 });
+		expect(await due(now + 24 * HOUR)).toEqual({ change: 1, reminder: 1 });
 	});
 });

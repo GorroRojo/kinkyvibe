@@ -17,7 +17,13 @@
 import { eventEnd } from '$lib/utils/dates.js';
 import { readEventFields, splitMarkdown } from '$lib/utils/eventDraft.js';
 import { DEFAULT_MAIL_BATCH_SIZE } from './batchSize.js';
-import { STALE_CLAIM_MS, expireStaleClaims, pendingSendSql, sendBatch } from './sendState.js';
+import {
+	JOINED_EVENT_SQL,
+	STALE_CLAIM_MS,
+	expireStaleClaims,
+	pendingSendSql,
+	sendBatch
+} from './sendState.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 
@@ -171,7 +177,8 @@ export async function recordDateChange(db, { eventSlug, before, after, by, now =
 }
 
 /**
- * Órdenes aprobadas, con mail, de antes del cambio, que todavía no recibieron este aviso. Sin
+ * Órdenes aprobadas, con mail, de antes del cambio (una que vino de otro evento, si se pasó antes
+ * del cambio: `JOINED_EVENT_SQL`), que todavía no recibieron este aviso. Sin
  * `includeFailed`, las que fallaron todos sus intentos no cuentan (el cron no las reintenta
  * solo); con `includeFailed` sí (el botón las reintenta).
  *
@@ -188,7 +195,7 @@ export async function dateChangeRecipients(
 	const { results } = await db
 		.prepare(
 			`SELECT o.* FROM orders o WHERE o.event_slug = ?1 AND o.status = 'approved'
-				AND o.buyer_email IS NOT NULL AND TRIM(o.buyer_email) != '' AND o.created_at < ?4
+				AND o.buyer_email IS NOT NULL AND TRIM(o.buyer_email) != '' AND ${JOINED_EVENT_SQL} < ?4
 				AND ${pendingSendSql('date_change_sends', { key: 2, stale: 3, includeFailed })}
 			ORDER BY o.created_at`
 		)

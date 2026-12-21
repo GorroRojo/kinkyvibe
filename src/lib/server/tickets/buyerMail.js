@@ -15,6 +15,7 @@
  * - El mail sale por `deliver()` de index.js, así que en los previews solo llega a EMAIL_ALLOWLIST.
  */
 import { escapeHtml, formatEventWhen, resendBackoff } from './email.js';
+import { hasBuyerEmailSql } from './mailAddress.js';
 import { mailLayout } from '$lib/server/email/layout.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -149,7 +150,7 @@ export async function getBuyerMail(db, id) {
 
 /**
  * Personas a las que les llega un aviso del evento: una por email (en minúsculas), con el
- * nombre de su orden aprobada más nueva. `paid`: si alguna de sus órdenes no es gratis (si no, el
+ * nombre de su orden aprobada más nueva. Una compra sin mail no cuenta. `paid`: si alguna de sus órdenes no es gratis (si no, el
  * aviso respeta «No fui yo», email/suppressions.js).
  *
  * @param {D1Database} db
@@ -161,7 +162,7 @@ export async function buyerMailAudience(db, eventSlug) {
 		.prepare(
 			`SELECT LOWER(buyer_email) AS email, buyer_name AS name, MAX(created_at) AS last,
 				SUM(payment_method <> 'gratis') AS paid
-			FROM orders WHERE event_slug = ?1 AND status = 'approved'
+			FROM orders WHERE event_slug = ?1 AND status = 'approved' AND ${hasBuyerEmailSql()}
 			GROUP BY LOWER(buyer_email) ORDER BY last`
 		)
 		.bind(eventSlug)

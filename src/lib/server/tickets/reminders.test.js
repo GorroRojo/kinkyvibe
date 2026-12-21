@@ -191,6 +191,13 @@ describe('envío de recordatorios', () => {
 		).toHaveLength(0);
 	});
 
+	it('a una compra sin mail (cargada a mano o en la puerta) no le toca ninguno', async () => {
+		const o = await order(START - 10 * 24 * H);
+		await t.db.prepare("UPDATE orders SET buyer_email = '' WHERE id = ?1").bind(o.id).run();
+		const now = START - 3 * H;
+		expect(await dueReminderOrders(t.db, { events: [EVENT], reminders, now })).toEqual([]);
+	});
+
 	it('si un envío falla, se reintenta en la próxima corrida', async () => {
 		await order(START - 10 * 24 * H);
 		let ok = false;

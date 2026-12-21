@@ -854,7 +854,8 @@ La paleta (`SearchBox.svelte`) junta **acciones** (en el navegador) y **registro
   entrada y el DNI se siguen comparando en SQL (el DNI nunca sale de la base).
 - **Qué encuentra y adónde lleva**: eventos (a la ficha; del primero salen atajos a Puerta,
   Órdenes, Mail a compradores y Ventas si vende entradas, y Duplicar siempre), órdenes (a la
-  orden), personas (a **su ficha**, `personHref`), perfiles (al editor), etiquetas (también por
+  orden), personas (a **su ficha**, `personHref`; una por mail, sin
+  las compras sin mail), perfiles (al editor), etiquetas (también por
   sus alias: `aka` o `{ id, aliasOf }` llevan a la etiqueta de verdad), entradas y códigos. Las
   etiquetas que son **series** (hijas de «evento recurrente») salen en su propio grupo, «Series»,
   y llevan a su tarjeta en Eventos › Series (`seriesHref`: `/admin/eventos/series#serie-<nombre>`,
