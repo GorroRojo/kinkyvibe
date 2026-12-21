@@ -14,6 +14,7 @@
 
 import { ObjectError } from './errors.js';
 import { SLUG_MAX, saveObject } from './save.js';
+import { ANON, visibleWhere } from './visibility.js';
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -235,21 +236,28 @@ export async function changeObjectSlug(db, { type, id, newSlug, actor, now = Dat
  * Si `slug` fue la dirección de un objeto vivo de este tipo, la página de hoy de ese objeto
  * (`/material/nueva`); si no, `null`. Para las páginas públicas, después de no encontrar nada.
  *
+ * Solo si quien mira puede ver ese objeto (y un perfil, si está aprobado): la dirección nueva de
+ * algo oculto no se dice; la vieja da el mismo 404 que una que nunca existió.
+ *
  * @param {import('@cloudflare/workers-types').D1Database | null | undefined} db
  * @param {string} type
  * @param {string} slug
+ * @param {import('./visibility.js').Viewer} [viewer]
  * @returns {Promise<string | null>}
  */
-export async function redirectPath(db, type, slug) {
+export async function redirectPath(db, type, slug, viewer = ANON) {
 	const def = SLUG_CHANGE_TYPES[type];
 	if (!db || !def || typeof slug !== 'string' || !slug || slug.length > SLUG_MAX) return null;
 	try {
+		const visible = visibleWhere(viewer, 'o');
 		const row = await db
 			.prepare(
 				`SELECT o.slug FROM slug_redirects r JOIN objects o ON o.id = r.object_id
-				 WHERE r.type = ?1 AND r.old_slug = ?2 AND o.deleted_at IS NULL AND o.slug <> ?2`
+				 WHERE r.type = ? AND r.old_slug = ? AND o.slug <> r.old_slug AND ${visible.sql}
+					AND (o.type <> 'perfil'
+						OR EXISTS (SELECT 1 FROM profile_approvals pa WHERE pa.profile_id = o.id))`
 			)
-			.bind(type, slug)
+			.bind(type, slug, ...visible.params)
 			.first();
 		return row ? def.base + encodeURIComponent(String(row.slug)) : null;
 	} catch (e) {

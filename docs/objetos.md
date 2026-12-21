@@ -445,7 +445,10 @@ Repaso del 28/10 (ítem `objetos-pendientes` del plan), mirado en el código:
   de la página» cambia `objects.slug` (`changeObjectSlug`, `src/lib/server/objects/slugChange.js`)
   y, en la misma tanda, deja la vieja en `slug_redirects` (migración 0091) apuntando al id: la
   página pública vieja contesta 301 a la de hoy (`redirectPath`), sin cadenas aunque se cambie
-  varias veces. Todavía no se cambia (`slugChangeBlock`, con el aviso en el panel):
+  varias veces, y solo si quien mira puede ver el objeto (un perfil, además, aprobado): si no, el 404
+  de siempre, sin decir la nueva. Una cuenta que crea un perfil no puede tomar una dirección vieja de
+  otro, ni una que un evento o un material ya lista entre sus personas (`slugBelongsElsewhere`).
+  Todavía no se cambia (`slugChangeBlock`, con el aviso en el panel):
   - lo importado de un `.md` (su dirección es `legacy_slug` de `content_sources` o
     `profile_sources`, que no se tocan);
   - un evento con una fila en alguna tabla que lo nombra por su dirección (`EVENT_SLUG_TABLES`:

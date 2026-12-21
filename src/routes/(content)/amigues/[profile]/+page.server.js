@@ -9,7 +9,7 @@ import {
 	rememberProfilePage
 } from '$lib/server/amigues/pages.js';
 import { createClaim } from '$lib/server/amigues/claims.js';
-import { resolveProfileSlug } from '$lib/server/amigues/profiles.js';
+import { viewerFor, resolveProfileSlug } from '$lib/server/amigues/profiles.js';
 import { clientAddress, clientHash } from '$lib/server/tickets/safeguards.js';
 import { contentForProfilePage } from '$lib/server/personas/index.js';
 import { siteWikiPosts, wikiLinkedTags } from '$lib/server/wiki/site.js';
@@ -58,7 +58,7 @@ export async function load({ params, platform, locals, setHeaders }) {
 	rememberProfilePage(params.profile, found, locals);
 	if (!found) {
 		// Una dirección que se cambió desde el panel lleva a la de hoy (url-cambiar).
-		const moved = await redirectPath(db, 'perfil', params.profile);
+		const moved = await redirectPath(db, 'perfil', params.profile, viewerFor(locals));
 		if (moved) redirect(301, moved);
 		await postsP;
 		error(404, 'Not found');

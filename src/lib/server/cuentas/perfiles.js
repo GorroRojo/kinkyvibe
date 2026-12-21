@@ -433,6 +433,28 @@ function slugSuffix() {
 }
 
 /**
+ * ¿Esa dirección ya nombra a otra persona, aunque hoy no haya un perfil con ella? Porque fue la de
+ * otro perfil (`slug_redirects`) o porque un evento o un material la lista entre sus personas sin
+ * que exista (./../contenido/personasEdges.js). Una cuenta no la puede tomar: quedaría como esa
+ * persona, también para lo que ve quien organiza (../personas/organiza.js).
+ *
+ * @param {D1Database} db
+ * @param {string} slug
+ */
+async function slugBelongsElsewhere(db, slug) {
+	const row = await db
+		.prepare(
+			`SELECT EXISTS (SELECT 1 FROM slug_redirects WHERE type = ?1 AND old_slug = ?2)
+				OR EXISTS (SELECT 1 FROM objects o, json_each(o.data, '$.personas') p
+					WHERE o.type IN ('evento', 'material')
+						AND json_extract(p.value, '$.profile') = ?2) AS taken`
+		)
+		.bind(PROFILE_TYPE, slug)
+		.first();
+	return Boolean(row?.taken);
+}
+
+/**
  * Crea un perfil y deja a la cuenta como dueñe, en la misma tanda de saveObject(). Si la
  * dirección (sale del nombre) ya está usada, le suma un sufijo corto al azar (nunca -2, -3…, que
  * dirían cuántos perfiles, quizás ocultos o borrados, tienen ese nombre).
@@ -459,6 +481,7 @@ export async function createProfile(db, accountId, input, { now = Date.now() } =
 	const data = profileData(kind, input);
 	for (let attempt = 1; attempt <= 6; attempt++) {
 		const slug = attempt === 1 ? base : `${base.slice(0, 80)}-${slugSuffix()}`;
+		if (await slugBelongsElsewhere(db, slug)) continue;
 		try {
 			const profile = await saveObject(
 				db,
