@@ -99,6 +99,12 @@ import { FORM_TYPE, planFormCreate, planFormEdit } from './formularios.js';
 import { QUESTIONS_TEXT, hasQuestions, planQuestions } from './preguntasCompra.js';
 import { GASTOS_TEXT, hasGastos, planGastos } from './gastosEdicion.js';
 import {
+	GENERAL_CAMBIOS_TEXT,
+	GENERAL_OPERATION,
+	GENERAL_OPERATION_TEXT,
+	planGeneralQuestions
+} from './preguntasGenerales.js';
+import {
 	TRANSFER_OPERATION,
 	applyTransferConfirm,
 	checkTransferPreview,
@@ -117,6 +123,7 @@ export const OPERATIONS = Object.freeze([
 	'crear_codigo',
 	'crear_borrador',
 	'deshacer',
+	GENERAL_OPERATION,
 	TRANSFER_OPERATION
 ]);
 
@@ -130,6 +137,7 @@ const OPERATION_TEXT = /** @type {Record<string, string>} */ ({
 		'crear un borrador sin publicar de un evento, material, perfil o lugar, o una etiqueta nueva',
 	deshacer:
 		'volver un objeto a una versión anterior (la de antes del último guardado, o `a_version`, el número que muestra `historial`)',
+	[GENERAL_OPERATION]: GENERAL_OPERATION_TEXT,
 	[TRANSFER_OPERATION]:
 		'confirmar que llegó el pago de una transferencia, como «Confirmar pago» del panel (`evento` y `orden`); solo una transferencia que espera el pago o vencida con lugar, nunca pasando un límite'
 });
@@ -183,6 +191,7 @@ const BASE_PROPERTIES = {
 			'`[{ tipo, precio }]`; `propiedades`: `{ clave: valor }` de otras propiedades del texto, `null` ' +
 			'la saca; fechas «AAAA-MM-DDTHH:MM», hora de Argentina).' +
 			QUESTIONS_TEXT +
+			GENERAL_CAMBIOS_TEXT +
 			GASTOS_TEXT +
 			' Material: ' +
 			MATERIAL_FIELDS.join(', ') +
@@ -441,6 +450,7 @@ export async function planChange(ctx, args) {
 				'Los formularios no guardan versiones (no tienen historial): no se deshacen. Para volver atrás, cambialo con `editar_objeto`.'
 			);
 		if (operation === 'deshacer') return await planUndo(ctx, args);
+		if (operation === GENERAL_OPERATION) return await planGeneralQuestions(ctx, args);
 		if (operation === TRANSFER_OPERATION) return await planTransferConfirm(ctx, args);
 		// crear_codigo
 		/** Resuelve el evento por slug o nombre (como `ventas`). */
@@ -518,6 +528,8 @@ function whatOf(p) {
 			return `volver atrás ${typeText(p)} «${p.targetTitle}»`;
 		case TRANSFER_OPERATION:
 			return `confirmar la transferencia ${p.targetTitle} de «${p.transfer?.eventTitle}»`;
+		case GENERAL_OPERATION:
+			return 'un cambio en las preguntas generales';
 		default:
 			if (p.formSend) return p.formSend.what;
 			return `un cambio en ${typeText(p)} «${p.targetTitle}»`;
@@ -536,6 +548,8 @@ function doneOf(p) {
 				: `creó un borrador de ${p.tipo} «${p.targetTitle}»`;
 		case TRANSFER_OPERATION:
 			return `confirmó la transferencia ${p.targetTitle} de «${p.transfer?.eventTitle}»`;
+		case GENERAL_OPERATION:
+			return `editó las preguntas generales (${fieldsOf(p)})`;
 		case 'deshacer':
 			return `volvió ${typeText(p)} «${p.targetTitle}» a la versión ${p.inputs.a_version} (${fieldsOf(p)})`;
 		default:

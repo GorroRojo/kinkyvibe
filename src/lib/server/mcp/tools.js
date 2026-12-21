@@ -135,8 +135,16 @@ function intIn(v, min, max, fallback) {
 /** ./formularios.js (se carga acá adentro porque ./formularios.js usa este módulo). */
 const formsModule = () => import('./formularios.js');
 
+/**
+ * Las preguntas generales (Eventos › Roles y preguntas; ./preguntasGenerales.js, que usa este
+ * módulo): `tipo: pregunta_general` en `buscar` y `leer`.
+ */
+const GENERAL_TYPE = 'pregunta_general';
+const generalModule = () => import('./preguntasGenerales.js');
+
 /** El error de un `tipo` que no existe. */
-const typeError = () => `\`tipo\` es uno de: ${[...OBJECT_TYPES, 'formulario'].join(', ')}.`;
+const typeError = () =>
+	`\`tipo\` es uno de: ${[...OBJECT_TYPES, 'formulario', GENERAL_TYPE].join(', ')}.`;
 
 /** @param {unknown} t */
 const objectType = (t) =>
@@ -271,6 +279,8 @@ export function questionForClaude(f) {
 	return {
 		id: f.id,
 		...(f.eventSlug === null ? { general: true } : {}),
+		// «Usar en los eventos nuevos» (Eventos › Roles y preguntas), solo en las generales.
+		...(f.eventSlug === null ? { en_eventos_nuevos: Boolean(f.onNewEvents) } : {}),
 		pregunta: f.label,
 		tipo: f.kind,
 		obligatoria: f.required,
@@ -355,7 +365,10 @@ export const TOOLS = {
 				'(sin mayúsculas ni tildes; cada palabra como comienzo). Incluye lo oculto, que ven les ' +
 				'admins. Devuelve tipo, slug, título y enlaces; para ver todo, usá `leer` con el slug. ' +
 				'Con `tipo: imagen` o `tipo: archivo` (documentos y video), busca en la biblioteca por ' +
-				'nombre (sin texto, lo más nuevo): cada resultado con su id, url, miniatura, peso y dónde se usa.',
+				'nombre (sin texto, lo más nuevo): cada resultado con su id, url, miniatura, peso y dónde se usa. ' +
+				'Con `tipo: pregunta_general`, las preguntas generales (Eventos › Roles y preguntas) cuyo texto ' +
+				'coincide: id, pregunta, tipo, `en_eventos_nuevos` («Usar en los eventos nuevos») y cuántos ' +
+				'eventos la usan; sin tipo, también salen.',
 			inputSchema: {
 				type: 'object',
 				properties: {
@@ -365,8 +378,9 @@ export const TOOLS = {
 					},
 					tipo: {
 						type: 'string',
-						enum: [...OBJECT_TYPES, ...LIBRARY_TYPES],
-						description: 'Solo este tipo (`imagen` y `archivo`: la biblioteca).'
+						enum: [...OBJECT_TYPES, ...LIBRARY_TYPES, GENERAL_TYPE],
+						description:
+							'Solo este tipo (`imagen` y `archivo`: la biblioteca; `pregunta_general`: las preguntas generales).'
 					},
 					limite: { type: 'integer', minimum: 1, maximum: 50, default: 20 }
 				},
@@ -384,6 +398,20 @@ export const TOOLS = {
 				});
 			}
 			const texto = cleanText(args.texto, 100);
+			if (args.tipo === GENERAL_TYPE) {
+				if (!texto) throw new ToolInputError('Falta `texto`.');
+				const items = (await (await generalModule()).searchGeneralForClaude(ctx, texto)).slice(
+					0,
+					intIn(args.limite, 1, 50, 20)
+				);
+				return {
+					result: { resultados: items, total: items.length },
+					log: {
+						summary: `Claude: buscó «${texto}» (preguntas generales): ${items.length} resultados`,
+						detail: { texto, tipo: GENERAL_TYPE }
+					}
+				};
+			}
 			const forms = await formsModule();
 			const tipo = args.tipo === forms.FORM_TYPE ? forms.FORM_TYPE : objectType(args.tipo);
 			if (!texto) throw new ToolInputError('Falta `texto`.');
@@ -401,9 +429,21 @@ export const TOOLS = {
 				tipo === null || tipo === forms.FORM_TYPE
 					? (await forms.searchForms(ctx, texto)).map(forms.formBrief)
 					: [];
+			// Las preguntas generales, en una fila corta (todo, con `tipo: pregunta_general`).
+			const generalRows =
+				tipo === null
+					? (await (await generalModule()).searchGeneralForClaude(ctx, texto)).map((g) => ({
+							tipo: GENERAL_TYPE,
+							id: g.id,
+							titulo: g.pregunta,
+							en_eventos_nuevos: g.en_eventos_nuevos,
+							enlaces: g.enlaces
+						}))
+					: [];
 			const items = [
 				...found.filter((o) => OBJECT_TYPES.includes(o.type)).map(brief),
-				...formRows
+				...formRows,
+				...generalRows
 			].slice(0, limite);
 			return {
 				result: { resultados: items, total: items.length },
@@ -423,7 +463,9 @@ export const TOOLS = {
 				'Lee un evento, material, perfil, lugar o etiqueta por su slug o su nombre: todos sus ' +
 				'campos (los públicos y los que ve el panel), quién y cuándo lo editó, sus relaciones y ' +
 				'sus enlaces; de un evento, también las preguntas que se hacen al comprar ' +
-				'(`preguntas_de_compra`, con su `id` y `general: true` las generales; nunca las respuestas). Si el nombre coincide con varios, devuelve las opciones para elegir por slug. ' +
+				'(`preguntas_de_compra`, con su `id` y `general: true` las generales, con `en_eventos_nuevos`; nunca las respuestas). Si el nombre coincide con varios, devuelve las opciones para elegir por slug. ' +
+				'Con `tipo: pregunta_general`, una pregunta general (por su id o su texto): todo lo que la define, ' +
+				'`en_eventos_nuevos` («Usar en los eventos nuevos») y cuántos eventos la usan. ' +
 				'Con `tipo: imagen` o `tipo: archivo`, una cosa de la biblioteca (por id, slug, dirección ' +
 				'o nombre): nombre, texto alternativo, peso, medidas, copias chicas, quién la subió y dónde se usa.',
 			inputSchema: {
@@ -433,7 +475,7 @@ export const TOOLS = {
 						type: 'string',
 						description: 'El slug (p. ej. «2026-11-07-fiesta») o el nombre.'
 					},
-					tipo: { type: 'string', enum: [...OBJECT_TYPES, ...LIBRARY_TYPES] }
+					tipo: { type: 'string', enum: [...OBJECT_TYPES, ...LIBRARY_TYPES, GENERAL_TYPE] }
 				},
 				required: ['nombre'],
 				additionalProperties: false
@@ -447,6 +489,10 @@ export const TOOLS = {
 				return library.readLibraryForClaude(ctx, nombre, args.tipo);
 			}
 			const nombre = cleanText(args.nombre, 200);
+			if (args.tipo === GENERAL_TYPE) {
+				if (!nombre) throw new ToolInputError('Falta `nombre`.');
+				return (await generalModule()).readGeneralForClaude(ctx, nombre);
+			}
 			const forms = await formsModule();
 			const tipo = args.tipo === forms.FORM_TYPE ? forms.FORM_TYPE : objectType(args.tipo);
 			if (!nombre) throw new ToolInputError('Falta `nombre`.');
