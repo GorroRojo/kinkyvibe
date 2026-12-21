@@ -1645,11 +1645,12 @@ export async function searchTickets(
 			}
 			if (
 				!match &&
+				row.buyer_dni &&
 				digits.length >= 3 &&
 				/^\d+$/.test(digits) &&
 				(partialDni
-					? row.buyer_dni?.includes(digits)
-					: row.buyer_dni === digits || row.buyer_dni?.slice(-3) === digits)
+					? row.buyer_dni.includes(digits)
+					: row.buyer_dni === digits || row.buyer_dni.slice(-3) === digits)
 			) {
 				match = { field: 'dni', value: row.buyer_dni };
 				rank = row.buyer_dni.startsWith(digits) ? 2 : 4;
