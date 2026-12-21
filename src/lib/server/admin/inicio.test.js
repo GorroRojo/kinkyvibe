@@ -30,9 +30,11 @@ import {
 	ticketTotals,
 	transferMissingItem,
 	unsentEmails,
+	recentPastTicketed,
 	upcomingEvents,
 	whenLabel
 } from './inicio.js';
+import { reviewEventContext } from './review.js';
 import { logAdminAction } from './audit.js';
 import { insertOrder, insertTicket } from './testRows.js';
 import { applyTipPayment, createTip, tipReference } from '$lib/server/propinas/index.js';
@@ -629,6 +631,31 @@ describe('upcomingEvents y reviewItems', () => {
 
 	it('todos los próximos (desde hoy), ordenados; sin los no publicados ni los salteados', () => {
 		expect(upcoming.map((e) => e.slug)).toEqual(['hoy', 'online', 'borrador']);
+	});
+
+	it('la fiesta de anoche sigue siendo la de «hoy» mientras la puerta está abierta (12 horas)', () => {
+		const party = events.find((e) => e.slug === 'hoy');
+		/** @param {string} iso */
+		const at = (iso) => {
+			const now = Date.parse(iso);
+			const input = { events: [party], ticketed, now };
+			return {
+				upcoming: upcomingEvents(input).map((e) => [e.slug, e.today]),
+				review: reviewEventContext({
+					events: [party],
+					ticketedList: [{ slug: 'hoy', config: config() }],
+					now
+				}).soonTicketed,
+				past: recentPastTicketed(input).map((e) => e.slug)
+			};
+		};
+		// Empezó a las 21: a las 0:30 sigue; a las 9 de la mañana ya pasó.
+		expect(at('2026-10-01T00:30:00-03:00')).toEqual({
+			upcoming: [['hoy', true]],
+			review: ['hoy'],
+			past: []
+		});
+		expect(at('2026-10-01T09:00:00-03:00')).toEqual({ upcoming: [], review: [], past: ['hoy'] });
 	});
 
 	it('números por evento: cupo, vendidas, plata, fondo, hoy, sobreventa', () => {

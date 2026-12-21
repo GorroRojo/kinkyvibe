@@ -44,12 +44,12 @@ import {
 	legacyCoverRefs
 } from '$lib/server/admin/contentReview.js';
 import {
-	arDay,
 	cancelledLeftoversQuery,
 	claimReviewItems,
 	failedRemindersQuery,
 	groupReviewItems,
 	integrityReviewRow,
+	isUpcoming,
 	integrityRunQuery,
 	onlineMismatchCountQuery,
 	onlineMismatchItem,
@@ -183,9 +183,8 @@ export function reviewQueries(now, { login = '' } = {}) {
 export function reviewEventContext({ events, ticketedList, now, skip = skipReviewEvent }) {
 	const ticketed = new Map(ticketedList.map((t) => [t.slug, t.config]));
 	const titles = new Map(events.map((e) => [e.slug, e.title]));
-	const today = arDay(now);
 	const soonSlugs = events
-		.filter((e) => !e.unpublished && e.start && arDay(e.start) >= today && !skip(e.slug))
+		.filter((e) => !e.unpublished && isUpcoming(e.start, now) && !skip(e.slug))
 		.map((e) => e.slug);
 	const soonTicketed = soonSlugs.filter((s) => ticketed.has(s));
 	const reminderEvents = soonTicketed.flatMap((slug) => {
@@ -200,7 +199,7 @@ export function reviewEventContext({ events, ticketedList, now, skip = skipRevie
 	const cancelledSlugs = ticketedList
 		.filter((t) => t.config.status === 'cancelado' && !skip(t.slug))
 		.map((t) => t.slug);
-	return { ticketed, titles, today, soonTicketed, reminderEvents, cancelledSlugs };
+	return { ticketed, titles, soonTicketed, reminderEvents, cancelledSlugs };
 }
 
 /**

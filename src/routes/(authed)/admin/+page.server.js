@@ -7,9 +7,9 @@ import {
 	AGENDA_DAYS,
 	activityItems,
 	agendaItems,
-	arDay,
 	arDayStart,
 	checkinTotalsQuery,
+	eventGroup,
 	eventSalesTrendQuery,
 	eventVenuesQuery,
 	expiringTransfersQuery,
@@ -98,13 +98,12 @@ export async function load({ locals, url, platform, fetch, setHeaders }) {
 	]);
 	// Los eventos de prueba del repo solo existen en `vite dev`.
 	const skip = skipReviewEvent;
-	const { ticketed, titles, today, soonTicketed, reminderEvents, cancelledSlugs } =
-		reviewEventContext({
-			events,
-			ticketedList,
-			now,
-			skip
-		});
+	const { ticketed, titles, soonTicketed, reminderEvents, cancelledSlugs } = reviewEventContext({
+		events,
+		ticketedList,
+		now,
+		skip
+	});
 	// El bloque de ventas elige su evento con los totales, pero los que puede elegir se saben ya:
 	// su tendencia va en la segunda tanda, con los totales.
 	const upcomingList = upcomingEvents({ events, ticketed, now, skip });
@@ -137,7 +136,7 @@ export async function load({ locals, url, platform, fetch, setHeaders }) {
 				now
 			}),
 			checkins: checkinTotalsQuery(
-				soonTicketed.filter((s) => arDay(ticketed.get(s)?.start ?? '') === today)
+				soonTicketed.filter((s) => eventGroup(ticketed.get(s)?.start, now) === 'hoy')
 			),
 			// El lugar vinculado de los próximos: manda sobre el «Dónde» en texto libre.
 			venues: eventVenuesQuery(upcomingList.map((e) => e.slug)),
