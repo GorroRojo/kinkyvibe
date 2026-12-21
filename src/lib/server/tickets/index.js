@@ -141,10 +141,11 @@ export function envTransferInfo() {
  * "Transferencia" no se ofrece aunque el evento la habilite.
  *
  * @param {import('@cloudflare/workers-types').D1Database | null | undefined} db
+ * @param {import('./settings.js').SalesSettings} [settings] los ajustes, si ya se leyeron
  */
-export async function transferInfo(db) {
+export async function transferInfo(db, settings) {
 	try {
-		const fromSettings = transferInfoFromSettings(await getSalesSettings(db));
+		const fromSettings = transferInfoFromSettings(settings ?? (await getSalesSettings(db)));
 		if (fromSettings) return fromSettings;
 	} catch (error) {
 		console.error('[tickets] no se pudieron leer los ajustes de venta:', error);
@@ -241,13 +242,14 @@ let warnedFee = false;
  *
  * @param {import('@cloudflare/workers-types').D1Database | null | undefined} db
  * @param {{ mpFeeBasisPoints: number | null } | null | undefined} config
+ * @param {import('./settings.js').SalesSettings} [settings] los ajustes, si ya se leyeron
  */
-export async function mpFeeBasisPoints(db, config) {
+export async function mpFeeBasisPoints(db, config, settings) {
 	if (config?.mpFeeBasisPoints !== null && config?.mpFeeBasisPoints !== undefined) {
 		return config.mpFeeBasisPoints;
 	}
 	try {
-		const fromSettings = parseFeePercent((await getSalesSettings(db)).mp_fee_percent);
+		const fromSettings = parseFeePercent((settings ?? (await getSalesSettings(db))).mp_fee_percent);
 		if (fromSettings !== null) return fromSettings;
 	} catch (error) {
 		console.error('[tickets] no se pudieron leer los ajustes de venta:', error);
