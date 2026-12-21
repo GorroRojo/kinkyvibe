@@ -1128,9 +1128,12 @@ de arriba (a quién, interruptores, horario de silencio sin sonido).
 - **Cupo pasado** (plan `lanzamiento-avisos-venta`; no es una falla del sistema, pero hay que
   mirarlo durante la venta): `cupo_pasado` (un pago llegó con la reserva vencida y ya no había cupo,
   o no se pudo revisar: la orden queda aprobada y `late_payment` en «Para revisar»), `cobro_doble`
-  (otro pago aprobado para una orden ya pagada: `duplicate_payment`) y `puerta_cupo` (una venta de
+  (otro pago aprobado para una orden ya pagada: `duplicate_payment`), `diferencia_de_mas` (un pago de
+  «Cobrar la diferencia» que ya no correspondía: ver «Pagos de más» en
+  [tickets.md](tickets.md#pasar-una-compra-a-otro-evento)) y `puerta_cupo` (una venta de
   la puerta sin conexión pasó el cupo al sincronizarse: `offline_review`). Salen de
-  `processPayment` (MP, PayPal, la conciliación y la página de estado; `paymentReviewFailure`) y de
+  `processPayment` (MP, PayPal, la conciliación y la página de estado; `paymentReviewFailure`), del
+  webhook de MP (las diferencias) y de
   la sincronización de la puerta (`doorReviewFailure`), solo la primera vez (un reintento del mismo
   pago no vuelve a avisar). Los otros límites de la puerta sin conexión (precio, cierre, más de 10)
   no se avisan: los ve quien está en la puerta. Una venta con conexión que pasa el cupo la confirma

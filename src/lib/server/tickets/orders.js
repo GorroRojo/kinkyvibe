@@ -1180,17 +1180,27 @@ async function applyPaymentStatus(db, payment, { now = Date.now(), capacityOf } 
 			.bind(order.id, current.status, next, paymentId, now);
 
 		if (next !== 'approved') {
-			// Un reembolso que llega por el webhook también registra cuándo (quién: NULL = MP).
-			const res = await (
+			// Un reembolso que llega por el webhook también registra cuándo (quién: NULL = MP) y anula
+			// en la misma tanda una diferencia sin pagar, como «Reembolsar…» (charges.js).
+			const [res] = await db.batch(
 				next === 'refunded'
-					? db
-							.prepare(
-								`UPDATE orders SET status = ?3, ${idCol} = ?4, updated_at = ?5,
-								refunded_at = COALESCE(refunded_at, ?5) WHERE id = ?1 AND status = ?2`
-							)
-							.bind(order.id, current.status, next, paymentId, now)
-					: update
-			).run();
+					? [
+							db
+								.prepare(
+									`UPDATE orders SET status = ?3, ${idCol} = ?4, updated_at = ?5,
+									refunded_at = COALESCE(refunded_at, ?5) WHERE id = ?1 AND status = ?2`
+								)
+								.bind(order.id, current.status, next, paymentId, now),
+							db
+								.prepare(
+									`UPDATE order_charges SET status = 'cancelled', pay_url = NULL, updated_at = ?2
+									WHERE order_id = ?1 AND status IN ('pending', 'rejected')
+										AND EXISTS (SELECT 1 FROM orders WHERE id = ?1 AND status = 'refunded')`
+								)
+								.bind(order.id, now)
+						]
+					: [update]
+			);
 			if (res.meta.changes === 1) {
 				const updated = /** @type {Order} */ (await getOrder(db, order.id));
 				return { outcome: 'updated', order: updated, newlyApproved: false, tickets: [] };

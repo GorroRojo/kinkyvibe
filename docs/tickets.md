@@ -708,6 +708,17 @@ textos de políticas ni los mails a quien compra lo ofrece.
   - Pasarla de nuevo: lo pagado aparte está en «Se pagó» y se resta de la diferencia nueva; una
     diferencia sin pagar se anula (la reemplaza la del pase nuevo; «Diferencia a cobrar anulada» en
     el historial, no se deshace).
+  - **Pagos de más**: el link de un cobro anulado sigue andando en Mercado Pago, y el mismo link se
+    puede pagar dos veces. Si se paga un cobro anulado, uno ya pagado (o reembolsado) o uno de una
+    compra que ya no está aprobada, **no se devuelve solo**: la compra queda «Para revisar»
+    (`duplicate_payment`, con el monto y el número del pago en `review_detail`; `chargeReview.js`) y
+    sale «Fallas en compras» por Telegram (`diferencia_de_mas`), y une admin decide y lo devuelve
+    desde Mercado Pago. En las cuentas (`charged_amount`) cada pago entra a lo sumo una vez: el de un
+    cobro anulado queda en ese cobro y suma, porque la plata está, hasta que se devuelva en MP (el
+    aviso lo resta); un segundo pago del mismo cobro no suma, como el pago duplicado de una compra.
+    En una compra reembolsada o donada no suma en «Recaudado» (sí se lista en Compras para facturar
+    hasta que se devuelva). Un reembolso o contracargo de la compra que
+    llega por el webhook anula las diferencias pendientes, igual que «Reembolsar…».
 - **El resto de la plata**: la orden queda con sus montos y, como todo suma por
   `orders.event_slug`, pasa entera al evento nuevo, menos lo devuelto: Ventas, Estadísticas (por
   fecha de compra), «Entradas este mes» (el mes del evento nuevo), Gastos y reparto y la ganancia

@@ -1,3 +1,4 @@
+import { chargeReviewDetail } from '$lib/utils/chargeReview.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { logAccountCreated } from './accountEvents.js';
@@ -761,7 +762,17 @@ describe('upcomingEvents y reviewItems', () => {
 			transfers: [{ slug: 'hoy', count: 2, oldestExpiry: NOW + HOUR }],
 			unsent: [{ id: 'o1', ref: 'KV-O1', slug: 'hoy', buyerName: 'Sin Mail' }],
 			review: [
-				{ id: 'o2', ref: 'KV-O2', slug: 'hoy', reason: 'duplicate_payment', buyerName: 'Doble' }
+				{ id: 'o2', ref: 'KV-O2', slug: 'hoy', reason: 'duplicate_payment', buyerName: 'Doble' },
+				// De una diferencia: dice ese monto, no el de la orden.
+				{
+					id: 'o3',
+					ref: 'KV-O3',
+					slug: 'hoy',
+					reason: 'duplicate_payment',
+					buyerName: 'Demás',
+					total: 16000,
+					detail: chargeReviewDetail(3000, '777')
+				}
 			],
 			titles: new Map([['hoy', 'Hoy']]),
 			links: {
@@ -776,6 +787,7 @@ describe('upcomingEvents y reviewItems', () => {
 		expect(ids).toEqual([
 			'transfer-hoy',
 			'review-o2',
+			'review-o3',
 			'mail-o1',
 			'oversold-hoy-Anticipada',
 			'stream-online',
@@ -785,8 +797,9 @@ describe('upcomingEvents y reviewItems', () => {
 			'draft-borrador'
 		]);
 		expect(items[0]).toMatchObject({ href: '/t/hoy', text: 'Hoy · la más vieja vence en 1 h' });
-		expect(items[2]).toMatchObject({ action: 'Reenviar', resend: { orderId: 'o1' } });
+		expect(items[3]).toMatchObject({ action: 'Reenviar', resend: { orderId: 'o1' } });
 		expect(items[1].title).toContain('duplicado');
+		expect(items[2].text).toBe(`KV-O3 · Hoy · ${chargeReviewDetail(3000, '777')}`);
 		// Los borradores sin imagen también cuentan como "sin imagen" (igual que el filtro de Eventos).
 		expect(items.find((i) => i.id === 'image-borrador')).toMatchObject({
 			group: 'image',

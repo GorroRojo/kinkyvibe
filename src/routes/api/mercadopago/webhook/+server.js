@@ -91,12 +91,23 @@ export async function POST({ request, url, platform, fetch }) {
 		}
 	}
 
-	// La diferencia de un pase a otro evento: nunca toca la orden.
+	// La diferencia de un pase a otro evento: nunca cambia el estado de la orden.
 	if (isChargeReference(payment.external_reference)) {
 		try {
 			const result = await applyChargePayment(db, payment);
 			if (result.outcome === 'unknown-charge') {
 				console.warn(`[tickets] pago ${payment.id} sin diferencia conocida`);
+			}
+			if (result.extra && result.charge) {
+				// Un pago de más: no se devuelve solo, quedó «para revisar» y se avisa («Fallas en compras»).
+				await reportPurchaseFailure({
+					db,
+					platform,
+					code: 'diferencia_de_mas',
+					order: await paymentOrder(db, { external_reference: result.charge.order_id }),
+					origin: siteOrigin(url),
+					fetch
+				});
 			}
 			if (result.newlyApproved && result.charge) {
 				await logAdminAction(

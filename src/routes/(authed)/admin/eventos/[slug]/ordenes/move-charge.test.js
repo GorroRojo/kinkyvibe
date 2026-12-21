@@ -80,7 +80,12 @@ import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { ADMINS } from '$lib/server/auth.js';
 import { listAudit } from '$lib/server/admin/audit.js';
 import { editsByOrder } from '$lib/server/admin/orderEdits.js';
-import { getOrder, issueTicketsStatements, reserveOrder } from '$lib/server/tickets/orders.js';
+import {
+	applyPayment,
+	getOrder,
+	issueTicketsStatements,
+	reserveOrder
+} from '$lib/server/tickets/orders.js';
 import {
 	applyChargePayment,
 	buildChargePreference,
@@ -101,6 +106,7 @@ import {
 } from '$lib/server/admin/invoiced.js';
 import { refundAllPreview } from '$lib/server/admin/refunds.js';
 import { formatARS } from '$lib/utils/money.js';
+import { chargeReviewDetail } from '$lib/utils/chargeReview.js';
 import { eventOrderRows } from '$lib/server/admin/eventOrders.js';
 import { orderForClaude } from '$lib/server/mcp/tools.js';
 import * as ordersCsv from '../ordenes.csv/+server.js';
@@ -593,5 +599,82 @@ describe('las cuentas de una diferencia cobrada (decisión 0062)', () => {
 		);
 		const row = rows.find((r) => r.id === order.id);
 		expect(row && orderForClaude(row).diferencia_cobrada).toBe(3000);
+	});
+});
+
+describe('pagos de más de una diferencia: no se devuelven solos, quedan para revisar', () => {
+	/** @param {string} id @param {number} paymentId @param {string} [status] */
+	const pay = (id, paymentId, status = 'approved') =>
+		applyChargePayment(t.db, /** @type {any} */ (payment(id, 3000, status, paymentId)));
+
+	it('el link de un cobro anulado se paga igual: se cuenta una vez y se marca', async () => {
+		const order = await approvedOrder();
+		await move(order.id, 'fiesta-d', 'charge');
+		const [old] = await chargesOf(order.id);
+		await act(
+			'move',
+			{
+				order: order.id,
+				to: 'fiesta-e',
+				type: 'general',
+				tier: '',
+				confirm: '1',
+				difference: 'charge'
+			},
+			'fiesta-d'
+		);
+		expect((await getCharge(t.db, old.id))?.status).toBe('cancelled');
+
+		expect(await pay(old.id, 777)).toMatchObject({ outcome: 'updated', extra: true });
+		expect(await getOrder(t.db, order.id)).toMatchObject({
+			charged_amount: 3000,
+			needs_review: 'duplicate_payment',
+			review_detail: chargeReviewDetail(3000, '777')
+		});
+		// El mismo aviso otra vez no cambia ni avisa nada; devuelto en MP, deja de sumar.
+		expect(await pay(old.id, 777)).toMatchObject({ outcome: 'unchanged', extra: false });
+		expect(fake.refunds).toEqual([]);
+		await pay(old.id, 777, 'refunded');
+		expect((await getOrder(t.db, order.id))?.charged_amount).toBe(0);
+	});
+
+	it('el mismo link pagado dos veces: el segundo pago no suma y se marca', async () => {
+		const { order, charge } = await paidCharge();
+		expect(await pay(charge.id, 778)).toMatchObject({ outcome: 'flagged', extra: true });
+		expect(await getOrder(t.db, order.id)).toMatchObject({
+			charged_amount: 3000,
+			needs_review: 'duplicate_payment',
+			review_detail: chargeReviewDetail(3000, '778')
+		});
+		expect(await pay(charge.id, 778)).toMatchObject({ outcome: 'unchanged', extra: false });
+		expect((await getCharge(t.db, charge.id))?.mp_payment_id).toBe('777');
+	});
+
+	it('la compra reembolsada desde MP: el webhook anula el cobro pendiente y, si se paga igual, se marca', async () => {
+		const order = await approvedOrder();
+		await t.db
+			.prepare(
+				"UPDATE orders SET payment_method = 'mercadopago', mp_payment_id = '555' WHERE id = ?1"
+			)
+			.bind(order.id)
+			.run();
+		await move(order.id, 'fiesta-d', 'charge');
+		const [charge] = await chargesOf(order.id);
+		await applyPayment(
+			t.db,
+			/** @type {any} */ ({
+				id: 555,
+				status: 'refunded',
+				external_reference: order.id,
+				transaction_amount: order.total,
+				currency_id: 'ARS'
+			})
+		);
+		expect((await getCharge(t.db, charge.id))?.status).toBe('cancelled');
+		const resend = await act('chargeLink', { order: order.id, charge: charge.id }, 'fiesta-d');
+		expect(resend.status).toBe(409);
+
+		expect((await pay(charge.id, 777)).extra).toBe(true);
+		expect((await getOrder(t.db, order.id))?.needs_review).toBe('duplicate_payment');
 	});
 });

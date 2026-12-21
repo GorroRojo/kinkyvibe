@@ -13,6 +13,7 @@ import { invoicedFromPanel } from '$lib/server/admin/invoiced.js';
 import { clearReview, getOrder } from '$lib/server/tickets/orders.js';
 import { sendOrderEmailResult } from '$lib/server/tickets/index.js';
 import { orderReference } from '$lib/utils/tickets.js';
+import { isChargeReview } from '$lib/utils/chargeReview.js';
 import { bulkBatch, isBulkAction } from '$lib/admin/orderBulk.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -49,8 +50,9 @@ export async function reviewOrderFromPanel(db, locals, { orderId, slug, bulk = f
 		action: 'order.reviewed',
 		targetType: 'order',
 		targetId: order.id,
-		summary:
-			order.needs_review === 'duplicate_payment' && order.review_detail
+		summary: isChargeReview(order.review_detail)
+			? `Marcó como revisada la orden ${orderReference(order.id)} (pago de más: ${order.review_detail})`
+			: order.needs_review === 'duplicate_payment' && order.review_detail
 				? `Marcó como revisada la orden ${orderReference(order.id)} (pago duplicado: Mercado Pago n.° ${order.review_detail})`
 				: `Marcó como revisada la orden ${orderReference(order.id)}`,
 		// Lo que decía la marca (en un pago duplicado, el número del otro pago) queda acá:

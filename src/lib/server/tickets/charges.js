@@ -17,9 +17,17 @@
  * «Recaudado» (`REVENUE_SQL`), la comisión (`MP_FEE_SQL`), Gastos y reparto, la ganancia, el CSV y
  * el conector lo cuentan como el resto. Es un pago aparte: se factura aparte (invoiced.js) y
  * «Reembolsar…» lo devuelve aparte ({@link refundOrderCharges}).
+ *
+ * Pagos de más: un cobro anulado que se paga igual (su link de MP sigue sirviendo), el mismo link
+ * pagado dos veces o un pago de una compra que ya no está aprobada. No se devuelven solos: la compra
+ * queda «para revisar» y sale el aviso de Telegram ({@link applyChargePayment}, `extra`), para que
+ * decida una persona. En `charged_amount` cada pago de MP entra a lo sumo una vez, el que tiene
+ * guardado su cobro: el de un cobro anulado suma (la plata está) hasta que se devuelva en MP; un
+ * segundo pago del mismo cobro no suma nunca (como el pago duplicado de una compra).
  */
 import { checkoutProPreference } from './mercadopago.js';
-import { mapPaymentStatus, nextStatus, paymentAmounts } from './orders.js';
+import { flagOrder, getOrder, mapPaymentStatus, nextStatus, paymentAmounts } from './orders.js';
+import { chargeReviewDetail } from '$lib/utils/chargeReview.js';
 import { formatARS } from '$lib/utils/money.js';
 import { logDBError } from '$lib/server/db';
 
@@ -240,29 +248,35 @@ export async function chargesByOrder(db, slug) {
  * mientras el pago sigue aprobado; un reembolso total o un contracargo lo pasan a `refunded` y deja
  * de sumar.
  *
+ * Un pago de más (`extra`) marca la compra «para revisar» (`flagOrder`: no pisa otra marca), sin
+ * devolver nada: el de un cobro anulado o de una compra que ya no está aprobada, al aprobarse, y
+ * otro pago aprobado de un cobro ya pagado o reembolsado (`flagged`), la primera vez que llega.
+ *
  * @param {D1Database} db
  * @param {import('./orders.js').MPPayment} payment
  * @param {{ now?: number }} [opts]
- * @returns {Promise<{ outcome: 'unknown-charge' | 'mismatch' | 'unchanged' | 'updated',
- *   charge: Charge | null, newlyApproved: boolean }>}
+ * @returns {Promise<{ outcome: 'unknown-charge' | 'mismatch' | 'unchanged' | 'updated' | 'flagged',
+ *   charge: Charge | null, newlyApproved: boolean, extra: boolean }>}
  */
 export async function applyChargePayment(db, payment, { now = Date.now() } = {}) {
 	const paymentId = String(payment.id);
 	const id = chargeIdFromReference(payment.external_reference);
 	const charge = id ? await getCharge(db, id) : null;
-	if (!charge) return { outcome: 'unknown-charge', charge: null, newlyApproved: false };
+	if (!charge)
+		return { outcome: 'unknown-charge', charge: null, newlyApproved: false, extra: false };
 	if (payment.currency_id !== 'ARS' || Number(payment.transaction_amount) !== charge.amount) {
 		console.error(
 			`[tickets] pago ${paymentId} no coincide con la diferencia ${charge.id}: ` +
 				`${payment.transaction_amount} ${payment.currency_id} ≠ ${charge.amount} ARS`
 		);
-		return { outcome: 'mismatch', charge, newlyApproved: false };
+		return { outcome: 'mismatch', charge, newlyApproved: false, extra: false };
 	}
 	const { fee, refunded } = paymentAmounts(payment);
 	// Un reembolso parcial solo mientras el pago sigue aprobado (como en las órdenes).
 	const partial = payment.status === 'approved' && refunded !== null ? refunded : null;
 	const s = mapPaymentStatus(payment.status);
 	const incoming = s === 'cancelled' ? 'rejected' : s === 'pending' ? null : s;
+	const detail = chargeReviewDetail(charge.amount, paymentId);
 	let current = charge;
 	for (let attempt = 0; attempt < 3; attempt++) {
 		const next =
@@ -270,12 +284,33 @@ export async function applyChargePayment(db, payment, { now = Date.now() } = {})
 			/** @type {ChargeStatus | null} */ (
 				nextStatus(current.status, current.mp_payment_id, incoming, paymentId)
 			);
+		if (
+			!next &&
+			incoming === 'approved' &&
+			current.mp_payment_id &&
+			current.mp_payment_id !== paymentId
+		) {
+			console.error(
+				`[tickets] otro pago aprobado (${paymentId}) para la diferencia ${charge.id}, ya pagada con ${current.mp_payment_id}: revisar`
+			);
+			// Con otra marca puesta, igual se avisa (salvo que ya sea la de este pago).
+			const flagged =
+				(await flagOrder(db, charge.order_id, 'duplicate_payment', detail, now)) ||
+				(await getOrder(db, charge.order_id))?.review_detail !== detail;
+			return {
+				outcome: flagged ? 'flagged' : 'unchanged',
+				charge: current,
+				newlyApproved: false,
+				extra: flagged
+			};
+		}
 		if (!next) {
 			const recorded = await recordChargeAmounts(db, current, paymentId, fee, partial);
 			return {
 				outcome: recorded ? 'updated' : 'unchanged',
 				charge: recorded ? await getCharge(db, charge.id) : current,
-				newlyApproved: false
+				newlyApproved: false,
+				extra: false
 			};
 		}
 		const approving = next === 'approved';
@@ -308,15 +343,28 @@ export async function applyChargePayment(db, payment, { now = Date.now() } = {})
 							AND updated_at = ?3)`
 				)
 				.bind(charge.order_id, charge.id, now, change, approving ? 1 : 0),
+			// Un pago que ya no correspondía: la marca va en la misma tanda, así no se pierde.
+			db
+				.prepare(
+					`UPDATE orders SET needs_review = 'duplicate_payment', review_detail = ?4
+					WHERE id = ?1 AND needs_review IS NULL AND (?5 = 1 OR status != 'approved')
+						AND EXISTS (SELECT 1 FROM order_charges WHERE id = ?2 AND status = 'approved'
+							AND updated_at = ?3)`
+				)
+				.bind(charge.order_id, charge.id, now, detail, current.status === 'cancelled' ? 1 : 0),
 			syncOrderChargesStatement(db, charge.order_id)
 		]);
 		const fresh = /** @type {Charge} */ (await getCharge(db, charge.id));
 		if (results[0].meta.changes === 1) {
-			return { outcome: 'updated', charge: fresh, newlyApproved: approving };
+			const extra =
+				approving &&
+				(current.status === 'cancelled' ||
+					(await getOrder(db, charge.order_id))?.status !== 'approved');
+			return { outcome: 'updated', charge: fresh, newlyApproved: approving, extra };
 		}
 		current = fresh;
 	}
-	return { outcome: 'unchanged', charge: current, newlyApproved: false };
+	return { outcome: 'unchanged', charge: current, newlyApproved: false, extra: false };
 }
 
 /**
