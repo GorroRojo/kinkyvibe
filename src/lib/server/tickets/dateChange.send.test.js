@@ -11,6 +11,7 @@ import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { applyPayment, reserveOrder } from '$lib/server/tickets/orders.js';
 import { setStreamLink } from '$lib/server/tickets/stream.js';
 import { recordDateChange, requestDateChangeSend } from '$lib/server/tickets/dateChange.js';
+import { DEFAULT_REMINDERS, reopenRemindersForNewStart } from '$lib/server/tickets/reminders.js';
 import { textOf } from '$lib/testing/html.js';
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
@@ -18,6 +19,9 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 const STREAM = 'https://meet.example/sala-inventada';
 const OLD = { start: '2099-11-14T22:00:00-03:00', end: '2099-11-15T03:00:00-03:00' };
 const NEW = { start: '2099-11-21T21:00:00-03:00', end: '2099-11-22T02:00:00-03:00' };
+
+/** El comienzo de los eventos (se puede correr en un test). */
+const event = vi.hoisted(() => ({ start: '2099-11-21T21:00:00-03:00' }));
 
 vi.mock('$lib/server/tickets/events.js', async () => {
 	const { parseTicketConfig } = await import('$lib/server/tickets/config.js');
@@ -46,7 +50,10 @@ vi.mock('$lib/server/tickets/events.js', async () => {
 		getEventTickets: async (/** @type {string} */ slug, /** @type {any} */ opts) =>
 			metas[slug]?.tickets ? parseTicketConfig(metas[slug], opts) : null,
 		listTicketedEvents: async () =>
-			Object.entries(metas).map(([slug, meta]) => ({ slug, config: parseTicketConfig(meta, {}) }))
+			Object.entries(metas).map(([slug, meta]) => ({
+				slug,
+				config: parseTicketConfig({ ...meta, start: event.start }, {})
+			}))
 	};
 });
 vi.mock('$env/dynamic/private', () => ({ env: { RESEND_API_KEY: 're_inventada' } }));
@@ -63,6 +70,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
 	await resetDB(t.db);
+	event.start = NEW.start;
 });
 
 let payment = 1;
@@ -256,5 +264,31 @@ describe('sendDateChangeEmails', () => {
 		});
 		expect(sent).toHaveLength(1);
 		expect(icsProp(sent[0], 'SEQUENCE')).toBe(String(Math.floor(change.version / 60_000)));
+	});
+
+	it('un recordatorio que vuelve a salir con otro horario lleva otra clave de Resend', async () => {
+		await order('evento-de-prueba');
+		const { keys, sent, fetch } = captureFetch();
+		const remind = (/** @type {string} */ at) =>
+			tickets.sendReminderEmails({
+				db: t.db,
+				origin: 'https://kv.example',
+				fetch,
+				now: Date.parse(at)
+			});
+		await remind('2099-11-19T21:05:00-03:00');
+		// Se corre una hora: el de «2 días antes» vuelve a quedar pendiente y dice otra hora. Con la
+		// misma clave, Resend contesta 409.
+		event.start = '2099-11-21T22:00:00-03:00';
+		await reopenRemindersForNewStart(t.db, {
+			slug: 'evento-de-prueba',
+			start: Date.parse(event.start),
+			reminders: DEFAULT_REMINDERS,
+			now: Date.parse('2099-11-19T21:10:00-03:00')
+		});
+		await remind('2099-11-19T22:05:00-03:00');
+		expect(sent).toHaveLength(2);
+		expect(sent[1].text).not.toBe(sent[0].text);
+		expect(keys[1]).not.toBe(keys[0]);
 	});
 });

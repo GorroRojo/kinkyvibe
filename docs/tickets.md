@@ -720,7 +720,10 @@ textos de políticas ni los mails a quien compra lo ofrece.
   choca con otro del evento nuevo. Si una ya ingresó (también a una parte de un taller,
   `ticket_part_checkins`), el ingreso se borra para que pueda entrar al evento nuevo.
 - **Recordatorios**: se borran las filas de `reminder_sends` y `date_change_sends` de la orden,
-  así el evento nuevo le manda los suyos. Las respuestas a las preguntas de inscripción quedan
+  así el evento nuevo le manda los suyos. Cuenta desde que se pasó, no desde que se compró
+  (`JOINED_EVENT_SQL` en `sendState.js`, sale del historial): un recordatorio que ya había vencido o
+  un cambio de fecha de antes del pase no le llegan, porque acaba de recibir las entradas con la fecha
+  buena. Las respuestas a las preguntas de inscripción quedan
   como estaban (pueden no coincidir con las del evento nuevo).
 - **Mail**: sale enseguida el de las entradas, del evento nuevo y con su .ics (el mismo de
   «Reenviar mail»). Si no salió, la tarjeta lo dice.
