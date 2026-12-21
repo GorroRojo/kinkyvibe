@@ -14,7 +14,8 @@
  *   después queda 'failed' y aparece en "Para revisar" (ver sendState.js).
  * - Solo a órdenes aprobadas (no canceladas ni reembolsadas), de eventos que todavía no
  *   empezaron, y compradas antes de que el recordatorio "venciera" (quien compra una hora antes
- *   del evento ya tiene el mail de las entradas: no le llega el de "faltan 2 días").
+ *   del evento ya tiene el mail de las entradas: no le llega el de "faltan 2 días"). Una compra que
+ *   vino de otro evento cuenta desde que se pasó (`JOINED_EVENT_SQL` en sendState.js).
  * - Talleres en varias partes con una sola entrada (docs/talleres-partes.md): además de los del
  *   taller (la parte 1), cada otra parte es un ítem más con su fecha (`part`): quienes tienen la
  *   entrada del taller reciben los recordatorios de cada parte. Su id en `reminder_sends` lleva la
@@ -28,7 +29,13 @@
 
 import { arClock } from '$lib/utils/dates.js';
 import { DEFAULT_MAIL_BATCH_SIZE } from './batchSize.js';
-import { STALE_CLAIM_MS, expireStaleClaims, pendingSendSql, sendBatch } from './sendState.js';
+import {
+	JOINED_EVENT_SQL,
+	STALE_CLAIM_MS,
+	expireStaleClaims,
+	pendingSendSql,
+	sendBatch
+} from './sendState.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /**
@@ -294,7 +301,7 @@ export const REMINDER_ORDER_SQL = `o.status = 'approved'`;
  * ni se agotaron sus intentos. Parámetros: {@link dueReminderParams}.
  */
 export const DUE_REMINDER_WHERE = `o.event_slug = ?1 AND ${REMINDER_ORDER_SQL}
-	AND o.created_at < ?2
+	AND ${JOINED_EVENT_SQL} < ?2
 	AND ${pendingSendSql('reminder_sends', { key: 3, stale: 4 })}`;
 
 /**

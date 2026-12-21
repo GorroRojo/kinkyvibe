@@ -23,7 +23,8 @@
  *   ya había ingresado (también a una parte de un taller), el ingreso se borra para que pueda
  *   entrar al evento nuevo, y queda en el historial de la compra.
  * - Se borran los recordatorios y avisos de cambio de fecha ya mandados a la orden
- *   (`reminder_sends`, `date_change_sends`): si no, el evento nuevo no le mandaría los suyos.
+ *   (`reminder_sends`, `date_change_sends`): si no, el evento nuevo no le mandaría los suyos. Los que
+ *   ya habían vencido o son de un cambio de antes del pase no le llegan (`JOINED_EVENT_SQL`).
  * - Extras: los que el evento nuevo también tiene (mismo id) y le alcanza el tope, pasan con la
  *   compra (`order_extras.event_slug`, con lo entregado). Los demás quedan en el evento de antes
  *   (ya no se pueden canjear: la entrada es de otro evento) y lo que no se entregó entra en la

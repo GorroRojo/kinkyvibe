@@ -32,6 +32,15 @@ export const MAX_ATTEMPTS = 3;
  * 15 minutos y la tanda que se corta en el primer 429, son unas 12 horas seguidas.
  */
 export const MAX_DEFERRALS_PER_DAY = 48;
+/**
+ * Desde cuándo una orden (alias `o`) es de su evento, en ms: cuándo se compró o, si une admin la pasó
+ * a otro evento (`move.event`, `MOVE_KEY` de admin/orderMove.js), cuándo se pasó por última vez: ahí
+ * le llegaron las entradas con los datos de ese evento. Los recordatorios que ya habían vencido y los
+ * cambios de fecha de antes no le tocan, como a quien compra después.
+ */
+export const JOINED_EVENT_SQL = `COALESCE((SELECT MAX(m.at) FROM order_edits m
+	WHERE m.event_slug = o.event_slug AND m.order_id = o.id
+		AND json_extract(m.changes, '$[0].key') = 'move.event'), o.created_at)`;
 /** Una reserva "mandando" más vieja que esto se considera cortada. */
 export const STALE_CLAIM_MS = 10 * 60 * 1000;
 

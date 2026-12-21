@@ -53,7 +53,7 @@ import {
 	isAllowedFrom,
 	transferInfoFromSettings
 } from './settings.js';
-import { parseReminders, reminderKey, sendDueReminders } from './reminders.js';
+import { parseReminders, reminderId, sendDueReminders } from './reminders.js';
 import { resolveTemplate } from './templates.js';
 import { queueWaitlistAdvance } from './waitlistEngine.js';
 import { buildBuyerMail, sendBuyerMailBatch } from './buyerMail.js';
@@ -1330,12 +1330,19 @@ export async function sendReminderEmails({ db, origin, fetch: fetchFn, now = Dat
 				purchaseStart: config.start,
 				now
 			});
+			// El mismo recordatorio puede volver a salir para otra fecha (reopenRemindersForNewStart) o
+			// para otro evento (una compra que se pasó), con otro contenido: Resend rechaza (409) una
+			// clave reusada, así que lleva el evento (o la parte), su comienzo y el cambio de fecha.
+			const start = Date.parse(String(info ? info.start : config.start));
+			const version = (!part && dateChanges.get(e.slug)) || 0;
 			const result = await deliver({
 				db,
 				fetch: fetchFn,
 				to: order.buyer_email,
 				message: autoSubmitted(message),
-				idempotencyKey: `reminder-${order.id}-${reminderKey(reminder, part ?? undefined)}`,
+				// Hasta 256 caracteres (el máximo de Resend).
+				idempotencyKey:
+					`reminder-${order.id}-${reminderId(reminder)}-${start}-${version}-${where}`.slice(0, 256),
 				kind: 'recordatorio',
 				optOut: isFreeOrder(order)
 			});

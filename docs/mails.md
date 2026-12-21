@@ -257,7 +257,10 @@ Un evento que empieza antes de la hora de un «el mismo día» (o justo a esa ho
 las 9:00) lo recibe **el día anterior a las 20:00** (`EVE_TIME`), con el mismo id en
 `reminder_sends` (sale una sola vez por compra, aunque después el evento cambie de horario) y el
 asunto «… es mañana». No sale si otro recordatorio activado ya cae en las 24 horas antes del
-comienzo, y si hay dos «el mismo día», solo el primero pasa a la noche anterior.
+comienzo, y si hay dos «el mismo día», solo el primero pasa a la noche anterior. La clave de Resend
+(`reminder-<orden>-<recordatorio>-<comienzo>-<cambio de fecha>-<evento o parte>`) es la misma en cada
+reintento y otra si el recordatorio vuelve a salir para otra fecha u otro evento: con la misma clave y
+otro texto, Resend contesta 409.
 
 **La corrida entera respeta el «de a cuántos».** Después de la tanda y del reintento del mail de
 las entradas, los avisos de series («Avisame si se repite») y de «Lo que sigo» salen con lo que
@@ -659,7 +662,8 @@ migración `0048_avisar_cambio_fecha.sql`):
   evento cancelado o ya terminado. En **Mails → Mandar un aviso** está siempre la tarjeta **Avisar el
   cambio de fecha**, para usarla más tarde. El botón pide confirmación.
 - **A quiénes.** Cada orden aprobada, con mail, de antes del cambio (las que compraron después ya
-  recibieron la fecha nueva en sus entradas). Reembolsadas, canceladas y sin pagar no. Una vez por
+  recibieron la fecha nueva en sus entradas; una que se pasó desde otro evento cuenta desde que se
+  pasó). Reembolsadas, canceladas y sin pagar no. Una vez por
   orden y versión (`date_change_sends`, con los estados de los envíos en tandas): tocar dos veces
   no manda dos veces, y un cambio nuevo se puede volver a avisar. Clave de Resend
   `datechange-<orden>-<versión>`.
