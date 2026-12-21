@@ -311,7 +311,9 @@ Planilla:
   porque la agenda lee los eventos del deploy.
 
 **«Hoy» en el Inicio**: un recuadro por cada evento de hoy que no sea borrador (hora, título,
-lugar, entradas y «Abrir Puerta»). Si el evento tiene portada, a la izquierda va su miniatura:
+lugar, entradas y «Abrir Puerta»). «Hoy» es el mismo que en la puerta (`checkinGroup`): el evento de
+anoche sigue ahí, con sus ventas y sus avisos en «Para revisar», hasta 12 horas después de empezar.
+Recién entonces pasa a los que ya pasaron. Si el evento tiene portada, a la izquierda va su miniatura:
 un cuadrado fijo de 64 px (`TodayThumb.svelte`, en `src/lib/components/admin/inicio/`), con
 `alt=""` porque el título está al lado y carga diferida. Sale de `thumb` de `upcomingEvents`
 (`inicio.js`): la misma portada que las tarjetas del sitio. En producción se pide achicada a

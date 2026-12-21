@@ -33,6 +33,7 @@ import {
 	parseAmount,
 	remainingOf
 } from '$lib/utils/tickets.js';
+import { arDayKey } from '$lib/utils/dates.js';
 import { doorPrice } from '$lib/utils/ticketTiers.js';
 import { doorPriceChangeText, parseDoorAmount } from '$lib/admin/doorSale.js';
 import { logAdminAction } from '$lib/server/admin/audit.js';
@@ -1389,26 +1390,23 @@ export async function applyQueuedSales(db, locals, input) {
 	return out;
 }
 
-const TZ = 'America/Argentina/Buenos_Aires';
 /** Un evento de hasta hace 60 días sale en "Recientes" en /admin/checkin. */
 const RECENT_MS = 60 * 24 * 60 * 60 * 1000;
 /** Un evento que empezó hace menos de esto sigue siendo "hoy" (fiestas que pasan la medianoche). */
 const RUNNING_MS = 12 * 60 * 60 * 1000;
 
-/** @param {number} ms */
-const dayOf = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: TZ });
-
 /**
  * En qué grupo de /admin/checkin va un evento según su comienzo: hoy (mismo día en Argentina o
- * empezó hace menos de 12 horas), próximos, recientes (últimos 60 días) o ninguno.
+ * empezó hace menos de 12 horas), próximos, recientes (últimos 60 días) o ninguno. Es el mismo «hoy»
+ * del Inicio y de «Para revisar» (`eventGroup`, admin/inicio.js) y de la puerta del bot.
  *
  * @param {number | null} start
  * @param {number} now
  * @returns {'hoy' | 'proximos' | 'recientes' | null}
  */
 export function checkinGroup(start, now) {
-	if (start === null) return null;
-	if (dayOf(start) === dayOf(now) || (start <= now && now - start < RUNNING_MS)) return 'hoy';
+	if (start === null || !Number.isFinite(start)) return null;
+	if (arDayKey(start) === arDayKey(now) || (start <= now && now - start < RUNNING_MS)) return 'hoy';
 	if (start > now) return 'proximos';
 	if (now - start <= RECENT_MS) return 'recientes';
 	return null;

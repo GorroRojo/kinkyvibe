@@ -30,6 +30,7 @@ import {
 	goalProgress
 } from '$lib/utils/salesGoal.js';
 import { FONDO_CONTRIBUTION_SQL } from '$lib/utils/donation.js';
+import { checkinGroup } from '$lib/server/tickets/door.js';
 import { KIND_LABELS } from '$lib/utils/perfiles.js';
 import {
 	DUE_REMINDER_WHERE,
@@ -96,6 +97,26 @@ export const REMINDER_GRACE_MS = 2 * 60 * 60 * 1000;
 export function arDay(t) {
 	const ms = new Date(t).getTime();
 	return Number.isFinite(ms) ? arDayKey(ms) : '';
+}
+
+/**
+ * En qué grupo va un evento según su comienzo (ISO), con el criterio de la puerta
+ * (`checkinGroup`, tickets/door.js): uno que empezó hace menos de 12 horas sigue siendo «hoy»
+ * aunque haya pasado la medianoche.
+ * @param {string | null | undefined} start
+ * @param {number} now
+ */
+export const eventGroup = (start, now) =>
+	checkinGroup(start ? new Date(start).getTime() : null, now);
+
+/**
+ * ¿El evento viene o está pasando? (ver {@link eventGroup})
+ * @param {string | null | undefined} start
+ * @param {number} now
+ */
+export function isUpcoming(start, now) {
+	const group = eventGroup(start, now);
+	return group === 'hoy' || group === 'proximos';
 }
 
 /**
@@ -1010,8 +1031,9 @@ export function sinceLastVisitQuery({ since, login = '', titles }) {
  */
 
 /**
- * Junta los eventos próximos (desde hoy, hora de Argentina) con sus números. Sin límite de
- * cantidad (Q16: todos los próximos), del más cercano al más lejano. Los eventos no publicados
+ * Junta los eventos próximos (desde hoy, hora de Argentina, más el de anoche mientras sigue:
+ * {@link eventGroup}) con sus números. Sin límite de cantidad (Q16: todos los próximos), del más
+ * cercano al más lejano. Los eventos no publicados
  * (`force_unpublished`) no entran; los no listados sí, como borradores.
  *
  * @param {{
@@ -1048,7 +1070,6 @@ export function upcomingEvents({
 	now,
 	skip = () => false
 }) {
-	const today = arDay(now);
 	const transferBy = new Map(transfers.map((t) => [t.slug, t.count]));
 	/** @type {Map<string, number>} */
 	const reviewBy = new Map();
@@ -1057,8 +1078,9 @@ export function upcomingEvents({
 	const out = [];
 	for (const e of events) {
 		if (e.unpublished || !e.start || skip(e.slug)) continue;
+		const group = eventGroup(e.start, now);
+		if (group !== 'hoy' && group !== 'proximos') continue;
 		const day = arDay(e.start);
-		if (!day || day < today) continue;
 		const config = ticketed.get(e.slug);
 		const byType = totals.get(e.slug) ?? new Map();
 		// `null`: algún tipo no tiene cupo (sin límite), así que el evento tampoco.
@@ -1108,7 +1130,7 @@ export function upcomingEvents({
 			// palabra para cada cosa, como el filtro «A confirmar» y el contador del menú).
 			draft: e.unlisted && e.draft === true,
 			unlisted: e.unlisted,
-			today: day === today,
+			today: group === 'hoy',
 			hasImage: Boolean(e.thumb),
 			// La portada, tal como la usan las tarjetas del sitio ('' si no tiene): la miniatura del
 			// recuadro «Hoy» del Inicio (achicada en producción con `thumbnailUrl`, seo.js).
@@ -2151,9 +2173,9 @@ export function salesSummary({ focus, config, totals, trend, now }) {
 export const PAST_PROFIT_DAYS = 30;
 
 /**
- * Los eventos con entradas que ya pasaron en los últimos {@link PAST_PROFIT_DAYS} días (antes de
- * hoy, hora de Argentina), del más nuevo al más viejo, hasta `limit`: el Inicio muestra su
- * ganancia o «falta cerrar la cuenta» (Gastos y reparto). Sin los no publicados ni los de prueba
+ * Los eventos con entradas que ya pasaron en los últimos {@link PAST_PROFIT_DAYS} días (los que
+ * ya no están entre los próximos, {@link isUpcoming}), del más nuevo al más viejo, hasta `limit`: el
+ * Inicio muestra su ganancia o «falta cerrar la cuenta» (Gastos y reparto). Sin los no publicados ni los de prueba
  * (`skip`).
  *
  * @param {{
@@ -2166,13 +2188,11 @@ export const PAST_PROFIT_DAYS = 30;
  * @returns {{ slug: string, title: string, start: string }[]}
  */
 export function recentPastTicketed({ events, ticketed, now, skip = () => false, limit = 5 }) {
-	const today = arDay(now);
 	const since = arDay(now - PAST_PROFIT_DAYS * 24 * 60 * 60 * 1000);
 	return events
 		.filter((e) => {
 			if (e.unpublished || !e.start || skip(e.slug) || !ticketed.has(e.slug)) return false;
-			const day = arDay(e.start);
-			return Boolean(day) && day < today && day >= since;
+			return arDay(e.start) >= since && !isUpcoming(e.start, now);
 		})
 		.sort((a, b) => b.start.localeCompare(a.start))
 		.slice(0, limit)
