@@ -145,15 +145,15 @@ export async function readFicha(db, category, slug) {
 }
 
 /**
- * Todas las fichas vivas de una categoría (los perfiles no borrados, también ocultos; las páginas
- * de la wiki), por dirección.
+ * Los objetos de las fichas vivas de una categoría (los perfiles no borrados, también ocultos; las
+ * páginas de la wiki) con su dirección, por dirección.
  *
  * @param {D1Database} db
  * @param {FichaCategory} category
- * @returns {Promise<FichaFile[]>}
+ * @returns {Promise<{ object: StoredObject, slug: string }[]>}
  */
-export async function listFichas(db, category) {
-	/** @type {Map<string, FichaFile>} */
+async function liveFichas(db, category) {
+	/** @type {Map<string, { object: StoredObject, slug: string }>} */
 	const out = new Map();
 	if (category === 'amigues') {
 		const { results } = await db
@@ -169,20 +169,32 @@ export async function listFichas(db, category) {
 		for (const r of results) {
 			const object = rowToObject(r);
 			const slug = urlSlugOf(object, r.legacy_slug == null ? null : String(r.legacy_slug));
-			if (!out.has(slug)) out.set(slug, await asFicha(category, object, slug));
+			if (!out.has(slug)) out.set(slug, { object, slug });
 		}
 	} else {
 		for (const t of await liveTags(db)) {
-			if (hasWikiPage(t.object.data) && !out.has(t.slug))
-				out.set(t.slug, await asFicha(category, t.object, t.slug));
+			if (hasWikiPage(t.object.data) && !out.has(t.slug)) out.set(t.slug, t);
 		}
 	}
 	return [...out.values()].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
 }
 
 /**
+ * Todas las fichas vivas de una categoría ({@link liveFichas}), con su .md y su huella.
+ *
+ * @param {D1Database} db
+ * @param {FichaCategory} category
+ * @returns {Promise<FichaFile[]>}
+ */
+export async function listFichas(db, category) {
+	const live = await liveFichas(db, category);
+	return Promise.all(live.map(({ object, slug }) => asFicha(category, object, slug)));
+}
+
+/**
  * La metadata de cada ficha viva (como el frontmatter de su .md), para las listas y los selectores
- * del panel (src/lib/server/admin/content.js).
+ * del panel (src/lib/server/admin/content.js). Corre en cada carga del panel: sin armar el .md de
+ * cada una ni su huella, que acá no se usan.
  *
  * @param {D1Database} db
  * @returns {Promise<{ category: FichaCategory, slug: string, meta: Record<string, unknown> }[]>}
@@ -192,8 +204,8 @@ export async function fichaMetas(db) {
 	const out = [];
 	// Las dos listas a la par (una no depende de la otra).
 	const [profiles, wikiPages] = await Promise.all([
-		listFichas(db, 'amigues'),
-		listFichas(db, 'wiki')
+		liveFichas(db, 'amigues'),
+		liveFichas(db, 'wiki')
 	]);
 	for (const f of profiles) {
 		out.push({ category: 'amigues', slug: f.slug, meta: profileToMeta(f.object) });

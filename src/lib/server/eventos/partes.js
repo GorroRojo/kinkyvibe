@@ -195,12 +195,10 @@ export async function childrenOf(db, id, viewer) {
  */
 export async function readWorkshop(db, slug, viewer = ANON) {
 	if (!db || typeof slug !== 'string' || !slug) return null;
-	// El id del evento en esa dirección (como `findEventRow`), con `?` sin número: la dirección y
-	// el tipo se pasan cada vez que aparece.
-	const selfId = `(SELECT sev.id FROM objects sev ${eventJoin('sev', 'scs')}
-		WHERE sev.type = ? AND (scs.legacy_slug = ? OR (scs.legacy_slug IS NULL AND sev.slug = ?))
-		ORDER BY scs.legacy_slug IS NULL LIMIT 1)`;
-	const selfParams = [EVENT_TYPE, slug, slug];
+	// El id del evento en esa dirección (como `findEventRow`: la importada gana), con `?` sin número:
+	// la dirección se pasa cada vez que aparece.
+	const selfId = `(${eventIdsWithSlugSql('?')} LIMIT 1)`;
+	const selfParams = [slug, slug];
 	// El taller del que el evento es parte, si está vivo (`parentOf` pone primero los vivos).
 	const liveParentId = `(SELECT pe.from_id FROM edges pe
 		JOIN objects pev ON pev.id = pe.from_id AND pev.type = ?
@@ -211,8 +209,9 @@ export async function readWorkshop(db, slug, viewer = ANON) {
 	const [selfRes, parentRes, childrenRes] = await db.batch([
 		db
 			.prepare(
-				`SELECT ${eventCols('ev', 'cs')} FROM objects ev ${eventJoin('ev', 'cs')}
-				WHERE ev.type = ?2 AND (cs.legacy_slug = ?1 OR (cs.legacy_slug IS NULL AND ev.slug = ?1))
+				`SELECT ${eventCols('ev', 'cs')} FROM (${eventIdsWithSlugSql('?1')}) slug_ids
+				CROSS JOIN objects ev ON ev.id = slug_ids.id ${eventJoin('ev', 'cs')}
+				WHERE ev.type = ?2
 				ORDER BY cs.legacy_slug IS NULL LIMIT 1`
 			)
 			.bind(slug, EVENT_TYPE),

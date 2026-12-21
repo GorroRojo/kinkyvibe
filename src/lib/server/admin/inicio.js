@@ -57,7 +57,7 @@ import {
 	PROFILE_CLAIMS_HREF,
 	PROFILES_TO_REVIEW_HREF
 } from '$lib/admin/links.js';
-import { onlineReviewTest } from '$lib/admin/eventList.js';
+import { ONLINE_MISMATCH_DAYS, onlineReviewTest } from '$lib/admin/eventList.js';
 import { onlineTagMismatch } from '$lib/utils/onlineTagMismatch.js';
 import { panelVenueText } from '$lib/admin/eventFormat.js';
 import { panelEventVenuesFrom, panelEventVenuesStatement } from '$lib/server/amigues/venues.js';
@@ -1600,7 +1600,8 @@ const ONLINE_TAG_LIKE = `(lower(TAG) LIKE '%online%' OR lower(TAG) LIKE '%virtua
  * los de los últimos 30 días, sin los despublicados). Las etiquetas y el «Dónde» están en el JSON
  * del evento, así que no se puede contar del todo en SQL: una sola sentencia trae los candidatos
  * (los que tienen una etiqueta que dice online o virtual, que son pocos) con si tienen lugar
- * vinculado, y el resto se decide acá. Va en la tanda del Inicio y en la de los contadores del menú.
+ * vinculado, y el resto se decide acá. Corre en cada carga del panel (la tanda del Inicio y la de
+ * los contadores del menú): no trae los eventos viejos ni el cuerpo, que no mira.
  * `null` si falla (el contador y la fila no aparecen).
  *
  * @param {number} now
@@ -1611,18 +1612,22 @@ export function onlineMismatchCountQuery(now) {
 		'eventos «Online» con lugar',
 		null,
 		(db) => [
-			db.prepare(
-				`SELECT o.title, o.data, o.visibility, ${tagEdgesColumn('o')} AS tag_edges,
+			db
+				.prepare(
+					`SELECT o.title, CASE WHEN json_valid(o.data) THEN json_remove(o.data, '$.body') ELSE o.data END AS data,
+					o.visibility, ${tagEdgesColumn('o')} AS tag_edges,
 					EXISTS (SELECT 1 FROM edges v JOIN objects p ON p.id = v.to_id
 						WHERE v.from_id = o.id AND v.kind = 'lugar' AND p.deleted_at IS NULL) AS has_venue
 				FROM objects o
-				WHERE o.type = 'evento' AND o.deleted_at IS NULL AND (
+				WHERE o.type = 'evento' AND o.deleted_at IS NULL AND (o.start_at IS NULL OR o.start_at >= ?1) AND (
 					EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(o.data) THEN o.data ELSE '{}' END, '$.tags') j
 						WHERE j.type = 'text' AND ${ONLINE_TAG_LIKE.replaceAll('TAG', 'j.value')})
 					OR EXISTS (SELECT 1 FROM edges e JOIN objects t ON t.id = e.to_id
 						WHERE e.from_id = o.id AND e.kind = '${TAG_EDGE}'
 						AND ${ONLINE_TAG_LIKE.replaceAll('TAG', "json_extract(t.data, '$.key')")}))`
-			)
+				)
+				// Con margen: el corte exacto, por día de Argentina, lo hace `onlineReviewTest`.
+				.bind(now - (ONLINE_MISMATCH_DAYS + 2) * 24 * 60 * 60 * 1000)
 		],
 		(results) => {
 			const inWindow = onlineReviewTest(todayInArgentina(new Date(now)));
