@@ -113,6 +113,12 @@ describe('link de la transmisión', () => {
 		expect((await sendStreamLinkBatch(t.db, { eventSlug: EVENT, link: other, send })).sent).toBe(3);
 	});
 
+	it('una compra sin mail (cargada a mano o en la puerta) no cuenta', async () => {
+		const o = await order(1);
+		await t.db.prepare("UPDATE orders SET buyer_email = '' WHERE id = ?1").bind(o.id).run();
+		expect(await streamLinkRecipients(t.db, EVENT, LINK)).toEqual([]);
+	});
+
 	it('si un envío falla, queda pendiente para el próximo intento', async () => {
 		await order(1);
 		await order(2);

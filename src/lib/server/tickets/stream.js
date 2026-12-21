@@ -13,6 +13,7 @@
 
 import { sha256Hex } from '$lib/server/hash.js';
 import { DEFAULT_MAIL_BATCH_SIZE } from './batchSize.js';
+import { hasBuyerEmailSql } from './mailAddress.js';
 import { STALE_CLAIM_MS, expireStaleClaims, pendingSendSql, sendBatch } from './sendState.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -86,7 +87,7 @@ export async function setStreamLink(db, { eventSlug, link, by, now = Date.now() 
 }
 
 /**
- * Órdenes aprobadas del evento que todavía no recibieron este link. Sin `includeFailed`, las
+ * Órdenes aprobadas del evento, con mail, que todavía no recibieron este link. Sin `includeFailed`, las
  * que ya fallaron {@link import('./sendState.js').MAX_ATTEMPTS} veces no cuentan (el cron no las
  * reintenta solo); con `includeFailed` sí (el botón "Enviar el link a todes" las reintenta).
  *
@@ -106,6 +107,7 @@ export async function streamLinkRecipients(
 	const { results } = await db
 		.prepare(
 			`SELECT o.* FROM orders o WHERE o.event_slug = ?1 AND o.status = 'approved'
+				AND ${hasBuyerEmailSql('o')}
 				AND ${pendingSendSql('stream_link_sends', { key: 2, stale: 3, includeFailed })}
 			ORDER BY o.created_at`
 		)

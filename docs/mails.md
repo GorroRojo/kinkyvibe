@@ -93,7 +93,8 @@ para los mails automáticos (recordatorios, encuestas, lista de espera, series, 
 botón del panel que manda mails a mucha gente manda la primera tanda («de a cuántos») en el mismo
 pedido, con la misma función, las mismas reservas y el mismo «No fui yo» que el cron, y deja el
 resto pedido para el cron: «Enviar el link a todes», «Avisar a les compradores», «Mandar el link a
-quienes tienen entrada» (formularios). «Mail a compradores» manda una tanda por toque. Los de una
+quienes tienen entrada» (formularios). «Mail a compradores» manda una tanda por toque
+(una vez por dirección; las compras sin mail no cuentan). Los de una
 persona («Reenviar mail», cargar una orden, la puerta, la prueba de una plantilla, «Mandar ahora»
 de un formulario, «Pasar la entrada») salen en el momento. Un botón nunca corre recordatorios, la conciliación con
 Mercado Pago ni el resto del cron (la lista de espera solo manda los mails de su evento cuando

@@ -168,6 +168,9 @@ describe('envíos', () => {
 		await order('bea@example.com');
 		await order('pendiente@example.com', { approve: false });
 		await order('otra@example.com', { event: 'otro-evento' });
+		// Sin mail (una venta en la puerta): no es una persona más.
+		const door = await order('puerta@example.com');
+		await t.db.prepare("UPDATE orders SET buyer_email = '' WHERE id = ?1").bind(door.id).run();
 		const audience = await buyerMailAudience(t.db, EVENT);
 		expect(audience.map((a) => a.email)).toEqual(['ana@example.com', 'bea@example.com']);
 		// El nombre de la orden más nueva.

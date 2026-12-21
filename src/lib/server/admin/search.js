@@ -19,6 +19,7 @@
 import { argDateList } from '$lib/utils/dates.js';
 import { logDBError } from '$lib/server/db';
 import { foldText, normalizeTicketCode } from '$lib/server/tickets/orders.js';
+import { hasBuyerEmailSql } from '$lib/server/tickets/mailAddress.js';
 import { orderReference } from '$lib/utils/tickets.js';
 import { eventLink, orderHref, personHref, seriesHref } from '$lib/admin/links.js';
 import { eventHref } from '$lib/admin/nav.js';
@@ -545,11 +546,12 @@ export async function searchDatabase(db, q, { titles = new Map() } = {}) {
 			}));
 		}),
 		safe(db, 'personas', wants('people'), async (db) => {
-			// Una fila por compra que podría coincidir; acá se agrupan por email (en minúsculas).
+			// Una fila por compra que podría coincidir; acá se agrupan por email (en minúsculas). Sin
+			// las que no tienen mail: juntas serían una sola «persona», sin ficha.
 			const { results } = await db
 				.prepare(
 					`SELECT buyer_email, buyer_name, buyer_pronouns, event_slug, created_at FROM orders
-					WHERE status IN ('approved', 'refunded')
+					WHERE status IN ('approved', 'refunded') AND ${hasBuyerEmailSql()}
 						AND (${withoutSigns('buyer_name')} LIKE ?1 ESCAPE '\\' OR buyer_email LIKE ?1 ESCAPE '\\')
 					ORDER BY created_at DESC LIMIT ?2`
 				)

@@ -267,6 +267,14 @@ describe('searchDatabase', () => {
 		expect(r.people[0].sub).toBe('carla@example.com · 3 compras · última: Evento Dos');
 	});
 
+	it('personas: las compras sin mail no se juntan en una «persona» (salen en órdenes)', async () => {
+		await insertOrder(t.db, { name: 'Carla Ficticia', email: '' });
+		await insertOrder(t.db, { name: 'Carla Inventada', email: '' });
+		const r = await searchDatabase(t.db, 'carla');
+		expect(r.people).toEqual([]);
+		expect(r.orders).toHaveLength(2);
+	});
+
 	it('personas: llevan a su ficha (no a la última orden)', async () => {
 		await insertOrder(t.db, { name: 'Carla Ficticia', email: 'Carla@Example.com' });
 		const r = await searchDatabase(t.db, 'carla');

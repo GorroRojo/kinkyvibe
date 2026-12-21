@@ -28,6 +28,7 @@
 
 import { arClock } from '$lib/utils/dates.js';
 import { DEFAULT_MAIL_BATCH_SIZE } from './batchSize.js';
+import { hasBuyerEmailSql } from './mailAddress.js';
 import { STALE_CLAIM_MS, expireStaleClaims, pendingSendSql, sendBatch } from './sendState.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
@@ -291,10 +292,10 @@ export const REMINDER_ORDER_SQL = `o.status = 'approved'`;
 
 /**
  * Las órdenes (alias `o`) a las que les toca un recordatorio del plan y todavía no lo recibieron
- * ni se agotaron sus intentos. Parámetros: {@link dueReminderParams}.
+ * ni se agotaron sus intentos. Con mail: sin dirección no hay a quién mandárselo. Parámetros: {@link dueReminderParams}.
  */
 export const DUE_REMINDER_WHERE = `o.event_slug = ?1 AND ${REMINDER_ORDER_SQL}
-	AND o.created_at < ?2
+	AND ${hasBuyerEmailSql('o')} AND o.created_at < ?2
 	AND ${pendingSendSql('reminder_sends', { key: 3, stale: 4 })}`;
 
 /**
