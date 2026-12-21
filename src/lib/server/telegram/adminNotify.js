@@ -450,6 +450,21 @@ export function chargebackNoticeText({ reference, eventTitle, amount }, override
 	);
 }
 
+/**
+ * «✅ Contracargo resuelto a favor: orden KV-1A2B3C4D de Fiesta X ($ 10.000). …». Como
+ * {@link chargebackNoticeText}: nunca quién compró.
+ *
+ * @param {{ reference: string, eventTitle: string, amount: string }} input
+ * @param {BotTexts | null} [overrides]
+ */
+export function chargebackWonNoticeText({ reference, eventTitle, amount }, overrides) {
+	return botText(
+		'admin.contracargo_a_favor',
+		{ orden: reference, evento: eventTitle, monto: amount },
+		overrides
+	);
+}
+
 /** «a, b y 3 más». @param {string[]} names */
 function listOf(names) {
 	const shown = names.slice(0, 10);
@@ -785,12 +800,13 @@ export async function deliverOnce({ db, send, key, message, now, recipients }) {
 // Cada venta y cada transferencia
 // ---------------------------------------------------------------------------------------------
 
-/** @typedef {'cada_venta' | 'transferencia' | 'contracargo'} OrderNoticeKind */
+/** @typedef {'cada_venta' | 'transferencia' | 'contracargo' | 'contracargo_a_favor'} OrderNoticeKind */
 
 /**
  * El aviso de una orden a les admins que lo prendieron: «cada venta» cuando se aprueba, «cada
  * transferencia» cuando llega una para confirmar, y un contracargo de Mercado Pago (el banco de
- * quien compró revirtió el pago) a quienes prendieron «cada venta»: no tiene interruptor propio.
+ * quien compró revirtió el pago) o uno resuelto a favor (la compra volvió a estar pagada) a
+ * quienes prendieron «cada venta»: no tienen interruptor propio.
  * Solo de las ventas por el sitio (canal `online`): las de la puerta y las cargadas a mano las
  * hace une admin.
  *
@@ -813,7 +829,10 @@ export async function notifyOrder({
 	config = getEventTickets
 }) {
 	if ((order.channel ?? 'online') !== 'online') return null;
-	const recipients = await noticeRecipients(db, kind === 'contracargo' ? 'cada_venta' : kind);
+	const recipients = await noticeRecipients(
+		db,
+		kind === 'contracargo' || kind === 'contracargo_a_favor' ? 'cada_venta' : kind
+	);
 	if (recipients.length === 0) return null;
 	const tickets = await config(order.event_slug);
 	if (!tickets) return null;
@@ -850,15 +869,16 @@ export async function notifyOrder({
 			);
 			text = head;
 		}
-	} else if (kind === 'contracargo') {
-		text = chargebackNoticeText(
-			{
-				reference: orderReference(order.id),
-				eventTitle,
-				amount: formatARS(Number(order.total) || 0)
-			},
-			overrides
-		);
+	} else if (kind === 'contracargo' || kind === 'contracargo_a_favor') {
+		const input = {
+			reference: orderReference(order.id),
+			eventTitle,
+			amount: formatARS(Number(order.total) || 0)
+		};
+		text =
+			kind === 'contracargo'
+				? chargebackNoticeText(input, overrides)
+				: chargebackWonNoticeText(input, overrides);
 	} else {
 		const row = await db
 			.prepare(

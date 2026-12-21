@@ -490,6 +490,30 @@ export function orderReference(orderId) {
 	return `KV-${orderId.slice(0, 8).toUpperCase()}`;
 }
 
+/**
+ * Un contracargo que Mercado Pago resolvió a favor de la organización: la orden vuelve a estar
+ * pagada y queda «para revisar» con `needs_review = 'late_payment'` (como un pago que llegó
+ * después de liberado el lugar; sumar un motivo nuevo pediría rehacer la tabla) y este prefijo en
+ * `review_detail`, seguido del id del pago (applyPayment en tickets/orders.js).
+ */
+export const CHARGEBACK_WON_PREFIX = 'contracargo:';
+
+/**
+ * El motivo de «para revisar» para mostrar: el de la orden, o `chargeback_won` si es un
+ * contracargo resuelto a favor ({@link CHARGEBACK_WON_PREFIX}).
+ *
+ * @param {string | null | undefined} needsReview
+ * @param {string | null | undefined} reviewDetail
+ * @returns {string | null}
+ */
+export function reviewReason(needsReview, reviewDetail) {
+	if (!needsReview) return null;
+	if (needsReview === 'late_payment' && reviewDetail?.startsWith(CHARGEBACK_WON_PREFIX)) {
+		return 'chargeback_won';
+	}
+	return needsReview;
+}
+
 /** Contacto público de la organización (TICKETS_CONTACT_EMAIL lo reemplaza). */
 export const DEFAULT_CONTACT_EMAIL = 'kinkyvibe.talleres@gmail.com';
 

@@ -18,7 +18,7 @@
  *   desordenadas (ver `nextStatus`).
  */
 
-import { computePrice, remainingOf } from '$lib/utils/tickets.js';
+import { CHARGEBACK_WON_PREFIX, computePrice, remainingOf } from '$lib/utils/tickets.js';
 import { tierKey } from '$lib/utils/ticketTiers.js';
 import { transferDeadline } from '$lib/utils/transferDeadline.js';
 import { toBase64url } from '$lib/utils/base64.js';
@@ -848,19 +848,26 @@ export async function cancelPendingOrder(db, id) {
  * Estado de un pago de MP → estado de orden. `null` para estados que no cambian nada.
  * https://www.mercadopago.com.ar/developers/es/reference/payments/_payments_id/get
  *
+ * Un contracargo resuelto a favor de la organización (`charged_back` con `status_detail`
+ * `reimbursed`: «el monto fue acreditado al vendedor», documentación de MP de los estados de la
+ * transacción, consultada el 18/12/2026) cuenta como aprobado: la plata volvió. Sin
+ * `statusDetail` (propinas, diferencias) un `charged_back` es siempre reembolsado, como antes.
+ *
  * @param {unknown} mpStatus
+ * @param {unknown} [statusDetail]
  * @returns {OrderStatus | null}
  */
-export function mapPaymentStatus(mpStatus) {
+export function mapPaymentStatus(mpStatus, statusDetail) {
 	switch (mpStatus) {
 		case 'approved':
 			return 'approved';
+		case 'charged_back':
+			return statusDetail === 'reimbursed' ? 'approved' : 'refunded';
 		case 'rejected':
 			return 'rejected';
 		case 'cancelled':
 			return 'cancelled';
 		case 'refunded':
-		case 'charged_back':
 			return 'refunded';
 		case 'pending':
 		case 'in_process':
@@ -909,6 +916,7 @@ export function nextStatus(current, currentPaymentId, incoming, paymentId) {
  * @typedef {{
  *   id: string | number,
  *   status: string,
+ *   status_detail?: string | null,
  *   external_reference?: string | null,
  *   transaction_amount?: number,
  *   currency_id?: string | null,
@@ -1040,7 +1048,11 @@ export async function recordPaypalFee(db, order, payment) {
  * - un pago aprobado para una orden cuya reserva ya había vencido o se había cancelado se acepta
  *   (la plata entró), pero si con eso el tipo de entrada pasa su cupo queda como `late_payment`
  *   (`capacityOf` dice el cupo; si no se sabe, también se marca);
- * - otro pago aprobado para una orden ya aprobada queda como `duplicate_payment`.
+ * - otro pago aprobado para una orden ya aprobada queda como `duplicate_payment`;
+ * - un contracargo que MP resolvió a favor (el mismo pago en `charged_back` / `reimbursed`) sobre
+ *   la orden que ese contracargo dejó reembolsada: vuelve a estar pagada, con sus entradas, y
+ *   queda marcada (`reinstated`; {@link reinstateAfterChargeback}). Un `approved` a secas sobre
+ *   una orden reembolsada no la revive (puede ser una lectura vieja del pago).
  *
  * Después, solo para los reportes, guarda la comisión que cobró MP y lo reembolsado en un pago que
  * sigue aprobado (reembolso parcial hecho desde MP): {@link recordPaymentAmounts}.
@@ -1052,7 +1064,9 @@ export async function recordPaypalFee(db, order, payment) {
  *   outcome: 'unknown-order' | 'mismatch' | 'unchanged' | 'updated' | 'flagged',
  *   order: Order | null,
  *   newlyApproved: boolean,
- *   tickets: Ticket[]
+ *   tickets: Ticket[],
+ *   reinstated?: boolean,
+ *   donationRestored?: boolean
  * }>}
  */
 export async function applyPayment(db, payment, options = {}) {
@@ -1120,7 +1134,20 @@ async function applyPaymentStatus(db, payment, { now = Date.now(), capacityOf } 
 		}
 	}
 
-	const incoming = mapPaymentStatus(payment.status);
+	const incoming = mapPaymentStatus(payment.status, paypal ? null : payment.status_detail);
+	if (order.donated_at && order.status === 'refunded' && paidWith(order) === paymentId) {
+		return adjustDonation(db, order, payment, incoming, idCol);
+	}
+	if (
+		!paypal &&
+		payment.status === 'charged_back' &&
+		incoming === 'approved' &&
+		order.status === 'refunded' &&
+		!order.refunded_by &&
+		order.mp_payment_id === paymentId
+	) {
+		return reinstateAfterChargeback(db, order, paymentId);
+	}
 	if (
 		incoming === 'approved' &&
 		order.status === 'approved' &&
@@ -1180,6 +1207,97 @@ async function applyPaymentStatus(db, payment, { now = Date.now(), capacityOf } 
 		current = fresh;
 	}
 	return { outcome: 'unchanged', order: current, newlyApproved: false, tickets: [] };
+}
+
+/**
+ * Una compra donada al Fondo ({@link donateOrder}) cuyo pago se revierte: la orden no cambia (sigue
+ * donada, con las entradas anuladas), pero lo donado (`donated_amount`) es la plata que de verdad
+ * quedó. Con un contracargo o un reembolso hecho en el medio de pago baja a lo que quede de una
+ * diferencia cobrada aparte (casi siempre, 0) y con un contracargo resuelto a favor vuelve a ser
+ * lo de antes. Un `approved` a secas no cambia nada (puede ser una lectura vieja). Idempotente:
+ * `updated` solo si cambió.
+ *
+ * @param {D1Database} db
+ * @param {Order} order
+ * @param {MPPayment} payment
+ * @param {OrderStatus | null} incoming
+ * @param {'mp_payment_id' | 'paypal_capture_id'} idCol
+ * @returns {ReturnType<typeof applyPayment>}
+ */
+async function adjustDonation(db, order, payment, incoming, idCol) {
+	const won = incoming === 'approved' && payment.status === 'charged_back';
+	const amount = won
+		? DONATION_AMOUNT_SQL
+		: incoming === 'refunded'
+			? 'MAX(0, COALESCE(charged_amount, 0) - COALESCE(charged_fee_amount, 0))'
+			: null;
+	if (!amount) return { outcome: 'unchanged', order, newlyApproved: false, tickets: [] };
+	const res = await db
+		.prepare(
+			`UPDATE orders SET donated_amount = ${amount}
+			WHERE id = ?1 AND status = 'refunded' AND donated_at IS NOT NULL AND ${idCol} = ?2
+				AND donated_amount IS NOT ${amount}`
+		)
+		.bind(order.id, String(payment.id))
+		.run();
+	const fresh = (await getOrder(db, order.id)) ?? order;
+	const changed = res.meta.changes === 1;
+	if (changed) {
+		console.warn(
+			`[tickets] pago ${payment.id} de la orden donada ${order.id} ${won ? 'recuperado' : 'revertido'}: el Fondo cuenta ${fresh.donated_amount}`
+		);
+	}
+	return {
+		outcome: changed ? 'updated' : 'unchanged',
+		order: fresh,
+		newlyApproved: false,
+		tickets: [],
+		donationRestored: changed && won
+	};
+}
+
+/**
+ * Un contracargo que MP resolvió a favor de la organización: la orden de Mercado Pago que el
+ * webhook dejó reembolsada (`refunded_by` NULL: la reembolsó MP, no une admin) vuelve a estar
+ * pagada con el mismo pago, que MP informa `charged_back` / `reimbursed`. Un reembolso hecho en
+ * MP (desde el panel de MP o el nuestro) deja el pago en `refunded`, así que solo un contracargo
+ * revertido llega acá. Una compra donada al Fondo ({@link donateOrder}) también está `refunded` sin
+ * `refunded_by`: sigue donada ({@link adjustDonation}).
+ *
+ * En una sola transacción: vuelve a `approved`, borra `refunded_at`, emite las entradas que falten
+ * (si ya estaban, no hace nada) y la marca «para revisar» (`late_payment` con
+ * `contracargo:<pago>` en el detalle, sin pisar otra marca): mientras estuvo reembolsada su lugar
+ * quedó libre y se pudo vender de nuevo. No toca `updated_at` (el momento de la venta, como
+ * {@link flagOrder}) ni manda mails; el aviso a les admins lo manda processPayment. Idempotente:
+ * con la orden ya aprobada, un reintento no cambia nada (`unchanged`).
+ *
+ * @param {D1Database} db
+ * @param {Order} order la orden reembolsada
+ * @param {string} paymentId
+ * @returns {ReturnType<typeof applyPayment>}
+ */
+async function reinstateAfterChargeback(db, order, paymentId) {
+	const [res] = await db.batch([
+		db
+			.prepare(
+				`UPDATE orders SET status = 'approved', refunded_at = NULL,
+					needs_review = COALESCE(needs_review, 'late_payment'),
+					review_detail = CASE WHEN needs_review IS NULL THEN ?3 ELSE review_detail END
+				WHERE id = ?1 AND status = 'refunded' AND refunded_by IS NULL AND donated_at IS NULL
+					AND mp_payment_id = ?2
+					AND payment_method = 'mercadopago'`
+			)
+			.bind(order.id, paymentId, `${CHARGEBACK_WON_PREFIX}${paymentId}`),
+		...issueTicketsStatements(db, order)
+	]);
+	const fresh = (await getOrder(db, order.id)) ?? order;
+	if (res.meta.changes !== 1) {
+		return { outcome: 'unchanged', order: fresh, newlyApproved: false, tickets: [] };
+	}
+	console.warn(
+		`[tickets] contracargo del pago ${paymentId} resuelto a favor: la orden ${order.id} vuelve a estar pagada y queda para revisar`
+	);
+	return { outcome: 'updated', order: fresh, newlyApproved: false, tickets: [], reinstated: true };
 }
 
 /**

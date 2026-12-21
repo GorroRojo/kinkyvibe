@@ -3,7 +3,7 @@
  * también confirma las transferencias, y Ventas). Es lo que antes armaba la vieja página por evento de Entradas, repartido.
  */
 import { listEventTickets, listOrders, orderHolders } from '$lib/server/tickets/orders.js';
-import { orderReference } from '$lib/utils/tickets.js';
+import { orderReference, reviewReason } from '$lib/utils/tickets.js';
 import { answersByOrder } from '$lib/server/tickets/signupFields.js';
 import { dniTail, offlineReviewSummary, orderPriceChangeText } from '$lib/server/tickets/door.js';
 import { logAdminAction } from '$lib/server/admin/audit.js';
@@ -123,7 +123,9 @@ export async function eventOrderRows(db, slug, config, now = Date.now()) {
 		note: o.admin_note ?? '',
 		priceChange: orderPriceChangeText(o),
 		// Una venta sin conexión que pasó un límite (decisión 0035) también es «para revisar».
-		needsReview: o.needs_review ?? (o.offline_review ? 'door_offline' : null),
+		// Un contracargo resuelto a favor se guarda como `late_payment` (reviewReason).
+		needsReview:
+			reviewReason(o.needs_review, o.review_detail) ?? (o.offline_review ? 'door_offline' : null),
 		reviewDetail: o.needs_review
 			? (o.review_detail ?? null)
 			: o.offline_review

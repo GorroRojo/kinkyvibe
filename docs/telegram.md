@@ -1009,6 +1009,11 @@ una confirmación):
   quedaron anuladas.» No tiene interruptor propio: les llega a quienes prendieron **«Cada
   venta»** (clave `contracargo:<orden>`, aparte de la de la venta). Solo la referencia, el evento y
   el total; nunca quién compró.
+- contracargo resuelto a favor (`processPayment`, el mismo pago `charged_back` con `status_detail`
+  `reimbursed` sobre la orden que el contracargo dejó reembolsada): «✅ Contracargo resuelto
+  a favor: orden KV-1A2B3C4D de **Fiesta X** ($ 10.000). Mercado Pago devolvió la plata y las
+  entradas volvieron a valer. Quedó «para revisar»: fijate si su lugar se vendió de nuevo.» También
+  a quienes prendieron **«Cada venta»** (clave `contracargo_a_favor:<orden>`); nunca quién compró.
 - cupo de mails de Resend terminado (el cron de 15 minutos, cuando el reintento del mail de las
   entradas recibe un 429 de cupo; `notifyMailQuota`): «📭 Resend frenó los mails por el cupo.
   Compras aprobadas que esperan el mail con sus entradas: 4. …». También a quienes prendieron
