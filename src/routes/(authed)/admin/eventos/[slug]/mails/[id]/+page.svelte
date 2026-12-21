@@ -4,6 +4,7 @@
 	 * editor y la vista previa están en MailTemplateEditor; acá lo vacío = la plantilla general.
 	 */
 	import { page } from '$app/stores';
+	import { ArrowLeft } from '@lucide/svelte';
 	import { Badge } from '$lib/components/ui';
 	import MailTemplateEditor from '$lib/components/admin/MailTemplateEditor.svelte';
 
@@ -19,7 +20,9 @@
 <svelte:head><title>{data.def.label} · {data.event?.title ?? ''} · Panel</title></svelte:head>
 
 <section class="head">
-	<a class="back" href="/admin/eventos/{slug}/mails">← Plantillas del evento</a>
+	<a class="kv-back tap-target" href="/admin/eventos/{slug}/mails"
+		><ArrowLeft size={16} aria-hidden="true" />Plantillas del evento</a
+	>
 	<h2>
 		{data.def.label}
 		{#if data.saved}<Badge tone="info">propio de este evento</Badge>{:else if data.hasGeneral}<Badge
@@ -66,9 +69,6 @@
 	}
 	.head p {
 		margin: 0;
-	}
-	.back {
-		font-size: var(--text-sm);
 	}
 	.part {
 		display: inline-flex;

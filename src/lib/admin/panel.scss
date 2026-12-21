@@ -25,7 +25,8 @@
 //
 // Clases para las páginas (detalle en docs/estilo.md, «Piezas»): .kv-btn (píldora rosa) con
 // .ghost / .danger / .permanent / .small / .icon, .kv-input (rectángulo neutro; píldora si es
-// buscador), casillas e interruptores (`role="switch"`) propios, .kv-segmented, .kv-link, .kv-table.
+// buscador), casillas e interruptores (`role="switch"`) propios, .kv-segmented, .kv-link, .kv-table,
+// .kv-back (el «volver» arriba del título).
 //
 // Tema: claro por defecto. Con el botón del panel se elige oscuro o automático (sigue a
 // `prefers-color-scheme`); la elección va en localStorage `kv-panel-theme` y se pone como
@@ -234,6 +235,18 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.muted {
+		color: var(--muted);
+	}
+
+	// «Volver» arriba del título (← Eventos, ← Material…): un solo estilo en todo el panel, con la
+	// flecha `ArrowLeft` de Lucide (16 px) y `.tap-target` para tocarlo en 44 px. Lo usa
+	// `PageHeader` (`back`) y las páginas que arman su propio encabezado (la ficha del evento).
+	.kv-back {
+		display: inline-flex;
+		align-items: center;
+		align-self: flex-start;
+		gap: var(--space-3xs);
+		font-size: var(--text-sm);
 		color: var(--muted);
 	}
 
