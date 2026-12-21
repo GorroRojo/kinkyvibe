@@ -1578,15 +1578,16 @@ export const SEARCH_FIELD_LABELS = /** @type {const} */ ({
  * @param {D1Database} db
  * @param {string} eventSlug
  * @param {string} [query]
- * @param {{ limit?: number, tokenPrefix?: boolean }} [options] `tokenPrefix: false`: no buscar
- *   por el comienzo del token (la puerta con un link)
+ * @param {{ limit?: number, tokenPrefix?: boolean, partialDni?: boolean }} [options] `tokenPrefix: false`: no buscar
+ *   por el comienzo del token; `partialDni: false`: el DNI, solo entero o por sus últimos 3 (los dos,
+ *   la puerta con un link)
  * @returns {Promise<TicketSearchResult[]>}
  */
 export async function searchTickets(
 	db,
 	eventSlug,
 	query = '',
-	{ limit = 50, tokenPrefix = true } = {}
+	{ limit = 50, tokenPrefix = true, partialDni = true } = {}
 ) {
 	const q = foldText(query.slice(0, 80));
 	if (!q) return [];
@@ -1642,7 +1643,14 @@ export async function searchTickets(
 				rank = at === 0 ? 2 : wordStart ? 3 : 4;
 				break;
 			}
-			if (!match && digits.length >= 3 && /^\d+$/.test(digits) && row.buyer_dni?.includes(digits)) {
+			if (
+				!match &&
+				digits.length >= 3 &&
+				/^\d+$/.test(digits) &&
+				(partialDni
+					? row.buyer_dni?.includes(digits)
+					: row.buyer_dni === digits || row.buyer_dni?.slice(-3) === digits)
+			) {
 				match = { field: 'dni', value: row.buyer_dni };
 				rank = row.buyer_dni.startsWith(digits) ? 2 : 4;
 			}
