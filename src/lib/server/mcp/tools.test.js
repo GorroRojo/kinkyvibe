@@ -158,6 +158,32 @@ describe('ventas: lo mismo que la pestaña Órdenes del panel', () => {
 		expect(o.respuestas?.map((a) => a.respuesta)).toEqual(row.answers.map((a) => a.value));
 	});
 
+	it('una donada al Fondo dice cuánto fue al Fondo y suma en los aportes (decisión 0071)', async () => {
+		const id = await seedOrder();
+		await t.db
+			.prepare(
+				`UPDATE orders SET status = 'refunded', donated_at = ?2, donated_amount = 9300
+				WHERE id = ?1`
+			)
+			.bind(id, NOW)
+			.run();
+		const out = await TOOLS.ventas.run(ctx(), { evento: SLUG, estado: 'donadas' });
+		const result = /** @type {any} */ (out.result);
+		expect(result.ordenes).toHaveLength(1);
+		expect(result.ordenes[0]).toMatchObject({
+			estado: 'donada al Fondo',
+			donada_al_fondo: { por: 'quien compró', monto: 9300 }
+		});
+		expect(result.ordenes[0].reembolsada).toBeUndefined();
+		expect(result.resumen).toMatchObject({
+			vendidas: 0,
+			aportes_al_fondo: 9300,
+			donadas_al_fondo: { ordenes: 1, monto: 9300 }
+		});
+		const refunded = await TOOLS.ventas.run(ctx(), { evento: SLUG, estado: 'reembolsadas' });
+		expect(/** @type {any} */ (refunded.result).ordenes).toHaveLength(0);
+	});
+
 	it('Actividad anota la herramienta y el evento, sin datos de quien compra', async () => {
 		await seedOrder();
 		const out = await TOOLS.ventas.run(ctx(), { evento: SLUG });

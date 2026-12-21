@@ -8,6 +8,11 @@
  * o `null`; el texto viaja desde acá, así no está en el JavaScript de la página). Para
  * cualquier otra persona la respuesta es la misma de siempre: ni el campo ni la consulta. La página
  * no queda en cachés compartidas (`cache-control: private, no-store` en ../../+layout.server.js).
+ *
+ * «No puedo ir: donala al Fondo» (decisión 0071, $lib/server/tickets/donation.js): con la misma
+ * llave que muestra la entrada (este link), solo si la entrada sigue siendo de quien compró, la
+ * compra está aprobada y pagada, el evento no empezó y nadie de la compra ingresó; una compra de
+ * varias entradas pide además la cookie firmada de la compra (este navegador la hizo).
  */
 import { error, fail } from '@sveltejs/kit';
 import { isAdmin, requireAdmin } from '$lib/server/auth';
@@ -15,7 +20,14 @@ import { getDB } from '$lib/server/db';
 import { formatEventDate } from '$lib/server/tickets/email.js';
 import { getEventTickets } from '$lib/server/tickets/events.js';
 import { siteOrigin, streamLinkFor } from '$lib/server/tickets/index.js';
-import { checkIn, getTicketByToken, isValidToken } from '$lib/server/tickets/orders.js';
+import {
+	checkIn,
+	donateOrder,
+	getTicketByToken,
+	isValidToken
+} from '$lib/server/tickets/orders.js';
+import { BUYER_ACTOR, afterDonation, buyerDonation } from '$lib/server/tickets/donation.js';
+import { rememberedOrders } from '$lib/server/tickets/checkout.js';
 import {
 	DOOR_NOTICE_TEXT,
 	isKinkyVibeDoor,
@@ -42,8 +54,26 @@ async function noticeText(db, token, config) {
 	return (await ticketHasDoorNotice(db, { token, kinkyVibe: true })) ? DOOR_NOTICE_TEXT : null;
 }
 
+/**
+ * Si quien abrió esta entrada puede donar la compra al Fondo: lo que se dona y cuántas entradas, o
+ * `null`. La cookie de órdenes se lee solo si la compra tiene varias entradas.
+ *
+ * @param {import('@cloudflare/workers-types').D1Database} db
+ * @param {import('$lib/server/tickets/orders.js').TicketWithOrder} ticket
+ * @param {{ start?: string | null } | null | undefined} config
+ * @param {import('@sveltejs/kit').Cookies} cookies
+ */
+async function donationOffer(db, ticket, config, cookies) {
+	const offer = buyerDonation(ticket, config);
+	if (!offer) return null;
+	if (offer.needsCookie && !(await rememberedOrders(db, cookies)).includes(ticket.order_id)) {
+		return null;
+	}
+	return { amount: offer.amount, quantity: offer.quantity };
+}
+
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ params, platform, url, locals }) {
+export async function load({ params, platform, url, locals, cookies }) {
 	if (!isValidToken(params.token)) error(404, 'Entrada no encontrada.');
 	const db = getDB(platform);
 	if (!db) error(503, 'No disponible en este momento.');
@@ -72,16 +102,21 @@ export async function load({ params, platform, url, locals }) {
 	const place = venue ?? config;
 	const admin = isAdmin(locals.user);
 	// Solo une admin, y solo en eventos de Kinky Vibe, llega a consultar los avisos.
-	const adminNotice = admin ? await noticeText(db, params.token, config) : null;
+	const [adminNotice, donate] = await Promise.all([
+		admin ? noticeText(db, params.token, config) : null,
+		donationOffer(db, ticket, config, cookies)
+	]);
 	return {
 		// Nombre y pronombres, nunca el DNI (esta página la ve cualquiera que tenga el QR).
 		ticket: {
 			holder: ticket.holder_name,
 			pronouns: ticket.holder_pronouns ?? '',
 			type: config?.types.find((t) => t.id === ticket.ticket_type)?.name ?? ticket.ticket_type,
-			state: /** @type {'void' | 'refunded' | 'used' | 'valid'} */ (
+			state: /** @type {'void' | 'refunded' | 'donated' | 'used' | 'valid'} */ (
 				ticket.order_status === 'refunded'
-					? 'refunded'
+					? ticket.order_donated_at
+						? 'donated'
+						: 'refunded'
 					: ticket.order_status !== 'approved'
 						? 'void'
 						: ticket.checked_in_at
@@ -105,6 +140,8 @@ export async function load({ params, platform, url, locals }) {
 		streamLink,
 		qr: online ? null : qrSvg(`${siteOrigin(url)}/entradas/t/${params.token}`),
 		isAdmin: admin,
+		// «No puedo ir: donala al Fondo»: `{ amount, quantity }` o `null` (no se ofrece).
+		donate,
 		// «Con la entrada abierta ahora» en la Puerta ($lib/server/tickets/presence.js): la página
 		// avisa a `./visto` mientras está a la vista. Solo una entrada válida sin ingreso, el día de
 		// un evento presencial, y nunca si la abre une admin (escanear el QR no es «estar por
@@ -118,6 +155,33 @@ export async function load({ params, platform, url, locals }) {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
+	// «No puedo ir: donala al Fondo»: las mismas reglas que muestran el botón (`donationOffer`).
+	donate: async ({ params, platform, cookies, url, fetch }) => {
+		const db = getDB(platform);
+		if (!db) return fail(503, { donate: { ok: false } });
+		const ticket = await getTicketByToken(db, params.token);
+		if (!ticket) return fail(404, { donate: { ok: false } });
+		const config = await getEventTickets(ticket.event_slug);
+		if (!(await donationOffer(db, ticket, config, cookies))) {
+			return fail(409, { donate: { ok: false } });
+		}
+		const r = await donateOrder(db, {
+			orderId: ticket.order_id,
+			eventSlug: ticket.event_slug,
+			by: null
+		});
+		if (r.result !== 'donated' || !r.order) return fail(409, { donate: { ok: false } });
+		await afterDonation({
+			db,
+			locals: { user: { login: BUYER_ACTOR } },
+			platform,
+			url,
+			fetch,
+			order: r.order
+		});
+		return { donate: { ok: true } };
+	},
+
 	checkin: async ({ params, platform, locals, url }) => {
 		const admin = requireAdmin(locals, url);
 		const db = getDB(platform);

@@ -7,6 +7,7 @@
  * recaudada, sin los reembolsos parciales hechos en MP (`orderRevenue`).
  */
 import { orderRevenue } from '$lib/utils/salesGoal.js';
+import { isDonated } from '$lib/utils/donation.js';
 
 /** Argentina no tiene horario de verano: UTC−3 fijo (igual que el resto del sitio). */
 const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -18,7 +19,7 @@ const HOLDING_STATUSES = ['pending', 'rejected', 'awaiting_transfer'];
  * @typedef {Pick<import('./orders.js').Order,
  *   'status' | 'quantity' | 'total' | 'created_at' | 'payment_method' | 'fondo_option'
  *   | 'fondo_amount' | 'fondo_contribution' | 'discount_code' | 'discount_amount' | 'expires_at'
- *   | 'refunded_amount'>
+ *   | 'refunded_amount' | 'donated_at' | 'donated_amount'>
  * } StatsOrder
  */
 
@@ -97,7 +98,8 @@ export function paymentSplit(orders) {
 
 /**
  * Fondo Kinky Vibe por opción de precio ("con el descuento del fondo", "solidaria"…): entradas,
- * lo que cubrió el fondo y lo que se aportó. `net` = aportes − fondo usado.
+ * lo que cubrió el fondo y lo que se aportó. `net` = aportes − fondo usado. Las compras donadas
+ * al Fondo (decisión 0071) van en su fila (`donada`): sus entradas y lo donado.
  *
  * @param {StatsOrder[]} orders
  */
@@ -107,6 +109,14 @@ export function fondoBreakdown(orders) {
 	let used = 0;
 	let contributed = 0;
 	for (const o of orders) {
+		if (isDonated(o)) {
+			const row = by.get('donada') ?? { option: 'donada', tickets: 0, used: 0, contributed: 0 };
+			row.tickets += o.quantity;
+			row.contributed += Number(o.donated_amount) || 0;
+			by.set('donada', row);
+			contributed += Number(o.donated_amount) || 0;
+			continue;
+		}
 		if (!approved(o)) continue;
 		const key = o.fondo_option || 'completo';
 		const row = by.get(key) ?? { option: key, tickets: 0, used: 0, contributed: 0 };

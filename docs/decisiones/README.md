@@ -142,6 +142,9 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
   el evento nuevo los tiene; cambia 0060 (8/12)
 - [0065](0065-comision-real-en-gastos.md): Gastos y reparto y la ganancia restan la comisión que
   cobró Mercado Pago de verdad, no el recargo; las cuentas cerradas no cambian (9/12)
+- [0071](0071-donar-una-entrada-al-fondo.md): «Donar al Fondo»: quien pagó y no puede ir dona su
+  compra al Fondo (panel y «Tu entrada»); la orden queda `refunded` sin devolver nada y lo pagado
+  sin la comisión cuenta como aporte al Fondo, fuera de los ingresos del evento (18/12)
 
 ### Propinas
 
@@ -196,6 +199,8 @@ Por área. Todas están aceptadas; la fecha es la del día en que se decidió.
   (Fijados, «+ Crear», Puerta fuera de la barra, pestañas con contadores) (11/10)
 - [0042](0042-ajustes-portada-con-grupos.md): Ajustes: una portada con 4 grupos de tarjetas en vez
   de pestañas (12/10)
+- [0070](0070-conector-todo-menos-mover-plata.md): El conector de Claude hace todo menos mover
+  plata (lee todo, edita lo que no mueve plata, como Gastos y reparto; sin mails) (18/12)
 
 ### Tienda
 

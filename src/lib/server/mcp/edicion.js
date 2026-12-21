@@ -15,8 +15,9 @@
  *   Actividad. Sin tope por día: si hay muchos cambios en una hora, sale un aviso por Telegram a
  *   les admins (./avisoCambios.js, lo dispara ./rpc.js después de anotarlo en Actividad). Guarda
  *   con las reglas de HTML de le admin que autorizó, como el panel (decisión 0004).
- * - Nada de plata ni mails: ni ventas, ni reembolsos, ni envíos, ni cancelar un evento
- *   (./editarEvento.js, `eventMailGuard`). Dos excepciones: `confirmar_transferencia` (gorrite,
+ * - Todo menos mover plata, y sin mandar mails (decisión 0070): ni cobrar, ni reembolsar, ni donar,
+ *   ni envíos, ni cancelar un evento (./editarEvento.js, `eventMailGuard`). Anotar la cuenta de
+ *   Gastos y reparto sí (./gastosEdicion.js). Dos excepciones: `confirmar_transferencia` (gorrite,
  *   26/11), confirmar que llegó el pago de una transferencia, por la misma función que el panel y
  *   sin pasar nunca un límite (./confirmarTransferencia.js); y `mandar_formulario` /
  *   `cancelar_envio_formulario` (Gancho Fácil, 29/11), mandar ya, programar o cancelar el link de
@@ -96,6 +97,7 @@ import { HISTORY_TYPES, LOG_TYPE, TYPE_TEXT, editType, findTarget } from './obje
 import { ToolInputError, resolveEvent } from './tools.js';
 import { FORM_TYPE, planFormCreate, planFormEdit } from './formularios.js';
 import { QUESTIONS_TEXT, hasQuestions, planQuestions } from './preguntasCompra.js';
+import { GASTOS_TEXT, hasGastos, planGastos } from './gastosEdicion.js';
 import {
 	GENERAL_CAMBIOS_TEXT,
 	GENERAL_OPERATION,
@@ -129,7 +131,7 @@ const OPERATION_TEXT = /** @type {Record<string, string>} */ ({
 	editar_objeto:
 		'editar un evento, material, perfil, lugar, etiqueta o entrada de la Kinkipedia (`tipo` y `objeto`)',
 	editar_evento:
-		'lo mismo que `editar_objeto` con `tipo: evento` (el evento va en `evento`); también las preguntas de compra (`cambios.preguntas_de_compra`, solas)',
+		'lo mismo que `editar_objeto` con `tipo: evento` (el evento va en `evento`); también las preguntas de compra (`cambios.preguntas_de_compra`, solas) y Gastos y reparto (`cambios.gastos`, solo)',
 	crear_codigo: 'crear un código de descuento',
 	crear_borrador:
 		'crear un borrador sin publicar de un evento, material, perfil o lugar, o una etiqueta nueva',
@@ -190,6 +192,7 @@ const BASE_PROPERTIES = {
 			'la saca; fechas «AAAA-MM-DDTHH:MM», hora de Argentina).' +
 			QUESTIONS_TEXT +
 			GENERAL_CAMBIOS_TEXT +
+			GASTOS_TEXT +
 			' Material: ' +
 			MATERIAL_FIELDS.join(', ') +
 			'. Perfil o lugar: ' +
@@ -256,6 +259,18 @@ async function planEdit(ctx, operation, tipo, query, cambios) {
 		links: linksFor(tipo, slug)
 	};
 	// Las preguntas de compra van solas, por la pestaña Preguntas (./preguntasCompra.js).
+	// Gastos y reparto va solo, por la acción «Guardar» de esa pestaña (./gastosEdicion.js).
+	if (tipo === 'evento' && hasGastos(cambios)) {
+		return {
+			...common,
+			...(await planGastos(
+				ctx,
+				slug,
+				object.title,
+				/** @type {Record<string, unknown>} */ (cambios)
+			))
+		};
+	}
 	if (tipo === 'evento' && hasQuestions(cambios)) {
 		return {
 			...common,

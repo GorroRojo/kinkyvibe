@@ -467,7 +467,7 @@
 	</section>
 {/if}
 
-{#each ['resend', 'emailFix', 'refund'] as key (key)}
+{#each ['resend', 'emailFix', 'refund', 'donate'] as key (key)}
 	{@const f = /** @type {any} */ (form)?.[key]}
 	{#if f?.message}<p class="flash" class:error={!f.ok} role="status">{f.message}</p>{/if}
 {/each}
