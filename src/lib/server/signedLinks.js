@@ -83,7 +83,19 @@ export async function signLink(db, keyName, message, length = 32) {
  * @param {number} [length]
  */
 export async function verifyLink(db, keyName, message, token, length = 32) {
-	if (typeof token !== 'string' || token.length !== length || !/^[A-Za-z0-9_-]+$/.test(token))
-		return false;
-	return timingSafeEqual(await signLink(db, keyName, message, length), token);
+	return (
+		looksSigned(token, length) &&
+		timingSafeEqual(await signLink(db, keyName, message, length), token)
+	);
+}
+
+/**
+ * ¿`token` tiene la forma de una firma de `length` caracteres? (Para no leer la clave si no.)
+ *
+ * @param {unknown} token
+ * @param {number} [length]
+ * @returns {token is string}
+ */
+export function looksSigned(token, length = 32) {
+	return typeof token === 'string' && token.length === length && /^[A-Za-z0-9_-]+$/.test(token);
 }

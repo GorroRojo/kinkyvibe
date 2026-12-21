@@ -8,8 +8,8 @@ import { fail, redirect } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { getDB, logDBError } from '$lib/server/db';
-import { sha256Hex } from '$lib/server/hash.js';
-import { signLink, verifyLink } from '$lib/server/signedLinks.js';
+import { sha256Hex, timingSafeEqual } from '$lib/server/hash.js';
+import { linkSigner, looksSigned } from '$lib/server/signedLinks.js';
 import { hitRateLimit } from '$lib/server/db/rateLimit.js';
 import {
 	LOW_STOCK,
@@ -176,10 +176,13 @@ export const CHECKOUT_RATE_LIMITS = {
  *
  * @param {import('@cloudflare/workers-types').D1Database | null} db
  * @param {import('./config.js').EventTickets} config
+ * @param {import('./settings.js').SalesSettings} [settings] los ajustes, si ya se leyeron
  */
-async function availableMethods(db, config) {
+async function availableMethods(db, config, settings) {
 	const [transfer, paypal] = await Promise.all([
-		config.paymentMethods.includes('transferencia') ? transferInfo(db).then(Boolean) : false,
+		config.paymentMethods.includes('transferencia')
+			? transferInfo(db, settings).then(Boolean)
+			: false,
 		config.paypal ? paypalOffer(db) : null
 	]);
 	const methods = methodsFor(config, transfer);
@@ -556,8 +559,11 @@ export function summarizeTickets(view) {
  * @param {string} orderId
  */
 export async function signedOrderEntry(db, orderId) {
-	return `${orderId}.${await signLink(db, ORDERS_COOKIE_KEY, orderId, ORDERS_COOKIE_SIG_LENGTH)}`;
+	return `${orderId}.${await (await ordersSigner(db))(orderId)}`;
 }
+
+/** Firma las órdenes de la cookie (la clave se lee una sola vez). @param {D1Database} db */
+const ordersSigner = (db) => linkSigner(db, ORDERS_COOKIE_KEY, ORDERS_COOKIE_SIG_LENGTH);
 
 /**
  * Órdenes recordadas por este navegador: solo las entradas con la firma que puso el servidor
@@ -565,16 +571,20 @@ export async function signedOrderEntry(db, orderId) {
  *
  * @param {D1Database} db
  * @param {import('@sveltejs/kit').Cookies} cookies
+ * @param {Awaited<ReturnType<typeof linkSigner>>} [signer] el de `ordersSigner`, si ya se leyó la
+ *   clave
  * @returns {Promise<string[]>}
  */
-export async function rememberedOrders(db, cookies) {
+export async function rememberedOrders(db, cookies, signer) {
 	const entries = (cookies.get(ORDERS_COOKIE) ?? '').split('~').slice(0, MAX_REMEMBERED_ORDERS);
 	/** @type {string[]} */
 	const ids = [];
 	for (const entry of entries) {
 		const [id, sig, ...rest] = entry.split('.');
 		if (rest.length || !isValidOrderId(id) || ids.includes(id)) continue;
-		if (await verifyLink(db, ORDERS_COOKIE_KEY, id, sig, ORDERS_COOKIE_SIG_LENGTH)) ids.push(id);
+		if (!looksSigned(sig, ORDERS_COOKIE_SIG_LENGTH)) continue;
+		signer ??= await ordersSigner(db);
+		if (timingSafeEqual(await signer(id), sig)) ids.push(id);
 	}
 	return ids;
 }
@@ -584,14 +594,17 @@ export async function rememberedOrders(db, cookies) {
  * @param {import('@sveltejs/kit').Cookies} cookies
  * @param {URL} url
  * @param {string} orderId
+ * @param {ReturnType<typeof ordersSigner>} signing
  */
-async function rememberOrder(db, cookies, url, orderId) {
+async function rememberOrder(db, cookies, url, orderId, signing) {
 	/** @type {string[]} */
 	let entries;
 	try {
-		const ids = [orderId, ...(await rememberedOrders(db, cookies)).filter((id) => id !== orderId)];
+		const signer = await signing;
+		const before = await rememberedOrders(db, cookies, signer);
+		const ids = [orderId, ...before.filter((id) => id !== orderId)];
 		entries = await Promise.all(
-			ids.slice(0, MAX_REMEMBERED_ORDERS).map((id) => signedOrderEntry(db, id))
+			ids.slice(0, MAX_REMEMBERED_ORDERS).map(async (id) => `${id}.${await signer(id)}`)
 		);
 	} catch (error) {
 		// Sin la cookie la compra sigue igual: solo no se ven las entradas al volver.
@@ -889,13 +902,23 @@ export async function buyAction(event) {
 		logDBError('buy rate limit', error);
 		return failWith(500, 'No pudimos reservar tus entradas. Probá de nuevo más tarde.');
 	}
+	// Un solo "ahora" para el horario, el tramo vigente y la reserva (los bordes de fecha de un
+	// tramo no pueden caer entre una cosa y la otra).
+	const now = Date.now();
+	// La base está lejos y cada lectura que espera a otra es una ida y vuelta más: lo que no depende
+	// del evento sale a la par y se espera más abajo, donde se usa. Lo que falle se maneja ahí (el
+	// `catch` vacío solo evita que un error que nadie llegó a esperar corte el pedido). El cupo lo
+	// decide igual `reserveOrder`, en su propia sentencia.
+	const takenRead = getTaken(db, params.event, now);
+	const signing = ordersSigner(db);
+	for (const read of [takenRead, signing]) read.catch(() => {});
+	const fieldsRead = eventSignupFields(db, params.event);
+	// Si fallan, los vuelve a pedir quien los use (con su aviso y sus valores por defecto).
+	const settingsRead = getSalesSettings(db).catch(() => undefined);
 	// El precio se calcula acá, al crear la orden, con el porcentaje del Fondo de este momento.
 	const config = await eventTicketsWithFondo(db, params.event, fetch);
 	if (!config) return failWith(404, 'Este evento no vende entradas por acá.');
 	if (config.fondoEnabled && config.fondoPercent !== null) fondoPercent = config.fondoPercent;
-	// Un solo "ahora" para el horario, el tramo vigente y la reserva (los bordes de fecha de un
-	// tramo no pueden caer entre una cosa y la otra).
-	const now = Date.now();
 	const state = salesState(config, now);
 	if (!state.open) {
 		return failWith(
@@ -907,7 +930,8 @@ export async function buyAction(event) {
 					: 'No hay entradas a la venta.'
 		);
 	}
-	const { methods, paypal: paypalQuote } = await availableMethods(db, config);
+	const settings = await settingsRead;
+	const { methods, paypal: paypalQuote } = await availableMethods(db, config, settings);
 
 	// Lista de espera (interruptor `lista_espera` y evento con lista; waitlistPurchase.js): el
 	// público compra lo que sobra después de la fila, y quien tiene un lugar guardado compra con el
@@ -950,7 +974,7 @@ export async function buyAction(event) {
 		/** @type {import('$lib/utils/ticketTiers.js').TakenCounts} */
 		let taken;
 		try {
-			taken = await getTaken(db, params.event, now);
+			taken = await takenRead;
 		} catch (error) {
 			logDBError('tickets taken', error);
 			return failWith(500, 'No pudimos reservar tus entradas. Probá de nuevo más tarde.');
@@ -1014,7 +1038,7 @@ export async function buyAction(event) {
 	}
 
 	// Preguntas de inscripción (sin base, ninguna).
-	const fields = await eventSignupFields(db, params.event);
+	const fields = await fieldsRead;
 	values.answers = readAnswers(form, fields, values.quantity);
 	const valid = validatePurchase(
 		{
@@ -1104,7 +1128,7 @@ export async function buyAction(event) {
 	} else if (method === 'paypal') {
 		paypalGateway = paypalQuote ? await getPaypalGateway(fetch) : null;
 		if (!paypalGateway) return failWith(503, 'El pago con PayPal no está disponible ahora.');
-	} else if (method === 'transferencia' && !(await transferInfo(db))) {
+	} else if (method === 'transferencia' && !(await transferInfo(db, settings))) {
 		return failWith(503, 'El pago por transferencia no está disponible ahora.');
 	}
 
@@ -1119,18 +1143,11 @@ export async function buyAction(event) {
 	/** @type {Awaited<ReturnType<typeof reserveOrder>>} */
 	let reserved;
 	try {
-		const perEvent = await hitRateLimit(
-			db,
-			`tickets:e:${params.event}`,
-			CHECKOUT_RATE_LIMITS.event
-		);
-		const perEmail = perEvent.allowed
-			? await hitRateLimit(
-					db,
-					`tickets:m:${await sha256Hex(valid.buyer.email)}`,
-					CHECKOUT_RATE_LIMITS.email
-				)
-			: perEvent;
+		const emailHash = await sha256Hex(valid.buyer.email);
+		const [perEvent, perEmail] = await Promise.all([
+			hitRateLimit(db, `tickets:e:${params.event}`, CHECKOUT_RATE_LIMITS.event),
+			hitRateLimit(db, `tickets:m:${emailHash}`, CHECKOUT_RATE_LIMITS.email)
+		]);
 		if (!perEvent.allowed || !perEmail.allowed) {
 			return failWith(429, 'Demasiados intentos seguidos. Probá de nuevo en unos minutos.');
 		}
@@ -1145,7 +1162,7 @@ export async function buyAction(event) {
 			// Porcentaje del Fondo vigente al comprar (NULL si el evento no es de KinkyVibe).
 			fondoPercent: config.fondoPercent,
 			method,
-			feeBasisPoints: await mpFeeBasisPoints(db, config),
+			feeBasisPoints: await mpFeeBasisPoints(db, config, settings),
 			// El recargo de PayPal (docs/paypal.md), con la misma cotización que se muestra.
 			paypalFee: method === 'paypal' ? paypalQuote : null,
 			discount: discount && { code: discount.code, kind: discount.kind, value: discount.value },
@@ -1278,7 +1295,7 @@ export async function buyAction(event) {
 			await reportPurchaseFailure({ db, platform, code: 'gratis', order, origin, fetch });
 			return failWith(500, 'No pudimos emitir tus entradas. Probá de nuevo más tarde.');
 		}
-		await rememberOrder(db, cookies, url, order.id);
+		await rememberOrder(db, cookies, url, order.id, signing);
 		redirect(303, statusUrl);
 	}
 
@@ -1287,7 +1304,7 @@ export async function buyAction(event) {
 			await inBackground(sendTransferEmail({ db, order, origin, fetch }), platform);
 		// «Cada transferencia» por Telegram a les admins que lo prendieron (decisión 0041).
 		await queueOrderNotice({ db, platform, kind: 'transferencia', order, origin, fetch });
-		await rememberOrder(db, cookies, url, order.id);
+		await rememberOrder(db, cookies, url, order.id, signing);
 		redirect(303, statusUrl);
 	}
 
@@ -1307,7 +1324,7 @@ export async function buyAction(event) {
 			queueWaitlistAdvance({ platform, db, eventSlug: params.event, fetch, origin });
 			return failWith(502, 'No pudimos conectar con PayPal. Probá de nuevo en un ratito.');
 		}
-		await rememberOrder(db, cookies, url, order.id);
+		await rememberOrder(db, cookies, url, order.id, signing);
 		redirect(303, paypalUrl);
 	}
 
@@ -1339,7 +1356,7 @@ export async function buyAction(event) {
 		queueWaitlistAdvance({ platform, db, eventSlug: params.event, fetch, origin });
 		return failWith(502, 'No pudimos conectar con Mercado Pago. Probá de nuevo en un ratito.');
 	}
-	await rememberOrder(db, cookies, url, order.id);
+	await rememberOrder(db, cookies, url, order.id, signing);
 	redirect(303, checkoutUrl);
 }
 
