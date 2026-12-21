@@ -27,8 +27,8 @@
 	import { eventPanelLink } from '$lib/admin/nav.js';
 	import { VISIBILITY_LABELS } from '$lib/admin/cuentas.js';
 	import {
-		ORDER_STATUS,
 		ORDER_STATUS_TONE,
+		orderStatusLabel,
 		PAYMENT_METHOD,
 		formatDni
 	} from '$lib/admin/orderFormat.js';
@@ -436,9 +436,7 @@
 					<li>
 						<div class="kv-row">
 							<a class="event" href={eventPanelLink(o.slug, { tickets: true })}>{o.event}</a>
-							<Badge tone={ORDER_STATUS_TONE[o.status] ?? 'neutral'}
-								>{ORDER_STATUS[o.status] ?? o.status}</Badge
-							>
+							<Badge tone={ORDER_STATUS_TONE[o.status] ?? 'neutral'}>{orderStatusLabel(o)}</Badge>
 							{#if o.needsReview}<Badge tone="warn"
 									>para revisar: {REVIEW[o.needsReview] ?? o.needsReview}</Badge
 								>{/if}

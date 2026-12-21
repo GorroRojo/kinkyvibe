@@ -25,7 +25,8 @@ import { orderRevenue } from '$lib/utils/salesGoal.js';
  *   buyer_email: string, status: string, created_at: number, checked: number,
  *   surcharge_amount?: number, event_start?: number | null,
  *   mp_fee_amount?: number | null, refunded_amount?: number | null,
- *   charged_amount?: number | null, charged_fee_amount?: number | null
+ *   charged_amount?: number | null, charged_fee_amount?: number | null,
+ *   donated_at?: number | null, donated_amount?: number | null
  * }} PersonOrder
  * @typedef {{ title: string, start: string | null, tags?: string[] }} EventInfo
  */
@@ -76,7 +77,8 @@ export async function loadPeopleOrders(db, { since = null } = {}) {
 	const query = db.prepare(
 		`SELECT o.id, o.event_slug, o.ticket_type, o.quantity, o.total, o.payment_method,
 				o.fondo_option, o.fondo_amount, o.fondo_contribution, o.surcharge_amount, o.mp_fee_amount,
-				o.refunded_amount, o.charged_amount, o.charged_fee_amount, o.buyer_name,
+				o.refunded_amount, o.charged_amount, o.charged_fee_amount, o.donated_at, o.donated_amount,
+				o.buyer_name,
 				o.buyer_pronouns,
 				o.buyer_email, o.status, o.created_at, ${EVENT_START_SQL} AS event_start,
 				(SELECT COUNT(*) FROM tickets t WHERE t.order_id = o.id AND t.checked_in_at IS NOT NULL)
@@ -151,6 +153,12 @@ export function groupPeople(orders, events, { now = Date.now() } = {}) {
 		g.p.orders++;
 		g.p.firstPurchase = Math.min(g.p.firstPurchase, o.created_at);
 		g.p.lastPurchase = Math.max(g.p.lastPurchase, o.created_at);
+		// Donada al Fondo (decisión 0071): no fue, pero lo pagó (cuenta en «Gastado», no como
+		// reembolsada).
+		if (o.status === 'refunded' && o.donated_at != null) {
+			g.p.spent += orderRevenue(o);
+			continue;
+		}
 		if (o.status === 'refunded') {
 			g.p.refunded++;
 			continue;

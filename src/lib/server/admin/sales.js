@@ -4,6 +4,7 @@
  * los mismos que `getCounts` (orders.js) pero de todos los eventos en una sola consulta.
  */
 import { HOLDING } from '$lib/server/tickets/discounts.js';
+import { FONDO_CONTRIBUTION_SQL } from '$lib/utils/donation.js';
 import {
 	MP_FEE_ESTIMATED_SQL,
 	MP_FEE_SQL,
@@ -43,7 +44,7 @@ export async function getAllCounts(db, now = Date.now()) {
 				SUM(CASE WHEN status IN ${HOLDING} AND expires_at > ?1 THEN quantity ELSE 0 END) AS held,
 				SUM(CASE WHEN status = 'approved' THEN ${REVENUE_SQL} ELSE 0 END) AS revenue,
 				SUM(CASE WHEN status = 'approved' THEN fondo_amount ELSE 0 END) AS fondo,
-				SUM(CASE WHEN status = 'approved' THEN fondo_contribution ELSE 0 END) AS contribution,
+				SUM(${FONDO_CONTRIBUTION_SQL}) AS contribution,
 				SUM(CASE WHEN status = 'approved' THEN surcharge_amount ELSE 0 END) AS surcharge,
 				SUM(CASE WHEN status = 'approved' THEN ${MP_FEE_SQL} ELSE 0 END) AS mp_fee,
 				SUM(CASE WHEN status = 'approved' THEN ${MP_FEE_ESTIMATED_SQL} ELSE 0 END) AS mp_fee_estimated

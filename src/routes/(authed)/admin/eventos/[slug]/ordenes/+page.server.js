@@ -170,6 +170,7 @@ export const actions = pickActions(
 	'resend',
 	'email',
 	'refund',
+	'donate',
 	'refundAll',
 	'dni',
 	'dniSearch',

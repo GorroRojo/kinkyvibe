@@ -978,7 +978,24 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
   su página y los edita quien lo gestiona; las horas no se guardan). Sin regla: 30 % (talleres).
 - **Contrataciones** (quien cobra un monto fijo: Monitorea, Anfitrione, Fotografía, Técnica, con
   atajos; gorrite, Mesa 5/11): concepto, monto, «Es del equipo de KV» y, si lo es, «Cobra» o «Lo
-  deja en la caja» (entonces va a la Caja KV). **Otros gastos**: concepto
+  deja en la caja» (entonces va a la Caja KV). Cada contratación cobra un **Monto fijo** o un **% de
+  las ventas** con un «Mínimo (opcional)»: lo mayor de los dos, la misma cuenta que el lugar con
+  mínimo (`feeCost` en `reparto.js`, con `venueCost`; gorrite, Mesa: «Sí, así»). «Qué entradas
+  cuentan»: «Todas» o solo las que marques, y cada tipo marcado cuenta entero o en parte (un pase
+  que cubre otros bloques). Al marcar un tipo, la página propone cuánto cuenta según los precios de
+  hoy (`suggestShare`: si el taller vale $ 25.000 y el pase cubre además un bloque de $ 15.000, el
+  pase cuenta 25 / (25 + 15) = 62,5 %); se puede cambiar. La parte se aplica a lo que pagó cada
+  pase, así que los tramos de preventa no importan. **Las ventas que cuentan** de cada tipo
+  (`income.sales`, por `ticket_type`): lo que pagó la gente (online, a mano y en la puerta, con el
+  descuento de su código, y la diferencia cobrada aparte al pasarla a otro evento, sin su comisión) más lo que cubrió el Fondo, sin el aporte de las solidarias, la comisión
+  que cobró Mercado Pago (o el recargo si MP no la informó) ni lo devuelto (entero o parcial); sin los extras; antes de lo del lugar. Con
+  «Todas», lo mismo que la base del % del lugar sin extras. La página muestra el monto y cómo salió
+  («Ventas que cuentan: $ 76.875 · 35 % de $ 76.875 = $ 26.906; cobra el mínimo») y se actualiza
+  con cada venta; cuenta en la cuenta, el cierre, la ganancia estimada y el conector, que también la carga
+  (`editar_evento` con `cambios.gastos`, [conector-claude.md](conector-claude.md#gastos-y-reparto)). Al cerrar, lo
+  que cobró queda en la foto (en su `amount`, y las ventas por tipo en `income.sales`); las fotos
+  de antes se leen igual que antes. Sin migración: va en el JSON de `event_accounts`.
+  **Otros gastos**: concepto
   y monto, con atajos. Cada gasto, el lugar y cada contratación: quién pagó (Caja KV, une
   facilitadore o «Falta pagarlo») y «pagado el». Nunca alias ni CBU.
 - **Reparto** (gorrite, 5/11: «que el reparto sea más flexible… que se pueda hacer cualquier
@@ -1053,8 +1070,9 @@ falta el interruptor»; [interruptores.md](interruptores.md)). Migración `0078_
     si ni así hay gastos (por ejemplo, una regla de monto fijo en $ 0), «sin gastos cargados». De
     un evento que ya pasó, además, «falta cerrar la cuenta».
   - Para las listas, `src/lib/server/tickets/ganancia.js` (`profitsQuery`): **una** consulta de
-    cuatro sentencias para todos los eventos (las órdenes sumadas en SQL por evento, canal y medio
-    de pago, que dan lo mismo que una por una; `event_accounts`; `event_account_closings`; la regla
+    cuatro sentencias para todos los eventos (las órdenes sumadas en SQL por evento, canal, medio
+    de pago y tipo de entrada, que dan lo mismo que una por una, también para las contrataciones
+    con un % de las ventas de algunos tipos: lo prueba `ganancia.test.js`; `event_accounts`; `event_account_closings`; la regla
     por defecto del lugar de cada evento, `venue_cost_rules`, con `eventVenueRulesStatement` de
     `amigues/venues.js`), que sale en la misma tanda que las otras lecturas de la página.
   - **Dónde se ve:** la ficha › **Resumen**, tarjeta «La cuenta» (cerrada, sus números; abierta,
@@ -1440,6 +1458,44 @@ En la pestaña **Órdenes** de la ficha (`/admin/eventos/<slug>/ordenes`), cada 
   (`REVENUE_SQL`). Un reembolso total sigue pasando la orden a `refunded`, como siempre.
   Código: `paymentAmounts` y `recordPaymentAmounts` en `src/lib/server/tickets/orders.js`.
 - **«Reembolsar todas» (evento cancelado, decisión [0051](decisiones/0051-reembolsar-todas-evento-cancelado.md)):** en la pestaña Órdenes de un evento con `status: cancelado`, arriba, un bloque con cuántas órdenes de Mercado Pago quedan sin reembolsar y por cuánto en total (`refundAllPreview` en `src/lib/server/admin/refunds.js`: aprobadas, `payment_method = 'mercadopago'`, con número de pago y compradas online). El total, cada orden del resumen y la Actividad usan **lo que queda por devolver** de cada orden: lo que se pagó, entradas **y extras** (`total + extras_amount`, lo que cobró el pago de MP), menos el reembolso parcial ya hecho en MP (`refunded_amount`; `orderLeftToRefund` / `LEFT_TO_REFUND_SQL` en `salesGoal.js`; auditoría de plata 2026-12, R1), más lo cobrado aparte con «Cobrar la diferencia» que no se devolvió (`charged_amount`, que «Reembolsar todas» devuelve por MP aparte; `leftToRefund` en `refunds.js`); una orden a la que no le queda nada no se cuenta ni se le pide a MP (una con las entradas en $ 0 por un código y extras pagados sí se devuelve). El pedido a MP sigue siendo el reembolso total (body vacío): MP no deja que lo reembolsado de un pago pase lo pagado, así que nunca devuelve de más. Lo mismo en «Reembolsar…» de una orden (el monto que muestra es lo que queda; en una compra en efectivo u «otro» con plata dice que se devuelve a mano, no «sin cargo») y en el mail «Reembolsamos tu compra» (el monto es lo que devuelve este reembolso). Solo admins. «Reembolsar todas…» abre la confirmación en la misma página: hay que escribir **REEMBOLSAR**, y el servidor rechaza si el evento no está cancelado o si la cantidad o el total que vio le admin ya no son los de ahora. La acción `refundAll` (`eventActions.js`) las reembolsa **de a 10 por pedido** (`REFUND_ALL_BATCH`), una después de otra y en orden de compra, cada una con **el mismo paso que «Reembolsar…»** (`refundFromPanel`: MP con `refund-<orden>` y después `refundOrder`; `afterRefund`: Actividad `order.refund`, el mismo mail «Reembolsamos tu compra» y la lista de espera). Si quedan más, «Seguir con las N que faltan» continúa después de la última vista. Nunca reembolsa dos veces (lo reembolsado no se vuelve a pedir; dos pedidos a la vez mandan la misma clave a MP y marcan la orden una vez). Si `refundPayment` da error (o se corta), se consulta el pago (`getPayment`): si MP ya lo tiene reembolsado, la orden se marca con el mismo `refundOrder` y cuenta como hecha; si no, se vuelve a leer la orden (si el webhook la marcó mientras tanto, «ya estaba»). Esto vale también para «Reembolsar…» de una orden. Lo que MP rechaza queda aprobado y el resumen pide revisar el pago en Mercado Pago antes de devolverlo a mano (para no pagarlo dos veces). Un error en una orden no corta la tanda (queda «not-marked», para revisar), y el resumen y la Actividad se anotan igual. Un «Seguir» con una orden que no es de este evento se rechaza (400) en vez de volver a empezar sin el control de cantidad y total; cada tanda queda en Actividad (`event.refund_all`) y en el log. Las aprobadas que no son de MP online (puerta, carga a mano, transferencia) se listan aparte como **«Para devolver a mano»** y no se tocan; las sin cargo solo se cuentan.
+
+### Donar una entrada al Fondo
+
+Decisión [0071](decisiones/0071-donar-una-entrada-al-fondo.md). Quien pagó y no puede ir dona su
+compra al Fondo Kinky Vibe en vez de pedir la devolución:
+
+- **Panel:** Ventas › Órdenes, en «Más» de una orden aprobada con algo pagado, **Donar al
+  Fondo…** abre un paso de confirmación con lo que va al Fondo. Solo admins (`donate` en
+  `eventActions.js`); queda en Actividad (`order.donate`).
+- **«Tu entrada»** (`/entradas/t/<token>`): **No puedo ir: donala al Fondo** con su confirmación,
+  solo si la entrada sigue siendo de quien compró (no se pasó a otra persona), la compra está
+  aprobada y pagada, el evento no empezó y ninguna entrada de la compra ingresó
+  (`buyerDonation` en `src/lib/server/tickets/donation.js`). La llave es la de siempre de esa
+  página (el link con el token); una compra de **varias** entradas pide además la cookie firmada
+  de la compra (`rememberedOrders`): el link de una sola entrada no alcanza para anular las de
+  les demás. Queda en Actividad con «quien compró».
+- **Lo que hace** (`donateOrder` en `orders.js`, un único `UPDATE … WHERE status = 'approved'`):
+  la orden pasa a `refunded` (las entradas quedan anuladas, el cupo y el uso del código se
+  liberan, un aviso repetido de MP no la vuelve a aprobar) **sin devolver nada**, y guarda
+  `donated_at`, `donated_by` (vacío si la donó quien compró) y `donated_amount` (migración 0098). En la misma tanda se anula una diferencia sin pagar de «Cobrar la diferencia» (como al reembolsar): si el link se paga tarde, sigue el camino de un cobro de una orden reembolsada.
+  Después (`afterDonation`): Actividad, un mail corto a quien compró («Gracias por donar tu
+  compra», `buildDonationEmail`, con Resend como los otros) y la lista de espera sigue.
+- **La plata** ($lib/utils/donation.js): `donated_amount` es lo pagado (entradas y extras, menos
+  un reembolso parcial; `LEFT_TO_REFUND_SQL`; más una diferencia cobrada aparte, `charged_amount`) menos la comisión de MP o PayPal de todo eso (`MP_FEE_SQL`), lo
+  que de verdad quedó. Como la orden ya no está aprobada, sale de «Recaudado», de lo neto, de los
+  ingresos y de la ganancia del evento, y su comisión no se cuenta en ningún lado más (ya está
+  restada de lo donado). Cuenta como **aporte al Fondo** donde cuentan los de las entradas
+  solidarias (`FONDO_CONTRIBUTION_SQL` / `orderFondoContribution`): «Aportes al fondo» y el neto del
+  Fondo de Ventas, del panel de Ventas, de Inicio (también el del mes) y de Estadísticas, con su
+  fila «Donadas al Fondo» en Ventas › Fondo. En Gastos y reparto (`eventIncome`) lo cobrado y la
+  comisión siguen en su fuente (la plata está en esa cuenta) y lo donado va en `fondoContributed`:
+  la ganancia no cambia y «quién le pasa a quién» le pasa lo donado al Fondo. Lo que cubrió el
+  descuento del Fondo en esa compra deja de contar como «Fondo usado».
+- En Personas y en la ficha, una donada cuenta en «Gastado» (lo pagó) y no como reembolsada. En
+  Órdenes, la ficha, Inicio y la página de la compra dice «Donada al Fondo».
+- `/api/fondo/propinas-total` todavía no suma los aportes de las solidarias
+  (`fondo-aportes-entradas`); cuando los sume, tiene que sumar también lo donado
+  (`FONDO_CONTRIBUTION_SQL`, por `donated_at` en el mes Fondo).
 
 ### Compras para facturar
 

@@ -259,7 +259,8 @@ function fichaQueries(key, extra) {
 				o.payment_method, o.buyer_name,
 				o.buyer_pronouns, o.buyer_email,
 				(o.buyer_dni IS NOT NULL AND trim(o.buyer_dni) != '') AS has_dni,
-				o.status, o.confirmed_by, o.refunded_at, o.refunded_by, o.email_sent_at, o.created_at,
+				o.status, o.confirmed_by, o.refunded_at, o.refunded_by, o.donated_at, o.donated_amount, o.email_sent_at,
+				o.created_at,
 				o.updated_at, o.needs_review, o.review_detail, o.channel, o.admin_note,
 				o.offline_review IS NOT NULL AS offline_review,
 				o.account_id IS NOT NULL AND o.account_id IN ${ACC} AS by_account
@@ -614,10 +615,10 @@ export async function loadFicha(db, key, opts = {}) {
 			unitPrice: Number(o.unit_price),
 			subtotal: Number(o.subtotal),
 			total: Number(o.total),
-			// Reembolso parcial hecho en MP (sigue aprobada); 0 si no hubo.
-			refundedAmount: o.status === 'approved' ? Number(o.refunded_amount ?? 0) : 0,
+			// Reembolso parcial hecho en MP (sigue aprobada o se donó al Fondo); 0 si no hubo.
+			refundedAmount: o.status === 'approved' || o.donated_at ? Number(o.refunded_amount ?? 0) : 0,
 			// Lo cobrado aparte con «Cobrar la diferencia» (decisión 0062); 0 si no hubo.
-			chargedAmount: o.status === 'approved' ? Number(o.charged_amount ?? 0) : 0,
+			chargedAmount: o.status === 'approved' || o.donated_at ? Number(o.charged_amount ?? 0) : 0,
 			fondoOption: str(o.fondo_option),
 			fondoAmount: Number(o.fondo_amount),
 			fondoContribution: Number(o.fondo_contribution),
@@ -635,6 +636,9 @@ export async function loadFicha(db, key, opts = {}) {
 			confirmedBy: str(o.confirmed_by),
 			refundedAt: num(o.refunded_at),
 			refundedBy: str(o.refunded_by),
+			// Donada al Fondo (decisión 0071): en el resumen cuenta como gastado, no como reembolsada.
+			donatedAt: num(o.donated_at),
+			donatedAmount: num(o.donated_amount),
 			emailSentAt: num(o.email_sent_at),
 			createdAt: Number(o.created_at),
 			needsReview:
@@ -668,6 +672,7 @@ export async function loadFicha(db, key, opts = {}) {
 			// Todo junto: una orden con la cuenta pero con otro mail es de la misma persona.
 			buyer_email: key.email || r.account?.id || 'cuenta',
 			status: o.status,
+			donated_at: o.donatedAt,
 			created_at: o.createdAt,
 			checked: o.tickets.filter((/** @type {any} */ t) => t.checkedInAt != null).length
 		}))

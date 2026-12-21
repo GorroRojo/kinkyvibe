@@ -1,13 +1,15 @@
 /**
  * GET /api/fondo/propinas-total (docs/propinas.md, «Total para el Fondo»): secreto, `mes`, los
  * bordes del mes Fondo (del 5 a las 00:00 de Argentina al 5 siguiente, exclusive), solo aprobadas
- * al Fondo, reembolsadas afuera, 503 si falla la base y la forma de la respuesta. D1 de miniflare;
- * datos inventados.
+ * al Fondo, reembolsadas afuera, 503 si falla la base y la forma de la respuesta; los aportes de las
+ * entradas y las compras donadas al Fondo (issue #878). D1 de miniflare; datos inventados.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { applyTipPayment, createTip, tipReference } from '$lib/server/propinas/index.js';
 import { fondoMonthRange, handlePropinasTotal } from '$lib/server/fondo/propinasTotal.js';
+import { insertOrder } from '$lib/server/admin/testRows.js';
+import { makeEvent } from '$lib/server/amigues/testing.js';
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
@@ -192,7 +194,7 @@ describe('GET /api/fondo/propinas-total', () => {
 		expect(await res.json()).toMatchObject({ total: 4000, count: 2 });
 	});
 
-	it('forma de la respuesta: solo { total, count, month, updatedAt }, caché privado', async () => {
+	it('forma de la respuesta: solo { total, count, month, updatedAt } y las partes de las entradas, caché privado', async () => {
 		await tip({ amount: 1500, approvedAt: Date.parse('2026-10-06T00:00:00Z') });
 		const res = await handlePropinasTotal({
 			request: new Request('https://kinkyvibe.ar/', { headers: { 'x-fondo-secret': SECRET } }),
@@ -209,7 +211,9 @@ describe('GET /api/fondo/propinas-total', () => {
 			total: 1500,
 			count: 1,
 			month: '2026-10',
-			updatedAt: '2026-10-11T12:00:00.000Z'
+			updatedAt: '2026-10-11T12:00:00.000Z',
+			aportes_entradas: { ars: 0, count: 0 },
+			donadas: { ars: 0, count: 0 }
 		});
 		// Nada de la persona ni del pago.
 		expect(text).not.toContain('mensaje privado');
@@ -245,6 +249,65 @@ describe('GET /api/fondo/propinas-total', () => {
 	});
 });
 
+describe('GET /api/fondo/propinas-total: aportes de las entradas y compras donadas', () => {
+	const OCT = Date.parse('2026-10-20T15:00:00Z');
+	const NOV = Date.parse('2026-11-20T15:00:00Z');
+
+	it('`aportes_entradas` por la fecha de compra y `donadas` por `donated_at`, sin contar dos veces ni restar lo que cubre el Fondo', async () => {
+		await tip({ amount: 1500, approvedAt: OCT });
+		await insertOrder(t.db, { contribution: 2000, created: OCT });
+		await insertOrder(t.db, { contribution: 1000, quantity: 2, created: OCT });
+		// Lo que cubre el Fondo no se resta; una sin aporte no cuenta.
+		await insertOrder(t.db, { fondoAmount: 4000, created: OCT });
+		await insertOrder(t.db, { created: OCT });
+		// Reembolsada (sin donar) o sin pagar: afuera.
+		await insertOrder(t.db, { contribution: 7000, status: 'refunded', created: OCT });
+		await insertOrder(t.db, { contribution: 600, status: 'pending', created: OCT });
+		// Comprada con aporte en septiembre y donada en octubre: solo en `donadas` de octubre.
+		const donated = await insertOrder(t.db, {
+			contribution: 500,
+			status: 'refunded',
+			created: Date.parse('2026-09-20T15:00:00Z')
+		});
+		// Comprada en octubre y donada en noviembre: no está en octubre.
+		const donatedLater = await insertOrder(t.db, { status: 'refunded', created: OCT });
+		for (const [id, at, amount] of /** @type {[string, number, number][]} */ ([
+			[donated, OCT, 9500],
+			[donatedLater, NOV, 8000]
+		])) {
+			await t.db
+				.prepare(
+					'UPDATE orders SET donated_at = ?2, donated_amount = ?3, donated_by = ?4 WHERE id = ?1'
+				)
+				.bind(id, at, amount, 'admin-de-prueba')
+				.run();
+		}
+		const { GET } = await endpoint();
+		const oct = await (await GET(event('?mes=2026-10'))).json();
+		// `total` y `count` siguen siendo solo las propinas de Mercado Pago.
+		expect(oct).toMatchObject({ total: 1500, count: 1 });
+		expect(oct.aportes_entradas).toEqual({ ars: 3000, count: 2 });
+		expect(oct.donadas).toEqual({ ars: 9500, count: 1 });
+		const sep = await (await GET(event('?mes=2026-09'))).json();
+		expect(sep.aportes_entradas).toEqual({ ars: 0, count: 0 });
+		expect(sep.donadas).toEqual({ ars: 0, count: 0 });
+		const nov = await (await GET(event('?mes=2026-11'))).json();
+		expect(nov).toMatchObject({ total: 0, count: 0 });
+		expect(nov.aportes_entradas).toEqual({ ars: 0, count: 0 });
+		expect(nov.donadas).toEqual({ ars: 8000, count: 1 });
+	});
+
+	it('una entrada comprada este mes para un evento del mes que viene suma este mes', async () => {
+		await makeEvent(t.db, 'fiesta-de-noviembre', { data: { start: '2026-11-10T22:00-03:00' } });
+		await insertOrder(t.db, { slug: 'fiesta-de-noviembre', contribution: 3000, created: OCT });
+		const { GET } = await endpoint();
+		const oct = await (await GET(event('?mes=2026-10'))).json();
+		expect(oct.aportes_entradas).toEqual({ ars: 3000, count: 1 });
+		const nov = await (await GET(event('?mes=2026-11'))).json();
+		expect(nov.aportes_entradas).toEqual({ ars: 0, count: 0 });
+	});
+});
+
 describe('GET /api/fondo/propinas-total: PayPal (interruptor `paypal`)', () => {
 	const ON = { FONDO_MAIL_SECRET: SECRET, PAYPAL_ENABLED: '1' };
 	const OFF = { FONDO_MAIL_SECRET: SECRET, PAYPAL_ENABLED: '0' };
@@ -271,7 +334,14 @@ describe('GET /api/fondo/propinas-total: PayPal (interruptor `paypal`)', () => {
 		await paypalTip({ netCents: 1000, base: 1200, approvedAt: at });
 		const { GET } = await endpoint(OFF);
 		const body = await (await GET(event('?mes=2026-10'))).json();
-		expect(Object.keys(body).sort()).toEqual(['count', 'month', 'total', 'updatedAt']);
+		expect(Object.keys(body).sort()).toEqual([
+			'aportes_entradas',
+			'count',
+			'donadas',
+			'month',
+			'total',
+			'updatedAt'
+		]);
 		expect(body).toMatchObject({ total: 1500, count: 1 });
 	});
 

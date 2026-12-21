@@ -10,6 +10,7 @@ import {
 	cleanAccount,
 	cleanIncome,
 	cleanVenueRule,
+	closingData,
 	closingSummary,
 	computeAccount,
 	eventIncome,
@@ -112,6 +113,14 @@ export async function load(event) {
 		updatedBy: saved?.updatedBy ?? null,
 		venue,
 		fondoEnabled: config.fondoEnabled,
+		// Los tipos de entrada, para las contrataciones con un % de las ventas (con sus precios de
+		// hoy, para sugerir cuánto cuenta un pase); también los que ya no están pero vendieron.
+		ticketTypes: [
+			...config.types.map((t) => ({ id: t.id, name: t.name, price: t.price })),
+			...Object.keys(income.sales ?? {})
+				.filter((id) => id && !config.types.some((t) => t.id === id))
+				.map((id) => ({ id, name: id, price: 0 }))
+		],
 		closing: closing
 			? {
 					closedAt: closing.closed_at,
@@ -207,7 +216,8 @@ export const actions = {
 			title: panelEvent?.title ?? params.slug,
 			date: /^\d{4}-\d{2}-\d{2}/.test(start) ? start.slice(0, 10) : todayInArgentina(),
 			summary,
-			snapshot: { income, data },
+			// Lo que cobró cada contratación con un % de las ventas queda en la foto.
+			snapshot: { income, data: closingData(data, result) },
 			by
 		});
 		if (!ok) return fail(409, { error: 'La cuenta ya estaba cerrada.' });

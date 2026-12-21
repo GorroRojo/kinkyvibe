@@ -10,13 +10,16 @@ import {
 	emptyAccount,
 	eventIncome,
 	extraIncomeText,
+	feeCostText,
 	feeNote,
 	fondoLine,
 	fondoNet,
+	newFee,
 	newPart,
 	settleUp,
 	splitProfit,
 	splitWhole,
+	suggestShare,
 	usualParts,
 	venueCost,
 	yearSummary
@@ -1237,5 +1240,72 @@ describe('yearShares y el CSV de Cuentas del año', async () => {
 		]);
 		expect(csv).not.toContain('Persona A');
 		expect(csv).not.toContain('admin-de-prueba');
+	});
+});
+
+describe('contratación con un % de las ventas', () => {
+	it('cuenta el taller entero y los pases en parte, y cobra el mínimo', () => {
+		const income = eventIncome([
+			// Taller: $ 20.000 sin el recargo de MP + $ 25.000 con lo que cubrió el Fondo = $ 45.000.
+			order({ ticket_type: 'taller', total: 21000, surcharge_amount: 1000 }),
+			order({
+				ticket_type: 'taller',
+				payment_method: 'transferencia',
+				total: 18000,
+				fondo_amount: 7000
+			}),
+			order({ ticket_type: 'taller', status: 'refunded', total: 25000 }),
+			// 2 pases: $ 30.000 − $ 2.000 de aporte − $ 2.000 devueltos, y $ 25.000 en la puerta (sin
+			// los $ 5.000 de extras) = $ 51.000.
+			order({
+				ticket_type: 'pase',
+				payment_method: 'transferencia',
+				total: 30000,
+				fondo_contribution: 2000,
+				refunded_amount: 2000
+			}),
+			order({
+				ticket_type: 'pase',
+				channel: 'puerta',
+				payment_method: 'efectivo',
+				total: 25000,
+				extras_amount: 5000
+			}),
+			order({ ticket_type: 'otro', payment_method: 'transferencia', total: 15000 })
+		]);
+		const share = suggestShare(
+			[
+				{ id: 'taller', price: 25000 },
+				{ id: 'otro', price: 15000 },
+				{ id: 'pase', price: 36000 }
+			],
+			[{ id: 'taller', share: 100 }],
+			'pase'
+		);
+		expect(share).toBe(62.5);
+		const fee = newFee({
+			id: 'f',
+			concept: 'Persona de prueba',
+			pay: 'ventas',
+			pct: 35,
+			minAmount: 35000,
+			allTypes: false,
+			types: [
+				{ id: 'taller', share: 100 },
+				{ id: 'pase', share }
+			]
+		});
+		const r = computeAccount(income, { ...emptyAccount(), fees: [fee] });
+		expect(r.feeCosts[0]).toEqual({
+			amount: 35000,
+			base: 76875,
+			byPct: 26906,
+			min: 35000,
+			usedMin: true
+		});
+		expect(r.feesTotal).toBe(35000);
+		expect(feeCostText(fee, r.feeCosts[0], fmt)).toBe(
+			'35 % de $ 76.875 = $ 26.906; cobra el mínimo'
+		);
 	});
 });

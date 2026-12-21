@@ -28,6 +28,7 @@ import { answersStatement } from './signupFields.js';
 import { markPurchasedStatement } from './waitlist.js';
 import { TICKET_CODE_LENGTH, normalizeTicketCode } from '$lib/utils/ticketCode.js';
 import { MP_FEE_ESTIMATED_SQL, MP_FEE_SQL, REVENUE_SQL } from '$lib/utils/salesGoal.js';
+import { DONATION_AMOUNT_SQL, FONDO_CONTRIBUTION_SQL } from '$lib/utils/donation.js';
 import { foldText } from '$lib/utils/text.js';
 import { extrasAmount, orderPaid } from '$lib/utils/extras.js';
 import { estimateArs } from '$lib/utils/paypal.js';
@@ -64,10 +65,13 @@ export { TICKET_CODE_LENGTH, normalizeTicketCode };
  *   invoiced_at?: number | null, invoiced_by?: string | null,
  *   paypal_order_id?: string | null, paypal_capture_id?: string | null,
  *   usd_amount_cents?: number | null, usd_fee_cents?: number | null,
- *   rate_base?: number | null, rate_adjustment_pct?: number | null
+ *   rate_base?: number | null, rate_adjustment_pct?: number | null,
+ *   donated_at?: number | null, donated_by?: string | null, donated_amount?: number | null
  * }} Order
  * Las columnas `paypal_*`, `usd_*` y `rate_*` (migración 0082) son solo de las órdenes de PayPal
  * (docs/paypal.md): `paypal_capture_id` es el cobro, como `mp_payment_id` en las de MP.
+ * Las `donated_*` (migración 0098): una compra donada al Fondo (queda `refunded`, sin devolver
+ * nada; $lib/utils/donation.js).
  */
 /**
  * `holder_email` y `link_version` (migración 0088): el mail de quien la tiene si se pasó a otra
@@ -701,7 +705,8 @@ function expireStatement(db, eventSlug, now) {
 /**
  * Por tipo de entrada: vendidas, reservadas, lo cobrado (con descuentos y recargo de MP), lo
  * que cubrió el Fondo Kinky Vibe, lo que se aportó al fondo (entradas solidarias) y el recargo de
- * MP (que se va en la comisión). Solo cuentan las órdenes aprobadas (salvo `held`).
+ * MP (que se va en la comisión). Solo cuentan las órdenes aprobadas (salvo `held`); los aportes
+ * suman también lo donado al Fondo (`FONDO_CONTRIBUTION_SQL`, decisión 0071).
  *
  * @param {D1Database} db
  * @param {string} eventSlug
@@ -722,7 +727,7 @@ export async function getCounts(db, eventSlug, now = Date.now()) {
 				SUM(CASE WHEN status IN ${HOLDING} AND expires_at > ?2 THEN quantity ELSE 0 END) AS held,
 				SUM(CASE WHEN status = 'approved' THEN ${REVENUE_SQL} ELSE 0 END) AS revenue,
 				SUM(CASE WHEN status = 'approved' THEN fondo_amount ELSE 0 END) AS fondo,
-				SUM(CASE WHEN status = 'approved' THEN fondo_contribution ELSE 0 END) AS contribution,
+				SUM(${FONDO_CONTRIBUTION_SQL}) AS contribution,
 				SUM(CASE WHEN status = 'approved' THEN surcharge_amount ELSE 0 END) AS surcharge,
 				SUM(CASE WHEN status = 'approved' THEN ${MP_FEE_SQL} ELSE 0 END) AS mp_fee,
 				SUM(CASE WHEN status = 'approved' THEN ${MP_FEE_ESTIMATED_SQL} ELSE 0 END) AS mp_fee_estimated
@@ -1496,21 +1501,40 @@ export async function updateBuyerEmail(db, { orderId, eventSlug, email }) {
 }
 
 /**
+ * @typedef {Ticket & { order_status: OrderStatus, buyer_name: string, buyer_dni: string | null,
+ *   order_quantity: number, order_total: number, order_extras_amount: number | null,
+ *   order_refunded_amount: number | null, order_payment_method: OrderPaymentMethod,
+ *   order_mp_fee_amount: number | null, order_surcharge_amount: number | null,
+ *   order_donated_at: number | null, order_charged_amount: number | null,
+ *   order_charged_fee_amount: number | null, order_checked_in: number }} TicketWithOrder
+ */
+
+/**
  * Entrada + estado de su orden, para la página de la entrada y el check-in.
  *
  * @param {D1Database} db
  * @param {string} token
  * Incluye nombre y DNI de quien compró: solo para el admin (la página pública no los usa).
+ * Las `order_*` (lo pagado, la comisión, si se donó y cuántas entradas de la compra ya ingresaron)
+ * son para «No puedo ir: donala al Fondo» ($lib/server/tickets/donation.js), sin otra consulta.
  *
- * @returns {Promise<(Ticket & { order_status: OrderStatus, buyer_name: string, buyer_dni: string | null }) | null>}
+ * @returns {Promise<TicketWithOrder | null>}
  */
 export async function getTicketByToken(db, token) {
 	if (!isValidToken(token)) return null;
-	return /** @type {(Ticket & { order_status: OrderStatus, buyer_name: string, buyer_dni: string | null }) | null} */ (
+	return /** @type {TicketWithOrder | null} */ (
 		await db
 			.prepare(
-				`SELECT t.*, o.status AS order_status, o.buyer_name, o.buyer_dni FROM tickets t
-				JOIN orders o ON o.id = t.order_id WHERE t.token = ?1`
+				`SELECT t.*, o.status AS order_status, o.buyer_name, o.buyer_dni,
+					o.quantity AS order_quantity, o.total AS order_total,
+					o.extras_amount AS order_extras_amount, o.refunded_amount AS order_refunded_amount,
+					o.payment_method AS order_payment_method, o.mp_fee_amount AS order_mp_fee_amount,
+					o.surcharge_amount AS order_surcharge_amount, o.donated_at AS order_donated_at,
+					o.charged_amount AS order_charged_amount,
+					o.charged_fee_amount AS order_charged_fee_amount,
+					(SELECT COUNT(*) FROM tickets c WHERE c.order_id = t.order_id
+						AND c.checked_in_at IS NOT NULL) AS order_checked_in
+				FROM tickets t JOIN orders o ON o.id = t.order_id WHERE t.token = ?1`
 			)
 			.bind(token)
 			.first()
@@ -1955,6 +1979,45 @@ export async function refundOrder(db, { orderId, eventSlug, by, now = Date.now()
 	const fresh = await getOrder(db, orderId);
 	if (res.meta.changes === 1) return { result: 'refunded', order: fresh };
 	return { result: fresh?.status === 'refunded' ? 'already' : 'not-approved', order: fresh };
+}
+
+/**
+ * Dona una compra aprobada al Fondo Kinky Vibe («Donar al Fondo», decisión 0071): como un
+ * reembolso (`refunded`: las entradas quedan anuladas y el cupo y el uso del código se liberan),
+ * pero sin devolver nada; lo pagado, sin la comisión del medio de pago, queda como aporte al Fondo
+ * (`donated_amount`, `DONATION_AMOUNT_SQL`). Una sentencia condicional (si dos pedidos llegan a la
+ * vez, uno solo gana) y, en la misma tanda, se anulan las diferencias sin pagar. `by`: le admin, o `null` si la donó quien compró.
+ *
+ * @param {D1Database} db
+ * @param {{ orderId: string, eventSlug: string, by: string | null, now?: number }} input
+ * @returns {Promise<{ result: 'donated' | 'already' | 'not-approved' | 'not-found', order: Order | null }>}
+ */
+export async function donateOrder(db, { orderId, eventSlug, by, now = Date.now() }) {
+	const order = isValidOrderId(orderId) ? await getOrder(db, orderId) : null;
+	if (!order || order.event_slug !== eventSlug) return { result: 'not-found', order: null };
+	const [res] = await db.batch([
+		db
+			.prepare(
+				`UPDATE orders SET status = 'refunded', donated_at = ?2, donated_by = ?3,
+					donated_amount = ${DONATION_AMOUNT_SQL}, updated_at = ?2
+				WHERE id = ?1 AND status = 'approved'`
+			)
+			.bind(orderId, now, by),
+		// Una diferencia sin pagar de «Cobrar la diferencia» (decisión 0062) se anula en la misma
+		// tanda, como al reembolsar (`refundOrderCharges` en charges.js): si el link se paga tarde,
+		// sigue el camino de un cobro de una orden reembolsada. Solo si esta tanda donó la orden. Las
+		// aprobadas no cambian, así que `charged_amount` (ya en `donated_amount`) queda igual.
+		db
+			.prepare(
+				`UPDATE order_charges SET status = 'cancelled', pay_url = NULL, updated_at = ?2
+				WHERE order_id = ?1 AND status IN ('pending', 'rejected')
+					AND EXISTS (SELECT 1 FROM orders WHERE id = ?1 AND donated_at = ?2)`
+			)
+			.bind(orderId, now)
+	]);
+	const fresh = await getOrder(db, orderId);
+	if (res.meta.changes === 1) return { result: 'donated', order: fresh };
+	return { result: fresh?.donated_at ? 'already' : 'not-approved', order: fresh };
 }
 
 /**

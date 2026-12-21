@@ -507,3 +507,68 @@ describe('preguntas de compra (./preguntasCompra.js)', () => {
 		]);
 	});
 });
+
+describe('Gastos y reparto (./gastosEdicion.js)', () => {
+	/** @param {Record<string, unknown>} gastos */
+	const ask = (gastos) => ({ operacion: 'editar_evento', evento: SLUG, cambios: { gastos } });
+
+	it('suma una contratación con % de las ventas y mínimo; con la cuenta cerrada, no', async () => {
+		const s = await setup();
+		const { insertOrder } = await import('$lib/server/admin/testRows.js');
+		const cuentas = await import('$lib/server/tickets/cuentas.js');
+		await insertOrder(t.db, { slug: SLUG, unitPrice: 50000, method: 'transferencia' });
+		const args = ask({
+			contrataciones: [
+				{
+					concepto: 'Persona de prueba',
+					cobra: 'ventas',
+					porcentaje: 35,
+					minimo: 35000,
+					entradas: ['General']
+				}
+			],
+			otros_gastos: [{ concepto: 'Cuerdas', monto: 2000, pago: 'Caja KV' }]
+		});
+		const p = await s.call('vista_previa', args);
+		expect(p.isError).toBe(false);
+		const r = p.structuredContent;
+		// 35 % de $ 50.000 = $ 17.500: cobra el mínimo.
+		expect(r.resumen).toMatch(
+			/contratación «Persona de prueba»: 35 % de las ventas de General · mínimo \$\s35\.000 · cobra el mínimo → hoy \$\s35\.000/
+		);
+		expect(r.resumen).toMatch(/Contrataciones: \$\s0 → \$\s35\.000/);
+		expect(r.version).toBe('gastos:0');
+		const a = await s.call('aplicar', { ...args, hash: r.hash, version: r.version });
+		expect(a.structuredContent.aplicado).toBe(true);
+		const saved = await cuentas.getAccount(t.db, SLUG);
+		expect(saved?.data.fees).toMatchObject([
+			{ concept: 'Persona de prueba', pay: 'ventas', pct: 35, minAmount: 35000, allTypes: false }
+		]);
+		expect(saved?.data.expenses).toMatchObject([
+			{ concept: 'Cuerdas', amount: 2000, paidBy: 'caja' }
+		]);
+		// Como «Guardar» del panel: queda en Actividad.
+		const log = await t.db
+			.prepare(`SELECT COUNT(*) AS n FROM admin_audit WHERE action = 'event_account.save'`)
+			.first();
+		expect(Number(log?.n)).toBe(1);
+		// La misma vista previa otra vez: ya está así.
+		const again = await s.call(
+			'vista_previa',
+			ask({ otros_gastos: [{ id: saved?.data.expenses[0].id }] })
+		);
+		expect(again.content[0].text).toMatch(/Eso ya está así/);
+		// Cerrada, se rechaza.
+		await cuentas.closeAccount(t.db, {
+			slug: SLUG,
+			title: 'Fiesta',
+			date: '2031-01-10',
+			summary: /** @type {any} */ ({}),
+			snapshot: {},
+			by: 'test'
+		});
+		const closed = await s.call('vista_previa', args);
+		expect(closed.isError).toBe(true);
+		expect(closed.content[0].text).toMatch(/está cerrada/);
+	});
+});
