@@ -67,7 +67,7 @@ export async function load({ params, platform, fetch, locals, setHeaders }) {
 	]);
 	if (!post) {
 		// Una dirección que se cambió desde el panel lleva a la de hoy (url-cambiar).
-		const moved = await redirectPath(getDB(platform), 'evento', params.event);
+		const moved = await redirectPath(getDB(platform), 'evento', params.event, viewerFor(locals));
 		if (moved) redirect(301, moved);
 		error(404, 'Not found');
 	}

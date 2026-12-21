@@ -5,6 +5,7 @@
  * persona deja cuando quiere, y que nada de lo público o de otras cuentas vincula perfiles
  * de una misma cuenta ni muestra quién gestiona. Datos inventados (dominio example.com).
  */
+import { changeObjectSlug } from '$lib/server/objects/slugChange.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { saveObject } from '$lib/server/objects/save.js';
@@ -250,6 +251,35 @@ describe('crear y listar', () => {
 		expect(bad.ok === false && Object.keys(bad.errors ?? {}).sort()).toEqual(['links', 'title']);
 		expect(await count('SELECT COUNT(*) AS n FROM objects')).toBe(0);
 		expect(await count('SELECT COUNT(*) AS n FROM profile_managers')).toBe(0);
+	});
+
+	it('una dirección que ya nombra a otra persona (vieja, o suelta en un evento) no la toma otra cuenta', async () => {
+		const a = await account('dueñe-inventade');
+		const old = await create(a.id, { kind: 'persona', title: 'Nombre Viejo' });
+		await changeObjectSlug(t.db, {
+			type: 'perfil',
+			id: old.id,
+			actor: 'admin',
+			newSlug: 'nombre-nuevo'
+		});
+		await saveObject(
+			t.db,
+			{
+				type: 'evento',
+				title: 'Fiesta',
+				slug: 'fiesta',
+				data: {
+					start: '2027-01-02T20:00-03:00',
+					personas: [{ profile: 'suelta', role: 'Organiza' }]
+				}
+			},
+			{ actor: 'admin', now: 1 }
+		);
+		const b = await account('otre-inventade');
+		expect((await create(b.id, { kind: 'persona', title: 'Nombre Viejo' })).slug).toMatch(
+			/^nombre-viejo-/
+		);
+		expect((await create(b.id, { kind: 'persona', title: 'Suelta' })).slug).toMatch(/^suelta-/);
 	});
 
 	it('si el nombre ya está usado (aunque sea por un perfil oculto ajeno), la dirección cambia sola', async () => {

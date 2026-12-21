@@ -32,6 +32,15 @@ const HASH = 'a'.repeat(64);
 /** @param {string} slug */
 const newMaterial = (slug) =>
 	saveObject(t.db, { type: 'material', title: 'Guía inventada', slug }, ctx);
+/** Aprueba un perfil (así se muestra). @param {number} id */
+const approve = (id) =>
+	t.db
+		.prepare(
+			'INSERT INTO profile_approvals (profile_id, approved_at, approved_by) VALUES (?1, 1, ?2)'
+		)
+		.bind(id, 'admin-inventade')
+		.run();
+
 /** @param {string} slug */
 const newEvent = (slug) =>
 	saveObject(
@@ -78,6 +87,35 @@ describe('changeObjectSlug', () => {
 			.bind(m.id)
 			.first();
 		expect(rev).toEqual({ slug: 'guia-nueva' });
+	});
+
+	it('la dirección vieja de algo oculto (o de un perfil sin aprobar) no dice la nueva', async () => {
+		const p = await saveObject(
+			t.db,
+			{ type: 'perfil', title: 'Uno', slug: 'nombre-viejo', data: { kind: 'persona' } },
+			ctx
+		);
+		await changeObjectSlug(t.db, {
+			type: 'perfil',
+			id: p.id,
+			actor: 'admin-inventade',
+			newSlug: 'alias'
+		});
+		const from = (/** @type {any} */ viewer) =>
+			redirectPath(t.db, 'perfil', 'nombre-viejo', viewer);
+		expect(await from(undefined)).toBeNull();
+		await approve(p.id);
+		expect(await from(undefined)).toBe('/amigues/alias');
+		const see = (/** @type {string} */ v) =>
+			t.db
+				.prepare('UPDATE objects SET visibility = ?2, version = version + 1 WHERE id = ?1')
+				.bind(p.id, v)
+				.run();
+		await see('members');
+		expect(await from(undefined)).toBeNull();
+		expect(await from({ role: 'member', id: 'cuenta-1' })).toBe('/amigues/alias');
+		await see('hidden');
+		expect(await from({ role: 'member', id: 'cuenta-1' })).toBeNull();
 	});
 
 	it('dos cambios seguidos: las dos viejas llevan a la de hoy, y volver a una vieja la libera', async () => {
@@ -263,6 +301,7 @@ describe('url-cambiar: más casos del aviso y de la redirección', () => {
 			ctx
 		);
 		await changeObjectSlug(t.db, { type: 'perfil', id: p.id, newSlug: 'cafe-nuevo', actor: 'x' });
+		await approve(p.id);
 		expect(await redirectPath(t.db, 'perfil', 'cafe-viejo')).toBe('/amigues/cafe-nuevo');
 
 		await t.db
