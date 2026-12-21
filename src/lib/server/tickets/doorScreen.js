@@ -758,7 +758,8 @@ export function doorActions(getActor) {
  * entradas que coinciden por nombre, pronombres, quien compró, email, DNI o código, y con qué
  * campo coincidió (el DNI, solo los últimos 3).
  *
- * Con un link: sin el token de las entradas ni buscar por su comienzo, sin logins de admins y sin
+ * Con un link: sin el token de las entradas ni buscar por su comienzo, el DNI solo entero o por sus
+ * últimos 3 (lo único que ese link muestra), sin logins de admins y sin
  * avisos de puerta. Para une admin, `notice` si la entrada coincide con uno (nunca el motivo).
  *
  * @param {any} event
@@ -770,7 +771,11 @@ export async function doorSearch(event, actor) {
 	const q = (event.url.searchParams.get('q') ?? '').trim().slice(0, 80);
 	const raw =
 		q.length >= 2
-			? await searchTickets(db, ticketSlug, q, { limit: SEARCH_LIMIT, tokenPrefix: !actor.link })
+			? await searchTickets(db, ticketSlug, q, {
+					limit: SEARCH_LIMIT,
+					tokenPrefix: !actor.link,
+					partialDni: !actor.link
+				})
 			: [];
 	/** @type {Set<string>} */
 	const noticeIds = new Set();

@@ -718,6 +718,16 @@ describe('buscador del control de ingreso', () => {
 		expect((await searchTickets(t.db, EVENT, code.slice(0, 3)))[0].match?.field).toBe('code');
 	});
 
+	it('sin `partialDni` (la puerta con un link), el DNI solo entero o por sus últimos 3', async () => {
+		await seed();
+		const count = async (/** @type {string} */ q) =>
+			(await searchTickets(t.db, EVENT, q, { partialDni: false })).length;
+		expect(await count('31.222.333')).toBe(2);
+		expect(await count('333')).toBe(2);
+		// Un tramo del medio, el comienzo o uno más que los últimos 3 no dicen nada.
+		for (const q of ['222', '312', '2333', '1222333']) expect(await count(q)).toBe(0);
+	});
+
 	it('las sugerencias (searchRows) traen solo los últimos 3 del DNI, también buscando por el completo', async () => {
 		const tickets = await seed();
 		for (const q of ['31222333', '31.222.333', '31.222']) {
