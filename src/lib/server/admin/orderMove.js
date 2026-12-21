@@ -13,7 +13,9 @@
  *   cuenta de alguno de los dos eventos está cerrada (`event_account_closings`).
  * - La diferencia ({@link movePlan}): precio de lista de las entradas en el evento nuevo menos el
  *   que se pagó (Fondo, aporte, descuento y recargo quedan como se pagaron), menos los extras sin
- *   entregar que no pasan. Nunca se devuelve más de lo que queda de la compra.
+ *   entregar que no pasan, contando lo cobrado y lo devuelto en los pases de antes
+ *   ({@link moveRefunds}): pasarla dos veces da lo mismo que pasarla directo. Nunca se devuelve más
+ *   de lo que queda de la compra.
  * - Cupo: el del tipo y el del tramo del evento nuevo, en la MISMA sentencia que pasa la orden (como
  *   `reserveOrder`). Si no alcanza, se puede pasar igual con «Pasar límites» (overrides.js), que
  *   queda en Actividad (`tickets.override`). Moverla libera un lugar en el evento de antes: quien
@@ -146,8 +148,10 @@ const OWED_SQL = `(SELECT COALESCE(SUM(amount), 0) FROM order_charges
  * ya se le devolvió. `before` / `after`: el precio de lista de las entradas en cada evento
  * (`after` `null` a la gorra). `extras`: los de la compra (los que pasan y los que no) y
  * `extrasBack` lo que no se entregó de los que no pasan. `diff`: cuánto más (o menos, negativo)
- * costaría la compra en el evento nuevo: `after − before − extrasBack` (`null` si no se puede
- * calcular). `refund`: lo que devolvería «Devolver la diferencia» (0 si no hay nada que devolver;
+ * costaría la compra en el evento nuevo: `after − before − extrasBack − lo cobrado aparte +
+ * returned` (`null` si no se puede calcular). `returned`: las diferencias ya devueltas en pases
+ * anteriores que cuenta `diff` (parte de `refunded`, que también suma los reembolsos parciales
+ * hechos en MP). `refund`: lo que devolvería «Devolver la diferencia» (0 si no hay nada que devolver;
  * nunca más que lo que queda, `paid − refunded`) y `refundVia` cómo (`mercadopago`: por la API;
  * `manual`: a mano; `null` sin nada que devolver). `refundPending`: lo ya devuelto por MP en un
  * pase que no salió (ya sumado en `refunded`; «Devolver» solo lo anota). `charge`: lo que pediría
@@ -158,8 +162,8 @@ const OWED_SQL = `(SELECT COALESCE(SUM(amount), 0) FROM order_charges
  * tramo) del evento nuevo y su cupo (`null` sin cupo). `limits`: lo que se pasaría (vacío si nada).
  * @typedef {{ from: MoveSide, to: MoveSide, quantity: number, paid: number, refunded: number,
  *   method: string, before: number, after: number | null, diff: number | null,
- *   extras: MoveExtra[], extrasBack: number, refund: number, refundPending: number, charge: number,
- *   owed: number, refundVia: 'mercadopago' | 'manual' | null,
+ *   returned: number, extras: MoveExtra[], extrasBack: number, refund: number,
+ *   refundPending: number, charge: number, owed: number, refundVia: 'mercadopago' | 'manual' | null,
  *   capacity: { taken: number, capacity: number | null,
  *     tier: { name: string, taken: number, quantity: number | null } | null },
  *   limits: ExceededLimit[] }} MovePlan
@@ -315,17 +319,22 @@ export async function movePlan(db, { order, to, now = Date.now() }) {
 	// anula y no cuenta.
 	const charged = Math.max(0, Number(order.charged_amount ?? 0));
 	const owed = Number((await db.prepare(`SELECT ${OWED_SQL} AS n`).bind(order.id).first())?.n ?? 0);
-	const diff =
-		after === null
-			? null
-			: Math.max(after - before - charged, -(ticketsPaid + charged)) - extrasBack;
+	// Lo ya devuelto en pases anteriores vuelve a faltar: pasarla otra vez no lo devuelve de nuevo y,
+	// si vuelve a uno más caro, se puede cobrar. Solo lo de los pases (del historial), nunca
+	// `refunded_amount`: ahí también van los reembolsos parciales hechos a mano en MP.
+	const refunds = await moveRefunds(db, order.id);
+	// Una diferencia ya devuelta por MP en un pase que no salió (misma clave): ya está en `refunded`
+	// y «Devolver» solo la anota en este pase. Si este pase no sale más barato, cuenta en `diff`.
+	const pending = refunds.get(await refundKeyFor(db, order.id));
+	const refundPending = pending?.amount ?? 0;
+	const earlier = [...refunds.values()].reduce((s, r) => s + r.amount, 0) - refundPending;
+	const base =
+		after === null ? null : Math.max(after - before, -ticketsPaid) - extrasBack - charged + earlier;
+	const returned = earlier + (base !== null && base >= 0 ? refundPending : 0);
+	const diff = base === null ? null : base + returned - earlier;
 	// Lo pagado, con lo pagado aparte por la diferencia de un pase anterior.
 	const paid = orderPaid(order) + charged;
 	const refunded = Number(order.refunded_amount ?? 0);
-	// Una diferencia ya devuelta por MP en un pase que no salió (misma clave): ya está en `refunded`
-	// y «Devolver» solo la anota en este pase.
-	const pending = await refundOnly(db, order.id, await refundKeyFor(db, order.id));
-	const refundPending = pending?.amount ?? 0;
 	// Nunca más de lo que se puede anotar: `refunded_amount` tiene tope en `total` (como el aviso de
 	// MP, `recordPaymentAmounts`), así no sale plata que las cuentas no ven.
 	const refund =
@@ -360,6 +369,7 @@ export async function movePlan(db, { order, to, now = Date.now() }) {
 			before,
 			after,
 			diff,
+			returned,
 			extras,
 			extrasBack,
 			refund,
@@ -513,7 +523,7 @@ export async function moveOrder(
 	let refunded = null;
 	if (difference === 'refund') {
 		const key = undoes === null ? await refundKeyFor(db, order.id) : '';
-		const before = key ? await refundOnly(db, order.id, key) : null;
+		const before = key ? ((await moveRefunds(db, order.id)).get(key) ?? null) : null;
 		const amount = plan.refund;
 		if (!key || !amount || !plan.refundVia) {
 			return {
@@ -948,22 +958,28 @@ export async function refundKeyFor(db, orderId) {
 }
 
 /**
- * Lo devuelto con esta clave en un pase que no salió ({@link REFUND_ONLY_KEY}), o `null`.
+ * Las diferencias devueltas (o anotadas para devolver a mano) en los pases de una orden, por clave:
+ * las de los pases que salieron ({@link REFUND_KEY}) y las de los que no ({@link REFUND_ONLY_KEY}).
+ * Un pase reintentado deja las dos filas con la misma clave: es la misma plata y cuenta una vez.
  * @param {D1Database} db
  * @param {string} orderId
- * @param {string} key
- * @returns {Promise<MoveRefund | null>}
+ * @returns {Promise<Map<string, MoveRefund>>}
  */
-async function refundOnly(db, orderId, key) {
+async function moveRefunds(db, orderId) {
 	const { results } = await db
 		.prepare(
-			`SELECT changes FROM order_edits WHERE order_id = ?1
-				AND json_extract(changes, '$[0].key') = ?2 AND json_extract(changes, '$[0].refund.key') = ?3`
+			`SELECT json_extract(j.value, '$.refund') AS refund
+			FROM order_edits e, json_each(e.changes) j
+			WHERE e.order_id = ?1 AND json_extract(j.value, '$.key') IN (?2, ?3)`
 		)
-		.bind(orderId, REFUND_ONLY_KEY, key)
+		.bind(orderId, REFUND_KEY, REFUND_ONLY_KEY)
 		.all();
-	const r = results.length ? JSON.parse(String(results[0].changes))[0]?.refund : null;
-	return r ? { ...r, amount: Number(r.amount) } : null;
+	return new Map(
+		results.map((row) => {
+			const r = JSON.parse(String(row.refund));
+			return [String(r.key), { ...r, amount: Number(r.amount) }];
+		})
+	);
 }
 
 /**

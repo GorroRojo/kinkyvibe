@@ -647,6 +647,12 @@ textos de políticas ni los mails a quien compra lo ofrece.
   aporte al Fondo: con un código o el descuento del Fondo puede ser menos que la diferencia de
   lista), y lo devuelto nunca pasa de lo que `refunded_amount` puede anotar (`total` menos lo ya
   devuelto).
+  **Pasarla de nuevo da lo mismo que pasarla directo**: lo que ya se le devolvió en pases
+  anteriores (también lo anotado para devolver a mano, y los extras que quedaron) vuelve a sumar en
+  la diferencia (`returned`), así no se devuelve dos veces y, si vuelve a un evento más caro, se
+  puede cobrar. Sale del historial (`moveRefunds`: «Diferencia devuelta», una vez por clave), no de
+  `refunded_amount`, que también tiene los reembolsos parciales hechos a mano en Mercado Pago: esos
+  solo bajan lo que queda para devolver.
 - **Más barato** (dos botones): «Devolver la diferencia ($ X)» (`difference=refund`) o «No
   devolver». Lo devuelto nunca pasa de lo que queda de la compra (lo pagado menos lo ya devuelto).
   - Mercado Pago (con número de pago): reembolso **parcial** por la API (`refundPayment` con
@@ -664,7 +670,8 @@ textos de políticas ni los mails a quien compra lo ofrece.
     cuenta dos veces. Si la tanda no
     pasa después de devolver por MP (otra compra ocupó el lugar), se anota igual, una vez, con una
     fila «Diferencia devuelta (el pase no salió)» y `order.move_refund` en Actividad; reintentar
-    con la misma diferencia no le pide de nuevo a MP.
+    con la misma diferencia no le pide de nuevo a MP. Si en cambio pasa a uno que no sale más
+    barato, lo ya devuelto entra en la diferencia a cobrar.
 - **Más caro** (dos botones): «Cobrar la diferencia ($ X)» (`difference=charge`) o «Pasar igual,
   sin cobrar la diferencia». Cobrarla (`src/lib/server/tickets/charges.js`, tabla
   `order_charges`, migración 0090):
