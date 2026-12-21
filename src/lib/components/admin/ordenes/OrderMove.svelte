@@ -253,7 +253,9 @@
 						{:else if preview.diff === 0}
 							En «{preview.to.title}» cuesta lo mismo.
 						{:else}
-							En «{preview.to.title}» costaría {formatARS(preview.paid + preview.diff)}:
+							En «{preview.to.title}» costaría {formatARS(
+								preview.paid - preview.returned + preview.diff
+							)}:
 							<strong>{signed(preview.diff)}</strong>.
 							{#if preview.diff < 0 && !preview.refund}No queda nada para devolver.{/if}
 						{/if}

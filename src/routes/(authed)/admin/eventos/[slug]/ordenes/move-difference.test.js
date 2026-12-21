@@ -36,7 +36,8 @@ vi.mock('$lib/server/tickets/events.js', async (importOriginal) => {
 				'fiesta-a': event('Fiesta A', 8000, [trago, remera]),
 				'fiesta-b': event('Fiesta B', 5000, [trago], fake.capacityB),
 				'fiesta-c': event('Fiesta C', 8000, []),
-				'fiesta-d': event('Fiesta D', 9000, [])
+				'fiesta-d': event('Fiesta D', 9000, []),
+				'fiesta-e': event('Fiesta E', 5000, [trago])
 			})[slug] ?? null
 	};
 });
@@ -187,12 +188,11 @@ async function act(name, fields, slug = 'fiesta-a') {
 	return /** @type {any} */ (await actions[name](event));
 }
 
-/** @param {string} order @param {string} to @param {Record<string, string>} [extra] */
-const review = (order, to, extra = {}) =>
-	act('move', { order, to, type: 'general', tier: '', ...extra });
-/** @param {string} order @param {string} to @param {'refund' | 'none'} difference */
-const move = (order, to, difference) =>
-	act('move', { order, to, type: 'general', tier: '', confirm: '1', difference });
+/** @param {string} order @param {string} to @param {string} [from] */
+const review = (order, to, from) => act('move', { order, to, type: 'general', tier: '' }, from);
+/** @param {string} order @param {string} to @param {'refund' | 'none'} difference @param {string} [from] */
+const move = (order, to, difference, from) =>
+	act('move', { order, to, type: 'general', tier: '', confirm: '1', difference }, from);
 
 /** @param {string} id */
 const row = async (id) => /** @type {any} */ (await getOrder(t.db, id));
@@ -556,5 +556,93 @@ describe('pasar una compra con la diferencia', () => {
 		expect(b.extrasLines.map((x) => x.id).sort()).toEqual(['remera', 'trago']);
 		const a = await income('fiesta-a');
 		expect(a).toMatchObject({ gross: 0, extras: 0, extrasLines: [] });
+	});
+
+	it.each([
+		['sin descuento', 0, 6000],
+		// $ 16.000 de lista con un código de $ 12.000: se pagaron (y se devuelven) $ 4.000.
+		['con un código', 12000, 4000]
+	])(
+		'pasarla de nuevo (%s): no devuelve otra vez y, si vuelve, cobra lo devuelto',
+		async (_, code, back) => {
+			const order = await approvedOrder();
+			await t.db
+				.prepare('UPDATE orders SET discount_amount = ?2, total = total - ?2 WHERE id = ?1')
+				.bind(order.id, code)
+				.run();
+			expect((await move(order.id, 'fiesta-b', 'refund')).orderMove.ok).toBe(true);
+			expect((await row(order.id)).refunded_amount).toBe(back);
+
+			// Fiesta E cuesta lo mismo que Fiesta B: esa diferencia ya se devolvió.
+			expect((await review(order.id, 'fiesta-e', 'fiesta-b')).orderMove.preview).toMatchObject({
+				diff: 0,
+				refund: 0,
+				returned: back
+			});
+			expect((await move(order.id, 'fiesta-e', 'refund', 'fiesta-b')).status).toBe(400);
+			expect((await move(order.id, 'fiesta-e', 'none', 'fiesta-b')).orderMove.ok).toBe(true);
+			expect(fake.refunds).toHaveLength(1);
+			// De vuelta en Fiesta A: falta justo lo que se le devolvió.
+			expect((await review(order.id, 'fiesta-a', 'fiesta-e')).orderMove.preview).toMatchObject({
+				diff: back,
+				charge: back
+			});
+		}
+	);
+
+	it('un reembolso parcial hecho a mano en MP no cuenta como diferencia devuelta', async () => {
+		const order = await approvedOrder();
+		const byHand = (/** @type {number} */ amount) =>
+			t.db
+				.prepare('UPDATE orders SET refunded_amount = ?2 WHERE id = ?1')
+				.bind(order.id, amount)
+				.run();
+		await byHand(1000);
+		await move(order.id, 'fiesta-b', 'refund');
+		expect((await row(order.id)).refunded_amount).toBe(7000);
+		await byHand(9000);
+		expect((await review(order.id, 'fiesta-a', 'fiesta-b')).orderMove.preview).toMatchObject({
+			refunded: 9000,
+			returned: 6000,
+			charge: 6000
+		});
+	});
+
+	it('un extra ya devuelto no se devuelve otra vez, salvo que se haya cobrado al volver', async () => {
+		const order = await approvedOrder({
+			extras: [{ id: 'remera', name: 'Remera', price: 5000, quantity: 1 }]
+		});
+		await move(order.id, 'fiesta-c', 'refund');
+		expect(fake.refunds[0].amount).toBe(5000);
+		// De vuelta en Fiesta A la remera se puede canjear: se ofrece cobrarla.
+		expect((await review(order.id, 'fiesta-a', 'fiesta-c')).orderMove.preview.charge).toBe(5000);
+		await move(order.id, 'fiesta-a', 'none', 'fiesta-c');
+		// No se cobró: otra vez a Fiesta C, nada que devolver.
+		expect((await review(order.id, 'fiesta-c')).orderMove.preview).toMatchObject({ diff: 0 });
+		// Si se pagó esa diferencia (cobro aprobado), sí.
+		await t.db
+			.prepare('UPDATE orders SET charged_amount = 5000 WHERE id = ?1')
+			.bind(order.id)
+			.run();
+		expect((await review(order.id, 'fiesta-c')).orderMove.preview).toMatchObject({
+			diff: -5000,
+			refund: 5000
+		});
+	});
+
+	it('lo devuelto en un pase que no salió se cobra si después no pasa a uno más barato', async () => {
+		const order = await approvedOrder();
+		// Entre el reembolso y la tanda cambia el tramo: el pase no sale.
+		fake.onRefund = async () => {
+			await t.db.prepare("UPDATE orders SET ticket_tier = 'x' WHERE id = ?1").bind(order.id).run();
+		};
+		expect((await move(order.id, 'fiesta-b', 'refund')).status).toBe(409);
+		expect((await row(order.id)).refunded_amount).toBe(6000);
+		// Mismo precio y más caro: además, lo que ya se le devolvió.
+		expect((await review(order.id, 'fiesta-c')).orderMove.preview.charge).toBe(6000);
+		expect((await review(order.id, 'fiesta-d')).orderMove.preview.charge).toBe(8000);
+		// Pasada sin cobrar, sigue contando para el pase siguiente.
+		await move(order.id, 'fiesta-c', 'none');
+		expect((await review(order.id, 'fiesta-b', 'fiesta-c')).orderMove.preview.diff).toBe(0);
 	});
 });
