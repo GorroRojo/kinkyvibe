@@ -337,24 +337,42 @@ describe('Mercado Pago', () => {
 		expect(adminNotices.calls.map((c) => c.kind)).toEqual(['contracargo_a_favor']);
 	});
 
-	it('una compra donada al Fondo sigue donada aunque su contracargo se resuelva a favor', async () => {
+	it('una compra donada cuyo pago se revierte sigue donada, y el Fondo cuenta lo que de verdad quedó', async () => {
 		const o = await order('mercadopago');
 		await applyPayment(t.db, payment(o, 'approved', 7008));
 		await donateOrder(t.db, { orderId: o.id, eventSlug: o.event_slug, by: null });
 		const donated = await getOrder(t.db, o.id);
-		const { fetch } = resendSpy();
-		for (const detail of ['in_process', 'reimbursed']) {
-			await processPayment({
-				db: t.db,
-				payment: { ...payment(o, 'charged_back', 7008), status_detail: detail },
-				origin: 'https://x',
-				fetch
-			});
-		}
-		// Sus entradas siguen anuladas y lo donado sigue contando para el Fondo.
-		expect(await getOrder(t.db, o.id)).toEqual(donated);
 		expect(donated).toMatchObject({ status: 'refunded', refunded_by: null });
 		expect(donated?.donated_amount).toBeGreaterThan(0);
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		adminNotices.calls.length = 0;
+		nudges.calls.length = 0;
+		const { fetch, subjects } = resendSpy();
+		/** @param {string} status @param {string} [detail] */
+		const notify = async (status, detail) => {
+			const p = { ...payment(o, status, 7008), status_detail: detail };
+			const r = await processPayment({ db: t.db, payment: p, origin: 'https://x', fetch });
+			return [r.outcome, (await getOrder(t.db, o.id))?.donated_amount];
+		};
+		// El banco revierte el pago: deja de contar para el Fondo, con el aviso de siempre (una vez).
+		expect(await notify('charged_back', 'in_process')).toEqual(['updated', 0]);
+		expect(await notify('charged_back', 'in_process')).toEqual(['unchanged', 0]);
+		// Una lectura vieja del pago no lo vuelve a contar.
+		expect(await notify('approved')).toEqual(['unchanged', 0]);
+		// Resuelto a favor: vuelve a contar, y las entradas siguen anuladas.
+		expect(await notify('charged_back', 'reimbursed')).toEqual([
+			'updated',
+			donated?.donated_amount
+		]);
+		expect(await notify('charged_back', 'reimbursed')).toEqual([
+			'unchanged',
+			donated?.donated_amount
+		]);
+		warn.mockRestore();
+		expect(await getOrder(t.db, o.id)).toEqual(donated);
+		expect(adminNotices.calls.map((c) => c.kind)).toEqual(['contracargo']);
+		expect(subjects).toHaveLength(0);
+		expect(nudges.calls).toHaveLength(0);
 	});
 
 	it('un reembolso hecho por une admin no vuelve aunque llegue el pago aprobado', async () => {

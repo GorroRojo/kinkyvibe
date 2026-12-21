@@ -1064,7 +1064,8 @@ export async function recordPaypalFee(db, order, payment) {
  *   order: Order | null,
  *   newlyApproved: boolean,
  *   tickets: Ticket[],
- *   reinstated?: boolean
+ *   reinstated?: boolean,
+ *   donationRestored?: boolean
  * }>}
  */
 export async function applyPayment(db, payment, options = {}) {
@@ -1133,13 +1134,15 @@ async function applyPaymentStatus(db, payment, { now = Date.now(), capacityOf } 
 	}
 
 	const incoming = mapPaymentStatus(payment.status, paypal ? null : payment.status_detail);
+	if (order.donated_at && order.status === 'refunded' && paidWith(order) === paymentId) {
+		return adjustDonation(db, order, payment, incoming, idCol);
+	}
 	if (
 		!paypal &&
 		payment.status === 'charged_back' &&
 		incoming === 'approved' &&
 		order.status === 'refunded' &&
 		!order.refunded_by &&
-		!order.donated_at &&
 		order.mp_payment_id === paymentId
 	) {
 		return reinstateAfterChargeback(db, order, paymentId);
@@ -1206,12 +1209,59 @@ async function applyPaymentStatus(db, payment, { now = Date.now(), capacityOf } 
 }
 
 /**
+ * Una compra donada al Fondo ({@link donateOrder}) cuyo pago se revierte: la orden no cambia (sigue
+ * donada, con las entradas anuladas), pero lo donado (`donated_amount`) es la plata que de verdad
+ * quedó. Con un contracargo o un reembolso hecho en el medio de pago baja a lo que quede de una
+ * diferencia cobrada aparte (casi siempre, 0) y con un contracargo resuelto a favor vuelve a ser
+ * lo de antes. Un `approved` a secas no cambia nada (puede ser una lectura vieja). Idempotente:
+ * `updated` solo si cambió.
+ *
+ * @param {D1Database} db
+ * @param {Order} order
+ * @param {MPPayment} payment
+ * @param {OrderStatus | null} incoming
+ * @param {'mp_payment_id' | 'paypal_capture_id'} idCol
+ * @returns {ReturnType<typeof applyPayment>}
+ */
+async function adjustDonation(db, order, payment, incoming, idCol) {
+	const won = incoming === 'approved' && payment.status === 'charged_back';
+	const amount = won
+		? DONATION_AMOUNT_SQL
+		: incoming === 'refunded'
+			? 'MAX(0, COALESCE(charged_amount, 0) - COALESCE(charged_fee_amount, 0))'
+			: null;
+	if (!amount) return { outcome: 'unchanged', order, newlyApproved: false, tickets: [] };
+	const res = await db
+		.prepare(
+			`UPDATE orders SET donated_amount = ${amount}
+			WHERE id = ?1 AND status = 'refunded' AND donated_at IS NOT NULL AND ${idCol} = ?2
+				AND donated_amount IS NOT ${amount}`
+		)
+		.bind(order.id, String(payment.id))
+		.run();
+	const fresh = (await getOrder(db, order.id)) ?? order;
+	const changed = res.meta.changes === 1;
+	if (changed) {
+		console.warn(
+			`[tickets] pago ${payment.id} de la orden donada ${order.id} ${won ? 'recuperado' : 'revertido'}: el Fondo cuenta ${fresh.donated_amount}`
+		);
+	}
+	return {
+		outcome: changed ? 'updated' : 'unchanged',
+		order: fresh,
+		newlyApproved: false,
+		tickets: [],
+		donationRestored: changed && won
+	};
+}
+
+/**
  * Un contracargo que MP resolvió a favor de la organización: la orden de Mercado Pago que el
  * webhook dejó reembolsada (`refunded_by` NULL: la reembolsó MP, no une admin) vuelve a estar
  * pagada con el mismo pago, que MP informa `charged_back` / `reimbursed`. Un reembolso hecho en
  * MP (desde el panel de MP o el nuestro) deja el pago en `refunded`, así que solo un contracargo
  * revertido llega acá. Una compra donada al Fondo ({@link donateOrder}) también está `refunded` sin
- * `refunded_by`: sigue donada.
+ * `refunded_by`: sigue donada ({@link adjustDonation}).
  *
  * En una sola transacción: vuelve a `approved`, borra `refunded_at`, emite las entradas que falten
  * (si ya estaban, no hace nada) y la marca «para revisar» (`late_payment` con
