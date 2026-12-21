@@ -73,7 +73,7 @@ import { countByChannel } from '$lib/utils/saleChannel.js';
 import { fondoTipTotalsStatement, readFondoTipTotals } from '$lib/server/propinas/index.js';
 import { tipCategoryLabel } from '$lib/utils/propinas.js';
 import { SALE_AT_SQL } from './saleMonth.js';
-import { hasBuyerEmailSql } from '$lib/server/tickets/mailAddress.js';
+import { unsentEmailSql } from '$lib/server/tickets/mailAddress.js';
 
 /** @typedef {import('@cloudflare/workers-types').D1Database} D1Database */
 /**
@@ -364,8 +364,8 @@ export const EMAIL_PROBLEM_VISIBLE_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
  * Órdenes aprobadas cuyo mail con las entradas no salió (`email_sent_at` vacío), más viejas que
- * {@link EMAIL_GRACE_MS} (sin las que no tienen mail, como una venta en la puerta sin mail: no hay a
- * quién mandárselo; `hasBuyerEmailSql`, la misma condición que el reintento de unsentOrders.js), y
+ * {@link EMAIL_GRACE_MS} (sin las que no tienen mail, como una venta en la puerta sin mail, ni las
+ * de mail no pedido; `unsentEmailSql`, la misma condición que el reintento de unsentOrders.js), y
  * las que salió pero Resend avisó que rebotó o lo marcaron como spam
  * (`problem`, de los últimos {@link EMAIL_PROBLEM_VISIBLE_MS}).
  *
@@ -389,8 +389,7 @@ export function unsentEmailsQuery(now) {
 			db
 				.prepare(
 					`SELECT id, event_slug, buyer_name, updated_at AS at, NULL AS email_problem FROM orders
-				WHERE status = 'approved' AND email_sent_at IS NULL AND updated_at < ?1
-					AND ${hasBuyerEmailSql()}
+				WHERE status = 'approved' AND ${unsentEmailSql()} AND updated_at < ?1
 				UNION ALL
 				SELECT id, event_slug, buyer_name, email_problem_at AS at, email_problem FROM orders
 				WHERE email_problem IS NOT NULL AND email_problem_at > ?2 AND status = 'approved'

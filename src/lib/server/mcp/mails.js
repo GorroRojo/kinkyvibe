@@ -24,7 +24,7 @@ import { pendingFormCount } from '$lib/server/formularios/send.js';
 import { getForm } from '$lib/server/formularios/store.js';
 import { argDeadline } from '$lib/utils/dates.js';
 import { ToolInputError, resolveEvent } from './tools.js';
-import { hasBuyerEmailSql } from '$lib/server/tickets/mailAddress.js';
+import { hasBuyerEmailSql, unsentEmailSql } from '$lib/server/tickets/mailAddress.js';
 
 /** @typedef {import('./tools.js').ToolContext} ToolContext */
 /** @typedef {import('./tools.js').ToolOutput} ToolOutput */
@@ -117,6 +117,7 @@ async function reminders(ctx, slug) {
 /**
  * El mail con las entradas de las compras aprobadas (gorrite, 8/12): cuántas, cuántos salieron,
  * cuántas no tienen a quién mandárselo (una venta en la puerta sin mail; no es un mail que falló),
+ * en cuántas no se pidió mandarlo,
  * cuántos no salieron todavía y lo que avisó Resend (rebotó, spam). A quién, en `ventas`.
  * @param {ToolContext} ctx @param {string} slug
  */
@@ -126,7 +127,9 @@ async function ticketMails(ctx, slug) {
 		`SELECT COUNT(*) AS approved,
 			SUM(email_sent_at IS NOT NULL AND email_problem IS NULL) AS sent,
 			SUM(email_sent_at IS NULL AND NOT (${hasBuyerEmailSql()})) AS no_address,
-			SUM(email_sent_at IS NULL AND ${hasBuyerEmailSql()}) AS unsent,
+			SUM(email_sent_at IS NULL AND email_skipped_at IS NOT NULL
+				AND ${hasBuyerEmailSql()}) AS skipped,
+			SUM(${unsentEmailSql()}) AS unsent,
 			SUM(email_sent_at IS NOT NULL AND email_problem IN ('bounced', 'suppressed')) AS bounced,
 			SUM(email_sent_at IS NOT NULL AND email_problem = 'complained') AS complained,
 			MIN(email_sent_at) AS first, MAX(email_sent_at) AS last
@@ -139,12 +142,13 @@ async function ticketMails(ctx, slug) {
 		compras_aprobadas: n(r.approved),
 		enviados: n(r.sent),
 		sin_mail: n(r.no_address),
+		no_pedidos: n(r.skipped),
 		no_salieron: n(r.unsent),
 		rebotaron: n(r.bounced),
 		marcados_como_spam: n(r.complained),
 		primero: iso(r.first),
 		ultimo: iso(r.last),
-		nota: '`sin_mail`: compras sin dirección (como una venta en la puerta sin mail), no hay a quién mandárselo. `no_salieron`: tienen mail y no salió; se reintenta solo durante 48 h y después se reenvía desde Ventas › Órdenes. Cuál es cuál, en `ventas` (`mail` de cada orden).'
+		nota: '`sin_mail`: compras sin dirección (como una venta en la puerta sin mail), no hay a quién mandárselo. `no_pedidos`: tienen mail, pero al cargar la venta (a mano o en la puerta) no se tildó mandarlo, o el link de la puerta no lo mandó; no sale solo. `no_salieron`: tienen mail y no salió; se reintenta solo durante 48 h y después se reenvía desde Ventas › Órdenes. Cuál es cuál, en `ventas` (`mail` de cada orden).'
 	};
 }
 

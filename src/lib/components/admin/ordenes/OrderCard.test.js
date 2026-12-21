@@ -94,6 +94,13 @@ describe('OrderCard', () => {
 		expect(html({ toInvoice: true })).toContain('action="?/invoiced"');
 	});
 
+	it('aprobada sin pedir el mail: «mail no pedido», no «mail NO enviado»', () => {
+		expect(html({ emailSent: false })).toMatch(/mail\s+NO enviado/);
+		const body = html({ emailSent: false, emailSkipped: true });
+		expect(body).toMatch(/mail\s+no pedido/);
+		expect(body).not.toMatch(/NO enviado/);
+	});
+
 	it('transferencia por confirmar: «Llegó la transferencia ✓» y Cancelar, sin Reenviar mail', () => {
 		const body = html({
 			status: 'awaiting_transfer',

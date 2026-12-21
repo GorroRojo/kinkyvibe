@@ -43,6 +43,7 @@ import {
 	applyPayment,
 	buyerTickets,
 	getOrderTickets,
+	clearEmailSkipped,
 	markEmailSent,
 	markEmailUndeliverable
 } from './orders.js';
@@ -603,6 +604,9 @@ export async function sendOrderEmailResult({
 	// Con extras (decisión 0056), el mail los lista: se leen una vez acá.
 	const order = await withOrderExtras(db, plainOrder);
 	try {
+		// La venta se cargó sin pedir el mail y ahora sí lo piden («Reenviar mail»): deja de ser «no
+		// pedido» antes de mandar, así un envío que falla se reintenta como cualquier otro.
+		if (order.email_skipped_at) await clearEmailSkipped(db, order.id);
 		// Un dominio que seguro no recibe correo (un tipeo como gmail.con): no se le pide a Resend
 		// un envío que rebota seguro, y la orden queda marcada como rebotada, como si hubiera
 		// avisado el webhook (Órdenes y «Para revisar»: docs/mails.md, «Rebotes y quejas»). Sin

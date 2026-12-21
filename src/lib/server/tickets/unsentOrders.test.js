@@ -9,7 +9,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, 
 import { createTestDB, resetDB } from '$lib/server/db/testing.js';
 import { optOutUrl, OPT_OUT_PATH, suppressByToken } from '$lib/server/email/suppressions.js';
 import { createDiscountCode } from './discounts.js';
-import { approveFreeOrder, applyPayment, getOrder, reserveOrder } from './orders.js';
+import {
+	approveFreeOrder,
+	applyPayment,
+	getOrder,
+	markEmailSkipped,
+	reserveOrder
+} from './orders.js';
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
@@ -206,6 +212,22 @@ describe('resendUnsentOrderEmails', () => {
 		expect(r).toEqual({ sent: 0, failed: 0, skipped: 0 });
 		expect(up.posts).toHaveLength(0);
 		expect((await getOrder(t.db, door.id))?.email_sent_at).toBeNull();
+	});
+
+	it('no manda un mail que nadie pidió; «Reenviar» a mano lo manda y, si falla, se reintenta', async () => {
+		const { id } = await paidOrder(NOW - H);
+		await markEmailSkipped(t.db, id, NOW - H);
+		const up = resend();
+		const run = () =>
+			resendUnsentOrderEmails({ db: t.db, origin: ORIGIN, fetch: up.fetch, now: NOW });
+		expect(await run()).toEqual({ sent: 0, failed: 0, skipped: 0 });
+		expect(up.posts).toHaveLength(0);
+
+		const order = /** @type {import('./orders.js').Order} */ (await getOrder(t.db, id));
+		const byHand = { db: t.db, order, origin: ORIGIN, idempotent: false };
+		expect(await sendOrderEmail({ ...byHand, fetch: resend(500).fetch })).toBe(false);
+		expect(await run()).toEqual({ sent: 1, failed: 0, skipped: 0 });
+		expect(up.posts).toHaveLength(1);
 	});
 
 	it('una orden gratis a una dirección con «No fui yo» no sale y no se vuelve a tomar', async () => {

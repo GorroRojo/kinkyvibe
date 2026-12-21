@@ -35,6 +35,7 @@ import {
 } from './inicio.js';
 import { logAdminAction } from './audit.js';
 import { insertOrder, insertTicket } from './testRows.js';
+import { markEmailSkipped } from '$lib/server/tickets/orders.js';
 import { applyTipPayment, createTip, tipReference } from '$lib/server/propinas/index.js';
 import { saveObject } from '$lib/server/objects/save.js';
 
@@ -408,6 +409,9 @@ describe('para revisar', () => {
 		// Una venta en la puerta sin mail (vacío o con espacios): no hay a quién mandárselo.
 		await insertOrder(t.db, { email: '', emailSentAt: null, created: NOW - HOUR });
 		await insertOrder(t.db, { email: '  ', emailSentAt: null, created: NOW - HOUR });
+		// Una venta con «Mandarle las entradas por mail» sin tildar: no es un mail que falló.
+		const skipped = await insertOrder(t.db, { emailSentAt: null, created: NOW - HOUR });
+		await markEmailSkipped(t.db, skipped, NOW - HOUR);
 		await insertOrder(t.db, {
 			status: 'awaiting_transfer',
 			emailSentAt: null,

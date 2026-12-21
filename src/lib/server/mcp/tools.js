@@ -144,16 +144,19 @@ const objectType = (t) =>
 
 /**
  * Cómo le fue al mail con las entradas de una orden aprobada, con el porqué cuando no llegó
- * (gorrite, 8/12): lo que muestra la orden en el panel («mail enviado», «mail NO enviado» o el aviso
- * de Resend), más si no tenía a quién mandárselo (una venta en la puerta sin mail: no es un mail que
- * falló, y el panel no la avisa en «Para revisar»).
- * @param {{ email?: string | null, emailSent: boolean, emailProblem: string | null }} o
+ * (gorrite, 8/12): lo que muestra la orden en el panel («mail enviado», «mail no pedido», «mail NO
+ * enviado» o el aviso de Resend), más si no tenía a quién mandárselo (una venta en la puerta sin
+ * mail: no es un mail que falló, y el panel no la avisa en «Para revisar»).
+ * @param {{ email?: string | null, emailSent: boolean, emailSkipped: boolean,
+ *   emailProblem: string | null }} o
  */
 export function ticketMailState(o) {
 	if (o.emailProblem) return EMAIL_PROBLEM[o.emailProblem] ?? `enviado (${o.emailProblem})`;
 	if (o.emailSent) return 'enviado';
 	if (!String(o.email ?? '').trim())
 		return 'sin mail (la compra no tiene dirección: no hay a quién mandárselo)';
+	if (o.emailSkipped)
+		return 'no pedido (al cargar la venta no se tildó mandarlo, o el link de la puerta no lo mandó; se puede mandar con «Reenviar mail» en Ventas › Órdenes)';
 	return 'no salió (se reintenta solo durante 48 h desde que se aprobó; después, «Reenviar mail» en Ventas › Órdenes)';
 }
 

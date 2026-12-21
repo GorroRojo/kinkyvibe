@@ -18,3 +18,15 @@ export const hasBuyerEmailSql = (alias = '') =>
  * @param {{ buyer_email?: string | null } | null | undefined} order
  */
 export const hasBuyerEmail = (order) => String(order?.buyer_email ?? '').trim() !== '';
+
+/**
+ * Órdenes con un mail de las entradas que tendría que haber salido y no salió: con dirección y
+ * pedido. Sin `email_skipped_at` (migración 0099: nadie tildó «Mandarle las entradas por mail»), que
+ * no es un envío que falló. Falta sumar el estado `approved` y la ventana de cada lugar. La usan el
+ * reintento del cron, el Inicio, el aviso del cupo por el bot y el conector.
+ * @param {string} [alias]
+ */
+export const unsentEmailSql = (alias = '') => {
+	const a = alias ? `${alias}.` : '';
+	return `${a}email_sent_at IS NULL AND ${a}email_skipped_at IS NULL AND ${hasBuyerEmailSql(alias)}`;
+};

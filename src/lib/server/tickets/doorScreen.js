@@ -53,7 +53,13 @@ import { isFlagOn } from '$lib/server/flags.js';
 import { safeWaitlistSummary } from '$lib/server/tickets/waitlistAdmin.js';
 import { getEventTickets } from '$lib/server/tickets/events.js';
 import { extractToken, searchRows } from '$lib/server/tickets/checkin.js';
-import { checkIn, getCounts, searchTickets, undoCheckIn } from '$lib/server/tickets/orders.js';
+import {
+	checkIn,
+	getCounts,
+	markEmailSkipped,
+	searchTickets,
+	undoCheckIn
+} from '$lib/server/tickets/orders.js';
 import {
 	MAX_DOOR_SALE,
 	ORDER_NOTE_MAX,
@@ -578,7 +584,10 @@ export function doorActions(getActor) {
 						});
 					}
 					// Con un link, el mail de compra solo sale en las ventas con conexión.
-					if (!sale.sendEmail || link) return;
+					if (!sale.sendEmail || link) {
+						await markEmailSkipped(db, order.id);
+						return;
+					}
 					await inBackground(
 						sendOrderEmail({ db, order, tickets, origin, fetch: event.fetch }),
 						event.platform
@@ -727,7 +736,7 @@ export function doorActions(getActor) {
 					}),
 					event.platform
 				);
-			}
+			} else await markEmailSkipped(db, r.order.id);
 			const prior = await cachedPrior(db, slug, event.platform);
 			const notices = await noticesFor(db, actor, config);
 			const cards = [];
