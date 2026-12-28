@@ -4,7 +4,7 @@ El plan de kinkyvibe en un solo archivo: lo que está en curso, lo que sigue, lo
 gorrite, lo de algún día y lo descartado. Reemplaza a la vieja `docs/hoja-de-ruta.md`, al issue
 #70 y a los artifacts de plan. Si algo no está acá, no está en el plan.
 
-Último repaso: 2026-12-21
+Último repaso: 2026-12-28
 
 ## Reglas
 
